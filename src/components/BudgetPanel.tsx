@@ -225,7 +225,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* 1. Monthly Category Spending Donut Chart Card */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 shadow-xs">
+      <div className="apple-glass-card p-4 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5">
             <PieChart className="size-4 text-[#6366F1] dark:text-[#38BDF8]" />
@@ -316,7 +316,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       </div>
 
       {/* 2. Monthly Category Budgets Progress Card */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 shadow-xs space-y-3">
+      <div className="apple-glass-card p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <TrendingDown className="size-4 text-emerald-400" />
@@ -508,7 +508,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       </div>
 
       {/* 3. Upcoming Recurring Bills Card */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 shadow-xs space-y-3">
+      <div className="apple-glass-card p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Calendar className="size-4 text-[#38BDF8]" />

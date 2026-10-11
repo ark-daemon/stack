@@ -400,12 +400,12 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     <div
       onClick={() => onSelectAccount?.(account.id)}
       className={cn(
-        'relative rounded-2xl bg-gradient-to-br p-4 text-white border transition-transform duration-150 ease-out select-none',
+        'relative rounded-[20px] bg-gradient-to-br p-4.5 text-white border transition-transform duration-150 ease-out select-none shadow-md',
         account.gradient,
         brand.borderClass,
         onSelectAccount && 'cursor-pointer active:scale-[0.98]',
-        isSelected && 'ring-2 ring-[#38BDF8] ring-offset-2 ring-offset-[#0B0F17]',
-        compact ? 'min-w-[265px] sm:min-w-[280px]' : 'w-full'
+        isSelected && 'ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-black',
+        compact ? 'min-w-[270px] sm:min-w-[290px]' : 'w-full'
       )}
     >
       {/* Top Row: Brand Logo + Name + Actions */}

@@ -94,44 +94,46 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto"
+        className="w-full max-w-md rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto"
       >
+        {/* iOS Page Sheet Drag Handle */}
+        <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
+
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            Manual Transaction Entry
+          <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
+            New Transaction
           </h2>
           <button
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
+            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        {/* Type Switcher Pills */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] mb-4">
+        {/* Apple HIG Segmented Control for Transaction Type */}
+        <div className="apple-segmented-control mb-4" role="tablist">
           {(['expense', 'income', 'transfer'] as const).map((t) => (
             <button
               key={t}
               type="button"
+              role="tab"
+              aria-selected={txType === t}
+              data-active={txType === t}
               onClick={() => setTxType(t)}
               className={cn(
-                'py-2 rounded-lg text-xs font-semibold capitalize transition-transform duration-150 active:scale-[0.97]',
-                txType === t
-                  ? t === 'expense'
-                    ? 'bg-rose-500 text-white'
-                    : t === 'income'
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-[#6366F1] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                'apple-segmented-item capitalize font-subheadline active:scale-[0.98]',
+                txType === t && t === 'expense' && 'text-rose-500 font-bold',
+                txType === t && t === 'income' && 'text-emerald-500 font-bold',
+                txType === t && t === 'transfer' && 'text-[#007AFF] dark:text-[#0A84FF] font-bold'
               )}
             >
               {t}

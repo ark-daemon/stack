@@ -133,20 +133,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto space-y-5"
+        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
       >
+        {/* iOS Drag Handle */}
+        <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
           <div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Settings & Data Sync
+            <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
+              Settings & Preferences
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="font-caption-2 text-[var(--text-muted)]">
               Stack • 100% Local-First & Private
             </p>
           </div>
@@ -154,35 +157,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             aria-label="Close settings"
             onClick={onClose}
-            className="size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
+            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        {/* 1. Global Display Currency Switcher */}
+        {/* 1. Global Display Currency Switcher (Apple Segmented Control) */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-            <Globe className="size-3.5 text-[#38BDF8]" />
+          <label className="font-subheadline font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+            <Globe className="size-3.5 text-[#007AFF] dark:text-[#0A84FF]" />
             Base Display Currency
           </label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="apple-segmented-control" role="tablist">
             {(['PHP', 'USD', 'USDT'] as CurrencyCode[]).map((cur) => (
               <button
                 key={cur}
                 type="button"
+                role="tab"
+                aria-selected={displayCurrency === cur}
+                data-active={displayCurrency === cur}
                 onClick={() => onCurrencyChange(cur)}
-                className={cn(
-                  'py-2 px-3 rounded-xl text-xs font-bold border transition-transform duration-150 active:scale-95 flex items-center justify-center gap-1.5',
-                  displayCurrency === cur
-                    ? 'bg-[#6366F1] text-white border-[#6366F1]'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
-                )}
+                className="apple-segmented-item tabular-nums active:scale-[0.98]"
               >
-                <span>{cur}</span>
-                <span className="opacity-75">
-                  {cur === 'PHP' ? '₱' : cur === 'USD' ? '$' : '₮'}
-                </span>
+                <span>{cur === 'PHP' ? '₱ PHP' : cur === 'USD' ? '$ USD' : '₮ USDT'}</span>
               </button>
             ))}
           </div>

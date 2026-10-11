@@ -161,16 +161,16 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
   return (
     <div className="space-y-3.5">
       {/* Top Filter and Search Strip */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3.5 space-y-3 shadow-xs">
+      <div className="apple-glass-card p-3.5 space-y-3 shadow-sm">
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 bg-[var(--bg-elevated)]/60 rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
             <SearchIcon className="absolute left-3 top-2.5 size-4 text-[var(--text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search ledger by note, category, or bank..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#6366F1]"
+              className="w-full pl-9 pr-3 py-2 bg-transparent font-subheadline text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
 
@@ -180,7 +180,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
             onChange={(e) =>
               setTimeFilter(e.target.value as 'all' | 'week' | 'month')
             }
-            className="px-2.5 py-1.5 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] focus:outline-none"
+            className="px-3 py-2 rounded-[12px] bg-[var(--bg-elevated)]/80 border border-[var(--border-subtle)] font-subheadline text-xs text-[var(--text-secondary)] focus:outline-none"
           >
             <option value="all">All Dates</option>
             <option value="week">This Week</option>
@@ -188,62 +188,36 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
           </select>
         </div>
 
-        {/* Type Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedType('all')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-              selectedType === 'all'
-                ? 'bg-[#6366F1] text-white border-[#6366F1]'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            )}
-          >
-            All Types
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedType('expense')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-              selectedType === 'expense'
-                ? 'bg-rose-500 text-white border-rose-500'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            )}
-          >
-            Expenses
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedType('income')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-              selectedType === 'income'
-                ? 'bg-emerald-500 text-white border-emerald-500'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            )}
-          >
-            Income
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedType('transfer')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-              selectedType === 'transfer'
-                ? 'bg-sky-500 text-white border-sky-500'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            )}
-          >
-            Transfers
-          </button>
+        {/* Type Filter: Apple HIG Segmented Control */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="apple-segmented-control flex-1 min-w-[280px]" role="tablist">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'expense', label: 'Expenses' },
+                { id: 'income', label: 'Income' },
+                { id: 'transfer', label: 'Transfers' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedType === tab.id}
+                data-active={selectedType === tab.id}
+                onClick={() => setSelectedType(tab.id)}
+                className="apple-segmented-item font-caption-1 font-semibold active:scale-[0.98]"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
           {/* Account Filter Dropdown */}
           <select
             value={selectedAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] focus:outline-none shrink-0"
+            className="px-2.5 py-1.5 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-caption-1 text-[var(--text-secondary)] focus:outline-none shrink-0"
           >
             <option value="all">All Accounts</option>
             {accounts.map((a) => (

@@ -3,28 +3,55 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-base: #F8FAFC;
+  /* Apple System Palette (Light) */
+  --apple-blue: #007AFF;
+  --apple-green: #34C759;
+  --apple-indigo: #5856D6;
+  --apple-orange: #FF9500;
+  --apple-pink: #FF2D55;
+  --apple-purple: #AF52DE;
+  --apple-red: #FF3B30;
+  --apple-teal: #5AC8FA;
+  --apple-yellow: #FFCC00;
+
+  --bg-base: #F2F2F7; /* iOS System Grouped Background */
   --bg-surface: #FFFFFF;
-  --bg-elevated: #F1F5F9;
-  --border-subtle: #E2E8F0;
-  --text-primary: #0F172A;
-  --text-secondary: #64748B;
-  --text-muted: #94A3B8;
-  --accent-primary: #4F46E5;
-  --accent-secondary: #0284C7;
-  --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+  --bg-elevated: #E5E5EA;
+  --border-subtle: rgba(60, 60, 67, 0.12);
+  --text-primary: #000000;
+  --text-secondary: rgba(60, 60, 67, 0.60);
+  --text-muted: rgba(60, 60, 67, 0.38);
+
+  --apple-glass-bg: rgba(255, 255, 255, 0.78);
+  --apple-glass-border: rgba(255, 255, 255, 0.45);
+  --apple-glass-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
+  --apple-segmented-bg: rgba(118, 118, 128, 0.12);
 }
 
 .dark {
-  --bg-base: #0B0F17;
-  --bg-surface: #111827;
-  --bg-elevated: #1E293B;
-  --border-subtle: #1E293B;
-  --text-primary: #F9FAFB;
-  --text-secondary: #9CA3AF;
-  --text-muted: #64748B;
-  --accent-primary: #6366F1;
-  --accent-secondary: #38BDF8;
+  /* Apple System Palette (Dark) */
+  --apple-blue: #0A84FF;
+  --apple-green: #30D158;
+  --apple-indigo: #5E5CE6;
+  --apple-orange: #FF9F0A;
+  --apple-pink: #FF375F;
+  --apple-purple: #BF5AF2;
+  --apple-red: #FF453A;
+  --apple-teal: #64D2FF;
+  --apple-yellow: #FFD60A;
+
+  --bg-base: #000000; /* Pure iOS OLED Black */
+  --bg-surface: #1C1C1E; /* iOS System Secondary Background */
+  --bg-elevated: #2C2C2E; /* iOS System Tertiary Background */
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(235, 235, 245, 0.60);
+  --text-muted: rgba(235, 235, 245, 0.38);
+
+  --apple-glass-bg: rgba(28, 28, 30, 0.78);
+  --apple-glass-border: rgba(255, 255, 255, 0.12);
+  --apple-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --apple-segmented-bg: rgba(118, 118, 128, 0.24);
 }
 
 * {
@@ -38,15 +65,148 @@ body {
   padding: 0;
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  /* Cupertino SF Pro Font Stack */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+  letter-spacing: -0.015em;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
+}
+
+/* SF Pro Optical Tracking Scales */
+.font-large-title {
+  font-size: 34px;
+  line-height: 41px;
+  letter-spacing: -0.022em;
+  font-weight: 700;
+}
+
+.font-title-1 {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.020em;
+  font-weight: 700;
+}
+
+.font-title-2 {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.018em;
+  font-weight: 600;
+}
+
+.font-title-3 {
+  font-size: 20px;
+  line-height: 25px;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.font-headline {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.014em;
+  font-weight: 600;
+}
+
+.font-body {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.014em;
+  font-weight: 400;
+}
+
+.font-callout {
+  font-size: 16px;
+  line-height: 21px;
+  letter-spacing: -0.011em;
+  font-weight: 400;
+}
+
+.font-subheadline {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.008em;
+  font-weight: 400;
+}
+
+.font-footnote {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.002em;
+  font-weight: 400;
+}
+
+.font-caption-1 {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.0em;
+  font-weight: 400;
+}
+
+.font-caption-2 {
+  font-size: 11px;
+  line-height: 13px;
+  letter-spacing: 0.006em;
+  font-weight: 400;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Hide scrollbars on horizontal carousels while preserving touch scroll */
+/* Cupertino Translucent Glass Materials */
+.apple-glass-nav {
+  background: var(--apple-glass-bg);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border-bottom: 0.5px solid var(--border-subtle);
+}
+
+.apple-glass-card {
+  background: var(--apple-glass-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--apple-glass-border);
+  box-shadow: var(--apple-glass-shadow);
+  border-radius: 20px;
+}
+
+/* Apple HIG Segmented Control */
+.apple-segmented-control {
+  display: flex;
+  padding: 2px;
+  background-color: var(--apple-segmented-bg);
+  border-radius: 11px;
+}
+
+.apple-segmented-item {
+  flex: 1;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  border-radius: 9px;
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--text-secondary);
+}
+
+.apple-segmented-item[data-active="true"] {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Apple 44pt Touch Target Utility */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hide scrollbars on carousels */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
