@@ -276,8 +276,8 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
               </span>
             </div>
 
-            {/* Transaction Items */}
-            <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden shadow-xs">
+            {/* Transaction Items: Apple Inset Grouped TableView */}
+            <div className="apple-glass-card divide-y divide-[var(--border-subtle)] overflow-hidden">
               {group.items.map((tx) => {
                 const srcAccount = accountMap.get(tx.sourceAccountId);
                 const targetAccount = tx.targetAccountId
@@ -294,40 +294,40 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                 return (
                   <div
                     key={tx.id}
-                    className="p-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-[var(--bg-elevated)]/50 transition-colors"
+                    className="p-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-[var(--bg-elevated)]/40 active:bg-[var(--bg-elevated)]/60 transition-colors"
                   >
                     {/* Icon + Category & Notes */}
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={cn(
-                          'size-8.5 rounded-xl flex items-center justify-center shrink-0',
+                          'size-9 rounded-[11px] flex items-center justify-center shrink-0 border border-black/5 dark:border-white/10 shadow-2xs',
                           tx.type === 'expense' &&
-                            'bg-rose-500/15 text-rose-400',
+                            'bg-rose-500/15 text-rose-500 dark:text-rose-400',
                           tx.type === 'income' &&
-                            'bg-emerald-500/15 text-emerald-400',
+                            'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400',
                           tx.type === 'transfer' &&
-                            'bg-sky-500/15 text-sky-400'
+                            'bg-[#007AFF]/15 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#0A84FF]'
                         )}
                       >
                         {tx.type === 'expense' ? (
-                          <ArrowUpIcon className="size-4" />
+                          <ArrowUpIcon className="size-4.5" strokeWidth={2.2} />
                         ) : tx.type === 'income' ? (
-                          <ArrowDownIcon className="size-4" />
+                          <ArrowDownIcon className="size-4.5" strokeWidth={2.2} />
                         ) : (
-                          <ArrowRightLeftIcon className="size-4" />
+                          <ArrowRightLeftIcon className="size-4.5" strokeWidth={2.2} />
                         )}
                       </div>
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          <span className="font-subheadline font-semibold text-[var(--text-primary)] truncate">
                             {tx.note || tx.category}
                           </span>
-                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)] shrink-0">
+                          <span className="font-caption-2 font-medium px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)] shrink-0">
                             {tx.category}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1 mt-0.5">
+                        <div className="font-footnote text-[var(--text-muted)] truncate flex items-center gap-1 mt-0.5">
                           <span>
                             {tx.type === 'transfer'
                               ? `${srcAccount?.name || 'Account'} → ${targetAccount?.name || 'Account'}`
