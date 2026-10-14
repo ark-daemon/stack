@@ -94,12 +94,12 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto"
+        className="w-full max-w-md rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto emil-modal-sheet"
       >
         {/* iOS Page Sheet Drag Handle */}
         <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
@@ -113,7 +113,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
+            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-[0.97]"
           >
             <X className="size-4" />
           </button>
@@ -173,7 +173,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 type="button"
                 onClick={() => setSourceAccountId(acc.id)}
                 className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 border transition-transform duration-150 active:scale-95 flex items-center gap-1.5',
+                  'px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 border transition-transform duration-160 active:scale-[0.97] flex items-center gap-1.5',
                   sourceAccountId === acc.id
                     ? 'bg-[#6366F1] text-white border-[#6366F1]'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
@@ -204,7 +204,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                     type="button"
                     onClick={() => setTargetAccountId(acc.id)}
                     className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 border transition-transform duration-150 active:scale-95',
+                      'px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 border transition-transform duration-160 active:scale-[0.97]',
                       targetAccountId === acc.id
                         ? 'bg-[#38BDF8] text-slate-950 font-semibold border-[#38BDF8]'
                         : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
@@ -228,7 +228,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   type="button"
                   onClick={() => setCategory(cat)}
                   className={cn(
-                    'px-2.5 py-1 rounded-xl text-xs font-medium border transition-transform duration-150 active:scale-95',
+                    'px-2.5 py-1 rounded-xl text-xs font-medium border transition-transform duration-160 active:scale-[0.97]',
                     category === cat
                       ? 'bg-[#6366F1]/20 text-[#6366F1] dark:text-[#38BDF8] border-[#6366F1]/50 font-semibold'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
@@ -259,7 +259,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               key={key}
               type="button"
               onClick={() => handleKeyPress(key)}
-              className="h-12 rounded-xl bg-[var(--bg-elevated)] hover:opacity-90 border border-[var(--border-subtle)] text-base font-bold text-[var(--text-primary)] flex items-center justify-center tabular-nums transition-transform duration-100 active:scale-[0.96]"
+              className="h-12 rounded-xl bg-[var(--bg-elevated)] hover:opacity-90 border border-[var(--border-subtle)] text-base font-bold text-[var(--text-primary)] flex items-center justify-center tabular-nums transition-transform duration-160 active:scale-[0.97]"
             >
               {key === 'DEL' ? <Delete className="size-5" /> : key}
             </button>
@@ -272,7 +272,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
           onClick={handleSave}
           disabled={numericAmount <= 0}
           className={cn(
-            'w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-transform duration-150 active:scale-[0.98]',
+            'w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-transform duration-160 active:scale-[0.97]',
             numericAmount > 0
               ? 'bg-[#6366F1] hover:bg-[#4F46E5] cursor-pointer'
               : 'bg-[#6366F1]/40 cursor-not-allowed'

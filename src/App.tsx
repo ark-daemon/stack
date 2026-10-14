@@ -285,7 +285,7 @@ export function App() {
               type="button"
               aria-label="Toggle theme appearance"
               onClick={handleToggleTheme}
-              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-95"
+              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
             >
               {isDarkMode ? (
                 <Sun className="size-4.5 text-amber-400" />
@@ -299,7 +299,7 @@ export function App() {
               type="button"
               aria-label="Open settings"
               onClick={() => setIsSettingsOpen(true)}
-              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-95"
+              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
             >
               <SettingsIcon className="size-4.5" />
             </button>
@@ -567,7 +567,7 @@ export function App() {
           setManualInitialText('');
           setIsManualModalOpen(true);
         }}
-        className="lg:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] text-white shadow-xl flex items-center justify-center transition-transform duration-150 active:scale-[0.93]"
+        className="lg:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] text-white shadow-xl flex items-center justify-center transition-transform duration-160 active:scale-[0.96]"
       >
         <Plus className="size-6.5" />
       </button>
@@ -579,7 +579,7 @@ export function App() {
             type="button"
             onClick={() => setActiveMobileTab('dashboard')}
             className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-colors duration-150',
+              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
               activeMobileTab === 'dashboard'
                 ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -593,7 +593,7 @@ export function App() {
             type="button"
             onClick={() => setActiveMobileTab('ledger')}
             className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-colors duration-150',
+              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
               activeMobileTab === 'ledger'
                 ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -607,7 +607,7 @@ export function App() {
             type="button"
             onClick={() => setActiveMobileTab('budgets')}
             className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-colors duration-150',
+              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
               activeMobileTab === 'budgets'
                 ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -620,7 +620,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className="touch-target flex flex-col items-center gap-0.5 font-caption-2 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+            className="touch-target flex flex-col items-center gap-0.5 font-caption-2 text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-transform duration-160 active:scale-[0.96]"
           >
             <SettingsIcon className="size-5" />
             <span>Settings</span>

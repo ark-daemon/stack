@@ -268,7 +268,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                     strokeDasharray={slice.strokeDasharray}
                     strokeDashoffset={slice.strokeDashoffset}
                     strokeLinecap="round"
-                    className="transition-all duration-300 ease-out"
+                    className="transition-[stroke-dashoffset] duration-250 ease-out"
                   />
                 ))}
               </svg>
@@ -488,7 +488,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                   <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
                     <div
                       className={cn(
-                        'h-full rounded-full transition-all duration-300 ease-out',
+                        'h-full rounded-full transition-[width] duration-250 ease-out',
                         pct < 75 && 'bg-emerald-500',
                         pct >= 75 && pct < 90 && 'bg-amber-400',
                         pct >= 90 && 'bg-rose-500'
@@ -649,7 +649,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => handleMarkBillPaid(bill)}
-                    className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 transition-transform duration-100 active:scale-95"
+                    className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 transition-transform duration-160 active:scale-[0.97]"
                     title="Log payment to ledger and roll to next cycle"
                   >
                     <Check className="size-3" />

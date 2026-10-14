@@ -246,7 +246,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
           <button
             type="button"
             onClick={onOpenManualModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#6366F1] text-xs font-semibold text-white transition-transform duration-150 active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#6366F1] text-xs font-semibold text-white transition-transform duration-160 active:scale-[0.97]"
           >
             Log Transaction
           </button>
@@ -368,7 +368,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                         type="button"
                         aria-label={`Delete ${tx.category} transaction`}
                         onClick={() => handleDelete(tx.id)}
-                        className="size-7 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors active:scale-95"
+                        className="size-7 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-transform duration-160 active:scale-[0.97]"
                         title="Delete and reverse balance change"
                       >
                         <TrashIcon className="size-3.5" />

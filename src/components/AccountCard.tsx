@@ -400,7 +400,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     <div
       onClick={() => onSelectAccount?.(account.id)}
       className={cn(
-        'relative rounded-[20px] bg-gradient-to-br p-4.5 text-white border transition-transform duration-150 ease-out select-none shadow-[0_6px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.22)]',
+        'relative rounded-[20px] bg-gradient-to-br p-4.5 text-white border transition-transform duration-160 ease-out select-none shadow-[0_6px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.22)]',
         account.gradient,
         brand.borderClass,
         onSelectAccount && 'cursor-pointer active:scale-[0.98]',
@@ -445,7 +445,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
               setBalanceInput(String(account.balance));
               setEditingBalance(true);
             }}
-            className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-150 active:scale-95"
+            className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-160 active:scale-[0.97]"
             title="Edit spendable balance"
           >
             <Pencil className="size-3.5" />
@@ -459,7 +459,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 e.stopPropagation();
                 setExpanded((prev) => !prev);
               }}
-              className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-150 active:scale-95"
+              className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-160 active:scale-[0.97]"
             >
               {expanded ? (
                 <ChevronUp className="size-4" />
@@ -616,7 +616,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 <div className="mt-1.5">
                   <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full transition-all duration-200 ease-out"
+                      className="h-full rounded-full transition-[width] duration-200 ease-out"
                       style={{
                         width: `${pct}%`,
                         backgroundColor: brand.accentHex,

@@ -26,6 +26,11 @@
   --apple-glass-border: rgba(255, 255, 255, 0.45);
   --apple-glass-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
   --apple-segmented-bg: rgba(118, 118, 128, 0.12);
+
+  /* Emil Kowalski High-Craft Easing Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .dark {
@@ -52,6 +57,11 @@
   --apple-glass-border: rgba(255, 255, 255, 0.12);
   --apple-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --apple-segmented-bg: rgba(118, 118, 128, 0.24);
+
+  /* Emil Kowalski High-Craft Easing Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 * {
@@ -171,7 +181,7 @@ body {
   border-radius: 20px;
 }
 
-/* Apple HIG Segmented Control */
+/* Apple HIG Segmented Control with Specific Transitions (No "all") */
 .apple-segmented-control {
   display: flex;
   padding: 2px;
@@ -186,7 +196,7 @@ body {
   font-weight: 500;
   text-align: center;
   border-radius: 9px;
-  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 160ms var(--ease-out);
   color: var(--text-secondary);
 }
 
@@ -195,6 +205,67 @@ body {
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Emil Kowalski Modal and Sheet Transitions */
+@keyframes modal-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-sheet-desktop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes modal-sheet-mobile {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.emil-modal-backdrop {
+  animation: modal-backdrop-enter 180ms var(--ease-out) forwards;
+}
+
+.emil-modal-sheet {
+  animation: modal-sheet-desktop 220ms var(--ease-out) forwards;
+  transform-origin: center;
+}
+
+@media (max-width: 639px) {
+  .emil-modal-sheet {
+    animation: modal-sheet-mobile 260ms var(--ease-drawer) forwards;
+    transform-origin: bottom center;
+  }
+}
+
+/* Responsive Touch & Feedback Primitives */
+.emil-press {
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.emil-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-scale {
+    transition: transform 160ms var(--ease-out);
+  }
+  .hover-scale:hover {
+    transform: scale(1.02);
+  }
 }
 
 /* Apple 44pt Touch Target Utility */

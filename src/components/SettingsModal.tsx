@@ -133,12 +133,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] emil-modal-sheet"
       >
         {/* iOS Drag Handle */}
         <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
@@ -157,7 +157,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             aria-label="Close settings"
             onClick={onClose}
-            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
+            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
           >
             <X className="size-4" />
           </button>
@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] active:scale-95 transition-transform"
+            className="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
           >
             {isDarkMode ? 'Switch to Light' : 'Switch to Dark'}
           </button>
@@ -287,7 +287,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveGeminiKey}
-                  className="px-3 py-1.5 rounded-lg bg-[#6366F1] text-xs font-semibold text-white active:scale-95 shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-[#6366F1] text-xs font-semibold text-white transition-transform duration-160 active:scale-[0.97] shrink-0"
                 >
                   Save
                 </button>
@@ -330,7 +330,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveSupabase}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
               >
                 Save Credentials
               </button>
@@ -338,7 +338,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="button"
                 disabled={syncLoading || !urlInput.trim() || !anonKeyInput.trim()}
                 onClick={handleTriggerSync}
-                className="px-3 py-1.5 rounded-lg bg-[#38BDF8] text-slate-950 font-bold text-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg bg-[#38BDF8] text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-transform duration-160 active:scale-[0.97] disabled:opacity-40"
               >
                 <RefreshCw
                   className={cn('size-3', syncLoading && 'animate-spin')}
@@ -384,7 +384,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={exportTransactionsToCsv}
-              className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center justify-center gap-1.5 hover:border-[#6366F1] active:scale-95 transition-transform"
+              className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center justify-center gap-1.5 hover:border-[#6366F1] transition-transform duration-160 active:scale-[0.97]"
             >
               <FileSpreadsheet className="size-3.5 text-emerald-400" />
               Export CSV
@@ -392,7 +392,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={exportFullBackupJson}
-              className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center justify-center gap-1.5 hover:border-[#6366F1] active:scale-95 transition-transform"
+              className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center justify-center gap-1.5 hover:border-[#6366F1] transition-transform duration-160 active:scale-[0.97]"
             >
               <Download className="size-3.5 text-sky-400" />
               Backup JSON
@@ -433,7 +433,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmResetToZero}
-                  className="px-3 py-1 rounded bg-rose-600 text-white font-bold text-xs active:scale-95"
+                  className="px-3 py-1 rounded bg-rose-600 text-white font-bold text-xs transition-transform duration-160 active:scale-[0.97]"
                 >
                   Yes, Reset to Zero
                 </button>
