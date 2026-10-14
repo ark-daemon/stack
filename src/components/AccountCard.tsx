@@ -22,7 +22,7 @@ import {
   type StockHolding,
   type CurrencyCode,
 } from '../db';
-import { executeTransaction } from '../db/seed';
+import { movePocketFunds } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import {
   refreshCryptoPortfolioPrices,
@@ -229,15 +229,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     const amt = parseFloat(fundAmount);
     if (!Number.isFinite(amt) || amt <= 0) return;
 
-    await executeTransaction({
+    await movePocketFunds({
+      parentAccountId: account.id,
+      pocketId: pocket.id,
       amount: amt,
-      currency: account.currency,
-      type: 'transfer',
-      category: 'Internal Transfer',
-      sourceAccountId: account.id,
-      targetAccountId: pocket.id,
-      date: new Date().toISOString(),
-      note: `Moved to ${pocket.name} pocket`,
+      direction: 'to_pocket',
     });
 
     setFundAmount('');

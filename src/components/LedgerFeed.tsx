@@ -20,7 +20,7 @@ import {
   type Account,
   type CurrencyCode,
 } from '../db';
-import { deleteTransactionWithReversal } from '../db/seed';
+import { reverseTransaction } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
@@ -155,7 +155,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
   }, [filteredTransactions, displayCurrency, usdToPhp]);
 
   const handleDelete = async (txId: string) => {
-    await deleteTransactionWithReversal(txId);
+    await reverseTransaction(txId);
   };
 
   return (

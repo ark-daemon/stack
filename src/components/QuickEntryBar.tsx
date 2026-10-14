@@ -9,7 +9,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { type Account } from '../db';
-import { executeTransaction } from '../db/seed';
+import { recordTransaction } from '../domain/ledger';
 import {
   parseWithRegex,
   parseWithGemini,
@@ -74,7 +74,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     const srcAccount = accounts.find((a) => a.id === entry.sourceAccountId);
     const currency = srcAccount?.currency || 'PHP';
 
-    await executeTransaction({
+    await recordTransaction({
       amount: entry.amount,
       currency,
       type: entry.type,

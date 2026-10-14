@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Delete, Check, ArrowRightLeft } from 'lucide-react';
 import { type Account } from '../db';
-import { executeTransaction } from '../db/seed';
+import { recordTransaction } from '../domain/ledger';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
 
@@ -71,7 +71,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     e.preventDefault();
     if (numericAmount <= 0 || !selectedSource) return;
 
-    await executeTransaction({
+    await recordTransaction({
       amount: numericAmount,
       currency: selectedSource.currency,
       type: txType,

@@ -21,7 +21,7 @@ import {
   type Account,
   type CurrencyCode,
 } from '../db';
-import { executeTransaction } from '../db/seed';
+import { recordTransaction } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
@@ -171,7 +171,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
     const currency = acc?.currency || 'PHP';
 
     // 1. Log transaction
-    await executeTransaction({
+    await recordTransaction({
       amount: bill.amount,
       currency,
       type: 'expense',
