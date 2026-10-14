@@ -9,12 +9,11 @@ import {
   Loader2,
 } from 'lucide-react';
 import { type Account } from '../db';
-import { recordTransaction } from '../domain/ledger';
 import {
-  parseWithRegex,
-  parseWithGemini,
+  previewQuickEntry,
+  executeQuickEntry,
   type ParsedQuickEntry,
-} from '../services/parser';
+} from '../domain/quickEntry';
 import { cn, formatCurrency } from '../lib/utils';
 
 interface QuickEntryBarProps {
@@ -64,66 +63,47 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Tier 1: 0ms client-side regex parse preview
+  // Tier 1: 0ms client-side regex parse preview via domain intake module
   const livePreview: ParsedQuickEntry | null = useMemo(() => {
-    if (!input.trim()) return null;
-    return parseWithRegex(input, accounts);
+    return previewQuickEntry(input, accounts);
   }, [input, accounts]);
-
-  const commitParsedEntry = async (entry: ParsedQuickEntry) => {
-    const srcAccount = accounts.find((a) => a.id === entry.sourceAccountId);
-    const currency = srcAccount?.currency || 'PHP';
-
-    await recordTransaction({
-      amount: entry.amount,
-      currency,
-      type: entry.type,
-      category: entry.category,
-      sourceAccountId: entry.sourceAccountId,
-      targetAccountId: entry.targetAccountId,
-      date: new Date().toISOString(),
-      note: entry.note,
-    });
-
-    setInput('');
-    setFeedback({
-      type: 'success',
-      message:
-        entry.type === 'transfer'
-          ? `Transferred ${formatCurrency(entry.amount, currency)} (${entry.sourceAccountName} → ${entry.targetAccountName})`
-          : `Logged ${entry.type === 'income' ? '+' : '-'}${formatCurrency(entry.amount, currency)} • ${entry.category} (${entry.sourceAccountName})`,
-    });
-    setTimeout(() => setFeedback(null), 3200);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
 
-    // 1. Use Tier 1 Regex result immediately if available
-    if (livePreview) {
-      await commitParsedEntry(livePreview);
-      return;
-    }
+    setAiLoading(true);
+    try {
+      const result = await executeQuickEntry(input, accounts, {
+        aiParsingEnabled,
+        geminiApiKey,
+      });
 
-    // 2. Fall back to Tier 2 Gemini 1.5 Flash if enabled
-    if (aiParsingEnabled && geminiApiKey.trim()) {
-      setAiLoading(true);
-      const aiResult = await parseWithGemini(input, accounts, geminiApiKey);
-      setAiLoading(false);
-      if (aiResult) {
-        await commitParsedEntry(aiResult);
-        return;
+      if (result) {
+        const { entry } = result;
+        const srcAccount = accounts.find((a) => a.id === entry.sourceAccountId);
+        const currency = srcAccount?.currency || 'PHP';
+
+        setInput('');
+        setFeedback({
+          type: 'success',
+          message:
+            entry.type === 'transfer'
+              ? `Transferred ${formatCurrency(entry.amount, currency)} (${entry.sourceAccountName} → ${entry.targetAccountName})`
+              : `Logged ${entry.type === 'income' ? '+' : '-'}${formatCurrency(entry.amount, currency)} • ${entry.category} (${entry.sourceAccountName})`,
+        });
+        setTimeout(() => setFeedback(null), 3200);
+      } else {
+        setFeedback({
+          type: 'error',
+          message:
+            'Could not parse phrase automatically. Try "150 lunch gcash" or use the numpad.',
+        });
+        setTimeout(() => setFeedback(null), 3500);
       }
+    } finally {
+      setAiLoading(false);
     }
-
-    // 3. Otherwise guide user or open manual numpad modal
-    setFeedback({
-      type: 'error',
-      message:
-        'Could not parse phrase automatically. Try "150 lunch gcash" or use the numpad.',
-    });
-    setTimeout(() => setFeedback(null), 3500);
   };
 
   return (
