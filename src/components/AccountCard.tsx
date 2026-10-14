@@ -16,7 +16,6 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import {
-  db,
   type Account,
   type CryptoHolding,
   type StockHolding,
@@ -24,13 +23,19 @@ import {
 } from '../db';
 import { movePocketFunds } from '../domain/ledger';
 import { type AccountValuation } from '../domain/portfolio';
-import { convertCurrency } from '../services/fx';
 import {
-  refreshCryptoPortfolioPrices,
-  syncCryptoAccountTotal,
-  syncStockAccountTotal,
-  fetchBinancePriceUsd,
-} from '../services/crypto';
+  updateAccountSpendable,
+  toggleAccountAutoHoldings,
+  createPocket,
+  closePocketAndRefund,
+  addCryptoHolding,
+  removeCryptoHolding,
+  addStockHolding,
+  updateStockHoldingPrice,
+  removeStockHolding,
+} from '../domain/accounts';
+import { convertCurrency } from '../services/fx';
+import { refreshCryptoPortfolioPrices } from '../services/crypto';
 import { cn, formatCurrency } from '../lib/utils';
 
 interface AccountCardProps {
@@ -185,25 +190,18 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     e.preventDefault();
     const parsed = parseFloat(balanceInput.replace(/,/g, ''));
     if (Number.isFinite(parsed) && parsed >= 0) {
-      await db.accounts.update(account.id, {
-        balance: Math.round(parsed * 100) / 100,
-        autoCalculateFromHoldings:
-          account.type === 'crypto' || account.type === 'stocks'
-            ? false
-            : account.autoCalculateFromHoldings,
-      });
+      await updateAccountSpendable(
+        account.id,
+        parsed,
+        account.type === 'crypto' || account.type === 'stocks'
+      );
     }
     setEditingBalance(false);
   };
 
   const handleToggleAutoHoldings = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const nextVal = account.autoCalculateFromHoldings === false;
-    await db.accounts.update(account.id, { autoCalculateFromHoldings: nextVal });
-    if (nextVal) {
-      if (account.type === 'crypto') await syncCryptoAccountTotal();
-      if (account.type === 'stocks') await syncStockAccountTotal(usdToPhp);
-    }
+    await toggleAccountAutoHoldings(account, usdToPhp);
   };
 
   const handleCreatePocket = async (e: React.FormEvent) => {
@@ -211,23 +209,14 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     e.stopPropagation();
     if (!pocketName.trim()) return;
     const initBal = parseFloat(pocketBalance) || 0;
-    const targetVal = parseFloat(pocketTarget) || Math.max(initBal * 2, 10000);
+    const targetVal = parseFloat(pocketTarget) || undefined;
 
-    const newPocket: Account = {
-      id: `pocket-${account.id}-${Date.now()}`,
-      name: pocketName.trim(),
-      type: account.type,
-      balance: initBal,
+    await createPocket(account, {
+      name: pocketName,
+      initialBalance: initBal,
       targetAmount: targetVal,
-      currency: account.currency,
-      gradient: account.gradient,
-      borderColor: account.borderColor,
-      accentColor: account.accentColor,
-      isPocket: true,
-      parentAccountId: account.id,
-    };
+    });
 
-    await db.accounts.put(newPocket);
     setPocketName('');
     setPocketBalance('');
     setPocketTarget('');
@@ -254,16 +243,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
   const handleDeletePocket = async (e: React.MouseEvent, pocket: Account) => {
     e.stopPropagation();
-    // Return pocket balance to parent spendable balance so net worth stays accurate
-    await db.transaction('rw', [db.accounts], async () => {
-      const parent = await db.accounts.get(account.id);
-      if (parent && pocket.balance > 0) {
-        await db.accounts.update(account.id, {
-          balance: Math.round((parent.balance + pocket.balance) * 100) / 100,
-        });
-      }
-      await db.accounts.delete(pocket.id);
-    });
+    await closePocketAndRefund(account.id, pocket);
   };
 
   const handleAddCryptoHolding = async (e: React.FormEvent) => {
@@ -274,18 +254,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     if (!sym || !Number.isFinite(amt) || amt <= 0) return;
 
     setRefreshingCrypto(true);
-    const livePrice = (await fetchBinancePriceUsd(sym)) || 1.0;
-
-    await db.cryptoHoldings.put({
-      id: `crypto-${sym.toLowerCase()}-${Date.now()}`,
-      symbol: sym,
-      name: sym,
-      amount: amt,
-      lastPriceUsd: livePrice,
-      updatedAt: new Date().toISOString(),
-    });
-    await db.accounts.update('crypto', { autoCalculateFromHoldings: true });
-    await syncCryptoAccountTotal();
+    await addCryptoHolding({ symbol: sym, amount: amt });
 
     setCryptoSymbol('');
     setCryptoAmount('');
@@ -302,8 +271,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
   const handleDeleteCrypto = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    await db.cryptoHoldings.delete(id);
-    await syncCryptoAccountTotal();
+    await removeCryptoHolding(id);
   };
 
   const handleAddStockHolding = async (e: React.FormEvent) => {
@@ -315,19 +283,14 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     if (!sym || !Number.isFinite(shares) || shares <= 0 || !Number.isFinite(price))
       return;
 
-    await db.stockHoldings.put({
-      id: `stock-${sym.toLowerCase()}-${Date.now()}`,
+    await addStockHolding({
       symbol: sym,
-      name: stockName.trim() || `${sym} (${stockMarket})`,
+      name: stockName.trim() || undefined,
       market: stockMarket,
       shares,
-      avgCost: price,
-      currentPrice: price,
-      currency: stockMarket === 'US' ? 'USD' : 'PHP',
-      updatedAt: new Date().toISOString(),
+      price,
+      usdToPhp,
     });
-    await db.accounts.update('stocks', { autoCalculateFromHoldings: true });
-    await syncStockAccountTotal(usdToPhp);
 
     setStockSymbol('');
     setStockName('');
@@ -339,17 +302,12 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const handleUpdateStockPrice = async (holding: StockHolding, newPriceStr: string) => {
     const p = parseFloat(newPriceStr);
     if (!Number.isFinite(p) || p <= 0) return;
-    await db.stockHoldings.update(holding.id, {
-      currentPrice: p,
-      updatedAt: new Date().toISOString(),
-    });
-    await syncStockAccountTotal(usdToPhp);
+    await updateStockHoldingPrice(holding.id, p, usdToPhp);
   };
 
   const handleDeleteStock = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    await db.stockHoldings.delete(id);
-    await syncStockAccountTotal(usdToPhp);
+    await removeStockHolding(id, usdToPhp);
   };
 
   const renderBrandIcon = () => {

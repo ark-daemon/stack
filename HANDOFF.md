@@ -10,6 +10,8 @@ Stack is a production-ready, local-first, zero-cost Personal Finance & Net Worth
 - **Framework**: React 19 + TypeScript + Vite + Tailwind CSS v4.
 - **Offline Storage**: Dexie.js (`dexie` + `dexie-react-hooks`) for zero-latency, private IndexedDB storage.
 - **Deep Ledger Module**: `src/domain/ledger.ts` encapsulates atomic multi-account balance invariants, reversible deletion, and pocket transfers behind a 3-method interface (`recordTransaction`, `reverseTransaction`, `movePocketFunds`), decoupling business rules from demo seed data (`src/db/seed.ts`).
+- **Deep Portfolio Valuation Module**: `src/domain/portfolio.ts` provides pure, deterministic multi-currency financial evaluation (`evaluatePortfolio`) computing Net Worth, account valuations, pocket goals, and monthly cashflows in a single pass.
+- **Deep Account Management Module**: `src/domain/accounts.ts` concentrates account spendable balance mutations, pocket creation/atomic refund deletion invariants, and live asset holdings synchronisation behind a focused domain interface, decoupling views from database schemas.
 - **PWA Capabilities**: `vite-plugin-pwa` with auto-updating Service Worker, cache strategies for Forex (`open.er-api.com`) and Binance prices (`api.binance.com`), and Web App Manifest (`/pwa-192x192.png`, `/pwa-512x512.png`).
 - **Icons & Dates**: Lucide React + `date-fns`.
 - **Cloud Sync (Optional)**: `@supabase/supabase-js` disabled by default; activated only if user inputs credentials in Settings.
