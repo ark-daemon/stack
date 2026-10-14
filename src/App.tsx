@@ -28,6 +28,7 @@ import {
   type CurrencyCode,
 } from './db';
 import { ensureSeedData } from './db/seed';
+import { evaluatePortfolio } from './domain/portfolio';
 import {
   fetchUsdPhpRate,
   convertCurrency,
@@ -159,41 +160,18 @@ export function App() {
     return map;
   }, [pockets]);
 
-  // Aggregate Master Net Worth converted to active Base Display Currency
-  const totalNetWorth = useMemo(() => {
-    return accounts.reduce((sum, acc) => {
-      const converted = convertCurrency(
-        acc.balance,
-        acc.currency,
-        displayCurrency,
-        fxSnapshot.usdToPhp
-      );
-      return sum + converted;
-    }, 0);
-  }, [accounts, displayCurrency, fxSnapshot.usdToPhp]);
+  // Deep Portfolio Valuation: deterministic calculation of Net Worth, accounts, and monthly cashflow
+  const portfolio = useMemo(() => {
+    return evaluatePortfolio(
+      accounts,
+      transactions,
+      displayCurrency,
+      fxSnapshot.usdToPhp
+    );
+  }, [accounts, transactions, displayCurrency, fxSnapshot.usdToPhp]);
 
-  // Total monthly income vs expense calculation
-  const monthlyMetrics = useMemo(() => {
-    const now = new Date();
-    const currentMonthPrefix = now.toISOString().slice(0, 7); // YYYY-MM
-    let income = 0;
-    let expense = 0;
-
-    transactions.forEach((tx) => {
-      if (tx.date.startsWith(currentMonthPrefix)) {
-        const amtDisp = convertCurrency(
-          tx.amount,
-          tx.currency,
-          displayCurrency,
-          fxSnapshot.usdToPhp
-        );
-        if (tx.type === 'income') income += amtDisp;
-        if (tx.type === 'expense') expense += amtDisp;
-      }
-    });
-
-    return { income, expense, netSavings: income - expense };
-  }, [transactions, displayCurrency, fxSnapshot.usdToPhp]);
+  const totalNetWorth = portfolio.totalNetWorth;
+  const monthlyMetrics = portfolio.monthlyMetrics;
 
   const handleCurrencyChange = async (c: CurrencyCode) => {
     setDisplayCurrency(c);
@@ -387,6 +365,7 @@ export function App() {
                     key={acc.id}
                     account={acc}
                     pockets={pocketsByParent.get(acc.id) || []}
+                    valuation={portfolio.accountsById.get(acc.id)}
                     cryptoHoldings={cryptoHoldings}
                     stockHoldings={stockHoldings}
                     displayCurrency={displayCurrency}
@@ -434,6 +413,8 @@ export function App() {
               accounts={accounts}
               displayCurrency={displayCurrency}
               usdToPhp={fxSnapshot.usdToPhp}
+              categorySpending={portfolio.categorySpending}
+              totalMonthSpent={portfolio.totalMonthSpent}
             />
           </div>
         </div>
@@ -473,6 +454,7 @@ export function App() {
                       key={acc.id}
                       account={acc}
                       pockets={pocketsByParent.get(acc.id) || []}
+                      valuation={portfolio.accountsById.get(acc.id)}
                       cryptoHoldings={cryptoHoldings}
                       stockHoldings={stockHoldings}
                       displayCurrency={displayCurrency}
@@ -542,6 +524,8 @@ export function App() {
               accounts={accounts}
               displayCurrency={displayCurrency}
               usdToPhp={fxSnapshot.usdToPhp}
+              categorySpending={portfolio.categorySpending}
+              totalMonthSpent={portfolio.totalMonthSpent}
             />
           )}
 

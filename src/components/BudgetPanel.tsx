@@ -33,6 +33,8 @@ interface BudgetPanelProps {
   accounts: Account[];
   displayCurrency: CurrencyCode;
   usdToPhp: number;
+  categorySpending?: Map<string, number>;
+  totalMonthSpent?: number;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -53,6 +55,8 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
   accounts,
   displayCurrency,
   usdToPhp,
+  categorySpending: propCategorySpending,
+  totalMonthSpent: propTotalMonthSpent,
 }) => {
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [budgetLimitInput, setBudgetLimitInput] = useState('');
@@ -76,35 +80,36 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
     return map;
   }, [accounts]);
 
-  // Current month's expense transactions
-  const monthExpenses = useMemo(() => {
-    return transactions.filter(
-      (tx) => tx.type === 'expense' && isThisMonth(parseISO(tx.date))
-    );
-  }, [transactions]);
-
-  // Aggregate monthly spending by category in display currency
+  // Use pre-aggregated category spending from deep Portfolio Valuation module when available
   const categorySpending = useMemo(() => {
+    if (propCategorySpending) return propCategorySpending;
     const map = new Map<string, number>();
-    monthExpenses.forEach((tx) => {
-      const amtDisp = convertCurrency(
-        tx.amount,
-        tx.currency,
-        displayCurrency,
-        usdToPhp
-      );
-      map.set(tx.category, (map.get(tx.category) || 0) + amtDisp);
+    transactions.forEach((tx) => {
+      try {
+        if (tx.type === 'expense' && isThisMonth(parseISO(tx.date))) {
+          const amtDisp = convertCurrency(
+            tx.amount,
+            tx.currency,
+            displayCurrency,
+            usdToPhp
+          );
+          map.set(tx.category, (map.get(tx.category) || 0) + amtDisp);
+        }
+      } catch {
+        // Ignore unparseable dates
+      }
     });
     return map;
-  }, [monthExpenses, displayCurrency, usdToPhp]);
+  }, [propCategorySpending, transactions, displayCurrency, usdToPhp]);
 
   const totalMonthSpent = useMemo(() => {
+    if (propTotalMonthSpent !== undefined) return propTotalMonthSpent;
     let sum = 0;
     categorySpending.forEach((amt) => {
       sum += amt;
     });
     return sum;
-  }, [categorySpending]);
+  }, [propTotalMonthSpent, categorySpending]);
 
   // SVG Donut slices data
   const donutData = useMemo(() => {

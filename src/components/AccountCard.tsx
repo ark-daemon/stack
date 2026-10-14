@@ -23,6 +23,7 @@ import {
   type CurrencyCode,
 } from '../db';
 import { movePocketFunds } from '../domain/ledger';
+import { type AccountValuation } from '../domain/portfolio';
 import { convertCurrency } from '../services/fx';
 import {
   refreshCryptoPortfolioPrices,
@@ -35,6 +36,7 @@ import { cn, formatCurrency } from '../lib/utils';
 interface AccountCardProps {
   account: Account;
   pockets: Account[];
+  valuation?: AccountValuation;
   cryptoHoldings?: CryptoHolding[];
   stockHoldings?: StockHolding[];
   displayCurrency: CurrencyCode;
@@ -107,6 +109,7 @@ const BRAND_STYLE_MAP: Record<
 export const AccountCard: React.FC<AccountCardProps> = ({
   account,
   pockets,
+  valuation,
   cryptoHoldings = [],
   stockHoldings = [],
   displayCurrency,
@@ -146,27 +149,36 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
   const brand = BRAND_STYLE_MAP[account.id] || BRAND_STYLE_MAP.cash;
 
-  // Calculate pocket sum in account's native currency
-  const pocketsSumNative = pockets.reduce(
-    (sum, p) =>
-      sum + convertCurrency(p.balance, p.currency, account.currency, usdToPhp),
-    0
-  );
+  // Use pre-computed valuation from deep Portfolio Valuation module when available
+  const pocketsSumNative = valuation
+    ? valuation.nativePocketsSum
+    : pockets.reduce(
+        (sum, p) =>
+          sum + convertCurrency(p.balance, p.currency, account.currency, usdToPhp),
+        0
+      );
 
-  // Total account balance = Spendable Balance + all nested Pockets
-  const totalNativeBalance = account.balance + pocketsSumNative;
-  const totalDisplayedBalance = convertCurrency(
-    totalNativeBalance,
-    account.currency,
-    displayCurrency,
-    usdToPhp
-  );
-  const spendableDisplayed = convertCurrency(
-    account.balance,
-    account.currency,
-    displayCurrency,
-    usdToPhp
-  );
+  const totalNativeBalance = valuation
+    ? valuation.nativeTotal
+    : account.balance + pocketsSumNative;
+
+  const totalDisplayedBalance = valuation
+    ? valuation.displayedTotal
+    : convertCurrency(
+        totalNativeBalance,
+        account.currency,
+        displayCurrency,
+        usdToPhp
+      );
+
+  const spendableDisplayed = valuation
+    ? valuation.displayedSpendable
+    : convertCurrency(
+        account.balance,
+        account.currency,
+        displayCurrency,
+        usdToPhp
+      );
 
   const handleSaveBalance = async (e: React.FormEvent) => {
     e.stopPropagation();
@@ -522,12 +534,14 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 <span style={{ color: brand.accentHex }}>
                   Pockets:{' '}
                   {formatCurrency(
-                    convertCurrency(
-                      pocketsSumNative,
-                      account.currency,
-                      displayCurrency,
-                      usdToPhp
-                    ),
+                    valuation
+                      ? valuation.displayedPocketsSum
+                      : convertCurrency(
+                          pocketsSumNative,
+                          account.currency,
+                          displayCurrency,
+                          usdToPhp
+                        ),
                     displayCurrency
                   )}
                 </span>
@@ -544,24 +558,33 @@ export const AccountCard: React.FC<AccountCardProps> = ({
           className="mt-3.5 pt-3 border-t border-white/10 space-y-2.5"
         >
           {pockets.map((pocket) => {
-            const pocketDisp = convertCurrency(
-              pocket.balance,
-              pocket.currency,
-              displayCurrency,
-              usdToPhp
+            const pocketVal = valuation?.pockets.find(
+              (p) => p.pocket.id === pocket.id
             );
-            const targetDisp = convertCurrency(
-              pocket.targetAmount || pocket.balance || 10000,
-              pocket.currency,
-              displayCurrency,
-              usdToPhp
-            );
-            const pct = Math.min(
-              100,
-              Math.round(
-                ((pocket.balance || 0) / (pocket.targetAmount || 1)) * 100
-              )
-            );
+            const pocketDisp = pocketVal
+              ? pocketVal.displayedBalance
+              : convertCurrency(
+                  pocket.balance,
+                  pocket.currency,
+                  displayCurrency,
+                  usdToPhp
+                );
+            const targetDisp = pocketVal
+              ? pocketVal.displayedTarget
+              : convertCurrency(
+                  pocket.targetAmount || pocket.balance || 10000,
+                  pocket.currency,
+                  displayCurrency,
+                  usdToPhp
+                );
+            const pct = pocketVal
+              ? pocketVal.progressPercentage
+              : Math.min(
+                  100,
+                  Math.round(
+                    ((pocket.balance || 0) / (pocket.targetAmount || 1)) * 100
+                  )
+                );
 
             return (
               <div
