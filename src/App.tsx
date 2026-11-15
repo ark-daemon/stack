@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   RefreshCw,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import {
   db,
@@ -36,6 +37,7 @@ import {
   type FxRateSnapshot,
 } from './services/fx';
 import { refreshCryptoPortfolioPrices } from './services/crypto';
+import { scheduleBackgroundAutoSync } from './services/sync';
 import { AccountCard } from './components/AccountCard';
 import { QuickEntryBar } from './components/QuickEntryBar';
 import { ManualEntryModal } from './components/ManualEntryModal';
@@ -44,6 +46,7 @@ import { BudgetPanel } from './components/BudgetPanel';
 import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
 import { SettingsModal } from './components/SettingsModal';
+import { PartnerAuthModal } from './components/PartnerAuthModal';
 import { cn, formatCurrency } from './lib/utils';
 
 export function App() {
@@ -55,6 +58,10 @@ export function App() {
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualInitialText, setManualInitialText] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
+  const [accountScopeFilter, setAccountScopeFilter] = useState<
+    'all' | 'shared' | 'personal'
+  >('all');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
 
   // FX Snapshot state
@@ -70,7 +77,9 @@ export function App() {
 
   // Initialize DB and live data on boot
   useEffect(() => {
-    ensureSeedData();
+    ensureSeedData().then(() => {
+      scheduleBackgroundAutoSync();
+    });
     fetchUsdPhpRate().then(setFxSnapshot);
     refreshCryptoPortfolioPrices(false);
 
@@ -150,6 +159,22 @@ export function App() {
     () => accounts.filter((a) => a.isPocket),
     [accounts]
   );
+
+  const sharedAccountsCount = useMemo(
+    () => topAccounts.filter((a) => a.isShared).length,
+    [topAccounts]
+  );
+  const personalAccountsCount = topAccounts.length - sharedAccountsCount;
+
+  const filteredTopAccounts = useMemo(() => {
+    if (accountScopeFilter === 'shared') {
+      return topAccounts.filter((a) => a.isShared);
+    }
+    if (accountScopeFilter === 'personal') {
+      return topAccounts.filter((a) => !a.isShared);
+    }
+    return topAccounts;
+  }, [topAccounts, accountScopeFilter]);
 
   // Group pockets by parent account
   const pocketsByParent = useMemo(() => {
@@ -250,7 +275,7 @@ export function App() {
                   aria-selected={displayCurrency === cur}
                   data-active={displayCurrency === cur}
                   onClick={() => handleCurrencyChange(cur)}
-                  className="apple-segmented-item tabular-nums active:scale-[0.98]"
+                  className="apple-segmented-item tabular-nums whitespace-nowrap active:scale-[0.98]"
                   title={`Switch Base Currency to ${cur}`}
                 >
                   <span className="hidden sm:inline">
@@ -262,6 +287,23 @@ export function App() {
                 </button>
               ))}
             </div>
+
+            {/* Partner / Joint Sharing Button */}
+            <button
+              type="button"
+              aria-label="Open partner sharing and login"
+              onClick={() => setIsPartnerModalOpen(true)}
+              className="touch-target px-2.5 rounded-[12px] bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/25 flex items-center gap-1.5 text-xs font-semibold transition-transform duration-160 active:scale-[0.97]"
+              title="Partner Login & Joint Accounts"
+            >
+              <Users className="size-4 shrink-0" />
+              <span className="hidden sm:inline">Partner</span>
+              {sharedAccountsCount > 0 && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#007AFF] text-white tabular-nums">
+                  {sharedAccountsCount}
+                </span>
+              )}
+            </button>
 
             {/* Dark/Light mode toggle (44x44px touch target) */}
             <button
@@ -368,15 +410,59 @@ export function App() {
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                  Accounts & Pockets ({topAccounts.length})
+                  Accounts &amp; Pockets ({filteredTopAccounts.length})
                 </h2>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  Live Balances
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsPartnerModalOpen(true)}
+                  className="text-[11px] font-medium text-[#007AFF] dark:text-[#38BDF8] hover:underline"
+                >
+                  Manage Shared
+                </button>
+              </div>
+
+              {/* Filter Strip: All / Shared / Personal */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-elevated)]/70 border border-[var(--border-subtle)] text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setAccountScopeFilter('all')}
+                  className={cn(
+                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
+                    accountScopeFilter === 'all'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  All ({topAccounts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountScopeFilter('shared')}
+                  className={cn(
+                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
+                    accountScopeFilter === 'shared'
+                      ? 'bg-[var(--bg-surface)] text-[#007AFF] dark:text-[#38BDF8] shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  Shared ({sharedAccountsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountScopeFilter('personal')}
+                  className={cn(
+                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
+                    accountScopeFilter === 'personal'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  Personal ({personalAccountsCount})
+                </button>
               </div>
 
               <div className="space-y-3">
-                {topAccounts.map((acc) => (
+                {filteredTopAccounts.map((acc) => (
                   <AccountCard
                     key={acc.id}
                     account={acc}
@@ -471,12 +557,35 @@ export function App() {
               </div>
 
               {/* Horizontal Bank & Asset Cards Carousel */}
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider px-1">
-                  Accounts & Pockets
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1 gap-2">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                    Accounts &amp; Pockets ({filteredTopAccounts.length})
+                  </span>
+                  <div className="flex items-center gap-1 text-[10px]">
+                    {(['all', 'shared', 'personal'] as const).map((scope) => (
+                      <button
+                        key={scope}
+                        type="button"
+                        onClick={() => setAccountScopeFilter(scope)}
+                        className={cn(
+                          'px-2 py-0.5 rounded-full font-semibold capitalize transition-colors tabular-nums',
+                          accountScopeFilter === scope
+                            ? 'bg-[#007AFF] text-white'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                        )}
+                      >
+                        {scope === 'shared'
+                          ? `Shared (${sharedAccountsCount})`
+                          : scope === 'personal'
+                          ? `Personal (${personalAccountsCount})`
+                          : 'All'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
-                  {topAccounts.map((acc) => (
+                  {filteredTopAccounts.map((acc) => (
                     <AccountCard
                       key={acc.id}
                       account={acc}
@@ -681,6 +790,17 @@ export function App() {
         supabaseUrl={supabaseUrl}
         supabaseAnonKey={supabaseAnonKey}
         onSaveSupabaseCreds={handleSaveSupabaseCreds}
+      />
+
+      <PartnerAuthModal
+        isOpen={isPartnerModalOpen}
+        onClose={() => setIsPartnerModalOpen(false)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        accounts={accounts}
+        displayCurrency={displayCurrency}
+        usdToPhp={fxSnapshot.usdToPhp}
+        supabaseUrl={supabaseUrl}
+        supabaseAnonKey={supabaseAnonKey}
       />
     </div>
   );

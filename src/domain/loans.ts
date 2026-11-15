@@ -1,6 +1,7 @@
 import { addDays, addMonths, addWeeks, parseISO } from 'date-fns';
 import { db, type OlaLoan, type OlaPaymentFrequency } from '../db';
 import { recordTransaction } from './ledger';
+import { scheduleBackgroundAutoSync } from '../services/sync';
 
 export interface PresetOlaApp {
   id: string;
@@ -177,6 +178,7 @@ export async function createOlaLoan(params: CreateOlaLoanParams): Promise<OlaLoa
   };
 
   await db.loans.put(loan);
+  scheduleBackgroundAutoSync();
 
   // Optionally deposit borrowed funds into chosen account
   if (params.creditReceivedToAccountId && loan.principalReceived > 0) {
@@ -237,6 +239,7 @@ export async function payOlaInstallment(loanId: string): Promise<OlaLoan | null>
     nextDueDate: nextDue,
     status: isCompleted ? 'paid' : 'active',
   });
+  scheduleBackgroundAutoSync();
 
   return (await db.loans.get(loan.id)) || null;
 }
@@ -284,4 +287,5 @@ export function rankOlaLoansForPayoff(loans: OlaLoan[]): OlaPayoffRecommendation
  */
 export async function deleteOlaLoan(loanId: string): Promise<void> {
   await db.loans.delete(loanId);
+  scheduleBackgroundAutoSync();
 }

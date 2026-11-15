@@ -22,6 +22,8 @@ export interface PresetBrandConfig {
   logoUrl?: string;
   defaultSpendableBalance: number;
   autoCalculateFromHoldings?: boolean;
+  isShared?: boolean;
+  sharedWithPartner?: string;
 }
 
 export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
@@ -36,6 +38,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     accentColor: '#00D09C',
     logoUrl: '/logos/gotyme.png',
     defaultSpendableBalance: 24500,
+    isShared: true,
+    sharedWithPartner: 'Partner',
   },
   {
     id: 'maya',
@@ -274,6 +278,7 @@ export function buildSampleTransactions(now = new Date()): Transaction[] {
       date: formatISO(now),
       note: 'GrabCar to BGC High Street',
       tags: ['grab'],
+      createdBy: 'You',
     },
     {
       id: 'tx-3',
@@ -296,6 +301,7 @@ export function buildSampleTransactions(now = new Date()): Transaction[] {
       targetAccountId: 'gotyme',
       date: formatISO(subDays(now, 1)),
       note: 'InstaPay top-up to GoTyme',
+      createdBy: 'Partner',
     },
     {
       id: 'tx-5',
@@ -339,6 +345,7 @@ export function buildSampleTransactions(now = new Date()): Transaction[] {
       sourceAccountId: 'gotyme',
       date: formatISO(subDays(now, 5)),
       note: 'Uniqlo Airism essentials',
+      createdBy: 'Partner',
     },
   ];
 }
@@ -440,6 +447,8 @@ export async function restoreSampleData(): Promise<void> {
     logoUrl: preset.logoUrl,
     isPocket: false,
     autoCalculateFromHoldings: preset.autoCalculateFromHoldings,
+    isShared: preset.isShared,
+    sharedWithPartner: preset.sharedWithPartner,
   }));
 
   await db.transaction(
@@ -490,6 +499,8 @@ export async function resetToZero(): Promise<void> {
     logoUrl: preset.logoUrl,
     isPocket: false,
     autoCalculateFromHoldings: preset.autoCalculateFromHoldings,
+    isShared: preset.isShared,
+    sharedWithPartner: preset.sharedWithPartner,
   }));
 
   await db.transaction(

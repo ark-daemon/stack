@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Table } from 'dexie';
 import {
   db,
@@ -11,7 +11,7 @@ import {
   type OlaLoan,
 } from '../db';
 
-export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase Dashboard -> SQL Editor to enable 7-table Stack Cloud Sync
+export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase Dashboard -> SQL Editor to enable 7-table Stack Cloud Sync & Partner Sharing
 create table if not exists accounts (
   id text primary key,
   name text not null,
@@ -25,7 +25,10 @@ create table if not exists accounts (
   "isPocket" boolean default false,
   "parentAccountId" text,
   "targetAmount" double precision,
-  "autoCalculateFromHoldings" boolean default false
+  "autoCalculateFromHoldings" boolean default false,
+  "isShared" boolean default false,
+  "sharedWithPartner" text,
+  "ownerEmail" text
 );
 
 create table if not exists transactions (
@@ -38,8 +41,17 @@ create table if not exists transactions (
   "targetAccountId" text,
   date text not null,
   note text,
-  tags jsonb
+  tags jsonb,
+  "createdBy" text,
+  "createdByEmail" text
 );
+
+-- Upgrade existing Stack Supabase tables cleanly if already created earlier
+alter table accounts add column if not exists "isShared" boolean default false;
+alter table accounts add column if not exists "sharedWithPartner" text;
+alter table accounts add column if not exists "ownerEmail" text;
+alter table transactions add column if not exists "createdBy" text;
+alter table transactions add column if not exists "createdByEmail" text;
 
 create table if not exists budgets (
   id text primary key,
@@ -254,11 +266,259 @@ export async function importFullBackupJson(
   };
 }
 
-export async function syncWithSupabase(
+export interface PartnerProfile {
+  userName: string;
+  userEmail: string;
+  partnerName: string;
+  partnerEmail: string;
+  activeActor: 'user' | 'partner';
+  autoSyncEnabled: boolean;
+  isAuthenticated: boolean;
+}
+
+let cachedClientKey = '';
+let cachedSupabaseClient: SupabaseClient | null = null;
+let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+export async function resolveSupabaseCreds(
+  explicitUrl?: string,
+  explicitAnonKey?: string
+): Promise<{ url: string; anonKey: string }> {
+  const [storedUrl, storedKey] = await Promise.all([
+    db.settings.get('supabase_url'),
+    db.settings.get('supabase_anon_key'),
+  ]);
+
+  const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
+  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+
+  return {
+    url: (explicitUrl ?? storedUrl?.value ?? envUrl ?? '').trim(),
+    anonKey: (explicitAnonKey ?? storedKey?.value ?? envKey ?? '').trim(),
+  };
+}
+
+export async function getSupabaseClient(
+  explicitUrl?: string,
+  explicitAnonKey?: string
+): Promise<SupabaseClient | null> {
+  const { url, anonKey } = await resolveSupabaseCreds(explicitUrl, explicitAnonKey);
+  if (!url || !anonKey) return null;
+
+  const cacheKey = `${url}::${anonKey}`;
+  if (cachedSupabaseClient && cachedClientKey === cacheKey) {
+    return cachedSupabaseClient;
+  }
+
+  cachedSupabaseClient = createClient(url, anonKey);
+  cachedClientKey = cacheKey;
+  return cachedSupabaseClient;
+}
+
+export async function getPartnerProfile(): Promise<PartnerProfile> {
+  const [
+    userNameSet,
+    userEmailSet,
+    partnerNameSet,
+    partnerEmailSet,
+    activeActorSet,
+    autoSyncSet,
+    client,
+  ] = await Promise.all([
+    db.settings.get('user_display_name'),
+    db.settings.get('user_email'),
+    db.settings.get('partner_name'),
+    db.settings.get('partner_email'),
+    db.settings.get('active_actor'),
+    db.settings.get('auto_sync_enabled'),
+    getSupabaseClient(),
+  ]);
+
+  let isAuthenticated = false;
+  let sessionEmail = (userEmailSet?.value as string) || '';
+
+  if (client) {
+    try {
+      const { data } = await client.auth.getSession();
+      if (data.session?.user) {
+        isAuthenticated = true;
+        sessionEmail = data.session.user.email || sessionEmail;
+      }
+    } catch {
+      // Offline or unconfigured Supabase session check
+    }
+  }
+
+  return {
+    userName: (userNameSet?.value as string) || 'You',
+    userEmail: sessionEmail,
+    partnerName: (partnerNameSet?.value as string) || 'Partner',
+    partnerEmail: (partnerEmailSet?.value as string) || '',
+    activeActor: activeActorSet?.value === 'partner' ? 'partner' : 'user',
+    autoSyncEnabled: Boolean(autoSyncSet?.value),
+    isAuthenticated,
+  };
+}
+
+export async function savePartnerProfile(
+  patch: Partial<PartnerProfile>
+): Promise<PartnerProfile> {
+  const puts: Promise<unknown>[] = [];
+  if (patch.userName !== undefined) {
+    puts.push(db.settings.put({ key: 'user_display_name', value: patch.userName.trim() || 'You' }));
+  }
+  if (patch.userEmail !== undefined) {
+    puts.push(db.settings.put({ key: 'user_email', value: patch.userEmail.trim() }));
+  }
+  if (patch.partnerName !== undefined) {
+    puts.push(db.settings.put({ key: 'partner_name', value: patch.partnerName.trim() || 'Partner' }));
+  }
+  if (patch.partnerEmail !== undefined) {
+    puts.push(db.settings.put({ key: 'partner_email', value: patch.partnerEmail.trim() }));
+  }
+  if (patch.activeActor !== undefined) {
+    puts.push(db.settings.put({ key: 'active_actor', value: patch.activeActor }));
+  }
+  if (patch.autoSyncEnabled !== undefined) {
+    puts.push(db.settings.put({ key: 'auto_sync_enabled', value: patch.autoSyncEnabled }));
+  }
+  await Promise.all(puts);
+  return getPartnerProfile();
+}
+
+export async function resolveActiveActorIdentity(): Promise<{
+  name: string;
+  email?: string;
+}> {
+  const [userNameSet, partnerNameSet, userEmailSet, partnerEmailSet, activeActorSet] =
+    await Promise.all([
+      db.settings.get('user_display_name'),
+      db.settings.get('partner_name'),
+      db.settings.get('user_email'),
+      db.settings.get('partner_email'),
+      db.settings.get('active_actor'),
+    ]);
+
+  const isPartner = activeActorSet?.value === 'partner';
+  const name = isPartner
+    ? (partnerNameSet?.value as string) || 'Partner'
+    : (userNameSet?.value as string) || 'You';
+  const email = isPartner
+    ? (partnerEmailSet?.value as string) || undefined
+    : (userEmailSet?.value as string) || undefined;
+
+  return { name, email };
+}
+
+export async function signInWithSupabaseEmail(
   supabaseUrl: string,
-  supabaseAnonKey: string
+  supabaseAnonKey: string,
+  email: string,
+  password: string
+): Promise<{ status: 'success' | 'error'; message: string }> {
+  const client = await getSupabaseClient(supabaseUrl, supabaseAnonKey);
+  if (!client) {
+    return {
+      status: 'error',
+      message: 'Configure your Supabase URL and Anon Key in Settings first.',
+    };
+  }
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error) {
+    return { status: 'error', message: error.message };
+  }
+
+  const metaName = data.user?.user_metadata?.display_name as string | undefined;
+  const metaPartner = data.user?.user_metadata?.partner_email as string | undefined;
+  await savePartnerProfile({
+    userEmail: data.user?.email || email.trim(),
+    ...(metaName ? { userName: metaName } : {}),
+    ...(metaPartner ? { partnerEmail: metaPartner } : {}),
+    autoSyncEnabled: true,
+  });
+
+  return {
+    status: 'success',
+    message: `Signed in as ${data.user?.email || email.trim()}. Auto-sync enabled.`,
+  };
+}
+
+export async function signUpWithSupabaseEmail(
+  supabaseUrl: string,
+  supabaseAnonKey: string,
+  email: string,
+  password: string,
+  displayName: string,
+  partnerEmail?: string
+): Promise<{ status: 'success' | 'error'; message: string }> {
+  const client = await getSupabaseClient(supabaseUrl, supabaseAnonKey);
+  if (!client) {
+    return {
+      status: 'error',
+      message: 'Configure your Supabase URL and Anon Key in Settings first.',
+    };
+  }
+
+  const cleanName = displayName.trim() || 'You';
+  const cleanPartnerEmail = partnerEmail?.trim() || '';
+
+  const { data, error } = await client.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        display_name: cleanName,
+        partner_email: cleanPartnerEmail,
+      },
+    },
+  });
+
+  if (error) {
+    return { status: 'error', message: error.message };
+  }
+
+  await savePartnerProfile({
+    userName: cleanName,
+    userEmail: data.user?.email || email.trim(),
+    partnerEmail: cleanPartnerEmail,
+    autoSyncEnabled: Boolean(data.session),
+  });
+
+  if (!data.session) {
+    return {
+      status: 'success',
+      message: `Account created for ${email.trim()}. Check your inbox to confirm your email, then Sign In.`,
+    };
+  }
+
+  return {
+    status: 'success',
+    message: `Welcome, ${cleanName}! Account created and signed in.`,
+  };
+}
+
+export async function signOutSupabase(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string
+): Promise<void> {
+  const client = await getSupabaseClient(supabaseUrl, supabaseAnonKey);
+  if (client) {
+    await client.auth.signOut();
+  }
+  await savePartnerProfile({ autoSyncEnabled: false });
+}
+
+export async function syncWithSupabase(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string
 ): Promise<{ status: 'success' | 'error'; message: string; syncedAt?: string }> {
-  if (!supabaseUrl.trim() || !supabaseAnonKey.trim()) {
+  const resolved = await resolveSupabaseCreds(supabaseUrl, supabaseAnonKey);
+  if (!resolved.url || !resolved.anonKey) {
     return {
       status: 'error',
       message: 'Please enter both your Supabase Project URL and Anon Key.',
@@ -266,10 +526,15 @@ export async function syncWithSupabase(
   }
 
   try {
-    const supabase = createClient(supabaseUrl.trim(), supabaseAnonKey.trim());
+    const supabase = await getSupabaseClient(resolved.url, resolved.anonKey);
+    if (!supabase) throw new Error('Supabase client unavailable.');
+
+    const profile = await getPartnerProfile();
+    const userEmailLower = profile.userEmail.trim().toLowerCase();
+    const partnerEmailLower = profile.partnerEmail.trim().toLowerCase();
 
     const [
-      localAccounts,
+      rawLocalAccounts,
       localTransactions,
       localBudgets,
       localRecurring,
@@ -285,6 +550,13 @@ export async function syncWithSupabase(
       db.stockHoldings.toArray(),
       db.loans.toArray(),
     ]);
+
+    // Stamp ownerEmail cleanly when signed in or email configured
+    const localAccounts: Account[] = userEmailLower
+      ? rawLocalAccounts.map((a) =>
+          a.ownerEmail ? a : { ...a, ownerEmail: profile.userEmail.trim() }
+        )
+      : rawLocalAccounts;
 
     const syncRemoteTable = async <T extends { id: string }>(
       tableName: string,
@@ -320,6 +592,42 @@ export async function syncWithSupabase(
       syncRemoteTable<OlaLoan>('loans', localLoans),
     ]);
 
+    // Keep personal accounts private to owner, plus any shared/joint partner accounts
+    const visibleAccounts = remoteAccounts.filter((acc) => {
+      if (!userEmailLower) return true;
+      const owner = (acc.ownerEmail || '').toLowerCase();
+      if (!owner || owner === userEmailLower) return true;
+      if (!acc.isShared) return false;
+      const sharedTarget = (acc.sharedWithPartner || '').toLowerCase();
+      return (
+        !sharedTarget ||
+        sharedTarget === 'partner' ||
+        sharedTarget === userEmailLower ||
+        (Boolean(partnerEmailLower) && owner === partnerEmailLower)
+      );
+    });
+
+    const visibleAccountIds = new Set([
+      ...visibleAccounts.map((a) => a.id),
+      ...localAccounts.map((a) => a.id),
+    ]);
+
+    const visibleTransactions = remoteTransactions.filter((tx) => {
+      if (!userEmailLower) return true;
+      if (
+        visibleAccountIds.has(tx.sourceAccountId) ||
+        (tx.targetAccountId && visibleAccountIds.has(tx.targetAccountId))
+      ) {
+        return true;
+      }
+      const creator = (tx.createdByEmail || '').toLowerCase();
+      return (
+        !creator ||
+        creator === userEmailLower ||
+        (Boolean(partnerEmailLower) && creator === partnerEmailLower)
+      );
+    });
+
     const applyRemote = async <T>(table: Table<T>, rows: T[]) => {
       if (rows.length > 0) await table.bulkPut(rows);
     };
@@ -338,8 +646,8 @@ export async function syncWithSupabase(
       ],
       async () => {
         await Promise.all([
-          applyRemote(db.accounts, remoteAccounts),
-          applyRemote(db.transactions, remoteTransactions),
+          applyRemote(db.accounts, visibleAccounts),
+          applyRemote(db.transactions, visibleTransactions),
           applyRemote(db.budgets, remoteBudgets),
           applyRemote(db.recurring, remoteRecurring),
           applyRemote(db.cryptoHoldings, remoteCrypto),
@@ -354,7 +662,7 @@ export async function syncWithSupabase(
 
     return {
       status: 'success',
-      message: `Synced all 7 tables (${remoteAccounts.length} accounts, ${remoteTransactions.length} transactions, ${remoteLoans.length} OLA loans) with Supabase.`,
+      message: `Synced all 7 tables (${visibleAccounts.length} accounts, ${visibleTransactions.length} transactions, ${remoteLoans.length} OLA loans) with Supabase.`,
       syncedAt,
     };
   } catch (err: any) {
@@ -365,6 +673,28 @@ export async function syncWithSupabase(
         'Could not reach Supabase. Copy & run the 7-table Setup SQL in your Supabase SQL Editor first.',
     };
   }
+}
+
+/**
+ * Debounced non-blocking background sync invoked after ledger or account updates.
+ */
+export function scheduleBackgroundAutoSync(): void {
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer);
+  }
+
+  autoSyncTimer = setTimeout(async () => {
+    try {
+      const [autoSyncSet, creds] = await Promise.all([
+        db.settings.get('auto_sync_enabled'),
+        resolveSupabaseCreds(),
+      ]);
+      if (!autoSyncSet?.value || !creds.url || !creds.anonKey) return;
+      await syncWithSupabase(creds.url, creds.anonKey);
+    } catch {
+      // Background sync fails silently; local DB remains intact
+    }
+  }, 1200);
 }
 
 function triggerFileDownload(content: string, filename: string, mimeType: string) {

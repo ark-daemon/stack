@@ -4,6 +4,7 @@ import {
   syncCryptoAccountTotal,
   syncStockAccountTotal,
 } from '../services/crypto';
+import { scheduleBackgroundAutoSync } from '../services/sync';
 
 export interface CreatePocketParams {
   name: string;
@@ -50,6 +51,40 @@ export async function updateAccountSpendable(
     balance: rounded,
     ...(isHoldingsAccount ? { autoCalculateFromHoldings: false } : {}),
   });
+  scheduleBackgroundAutoSync();
+}
+
+/**
+ * Toggles whether an account (and its nested pockets) is shared with a partner.
+ */
+export async function toggleAccountShared(
+  accountId: string,
+  partnerLabel?: string
+): Promise<boolean> {
+  const account = await db.accounts.get(accountId);
+  if (!account) {
+    throw new Error(`Account not found: ${accountId}`);
+  }
+
+  const nextShared = !account.isShared;
+  const resolvedPartner = partnerLabel?.trim() || account.sharedWithPartner || 'Partner';
+
+  await db.transaction('rw', [db.accounts], async () => {
+    await db.accounts.update(accountId, {
+      isShared: nextShared,
+      sharedWithPartner: nextShared ? resolvedPartner : undefined,
+    });
+    await db.accounts
+      .where('parentAccountId')
+      .equals(accountId)
+      .modify({
+        isShared: nextShared,
+        sharedWithPartner: nextShared ? resolvedPartner : undefined,
+      });
+  });
+
+  scheduleBackgroundAutoSync();
+  return nextShared;
 }
 
 /**
@@ -105,9 +140,12 @@ export async function createPocket(
     accentColor: parentAccount.accentColor,
     isPocket: true,
     parentAccountId: parentAccount.id,
+    isShared: parentAccount.isShared,
+    sharedWithPartner: parentAccount.sharedWithPartner,
   };
 
   await db.accounts.put(pocket);
+  scheduleBackgroundAutoSync();
   return pocket;
 }
 
@@ -129,6 +167,7 @@ export async function closePocketAndRefund(
     }
     await db.accounts.delete(pocket.id);
   });
+  scheduleBackgroundAutoSync();
 }
 
 /**

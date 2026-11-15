@@ -335,6 +335,21 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                           </span>
                           <span>•</span>
                           <span>{format(txDate, 'h:mm a')}</span>
+                          {tx.createdBy && (
+                            <>
+                              <span>•</span>
+                              <span
+                                className={cn(
+                                  'font-medium px-1.5 py-0.2 rounded-full text-[10px]',
+                                  tx.createdBy !== 'You'
+                                    ? 'bg-sky-500/15 text-sky-400'
+                                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                                )}
+                              >
+                                by {tx.createdBy}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

@@ -16,6 +16,9 @@ export interface Account {
   parentAccountId?: string;
   targetAmount?: number;
   autoCalculateFromHoldings?: boolean;
+  isShared?: boolean;
+  sharedWithPartner?: string;
+  ownerEmail?: string;
 }
 
 export interface Transaction {
@@ -29,6 +32,8 @@ export interface Transaction {
   date: string; // ISO 8601
   note?: string;
   tags?: string[];
+  createdBy?: string;
+  createdByEmail?: string;
 }
 
 export interface Budget {
@@ -121,6 +126,16 @@ export class StackDatabase extends Dexie {
     });
     this.version(2).stores({
       accounts: 'id, name, type, parentAccountId',
+      transactions: 'id, type, category, sourceAccountId, targetAccountId, date',
+      budgets: 'id, category',
+      recurring: 'id, nextDueDate',
+      cryptoHoldings: 'id, symbol',
+      stockHoldings: 'id, symbol, market',
+      loans: 'id, appName, status, nextDueDate',
+      settings: 'key',
+    });
+    this.version(3).stores({
+      accounts: 'id, name, type, parentAccountId, isShared',
       transactions: 'id, type, category, sourceAccountId, targetAccountId, date',
       budgets: 'id, category',
       recurring: 'id, nextDueDate',

@@ -14,6 +14,7 @@ import {
   Trash2,
   Target,
   ArrowRightLeft,
+  Users,
 } from 'lucide-react';
 import {
   type Account,
@@ -25,6 +26,7 @@ import { movePocketFunds } from '../domain/ledger';
 import { type AccountValuation } from '../domain/portfolio';
 import {
   updateAccountSpendable,
+  toggleAccountShared,
   toggleAccountAutoHoldings,
   createPocket,
   closePocketAndRefund,
@@ -204,6 +206,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     await toggleAccountAutoHoldings(account, usdToPhp);
   };
 
+  const handleToggleShared = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    await toggleAccountShared(account.id);
+  };
+
   const handleCreatePocket = async (e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -379,13 +386,22 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         <div className="flex items-center gap-2.5 min-w-0">
           {renderBrandIcon()}
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <h3 className="font-semibold text-sm text-white truncate">
                 {account.name}
               </h3>
+              {account.isShared && (
+                <span
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-300/30 flex items-center gap-0.5 shrink-0"
+                  title={`Shared with ${account.sharedWithPartner || 'Partner'}`}
+                >
+                  <Users className="size-2.5" />
+                  <span>Shared</span>
+                </span>
+              )}
               {pockets.length > 0 && (
                 <span
-                  className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/10 text-white/85 tabular-nums"
+                  className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/10 text-white/85 tabular-nums shrink-0"
                   title={`${pockets.length} nested savings pocket(s)`}
                 >
                   {pockets.length} {pockets.length === 1 ? 'Pocket' : 'Pockets'}
@@ -403,6 +419,25 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            aria-label={`Toggle partner sharing for ${account.name}`}
+            onClick={handleToggleShared}
+            className={cn(
+              'size-7 rounded-lg flex items-center justify-center transition-transform duration-160 active:scale-[0.97]',
+              account.isShared
+                ? 'bg-sky-400/25 text-sky-200 border border-sky-300/35'
+                : 'bg-white/5 hover:bg-white/15 text-white/60 hover:text-white'
+            )}
+            title={
+              account.isShared
+                ? 'Shared with Partner (tap to make personal)'
+                : 'Personal account (tap to share with partner)'
+            }
+          >
+            <Users className="size-3.5" />
+          </button>
+
           <button
             type="button"
             aria-label={`Edit ${account.name} spendable balance`}

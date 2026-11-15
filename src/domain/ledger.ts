@@ -1,4 +1,8 @@
-import { db, type Transaction, type Account } from '../db';
+import { db, type Transaction } from '../db';
+import {
+  resolveActiveActorIdentity,
+  scheduleBackgroundAutoSync,
+} from '../services/sync';
 
 export interface RecordTransactionParams {
   id?: string;
@@ -11,6 +15,8 @@ export interface RecordTransactionParams {
   date?: string; // ISO 8601 string, defaults to now
   note?: string;
   tags?: string[];
+  createdBy?: string;
+  createdByEmail?: string;
 }
 
 export interface MovePocketFundsParams {
@@ -38,6 +44,10 @@ export async function recordTransaction(
     throw new Error(`Invalid transaction amount: ${params.amount}`);
   }
 
+  const actor = params.createdBy
+    ? { name: params.createdBy, email: params.createdByEmail }
+    : await resolveActiveActorIdentity();
+
   const tx: Transaction = {
     id: params.id || `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     amount: Math.round(params.amount * 100) / 100,
@@ -49,6 +59,8 @@ export async function recordTransaction(
     date: params.date || new Date().toISOString(),
     note: params.note?.trim() || undefined,
     tags: params.tags,
+    createdBy: actor.name,
+    createdByEmail: actor.email,
   };
 
   await db.transaction('rw', [db.transactions, db.accounts], async () => {
@@ -85,6 +97,7 @@ export async function recordTransaction(
     await db.transactions.put(tx);
   });
 
+  scheduleBackgroundAutoSync();
   return tx;
 }
 
@@ -124,6 +137,7 @@ export async function reverseTransaction(txId: string): Promise<void> {
 
     await db.transactions.delete(txId);
   });
+  scheduleBackgroundAutoSync();
 }
 
 /**
