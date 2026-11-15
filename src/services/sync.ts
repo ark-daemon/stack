@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { Table } from 'dexie';
 import {
   db,
   type Account,
@@ -9,6 +10,91 @@ import {
   type StockHolding,
   type OlaLoan,
 } from '../db';
+
+export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase Dashboard -> SQL Editor to enable 7-table Stack Cloud Sync
+create table if not exists accounts (
+  id text primary key,
+  name text not null,
+  type text not null,
+  balance double precision not null default 0,
+  currency text not null default 'PHP',
+  gradient text,
+  "borderColor" text,
+  "accentColor" text,
+  "logoUrl" text,
+  "isPocket" boolean default false,
+  "parentAccountId" text,
+  "targetAmount" double precision,
+  "autoCalculateFromHoldings" boolean default false
+);
+
+create table if not exists transactions (
+  id text primary key,
+  amount double precision not null,
+  currency text not null,
+  type text not null,
+  category text not null,
+  "sourceAccountId" text not null,
+  "targetAccountId" text,
+  date text not null,
+  note text,
+  tags jsonb
+);
+
+create table if not exists budgets (
+  id text primary key,
+  category text not null,
+  "limitAmount" double precision not null,
+  period text not null
+);
+
+create table if not exists recurring (
+  id text primary key,
+  name text not null,
+  amount double precision not null,
+  "accountId" text not null,
+  category text not null,
+  recurrence text not null,
+  "nextDueDate" text not null
+);
+
+create table if not exists crypto_holdings (
+  id text primary key,
+  symbol text not null,
+  name text,
+  amount double precision not null,
+  "costBasisUsd" double precision,
+  "lastPriceUsd" double precision not null,
+  "updatedAt" text not null
+);
+
+create table if not exists stock_holdings (
+  id text primary key,
+  symbol text not null,
+  name text not null,
+  market text not null,
+  shares double precision not null,
+  "avgCost" double precision not null,
+  "currentPrice" double precision not null,
+  currency text not null,
+  "updatedAt" text not null
+);
+
+create table if not exists loans (
+  id text primary key,
+  "appName" text not null,
+  "loanLabel" text,
+  "principalReceived" double precision not null,
+  "installmentAmount" double precision not null,
+  "totalInstallments" integer not null,
+  "paidInstallments" integer not null default 0,
+  frequency text not null,
+  "nextDueDate" text not null,
+  "paymentAccountId" text not null,
+  "accentColor" text,
+  status text not null,
+  "createdAt" text not null
+);`;
 
 export interface StackBackupSnapshot {
   version: number;
@@ -188,50 +274,87 @@ export async function syncWithSupabase(
       localBudgets,
       localRecurring,
       localCrypto,
+      localStocks,
+      localLoans,
     ] = await Promise.all([
       db.accounts.toArray(),
       db.transactions.toArray(),
       db.budgets.toArray(),
       db.recurring.toArray(),
       db.cryptoHoldings.toArray(),
+      db.stockHoldings.toArray(),
+      db.loans.toArray(),
     ]);
 
-    // Push local rows to Supabase tables using upsert
-    const { error: accErr } = await supabase
-      .from('accounts')
-      .upsert(localAccounts, { onConflict: 'id' });
-    if (accErr) throw new Error(`Accounts sync: ${accErr.message}`);
+    const syncRemoteTable = async <T extends { id: string }>(
+      tableName: string,
+      localRows: T[]
+    ): Promise<T[]> => {
+      if (localRows.length > 0) {
+        const { error: pushErr } = await supabase
+          .from(tableName)
+          .upsert(localRows, { onConflict: 'id' });
+        if (pushErr) throw new Error(`${tableName} sync: ${pushErr.message}`);
+      }
 
-    const { error: txErr } = await supabase
-      .from('transactions')
-      .upsert(localTransactions, { onConflict: 'id' });
-    if (txErr) throw new Error(`Transactions sync: ${txErr.message}`);
+      const { data, error: pullErr } = await supabase.from(tableName).select('*');
+      if (pullErr) throw new Error(`${tableName} pull: ${pullErr.message}`);
+      return (data as T[] | null) ?? [];
+    };
 
-    await supabase.from('budgets').upsert(localBudgets, { onConflict: 'id' });
-    await supabase.from('recurring').upsert(localRecurring, { onConflict: 'id' });
-    await supabase
-      .from('crypto_holdings')
-      .upsert(localCrypto, { onConflict: 'id' });
+    const [
+      remoteAccounts,
+      remoteTransactions,
+      remoteBudgets,
+      remoteRecurring,
+      remoteCrypto,
+      remoteStocks,
+      remoteLoans,
+    ] = await Promise.all([
+      syncRemoteTable<Account>('accounts', localAccounts),
+      syncRemoteTable<Transaction>('transactions', localTransactions),
+      syncRemoteTable<Budget>('budgets', localBudgets),
+      syncRemoteTable<RecurringBill>('recurring', localRecurring),
+      syncRemoteTable<CryptoHolding>('crypto_holdings', localCrypto),
+      syncRemoteTable<StockHolding>('stock_holdings', localStocks),
+      syncRemoteTable<OlaLoan>('loans', localLoans),
+    ]);
 
-    // Pull remote rows back into local IndexedDB
-    const { data: remoteAccounts } = await supabase.from('accounts').select('*');
-    const { data: remoteTransactions } = await supabase
-      .from('transactions')
-      .select('*');
+    const applyRemote = async <T>(table: Table<T>, rows: T[]) => {
+      if (rows.length > 0) await table.bulkPut(rows);
+    };
 
-    if (remoteAccounts?.length) {
-      await db.accounts.bulkPut(remoteAccounts as Account[]);
-    }
-    if (remoteTransactions?.length) {
-      await db.transactions.bulkPut(remoteTransactions as Transaction[]);
-    }
+    // Merge all pulled rows into IndexedDB atomically
+    await db.transaction(
+      'rw',
+      [
+        db.accounts,
+        db.transactions,
+        db.budgets,
+        db.recurring,
+        db.cryptoHoldings,
+        db.stockHoldings,
+        db.loans,
+      ],
+      async () => {
+        await Promise.all([
+          applyRemote(db.accounts, remoteAccounts),
+          applyRemote(db.transactions, remoteTransactions),
+          applyRemote(db.budgets, remoteBudgets),
+          applyRemote(db.recurring, remoteRecurring),
+          applyRemote(db.cryptoHoldings, remoteCrypto),
+          applyRemote(db.stockHoldings, remoteStocks),
+          applyRemote(db.loans, remoteLoans),
+        ]);
+      }
+    );
 
     const syncedAt = new Date().toISOString();
     await db.settings.put({ key: 'last_supabase_sync', value: syncedAt });
 
     return {
       status: 'success',
-      message: `Synced ${localAccounts.length} accounts & ${localTransactions.length} transactions with Supabase.`,
+      message: `Synced all 7 tables (${remoteAccounts.length} accounts, ${remoteTransactions.length} transactions, ${remoteLoans.length} OLA loans) with Supabase.`,
       syncedAt,
     };
   } catch (err: any) {
@@ -239,7 +362,7 @@ export async function syncWithSupabase(
       status: 'error',
       message:
         err?.message ||
-        'Could not reach Supabase. Ensure tables (accounts, transactions, budgets, recurring, crypto_holdings) exist.',
+        'Could not reach Supabase. Copy & run the 7-table Setup SQL in your Supabase SQL Editor first.',
     };
   }
 }

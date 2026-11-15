@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Flame,
+  ArrowUpDown,
 } from 'lucide-react';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import {
@@ -20,6 +22,7 @@ import {
   OLA_FREQUENCY_LABELS,
   OLA_FREQUENCY_SHORT_LABELS,
   computeOlaLoanMetrics,
+  rankOlaLoansForPayoff,
   createOlaLoan,
   payOlaInstallment,
   deleteOlaLoan,
@@ -67,6 +70,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<'due' | 'fee'>('due');
 
   const activeLoans = useMemo(
     () => loans.filter((l) => l.status !== 'paid'),
@@ -75,6 +79,40 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const paidLoans = useMemo(
     () => loans.filter((l) => l.status === 'paid'),
     [loans]
+  );
+
+  const payoffRankings = useMemo(
+    () => rankOlaLoansForPayoff(activeLoans),
+    [activeLoans]
+  );
+  const topPriority = payoffRankings[0];
+
+  const rankByLoanId = useMemo(() => {
+    const map = new Map<string, number>();
+    payoffRankings.forEach((item) => map.set(item.loan.id, item.rank));
+    return map;
+  }, [payoffRankings]);
+
+  const displayedActiveLoans = useMemo(() => {
+    if (sortBy === 'fee') {
+      return payoffRankings.map((item) => item.loan);
+    }
+    return activeLoans;
+  }, [sortBy, payoffRankings, activeLoans]);
+
+  const totalExtraFeesPhp = useMemo(
+    () =>
+      payoffRankings.reduce(
+        (sum, r) => sum + Math.max(0, r.metrics.interestAndFees),
+        0
+      ),
+    [payoffRankings]
+  );
+  const totalExtraFeesDisplayed = convertCurrency(
+    totalExtraFeesPhp,
+    'PHP',
+    displayCurrency,
+    usdToPhp
   );
 
   const totalRemainingPhp = useMemo(
@@ -563,7 +601,56 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {activeLoans.map((loan) => {
+          {activeLoans.length > 0 && topPriority && topPriority.metrics.interestAndFees > 0 && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-2.5 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 whitespace-nowrap">
+                  <Flame className="size-3.5 shrink-0" />
+                  <span>Payoff Priority</span>
+                </div>
+                {activeLoans.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSortBy((prev) => (prev === 'due' ? 'fee' : 'due'))
+                    }
+                    className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-primary)] flex items-center gap-1 hover:border-amber-400/50 transition-transform duration-160 active:scale-[0.97] whitespace-nowrap shrink-0"
+                  >
+                    <ArrowUpDown className="size-2.5 text-amber-400 shrink-0" />
+                    <span>
+                      {sortBy === 'due' ? 'Sort: Due' : 'Sort: Fee'}
+                    </span>
+                  </button>
+                )}
+              </div>
+              <div className="text-[11px] text-[var(--text-primary)] tabular-nums leading-snug">
+                <span className="font-semibold">#1 Pay First:</span>{' '}
+                <span>{topPriority.loan.appName}</span>{' '}
+                <span className="text-rose-400 font-semibold whitespace-nowrap">
+                  ({topPriority.metrics.interestPercentage}% • +
+                  {formatCurrency(
+                    convertCurrency(
+                      topPriority.metrics.interestAndFees,
+                      'PHP',
+                      displayCurrency,
+                      usdToPhp
+                    ),
+                    displayCurrency
+                  )}
+                  )
+                </span>
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                Total extra fees across {activeLoans.length} active OLA
+                {activeLoans.length > 1 ? 's' : ''}:{' '}
+                <span className="text-[var(--text-secondary)] font-medium">
+                  {formatCurrency(totalExtraFeesDisplayed, displayCurrency)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {displayedActiveLoans.map((loan) => {
             const metrics = computeOlaLoanMetrics(loan);
             const acc = accountMap.get(loan.paymentAccountId);
             const dueDate = parseISO(loan.nextDueDate);
@@ -615,6 +702,13 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] font-medium">
                         {OLA_FREQUENCY_SHORT_LABELS[loan.frequency]}
                       </span>
+                      {activeLoans.length > 1 &&
+                        rankByLoanId.get(loan.id) === 1 &&
+                        metrics.interestAndFees > 0 && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25 font-semibold">
+                            Highest Fee
+                          </span>
+                        )}
                     </div>
                     {loan.loanLabel && (
                       <div className="text-[11px] text-[var(--text-secondary)] truncate pl-3.5 mt-0.5">

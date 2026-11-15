@@ -42,6 +42,7 @@ import { ManualEntryModal } from './components/ManualEntryModal';
 import { LedgerFeed } from './components/LedgerFeed';
 import { BudgetPanel } from './components/BudgetPanel';
 import { OlaLoansCard } from './components/OlaLoansCard';
+import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
 import { SettingsModal } from './components/SettingsModal';
 import { cn, formatCurrency } from './lib/utils';
 
@@ -514,6 +515,15 @@ export function App() {
                   setManualInitialText('');
                   setIsManualModalOpen(true);
                 }}
+              />
+
+              {/* Kinsenas (15th / Month-End) Payday Cashflow */}
+              <KinsenasPlannerCard
+                accounts={accounts}
+                recurringBills={recurringBills}
+                loans={olaLoans}
+                displayCurrency={displayCurrency}
+                usdToPhp={fxSnapshot.usdToPhp}
               />
 
               {/* OLA & Installment Loans */}

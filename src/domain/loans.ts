@@ -50,6 +50,13 @@ export interface OlaLoanMetrics {
   progressPercentage: number;
 }
 
+export interface OlaPayoffRecommendation {
+  loan: OlaLoan;
+  metrics: OlaLoanMetrics;
+  rank: number;
+  reason: string;
+}
+
 export interface CreateOlaLoanParams {
   appName: string;
   loanLabel?: string;
@@ -232,6 +239,44 @@ export async function payOlaInstallment(loanId: string): Promise<OlaLoan | null>
   });
 
   return (await db.loans.get(loan.id)) || null;
+}
+
+/**
+ * Ranks active OLA loans from highest total fee percentage to lowest so users
+ * know which loan costs them the most and should be cleared first.
+ */
+export function rankOlaLoansForPayoff(loans: OlaLoan[]): OlaPayoffRecommendation[] {
+  const evaluated = loans
+    .filter((l) => l.status !== 'paid')
+    .map((loan) => ({
+      loan,
+      metrics: computeOlaLoanMetrics(loan),
+    }))
+    .sort((a, b) => {
+      if (b.metrics.interestPercentage !== a.metrics.interestPercentage) {
+        return b.metrics.interestPercentage - a.metrics.interestPercentage;
+      }
+      if (b.metrics.interestAndFees !== a.metrics.interestAndFees) {
+        return b.metrics.interestAndFees - a.metrics.interestAndFees;
+      }
+      return a.metrics.remainingBalance - b.metrics.remainingBalance;
+    });
+
+  return evaluated.map((entry, idx) => {
+    const { interestPercentage } = entry.metrics;
+    let reason = `${interestPercentage}% total fee on borrowed cash`;
+    if (interestPercentage <= 0) {
+      reason = '0% extra fee — safe to pay on normal schedule';
+    } else if (idx === 0) {
+      reason = 'Costliest loan rate — clearing this first saves the most';
+    }
+    return {
+      loan: entry.loan,
+      metrics: entry.metrics,
+      rank: idx + 1,
+      reason,
+    };
+  });
 }
 
 /**

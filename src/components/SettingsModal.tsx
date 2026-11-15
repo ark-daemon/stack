@@ -15,10 +15,13 @@ import {
   Database,
   KeyRound,
   ExternalLink,
+  Copy,
+  Code2,
 } from 'lucide-react';
 import { db, type CurrencyCode } from '../db';
 import { restoreSampleData, resetToZero } from '../db/seed';
 import {
+  SUPABASE_SETUP_SQL,
   exportTransactionsToCsv,
   exportFullBackupJson,
   importFullBackupJson,
@@ -72,6 +75,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [showSqlSchema, setShowSqlSchema] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   if (!isOpen) return null;
 
@@ -102,6 +107,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       type: result.status,
       text: result.message,
     });
+  };
+
+  const handleCopySetupSql = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_SETUP_SQL);
+      setSqlCopied(true);
+      setSyncMessage({
+        type: 'success',
+        text: 'Copied 7-table Setup SQL. Paste it into your Supabase SQL Editor.',
+      });
+      setTimeout(() => setSqlCopied(false), 2500);
+      setTimeout(() => setSyncMessage(null), 4000);
+    } catch {
+      setShowSqlSchema(true);
+      setSyncMessage({
+        type: 'error',
+        text: 'Clipboard blocked. Copy the SQL snippet shown below manually.',
+      });
+    }
   };
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -346,6 +370,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Sync Now
               </button>
             </div>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleCopySetupSql}
+                className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-primary)] hover:border-[#38BDF8] flex items-center gap-1.5 transition-transform duration-160 active:scale-[0.97]"
+              >
+                <Copy className="size-3 text-[#38BDF8]" />
+                {sqlCopied ? 'Copied SQL!' : 'Copy 7-Table Setup SQL'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSqlSchema((v) => !v)}
+                className="text-[11px] text-[#38BDF8] hover:underline flex items-center gap-1 font-medium"
+              >
+                <Code2 className="size-3" />
+                {showSqlSchema ? 'Hide SQL Schema' : 'Show SQL Schema'}
+              </button>
+            </div>
+
+            {showSqlSchema && (
+              <pre className="p-2.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[10px] leading-relaxed text-[var(--text-secondary)] overflow-x-auto max-h-44 select-all font-mono">
+                {SUPABASE_SETUP_SQL}
+              </pre>
+            )}
           </div>
         </div>
 

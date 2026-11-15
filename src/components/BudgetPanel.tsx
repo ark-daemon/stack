@@ -26,6 +26,7 @@ import { recordTransaction } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { OlaLoansCard } from './OlaLoansCard';
+import { KinsenasPlannerCard } from './KinsenasPlannerCard';
 import { cn, formatCurrency } from '../lib/utils';
 
 interface BudgetPanelProps {
@@ -234,6 +235,15 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* 0. Kinsenas (15th / Month-End) Payday Cashflow Planner */}
+      <KinsenasPlannerCard
+        accounts={accounts}
+        recurringBills={recurringBills}
+        loans={loans}
+        displayCurrency={displayCurrency}
+        usdToPhp={usdToPhp}
+      />
+
       {/* 1. Monthly Category Spending Donut Chart Card */}
       <div className="apple-glass-card p-4 shadow-sm">
         <div className="flex items-center justify-between mb-3">
