@@ -21,21 +21,23 @@ interface QuickEntryBarProps {
   accounts: Account[];
   aiParsingEnabled: boolean;
   geminiApiKey: string;
+  usdToPhpRate?: number;
   onOpenManualModal: (initialText?: string) => void;
 }
 
 const QUICK_EXAMPLES = [
   '150 lunch gcash',
-  '450 grab gotyme',
+  '1.5k groceries #home',
+  '378 grab yesterday',
+  '+45,000 salary',
   'transfer 1000 bpi to gotyme',
-  'bpi to gcash 500',
-  'salary 35000 bpi',
 ];
 
 export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   accounts,
   aiParsingEnabled,
   geminiApiKey,
+  usdToPhpRate,
   onOpenManualModal,
 }) => {
   const [input, setInput] = useState('');
@@ -66,8 +68,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
   // Tier 1: 0ms client-side regex parse preview via domain intake module
   const livePreview: ParsedQuickEntry | null = useMemo(() => {
-    return previewQuickEntry(input, accounts);
-  }, [input, accounts]);
+    return previewQuickEntry(input, accounts, usdToPhpRate);
+  }, [input, accounts, usdToPhpRate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +80,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
       const result = await executeQuickEntry(input, accounts, {
         aiParsingEnabled,
         geminiApiKey,
+        usdToPhpRate,
       });
 
       if (result) {
@@ -207,6 +210,24 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 “{livePreview.note}”
               </span>
             )}
+            {livePreview.dateLabel && livePreview.dateLabel !== 'Today' && (
+              <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 dark:text-amber-400 font-medium">
+                {livePreview.dateLabel}
+              </span>
+            )}
+            {livePreview.foreignCurrency && livePreview.foreignAmount && (
+              <span className="px-2 py-0.5 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] font-medium tabular-nums">
+                ({livePreview.foreignAmount.toLocaleString()} {livePreview.foreignCurrency})
+              </span>
+            )}
+            {livePreview.tags?.map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded-lg bg-[#007AFF]/12 text-[#007AFF] dark:text-[#38BDF8] font-medium"
+              >
+                #{tag}
+              </span>
+            ))}
           </div>
           <span className="text-[11px] text-[var(--text-muted)]">
             Press Enter ↵

@@ -9,6 +9,7 @@ import {
 export interface QuickEntryOptions {
   aiParsingEnabled?: boolean;
   geminiApiKey?: string;
+  usdToPhpRate?: number;
 }
 
 export interface QuickEntryExecutionResult {
@@ -27,15 +28,16 @@ export interface QuickEntryExecutionResult {
  */
 export function previewQuickEntry(
   rawInput: string,
-  accounts: Account[]
+  accounts: Account[],
+  usdToPhpRate?: number
 ): ParsedQuickEntry | null {
   if (!rawInput.trim()) return null;
-  return parseWithRegex(rawInput, accounts);
+  return parseWithRegex(rawInput, accounts, usdToPhpRate);
 }
 
 /**
  * Resolves a quick-entry submission by evaluating Tier 1 regex first,
- * falling back to Tier 2 Gemini 1.5 Flash if enabled.
+ * falling back to Tier 2 Gemini Flash AI if enabled.
  */
 export async function ingestQuickEntry(
   rawInput: string,
@@ -46,12 +48,12 @@ export async function ingestQuickEntry(
   if (!input) return null;
 
   // Tier 1: Instant local regex
-  const localMatch = parseWithRegex(input, accounts);
+  const localMatch = parseWithRegex(input, accounts, options?.usdToPhpRate);
   if (localMatch) {
     return localMatch;
   }
 
-  // Tier 2: Gemini 1.5 Flash AI Fallback
+  // Tier 2: Gemini Flash AI Fallback
   if (options?.aiParsingEnabled && options?.geminiApiKey?.trim()) {
     return parseWithGemini(input, accounts, options.geminiApiKey);
   }
@@ -80,8 +82,9 @@ export async function executeQuickEntry(
     category: entry.category,
     sourceAccountId: entry.sourceAccountId,
     targetAccountId: entry.targetAccountId,
-    date: new Date().toISOString(),
+    date: entry.dateIso || new Date().toISOString(),
     note: entry.note,
+    tags: entry.tags,
   });
 
   return { entry, transaction };

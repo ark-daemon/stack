@@ -2,6 +2,15 @@ import Dexie, { type Table } from 'dexie';
 
 export type CurrencyCode = 'PHP' | 'USD' | 'USDT';
 
+export type RecurrenceCadence =
+  | 'weekly'
+  | 'biweekly'
+  | 'twice_monthly'
+  | 'monthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'yearly';
+
 export interface Account {
   id: string;
   name: string;
@@ -49,7 +58,7 @@ export interface RecurringBill {
   amount: number;
   accountId: string;
   category: string;
-  recurrence: 'monthly' | 'weekly';
+  recurrence: RecurrenceCadence;
   nextDueDate: string;
 }
 

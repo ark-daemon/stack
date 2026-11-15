@@ -42,6 +42,8 @@ import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
 import { SegmentedControl } from './components/SegmentedControl';
 import { MobileFloatingDock } from './components/MobileFloatingDock';
+import { type EntryModalLaunchMode } from './components/ManualEntryModal';
+import { type ParsedQuickEntry } from './services/parser';
 import { cn, formatCurrency } from './lib/utils';
 
 const ManualEntryModal = lazy(() =>
@@ -69,6 +71,10 @@ export function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualInitialText, setManualInitialText] = useState('');
+  const [entryLaunchMode, setEntryLaunchMode] =
+    useState<EntryModalLaunchMode>('quick');
+  const [entryPrefill, setEntryPrefill] =
+    useState<Partial<ParsedQuickEntry> | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
   const [accountScopeFilter, setAccountScopeFilter] = useState<
@@ -76,6 +82,17 @@ export function App() {
   >('all');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  const openTransactionModal = (
+    mode: EntryModalLaunchMode,
+    initialText = '',
+    prefill: Partial<ParsedQuickEntry> | null = null
+  ) => {
+    setEntryLaunchMode(mode);
+    setManualInitialText(initialText);
+    setEntryPrefill(prefill);
+    setIsManualModalOpen(true);
+  };
 
   // Detect scroll depth so frosted nav edge reveals hairline only over scrolled content
   useEffect(() => {
@@ -498,10 +515,13 @@ export function App() {
                 accounts={accounts}
                 aiParsingEnabled={aiParsingEnabled}
                 geminiApiKey={geminiApiKey}
-                onOpenManualModal={(initialText) => {
-                  setManualInitialText(initialText || '');
-                  setIsManualModalOpen(true);
-                }}
+                usdToPhpRate={fxSnapshot.usdToPhp}
+                onOpenManualModal={(initialText) =>
+                  openTransactionModal(
+                    initialText?.trim() ? 'quick' : 'expense',
+                    initialText || ''
+                  )
+                }
               />
             </div>
 
@@ -510,10 +530,7 @@ export function App() {
               accounts={accounts}
               displayCurrency={displayCurrency}
               usdToPhp={fxSnapshot.usdToPhp}
-              onOpenManualModal={() => {
-                setManualInitialText('');
-                setIsManualModalOpen(true);
-              }}
+              onOpenManualModal={() => openTransactionModal('quick')}
             />
           </div>
 
@@ -630,10 +647,13 @@ export function App() {
                 accounts={accounts}
                 aiParsingEnabled={aiParsingEnabled}
                 geminiApiKey={geminiApiKey}
-                onOpenManualModal={(initialText) => {
-                  setManualInitialText(initialText || '');
-                  setIsManualModalOpen(true);
-                }}
+                usdToPhpRate={fxSnapshot.usdToPhp}
+                onOpenManualModal={(initialText) =>
+                  openTransactionModal(
+                    initialText?.trim() ? 'quick' : 'expense',
+                    initialText || ''
+                  )
+                }
               />
 
               {/* Recent Ledger Feed */}
@@ -649,10 +669,7 @@ export function App() {
                   accounts={accounts}
                   displayCurrency={displayCurrency}
                   usdToPhp={fxSnapshot.usdToPhp}
-                  onOpenManualModal={() => {
-                    setManualInitialText('');
-                    setIsManualModalOpen(true);
-                  }}
+                  onOpenManualModal={() => openTransactionModal('quick')}
                 />
               )}
 
@@ -681,20 +698,20 @@ export function App() {
                 accounts={accounts}
                 aiParsingEnabled={aiParsingEnabled}
                 geminiApiKey={geminiApiKey}
-                onOpenManualModal={(initialText) => {
-                  setManualInitialText(initialText || '');
-                  setIsManualModalOpen(true);
-                }}
+                usdToPhpRate={fxSnapshot.usdToPhp}
+                onOpenManualModal={(initialText) =>
+                  openTransactionModal(
+                    initialText?.trim() ? 'quick' : 'expense',
+                    initialText || ''
+                  )
+                }
               />
               <LedgerFeed
                 transactions={transactions}
                 accounts={accounts}
                 displayCurrency={displayCurrency}
                 usdToPhp={fxSnapshot.usdToPhp}
-                onOpenManualModal={() => {
-                  setManualInitialText('');
-                  setIsManualModalOpen(true);
-                }}
+                onOpenManualModal={() => openTransactionModal('quick')}
               />
             </div>
           )}
@@ -732,10 +749,7 @@ export function App() {
         isSettingsOpen={isSettingsOpen}
         onSelectTab={setActiveMobileTab}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onAddTransaction={() => {
-          setManualInitialText('');
-          setIsManualModalOpen(true);
-        }}
+        onLaunchEntry={(mode, prefill) => openTransactionModal(mode, '', prefill)}
       />
 
       {/* Lazy-Loaded Modals */}
@@ -746,6 +760,12 @@ export function App() {
             onClose={() => setIsManualModalOpen(false)}
             accounts={accounts}
             initialNote={manualInitialText}
+            initialMode={entryLaunchMode}
+            initialPrefill={entryPrefill}
+            aiParsingEnabled={aiParsingEnabled}
+            geminiApiKey={geminiApiKey}
+            usdToPhpRate={fxSnapshot.usdToPhp}
+            onOpenSettings={() => setIsSettingsOpen(true)}
           />
         )}
 

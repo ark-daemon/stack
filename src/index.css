@@ -235,6 +235,20 @@ button,
   box-shadow: var(--apple-dock-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
+.apple-glass-popover {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 0.5px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 18px 48px -10px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+
+.dark .apple-glass-popover {
+  background: rgba(28, 28, 30, 0.93);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 54px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
 .apple-glass-card {
   background: var(--apple-glass-bg);
   backdrop-filter: blur(20px) saturate(180%);
@@ -290,6 +304,38 @@ button,
     filter: blur(0px);
     transform: scale(1) translateY(0);
   }
+}
+
+@keyframes sub-sheet-enter {
+  from {
+    opacity: 0.7;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popover-bottom-right-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.emil-sub-sheet {
+  transform-origin: bottom center;
+  animation: sub-sheet-enter 220ms var(--ease-drawer) forwards;
+}
+
+.apple-popover-bottom-right {
+  transform-origin: bottom right;
+  animation: popover-bottom-right-enter 180ms var(--ease-out) forwards;
 }
 
 @keyframes materialize-sm {
@@ -378,6 +424,7 @@ button,
   .apple-glass-nav,
   .apple-glass-tabbar,
   .apple-glass-dock,
+  .apple-glass-popover,
   .apple-glass-card {
     background: var(--bg-surface);
     backdrop-filter: none;
@@ -419,7 +466,9 @@ button,
     scroll-behavior: auto !important;
   }
   .emil-modal-backdrop,
-  .emil-modal-sheet {
+  .emil-modal-sheet,
+  .emil-sub-sheet,
+  .apple-popover-bottom-right {
     animation: modal-reduced-motion 140ms ease-out forwards !important;
   }
   .animate-materialize-sm {

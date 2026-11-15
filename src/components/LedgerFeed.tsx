@@ -81,11 +81,15 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
         if (timeFilter === 'month' && !isThisMonth(txDate)) return false;
       }
 
-      // Search query
+      // Search query (matches note, category, account, or #tag)
       if (search.trim()) {
         const q = search.toLowerCase();
+        const tagQuery = q.replace(/^#/, '');
         const noteMatch = tx.note?.toLowerCase().includes(q);
         const catMatch = tx.category.toLowerCase().includes(q);
+        const tagMatch = tx.tags?.some((t) =>
+          t.toLowerCase().includes(tagQuery)
+        );
         const srcAcc = accountMap.get(tx.sourceAccountId);
         const dstAcc = tx.targetAccountId
           ? accountMap.get(tx.targetAccountId)
@@ -93,7 +97,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
         const accMatch =
           srcAcc?.name.toLowerCase().includes(q) ||
           dstAcc?.name.toLowerCase().includes(q);
-        if (!noteMatch && !catMatch && !accMatch) return false;
+        if (!noteMatch && !catMatch && !accMatch && !tagMatch) return false;
       }
 
       return true;
@@ -345,6 +349,16 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                               </span>
                             </>
                           )}
+                          {tx.tags &&
+                            tx.tags.length > 0 &&
+                            tx.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="font-medium px-1.5 py-0.2 rounded-full text-[10px] bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 text-[#007AFF] dark:text-[#38BDF8] whitespace-nowrap"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
                         </div>
                       </div>
                     </div>

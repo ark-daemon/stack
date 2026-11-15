@@ -12,7 +12,7 @@ import {
   ArrowRight,
   TrendingDown,
 } from 'lucide-react';
-import { isThisMonth, parseISO, format, addMonths, addWeeks, differenceInDays } from 'date-fns';
+import { isThisMonth, parseISO, format, differenceInDays } from 'date-fns';
 import {
   db,
   type Budget,
@@ -23,6 +23,10 @@ import {
   type OlaLoan,
 } from '../db';
 import { recordTransaction } from '../domain/ledger';
+import {
+  advanceRecurringDueDate,
+  getCadenceLabel,
+} from '../domain/entryConfig';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { OlaLoansCard } from './OlaLoansCard';
@@ -194,14 +198,13 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
     });
 
     // 2. Advance due date to next cycle
-    const currentDue = parseISO(bill.nextDueDate);
-    const nextDue =
-      bill.recurrence === 'weekly'
-        ? addWeeks(currentDue, 1)
-        : addMonths(currentDue, 1);
+    const nextDueIso = advanceRecurringDueDate(
+      bill.nextDueDate,
+      bill.recurrence
+    );
 
     await db.recurring.update(bill.id, {
-      nextDueDate: nextDue.toISOString(),
+      nextDueDate: nextDueIso,
     });
 
     triggerHaptic('commit');
@@ -655,8 +658,10 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                   <div className="font-semibold text-[var(--text-primary)] truncate">
                     {bill.name}
                   </div>
-                  <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
+                  <div className="text-[10px] text-[var(--text-muted)] flex flex-wrap items-center gap-1.5 mt-0.5">
                     <span>{acc?.name || 'Bank'}</span>
+                    <span>•</span>
+                    <span>{getCadenceLabel(bill.recurrence)}</span>
                     <span>•</span>
                     <span
                       className={cn(
