@@ -30,6 +30,7 @@ import {
 import { fetchUsdPhpRate, type FxRateSnapshot } from '../services/fx';
 import { cn } from '../lib/utils';
 import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
+import { SegmentedControl } from './SegmentedControl';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -67,7 +68,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveSupabaseCreds,
 }) => {
   const [apiKeyInput, setApiKeyInput] = useState(geminiApiKey);
-  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
+  const { sheetRef, backdropRef, dragHandleProps, requestClose } = useSheetDragDismiss({
+    isOpen,
+    onClose,
+  });
   const [urlInput, setUrlInput] = useState(supabaseUrl);
   const [anonKeyInput, setAnonKeyInput] = useState(supabaseAnonKey);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -159,8 +163,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
-      onClick={onClose}
+      onClick={() => requestClose()}
     >
       <div
         ref={sheetRef}
@@ -184,7 +189,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               aria-label="Close settings"
-              onClick={onClose}
+              onClick={() => requestClose()}
               className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
             >
               <X className="size-4" />
@@ -198,21 +203,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <Globe className="size-3.5 text-[#007AFF] dark:text-[#0A84FF]" />
             Base Display Currency
           </label>
-          <div className="apple-segmented-control" role="tablist">
-            {(['PHP', 'USD', 'USDT'] as CurrencyCode[]).map((cur) => (
-              <button
-                key={cur}
-                type="button"
-                role="tab"
-                aria-selected={displayCurrency === cur}
-                data-active={displayCurrency === cur}
-                onClick={() => onCurrencyChange(cur)}
-                className="apple-segmented-item tabular-nums active:scale-[0.98]"
-              >
-                <span>{cur === 'PHP' ? '₱ PHP' : cur === 'USD' ? '$ USD' : '₮ USDT'}</span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={displayCurrency}
+            onChange={onCurrencyChange}
+            itemClassName="tabular-nums"
+            options={[
+              { value: 'PHP', label: '₱ PHP' },
+              { value: 'USD', label: '$ USD' },
+              { value: 'USDT', label: '₮ USDT' },
+            ]}
+          />
         </div>
 
         {/* 2. Theme Appearance */}

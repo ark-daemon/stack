@@ -4,7 +4,9 @@ import { type Account } from '../db';
 import { recordTransaction } from '../domain/ledger';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
+import { triggerHaptic } from '../lib/haptics';
 import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
+import { SegmentedControl } from './SegmentedControl';
 
 interface ManualEntryModalProps {
   isOpen: boolean;
@@ -27,7 +29,10 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [sourceAccountId, setSourceAccountId] = useState<string>('gcash');
   const [targetAccountId, setTargetAccountId] = useState<string>('gotyme');
   const [note, setNote] = useState(initialNote);
-  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
+  const { sheetRef, backdropRef, dragHandleProps, requestClose } = useSheetDragDismiss({
+    isOpen,
+    onClose,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -88,7 +93,8 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
           : category),
     });
 
-    onClose();
+    triggerHaptic('commit');
+    requestClose();
   };
 
   const categoryList =
@@ -96,8 +102,9 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   return (
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
-      onClick={onClose}
+      onClick={() => requestClose()}
     >
       <div
         ref={sheetRef}
@@ -116,7 +123,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             <button
               type="button"
               aria-label="Close modal"
-              onClick={onClose}
+              onClick={() => requestClose()}
               className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-[0.97]"
             >
               <X className="size-4" />
@@ -125,26 +132,29 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         </div>
 
         {/* Apple HIG Segmented Control for Transaction Type */}
-        <div className="apple-segmented-control mb-4" role="tablist">
-          {(['expense', 'income', 'transfer'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={txType === t}
-              data-active={txType === t}
-              onClick={() => setTxType(t)}
-              className={cn(
-                'apple-segmented-item capitalize font-subheadline active:scale-[0.98]',
-                txType === t && t === 'expense' && 'text-rose-500 font-bold',
-                txType === t && t === 'income' && 'text-emerald-500 font-bold',
-                txType === t && t === 'transfer' && 'text-[#007AFF] dark:text-[#0A84FF] font-bold'
-              )}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={txType}
+          onChange={setTxType}
+          className="mb-4"
+          itemClassName="capitalize font-subheadline"
+          options={[
+            {
+              value: 'expense',
+              label: 'expense',
+              activeClassName: 'text-rose-500 font-bold',
+            },
+            {
+              value: 'income',
+              label: 'income',
+              activeClassName: 'text-emerald-500 font-bold',
+            },
+            {
+              value: 'transfer',
+              label: 'transfer',
+              activeClassName: 'text-[#007AFF] dark:text-[#0A84FF] font-bold',
+            },
+          ]}
+        />
 
         {/* Big Amount Display */}
         <div className="rounded-2xl bg-[var(--bg-base)] border border-[var(--border-subtle)] py-4 px-4 mb-4 text-center">

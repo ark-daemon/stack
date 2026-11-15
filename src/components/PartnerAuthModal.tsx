@@ -29,6 +29,7 @@ import {
 } from '../services/sync';
 import { cn, formatCurrency } from '../lib/utils';
 import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
+import { SegmentedControl } from './SegmentedControl';
 
 interface PartnerAuthModalProps {
   isOpen: boolean;
@@ -52,7 +53,10 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
   supabaseAnonKey,
 }) => {
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
-  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
+  const { sheetRef, backdropRef, dragHandleProps, requestClose } = useSheetDragDismiss({
+    isOpen,
+    onClose,
+  });
   const [profile, setProfile] = useState<PartnerProfile>({
     userName: 'You',
     userEmail: '',
@@ -203,8 +207,9 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
 
   return (
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
-      onClick={onClose}
+      onClick={() => requestClose()}
     >
       <div
         ref={sheetRef}
@@ -235,7 +240,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
             <button
               type="button"
               aria-label="Close partner sharing"
-              onClick={onClose}
+              onClick={() => requestClose()}
               className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
             >
               <X className="size-4" />
@@ -321,28 +326,14 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleAuthSubmit} className="space-y-2.5 text-xs">
-              <div className="apple-segmented-control" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === 'signin'}
-                  data-active={authTab === 'signin'}
-                  onClick={() => setAuthTab('signin')}
-                  className="apple-segmented-item"
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === 'signup'}
-                  data-active={authTab === 'signup'}
-                  onClick={() => setAuthTab('signup')}
-                  className="apple-segmented-item"
-                >
-                  Create Account
-                </button>
-              </div>
+              <SegmentedControl
+                value={authTab}
+                onChange={setAuthTab}
+                options={[
+                  { value: 'signin', label: 'Sign In' },
+                  { value: 'signup', label: 'Create Account' },
+                ]}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div className="relative">
@@ -404,28 +395,15 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
             </span>
           </div>
 
-          <div className="apple-segmented-control" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={profile.activeActor === 'user'}
-              data-active={profile.activeActor === 'user'}
-              onClick={() => handleSwitchActor('user')}
-              className="apple-segmented-item truncate"
-            >
-              Log as {profile.userName}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={profile.activeActor === 'partner'}
-              data-active={profile.activeActor === 'partner'}
-              onClick={() => handleSwitchActor('partner')}
-              className="apple-segmented-item truncate"
-            >
-              Log as {profile.partnerName}
-            </button>
-          </div>
+          <SegmentedControl
+            value={profile.activeActor}
+            onChange={handleSwitchActor}
+            itemClassName="truncate"
+            options={[
+              { value: 'user', label: `Log as ${profile.userName}` },
+              { value: 'partner', label: `Log as ${profile.partnerName}` },
+            ]}
+          />
 
           <div className="grid grid-cols-2 gap-2">
             <div>

@@ -44,6 +44,7 @@ import { LedgerFeed } from './components/LedgerFeed';
 import { BudgetPanel } from './components/BudgetPanel';
 import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
+import { SegmentedControl } from './components/SegmentedControl';
 import { cn, formatCurrency } from './lib/utils';
 
 const ManualEntryModal = lazy(() =>
@@ -77,6 +78,15 @@ export function App() {
     'all' | 'shared' | 'personal'
   >('all');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // Detect scroll depth so frosted nav edge reveals hairline only over scrolled content
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // FX Snapshot state
   const [fxSnapshot, setFxSnapshot] = useState<FxRateSnapshot>(
@@ -260,7 +270,10 @@ export function App() {
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200">
       {/* 1. Cupertino Liquid Glass Navigation Bar */}
-      <header className="sticky top-0 z-40 apple-glass-nav py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] sm:px-6">
+      <header
+        data-scrolled={isScrolled}
+        className="sticky top-0 z-40 apple-glass-nav py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] sm:px-6"
+      >
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Logo + Tagline */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -287,27 +300,26 @@ export function App() {
           {/* Right: iOS Segmented Currency Control + Responsive Touch Buttons */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Apple HIG Segmented Control for Base Currency */}
-            <div className="apple-segmented-control" role="tablist">
-              {(['PHP', 'USD', 'USDT'] as CurrencyCode[]).map((cur) => (
-                <button
-                  key={cur}
-                  type="button"
-                  role="tab"
-                  aria-selected={displayCurrency === cur}
-                  data-active={displayCurrency === cur}
-                  onClick={() => handleCurrencyChange(cur)}
-                  className="apple-segmented-item tabular-nums whitespace-nowrap px-2! py-1! sm:px-2.5! sm:py-1.5! active:scale-[0.98]"
-                  title={`Switch Base Currency to ${cur}`}
-                >
-                  <span className="hidden sm:inline">
-                    {cur === 'PHP' ? '₱ PHP' : cur === 'USD' ? '$ USD' : '₮ USDT'}
-                  </span>
-                  <span className="sm:hidden font-semibold text-xs">
-                    {cur === 'PHP' ? '₱' : cur === 'USD' ? '$' : '₮'}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={displayCurrency}
+              onChange={handleCurrencyChange}
+              ariaLabel="Base display currency"
+              itemClassName="tabular-nums whitespace-nowrap px-2! py-1! sm:px-2.5! sm:py-1.5!"
+              options={(['PHP', 'USD', 'USDT'] as CurrencyCode[]).map((cur) => ({
+                value: cur,
+                title: `Switch Base Currency to ${cur}`,
+                label: (
+                  <>
+                    <span className="hidden sm:inline">
+                      {cur === 'PHP' ? '₱ PHP' : cur === 'USD' ? '$ USD' : '₮ USDT'}
+                    </span>
+                    <span className="sm:hidden font-semibold text-xs">
+                      {cur === 'PHP' ? '₱' : cur === 'USD' ? '$' : '₮'}
+                    </span>
+                  </>
+                ),
+              }))}
+            />
 
             {/* Partner / Joint Sharing Button */}
             <button
@@ -331,7 +343,7 @@ export function App() {
               type="button"
               aria-label="Toggle theme appearance"
               onClick={handleToggleTheme}
-              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
+              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)] hover:opacity-90 border border-[var(--border-subtle)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             >
               {isDarkMode ? (
                 <Sun className="size-4.5 text-amber-400" />
@@ -345,7 +357,7 @@ export function App() {
               type="button"
               aria-label="Open settings"
               onClick={() => setIsSettingsOpen(true)}
-              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
+              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)] hover:opacity-90 border border-[var(--border-subtle)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             >
               <SettingsIcon className="size-4.5" />
             </button>
@@ -400,7 +412,7 @@ export function App() {
               )}
 
               {portfolio.totalOlaDebt > 0 && (
-                <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-xl bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1.5">
+                <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-2.5 py-1.5">
                   <span className="text-rose-400 font-medium">
                     OLA Debt: -{formatCurrency(portfolio.totalOlaDebt, displayCurrency)}
                   </span>
@@ -447,44 +459,21 @@ export function App() {
               </div>
 
               {/* Filter Strip: All / Shared / Personal */}
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-elevated)]/70 border border-[var(--border-subtle)] text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setAccountScopeFilter('all')}
-                  className={cn(
-                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
-                    accountScopeFilter === 'all'
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  )}
-                >
-                  All ({topAccounts.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAccountScopeFilter('shared')}
-                  className={cn(
-                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
-                    accountScopeFilter === 'shared'
-                      ? 'bg-[var(--bg-surface)] text-[#007AFF] dark:text-[#38BDF8] shadow-2xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  )}
-                >
-                  Shared ({sharedAccountsCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAccountScopeFilter('personal')}
-                  className={cn(
-                    'py-1 rounded-lg font-semibold transition-colors tabular-nums',
-                    accountScopeFilter === 'personal'
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  )}
-                >
-                  Personal ({personalAccountsCount})
-                </button>
-              </div>
+              <SegmentedControl
+                value={accountScopeFilter}
+                onChange={setAccountScopeFilter}
+                ariaLabel="Filter accounts by ownership"
+                itemClassName="py-1! px-1.5! text-[11px]! font-semibold tabular-nums"
+                options={[
+                  { value: 'all', label: `All (${topAccounts.length})` },
+                  {
+                    value: 'shared',
+                    label: `Shared (${sharedAccountsCount})`,
+                    activeClassName: 'text-[#007AFF]! dark:text-[#38BDF8]!',
+                  },
+                  { value: 'personal', label: `Personal (${personalAccountsCount})` },
+                ]}
+              />
 
               <div className="space-y-3">
                 {filteredTopAccounts.map((acc) => (
@@ -566,7 +555,7 @@ export function App() {
                   </div>
                 )}
                 {portfolio.totalOlaDebt > 0 && (
-                  <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-lg bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1">
+                  <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-2.5 py-1">
                     <span className="text-rose-400 font-medium">
                       OLA Debt: -{formatCurrency(portfolio.totalOlaDebt, displayCurrency)}
                     </span>
@@ -755,7 +744,7 @@ export function App() {
       </button>
 
       {/* Cupertino Frosted Bottom Tab Bar */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 apple-glass-nav h-[calc(54px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 apple-glass-tabbar h-[calc(54px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]">
         <div className="h-[54px] flex items-center justify-around">
           <button
             type="button"

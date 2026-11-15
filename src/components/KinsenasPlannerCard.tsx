@@ -9,6 +9,7 @@ import type {
 } from '../db';
 import { evaluateKinsenasPlanner } from '../domain/portfolio';
 import { cn, formatCurrency } from '../lib/utils';
+import { SegmentedControl } from './SegmentedControl';
 
 interface KinsenasPlannerCardProps {
   accounts: Account[];
@@ -145,32 +146,15 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
 
       {/* Toggle Tabs: This Cutoff vs Next Cutoff */}
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[10px]">
-          <button
-            type="button"
-            onClick={() => setViewCycle('current')}
-            className={cn(
-              'py-1 px-2 rounded-md font-semibold transition-colors tabular-nums',
-              viewCycle === 'current'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            )}
-          >
-            Due Now ({summary.thisCycleItems.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewCycle('next')}
-            className={cn(
-              'py-1 px-2 rounded-md font-semibold transition-colors tabular-nums',
-              viewCycle === 'next'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            )}
-          >
-            Next Cutoff ({summary.nextCycleItems.length})
-          </button>
-        </div>
+        <SegmentedControl
+          value={viewCycle}
+          onChange={setViewCycle}
+          itemClassName="py-1! px-2! text-[10px]! font-semibold tabular-nums"
+          options={[
+            { value: 'current', label: `Due Now (${summary.thisCycleItems.length})` },
+            { value: 'next', label: `Next Cutoff (${summary.nextCycleItems.length})` },
+          ]}
+        />
 
         {visibleItems.length === 0 ? (
           <div className="py-2.5 text-center text-[11px] text-[var(--text-muted)]">

@@ -19,12 +19,13 @@
   --bg-elevated: #E5E5EA;
   --border-subtle: rgba(60, 60, 67, 0.12);
   --text-primary: #000000;
-  --text-secondary: rgba(60, 60, 67, 0.60);
-  --text-muted: rgba(60, 60, 67, 0.38);
+  --text-secondary: rgba(60, 60, 67, 0.68);
+  --text-muted: rgba(60, 60, 67, 0.58);
 
   --apple-glass-bg: rgba(255, 255, 255, 0.78);
   --apple-glass-border: rgba(255, 255, 255, 0.45);
   --apple-glass-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
+  --apple-tabbar-shadow: 0 -4px 20px -2px rgba(0, 0, 0, 0.06);
   --apple-segmented-bg: rgba(118, 118, 128, 0.12);
 
   /* Emil Kowalski High-Craft Easing Curves */
@@ -50,12 +51,13 @@
   --bg-elevated: #2C2C2E; /* iOS System Tertiary Background */
   --border-subtle: rgba(255, 255, 255, 0.12);
   --text-primary: #FFFFFF;
-  --text-secondary: rgba(235, 235, 245, 0.60);
-  --text-muted: rgba(235, 235, 245, 0.38);
+  --text-secondary: rgba(235, 235, 245, 0.68);
+  --text-muted: rgba(235, 235, 245, 0.56);
 
   --apple-glass-bg: rgba(28, 28, 30, 0.78);
-  --apple-glass-border: rgba(255, 255, 255, 0.12);
+  --apple-glass-border: rgba(255, 255, 255, 0.14);
   --apple-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --apple-tabbar-shadow: 0 -8px 28px 0 rgba(0, 0, 0, 0.45);
   --apple-segmented-bg: rgba(118, 118, 128, 0.24);
 
   /* Emil Kowalski High-Craft Easing Curves */
@@ -77,12 +79,14 @@ body {
   color: var(--text-primary);
   /* Cupertino SF Pro Font Stack */
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
-  letter-spacing: -0.015em;
+  line-height: 1.45;
+  letter-spacing: 0em;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  transition: background-color 220ms var(--ease-out), color 180ms var(--ease-out);
 }
 
 button,
@@ -94,84 +98,87 @@ button,
   -webkit-touch-callout: none;
 }
 
-/* SF Pro Optical Tracking Scales */
+/* SF Pro Optical Tracking Scales (tighter headings, neutral body, slightly open small text) */
 .font-large-title {
   font-size: 34px;
-  line-height: 41px;
-  letter-spacing: -0.022em;
+  line-height: 1.15;
+  letter-spacing: -0.024em;
   font-weight: 700;
   font-optical-sizing: auto;
 }
 
 .font-title-1 {
   font-size: 28px;
-  line-height: 34px;
-  letter-spacing: -0.020em;
+  line-height: 1.18;
+  letter-spacing: -0.022em;
   font-weight: 700;
   font-optical-sizing: auto;
 }
 
 .font-title-2 {
   font-size: 22px;
-  line-height: 28px;
+  line-height: 1.24;
   letter-spacing: -0.018em;
   font-weight: 600;
+  font-optical-sizing: auto;
 }
 
 .font-title-3 {
   font-size: 20px;
-  line-height: 25px;
-  letter-spacing: -0.015em;
+  line-height: 1.25;
+  letter-spacing: -0.014em;
   font-weight: 600;
+  font-optical-sizing: auto;
 }
 
 .font-headline {
   font-size: 17px;
-  line-height: 22px;
-  letter-spacing: -0.014em;
+  line-height: 1.29;
+  letter-spacing: -0.010em;
   font-weight: 600;
+  font-optical-sizing: auto;
 }
 
 .font-body {
   font-size: 17px;
-  line-height: 22px;
-  letter-spacing: -0.014em;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
   font-weight: 400;
 }
 
 .font-callout {
   font-size: 16px;
-  line-height: 21px;
-  letter-spacing: -0.011em;
+  line-height: 1.31;
+  letter-spacing: 0em;
   font-weight: 400;
 }
 
 .font-subheadline {
   font-size: 15px;
-  line-height: 20px;
-  letter-spacing: -0.008em;
+  line-height: 1.33;
+  letter-spacing: 0em;
   font-weight: 400;
 }
 
 .font-footnote {
   font-size: 13px;
-  line-height: 18px;
-  letter-spacing: -0.002em;
+  line-height: 1.38;
+  letter-spacing: 0.003em;
   font-weight: 400;
 }
 
 .font-caption-1 {
   font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.0em;
+  line-height: 1.35;
+  letter-spacing: 0.008em;
   font-weight: 400;
 }
 
 /* Prevent iOS Safari automatic viewport zoom on form controls under 16px */
 .font-caption-2 {
   font-size: 11px;
-  line-height: 13px;
-  letter-spacing: 0.006em;
+  line-height: 1.25;
+  letter-spacing: 0.014em;
   font-weight: 400;
 }
 
@@ -190,12 +197,27 @@ button,
   font-variant-numeric: tabular-nums;
 }
 
-/* Cupertino Translucent Glass Materials */
+/* Cupertino Translucent Glass Materials with Scroll-Edge Luminance */
 .apple-glass-nav {
   background: var(--apple-glass-bg);
   backdrop-filter: blur(24px) saturate(190%);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border-bottom: 0.5px solid var(--border-subtle);
+  border-bottom: 0.5px solid transparent;
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 220ms var(--ease-out);
+}
+
+.apple-glass-nav[data-scrolled="true"] {
+  border-bottom-color: var(--border-subtle);
+  box-shadow: 0 4px 18px -4px rgba(0, 0, 0, 0.08);
+}
+
+.apple-glass-tabbar {
+  background: var(--apple-glass-bg);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border-top: 0.5px solid var(--apple-glass-border);
+  box-shadow: var(--apple-tabbar-shadow);
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
 .apple-glass-card {
@@ -205,14 +227,19 @@ button,
   border: 1px solid var(--apple-glass-border);
   box-shadow: var(--apple-glass-shadow);
   border-radius: 20px;
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
-/* Apple HIG Segmented Control with Specific Transitions (No "all") */
+/* Apple HIG Segmented Control with Interruptible Gliding Pill */
 .apple-segmented-control {
   display: flex;
   padding: 2px;
   background-color: var(--apple-segmented-bg);
   border-radius: 11px;
+}
+
+.apple-segmented-pill-animate {
+  transition: transform 240ms var(--ease-out), width 240ms var(--ease-out);
 }
 
 .apple-segmented-item {
@@ -222,18 +249,16 @@ button,
   font-weight: 500;
   text-align: center;
   border-radius: 9px;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: color 160ms var(--ease-out), transform 140ms var(--ease-out);
   color: var(--text-secondary);
 }
 
 .apple-segmented-item[data-active="true"] {
-  background-color: var(--bg-surface);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* Emil Kowalski Modal and Sheet Transitions */
+/* Modal & Anchored Materialize Transitions (blur + scale together per Apple §12) */
 @keyframes modal-backdrop-enter {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -242,7 +267,20 @@ button,
 @keyframes modal-sheet-desktop {
   from {
     opacity: 0;
+    filter: blur(6px);
     transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes materialize-sm {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(-3px);
   }
   to {
     opacity: 1;
@@ -250,15 +288,9 @@ button,
   }
 }
 
-@keyframes modal-sheet-mobile {
-  from {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.animate-materialize-sm {
+  transform-origin: top center;
+  animation: materialize-sm 180ms var(--ease-out) forwards;
 }
 
 .emil-modal-backdrop {
@@ -270,9 +302,11 @@ button,
   transform-origin: center;
 }
 
+/* Mobile bottom sheets & scrim dimming are driven by interruptible rAF springs */
 @media (max-width: 639px) {
+  .emil-modal-backdrop,
   .emil-modal-sheet {
-    animation: modal-sheet-mobile 260ms var(--ease-drawer) forwards;
+    animation: none;
     transform-origin: bottom center;
   }
 }
@@ -327,6 +361,7 @@ button,
 
 @media (prefers-reduced-transparency: reduce) {
   .apple-glass-nav,
+  .apple-glass-tabbar,
   .apple-glass-card {
     background: var(--bg-surface);
     backdrop-filter: none;
@@ -338,12 +373,16 @@ button,
   :root {
     --border-subtle: rgba(60, 60, 67, 0.35);
     --text-secondary: rgba(60, 60, 67, 0.85);
+    --text-muted: rgba(60, 60, 67, 0.72);
   }
   .dark {
     --border-subtle: rgba(255, 255, 255, 0.35);
     --text-secondary: rgba(235, 235, 245, 0.88);
+    --text-muted: rgba(235, 235, 245, 0.74);
   }
-  .apple-glass-card {
+  .apple-glass-card,
+  .apple-glass-nav,
+  .apple-glass-tabbar {
     border-color: var(--border-subtle);
   }
 }
@@ -365,5 +404,8 @@ button,
   .emil-modal-backdrop,
   .emil-modal-sheet {
     animation: modal-reduced-motion 140ms ease-out forwards !important;
+  }
+  .animate-materialize-sm {
+    animation: modal-reduced-motion 120ms ease-out forwards !important;
   }
 }

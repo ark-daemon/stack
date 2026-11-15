@@ -28,6 +28,7 @@ import { EXPENSE_CATEGORIES } from '../services/parser';
 import { OlaLoansCard } from './OlaLoansCard';
 import { KinsenasPlannerCard } from './KinsenasPlannerCard';
 import { cn, formatCurrency } from '../lib/utils';
+import { triggerHaptic } from '../lib/haptics';
 
 interface BudgetPanelProps {
   budgets: Budget[];
@@ -203,6 +204,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       nextDueDate: nextDue.toISOString(),
     });
 
+    triggerHaptic('commit');
     setPaidFeedback(`Logged payment for "${bill.name}"`);
     setTimeout(() => setPaidFeedback(null), 3000);
   };
@@ -687,7 +689,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                     type="button"
                     aria-label={`Delete ${bill.name}`}
                     onClick={() => handleDeleteRecurring(bill.id)}
-                    className="text-[var(--text-muted)] hover:text-rose-400 p-0.5"
+                    className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 transition-transform duration-120 active:scale-[0.95]"
                   >
                     <Trash2 className="size-3" />
                   </button>

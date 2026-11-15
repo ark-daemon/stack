@@ -15,6 +15,7 @@ import {
   type ParsedQuickEntry,
 } from '../domain/quickEntry';
 import { cn, formatCurrency } from '../lib/utils';
+import { triggerHaptic } from '../lib/haptics';
 
 interface QuickEntryBarProps {
   accounts: Account[];
@@ -84,6 +85,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         const srcAccount = accounts.find((a) => a.id === entry.sourceAccountId);
         const currency = srcAccount?.currency || 'PHP';
 
+        triggerHaptic('commit');
         setInput('');
         setFeedback({
           type: 'success',
@@ -94,6 +96,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         });
         setTimeout(() => setFeedback(null), 3200);
       } else {
+        triggerHaptic('error');
         setFeedback({
           type: 'error',
           message:
@@ -109,7 +112,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   return (
     <div className="apple-glass-card p-3.5 shadow-sm">
       <form onSubmit={handleSubmit} className="relative flex items-center gap-1.5 sm:gap-2">
-        <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)]/60 rounded-[14px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
+        <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)] rounded-[14px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
           <div className="pl-3.5 pr-2 text-[#007AFF] dark:text-[#0A84FF] flex items-center pointer-events-none">
             {aiLoading ? (
               <Loader2 className="size-4.5 animate-spin" />
@@ -168,7 +171,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
       {/* Live 0ms Tier-1 Regex Parse Preview Pill Strip */}
       {livePreview && (
-        <div className="mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="animate-materialize-sm mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
               Instant Match
@@ -213,7 +216,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
       {/* Tier 2 AI Fallback hint when regex doesn't match */}
       {input.trim() && !livePreview && (
-        <div className="mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+        <div className="animate-materialize-sm mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-1.5">
             <Sparkles className="size-3.5 text-[#38BDF8]" />
             {aiParsingEnabled && geminiApiKey.trim() ? (
@@ -237,7 +240,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
       {/* Quick syntax chips when focused and empty */}
       {isFocused && !input.trim() && !feedback && (
-        <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="animate-materialize-sm mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <span className="text-[10px] font-medium text-[var(--text-muted)] shrink-0">
             Try:
           </span>
@@ -261,7 +264,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
       {feedback && (
         <div
           className={cn(
-            'mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2 text-xs font-medium',
+            'animate-materialize-sm mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2 text-xs font-medium',
             feedback.type === 'success' ? 'text-emerald-400' : 'text-rose-400'
           )}
         >

@@ -28,6 +28,7 @@ import {
   deleteOlaLoan,
 } from '../domain/loans';
 import { convertCurrency } from '../services/fx';
+import { triggerHaptic } from '../lib/haptics';
 import { cn, formatCurrency } from '../lib/utils';
 
 interface OlaLoansCardProps {
@@ -231,6 +232,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const handlePayInstallment = async (loan: OlaLoan) => {
     const updated = await payOlaInstallment(loan.id);
     if (updated) {
+      triggerHaptic('commit');
       const doneText =
         updated.status === 'paid'
           ? `Paid final installment for ${loan.appName}!`

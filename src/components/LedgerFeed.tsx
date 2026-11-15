@@ -24,6 +24,7 @@ import { reverseTransaction } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
+import { SegmentedControl } from './SegmentedControl';
 
 interface LedgerFeedProps {
   transactions: Transaction[];
@@ -163,7 +164,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
       {/* Top Filter and Search Strip */}
       <div className="apple-glass-card p-3.5 space-y-3 shadow-sm">
         <div className="flex items-center gap-2">
-          <div className="relative flex-1 bg-[var(--bg-elevated)]/60 rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
+          <div className="relative flex-1 bg-[var(--bg-elevated)] rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
             <SearchIcon className="absolute left-3 top-2.5 size-4 text-[var(--text-muted)]" />
             <input
               type="text"
@@ -194,28 +195,18 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
 
         {/* Type Filter: Apple HIG Segmented Control */}
         <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center lg:items-stretch xl:items-center gap-2">
-          <div className="apple-segmented-control w-full sm:flex-1 min-w-0" role="tablist">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'expense', label: 'Expenses' },
-                { id: 'income', label: 'Income' },
-                { id: 'transfer', label: 'Transfers' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selectedType === tab.id}
-                data-active={selectedType === tab.id}
-                onClick={() => setSelectedType(tab.id)}
-                className="apple-segmented-item font-caption-1 font-semibold px-1.5 sm:px-2.5 whitespace-nowrap active:scale-[0.98]"
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={selectedType}
+            onChange={setSelectedType}
+            className="w-full sm:flex-1 min-w-0"
+            itemClassName="font-caption-1 font-semibold px-1.5 sm:px-2.5 whitespace-nowrap"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'expense', label: 'Expenses' },
+              { value: 'income', label: 'Income' },
+              { value: 'transfer', label: 'Transfers' },
+            ]}
+          />
 
           {/* Account Filter Dropdown */}
           <select
