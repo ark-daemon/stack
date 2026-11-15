@@ -292,14 +292,14 @@ export function App() {
           {/* Logo + Tagline */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
             <div className="size-8 sm:size-9 rounded-[10px] sm:rounded-[11px] bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-sm shrink-0">
-              <div className="size-full bg-black rounded-[8px] sm:rounded-[9px] flex items-center justify-center text-white font-black text-xs sm:text-sm tracking-tighter">
-                S
+              <div className="size-full bg-black rounded-[8px] sm:rounded-[9px] flex items-center justify-center text-white font-black text-[11px] sm:text-xs tracking-tighter">
+                sd
               </div>
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="hidden min-[360px]:inline font-headline tracking-tight text-[var(--text-primary)]">
-                  Stack
+                  stackd
                 </span>
                 <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/25">
                   Offline
