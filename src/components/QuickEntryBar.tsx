@@ -108,8 +108,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
   return (
     <div className="apple-glass-card p-3.5 shadow-sm">
-      <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
-        <div className="relative flex-1 flex items-center bg-[var(--bg-elevated)]/60 rounded-[14px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
+      <form onSubmit={handleSubmit} className="relative flex items-center gap-1.5 sm:gap-2">
+        <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)]/60 rounded-[14px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
           <div className="pl-3.5 pr-2 text-[#007AFF] dark:text-[#0A84FF] flex items-center pointer-events-none">
             {aiLoading ? (
               <Loader2 className="size-4.5 animate-spin" />
@@ -124,8 +124,8 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 180)}
             onChange={(e) => setInput(e.target.value)}
-            placeholder='Quick entry: "150 lunch gcash" or "transfer 1000 bpi to gotyme"'
-            className="w-full py-2.5 pr-12 bg-transparent font-subheadline text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            placeholder='Quick entry: 150 lunch'
+            className="w-full min-w-0 py-2.5 pr-2 sm:pr-3 bg-transparent text-[13px] sm:text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <kbd
             className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-caption-2 font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] mr-2 pointer-events-none"
@@ -139,7 +139,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           type="button"
           onClick={() => onOpenManualModal(input)}
           aria-label="Open manual numeric pad entry"
-          className="touch-target px-3 py-2 rounded-[14px] bg-[var(--bg-elevated)]/80 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-subheadline font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-transform duration-150 active:scale-[0.97] shrink-0"
+          className="touch-target px-2.5 sm:px-3 py-2 rounded-[14px] bg-[var(--bg-elevated)]/80 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-subheadline font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-transform duration-150 active:scale-[0.97] shrink-0"
           title="Open tactile numpad modal"
         >
           <Calculator className="size-4" />
@@ -151,7 +151,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           disabled={!input.trim() || aiLoading}
           aria-label="Log transaction"
           className={cn(
-            'touch-target px-4 py-2 rounded-[14px] font-headline text-xs font-semibold text-white flex items-center gap-1.5 transition-transform duration-150 active:scale-[0.97] shrink-0',
+            'touch-target px-3 sm:px-4 py-2 rounded-[14px] font-headline text-xs font-semibold text-white flex items-center gap-1 transition-transform duration-150 active:scale-[0.97] shrink-0',
             input.trim()
               ? 'bg-[#007AFF] dark:bg-[#0A84FF] hover:opacity-90 cursor-pointer shadow-xs'
               : 'bg-[#007AFF]/40 dark:bg-[#0A84FF]/40 cursor-not-allowed'
@@ -243,9 +243,9 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
-                setInput(example);
               }}
-              className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[#6366F1]/15 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 transition-colors"
+              onClick={() => setInput(example)}
+              className="px-3 py-1.5 min-h-[32px] rounded-full bg-[var(--bg-elevated)] hover:bg-[#6366F1]/15 active:scale-[0.97] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 flex items-center touch-manipulation transition-colors"
             >
               {example}
             </button>

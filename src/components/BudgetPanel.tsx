@@ -234,7 +234,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 items-start">
       {/* 0. Kinsenas (15th / Month-End) Payday Cashflow Planner */}
       <KinsenasPlannerCard
         accounts={accounts}

@@ -749,27 +749,27 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
 
                 {/* Key Metrics Grid: Got / Pay / Left */}
                 <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2 tabular-nums">
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-[var(--text-muted)] truncate">
                       Got
                     </div>
-                    <div className="font-semibold text-[var(--text-primary)] text-[11px]">
+                    <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
                       {formatCurrency(dispGot, displayCurrency)}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-[var(--text-muted)] truncate">
                       Pay / Term
                     </div>
-                    <div className="font-semibold text-[var(--text-primary)] text-[11px]">
+                    <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
                       {formatCurrency(dispInstallment, displayCurrency)}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="min-w-0 text-right">
+                    <div className="text-[10px] text-[var(--text-muted)] truncate">
                       Left
                     </div>
-                    <div className="font-bold text-rose-400 text-[11px]">
+                    <div className="font-bold text-rose-400 text-[11px] whitespace-nowrap truncate">
                       {formatCurrency(dispRemaining, displayCurrency)}
                     </div>
                   </div>

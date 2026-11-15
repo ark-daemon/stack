@@ -57,11 +57,11 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <CalendarClock className="size-4 text-[#007AFF] dark:text-[#38BDF8] shrink-0" />
-          <h3 className="font-semibold text-xs text-[var(--text-primary)] whitespace-nowrap text-balance">
+          <h3 className="font-semibold text-xs text-[var(--text-primary)] truncate">
             Kinsenas Cashflow
           </h3>
         </div>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/20 whitespace-nowrap tabular-nums">
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/20 whitespace-nowrap shrink-0 tabular-nums">
           {summary.daysRemainingInCycle}d to cutoff
         </span>
       </div>
@@ -84,10 +84,10 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-2 tabular-nums">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <span
             className={cn(
-              'text-lg font-bold tracking-normal',
+              'text-lg font-bold tracking-normal whitespace-nowrap',
               isShort ? 'text-rose-400' : 'text-emerald-400'
             )}
           >
@@ -97,7 +97,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
               displayCurrency
             )}
           </span>
-          <span className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1">
+          <span className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 whitespace-nowrap">
             {isShort ? (
               <>
                 <AlertTriangle className="size-3 text-rose-400 shrink-0" />
@@ -117,25 +117,25 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
 
       {/* 3-Column Snapshot: Spendable Cash / Due Now / Next Cutoff */}
       <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-2.5 text-xs tabular-nums">
-        <div>
-          <div className="text-[10px] text-[var(--text-muted)]">Cash Ready</div>
-          <div className="font-semibold text-[var(--text-primary)] text-[11px]">
+        <div className="min-w-0">
+          <div className="text-[10px] text-[var(--text-muted)] truncate">Cash Ready</div>
+          <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
             {formatCurrency(summary.liquidCashInBase, displayCurrency, {
               compact: true,
             })}
           </div>
         </div>
-        <div>
-          <div className="text-[10px] text-[var(--text-muted)]">This Cutoff</div>
-          <div className="font-semibold text-rose-400 text-[11px]">
+        <div className="min-w-0">
+          <div className="text-[10px] text-[var(--text-muted)] truncate">This Cutoff</div>
+          <div className="font-semibold text-rose-400 text-[11px] whitespace-nowrap truncate">
             -{formatCurrency(summary.dueThisCycleTotal, displayCurrency, {
               compact: true,
             })}
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-[10px] text-[var(--text-muted)]">Next Cutoff</div>
-          <div className="font-semibold text-[var(--text-secondary)] text-[11px]">
+        <div className="min-w-0 text-right">
+          <div className="text-[10px] text-[var(--text-muted)] truncate">Next Cutoff</div>
+          <div className="font-semibold text-[var(--text-secondary)] text-[11px] whitespace-nowrap truncate">
             -{formatCurrency(summary.dueNextCycleTotal, displayCurrency, {
               compact: true,
             })}

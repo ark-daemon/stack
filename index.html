@@ -6,7 +6,7 @@
     <link rel="apple-touch-icon" href="/pwa-192x192.png" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0B0F17" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -17,9 +17,79 @@
       content="Local-first Personal Finance & Net Worth PWA for Philippine banks, wallets, crypto, and equities."
     />
     <title>Stack — Personal Finance & Net Worth</title>
+    <style>
+      @keyframes stack-pulse {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 0.85; }
+      }
+      .stack-boot-shell {
+        min-height: 100dvh;
+        background: #000000;
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      }
+      @media (prefers-color-scheme: light) {
+        .stack-boot-shell { background: #F2F2F7; color: #000000; }
+      }
+      .stack-boot-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+        background: rgba(28,28,30,0.78);
+      }
+      .stack-boot-card {
+        border-radius: 20px;
+        background: rgba(28,28,30,0.85);
+        border: 1px solid rgba(255,255,255,0.09);
+        padding: 16px;
+      }
+      .stack-boot-bar {
+        border-radius: 999px;
+        background: rgba(255,255,255,0.12);
+        animation: stack-pulse 1.4s ease-in-out infinite;
+      }
+    </style>
   </head>
   <body class="bg-[#0B0F17] text-[#F9FAFB] antialiased selection:bg-[#6366F1]/30 selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div class="stack-boot-shell" aria-busy="true" aria-label="Loading Stack">
+        <div class="stack-boot-nav">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#0A84FF,#5E5CE6);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;">S</div>
+            <span style="font-weight:600;font-size:16px;letter-spacing:-0.015em;">Stack</span>
+          </div>
+          <div class="stack-boot-bar" style="width:96px;height:28px;border-radius:10px;"></div>
+        </div>
+        <div style="max-width:1280px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px;">
+          <div class="stack-boot-card">
+            <div class="stack-boot-bar" style="width:110px;height:11px;"></div>
+            <div class="stack-boot-bar" style="width:200px;height:30px;margin-top:10px;border-radius:10px;"></div>
+            <div class="stack-boot-bar" style="width:100%;height:1px;margin:14px 0;"></div>
+            <div style="display:flex;justify-content:space-between;">
+              <div class="stack-boot-bar" style="width:88px;height:14px;"></div>
+              <div class="stack-boot-bar" style="width:88px;height:14px;"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;overflow:hidden;">
+            <div class="stack-boot-card" style="min-width:248px;height:152px;">
+              <div class="stack-boot-bar" style="width:120px;height:16px;"></div>
+              <div class="stack-boot-bar" style="width:150px;height:24px;margin-top:34px;border-radius:8px;"></div>
+              <div class="stack-boot-bar" style="width:180px;height:12px;margin-top:16px;"></div>
+            </div>
+            <div class="stack-boot-card" style="min-width:248px;height:152px;opacity:0.55;">
+              <div class="stack-boot-bar" style="width:110px;height:16px;"></div>
+              <div class="stack-boot-bar" style="width:140px;height:24px;margin-top:34px;border-radius:8px;"></div>
+            </div>
+          </div>
+          <div class="stack-boot-card" style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="stack-boot-bar" style="width:62%;height:18px;"></div>
+            <div class="stack-boot-bar" style="width:64px;height:32px;border-radius:12px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

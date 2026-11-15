@@ -189,8 +189,8 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
         </div>
 
         {/* Type Filter: Apple HIG Segmented Control */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <div className="apple-segmented-control flex-1 min-w-[280px]" role="tablist">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center lg:items-stretch xl:items-center gap-2">
+          <div className="apple-segmented-control w-full sm:flex-1 min-w-0" role="tablist">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -206,7 +206,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                 aria-selected={selectedType === tab.id}
                 data-active={selectedType === tab.id}
                 onClick={() => setSelectedType(tab.id)}
-                className="apple-segmented-item font-caption-1 font-semibold active:scale-[0.98]"
+                className="apple-segmented-item font-caption-1 font-semibold px-1.5 sm:px-2.5 whitespace-nowrap active:scale-[0.98]"
               >
                 {tab.label}
               </button>
@@ -217,7 +217,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
           <select
             value={selectedAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
-            className="px-2.5 py-1.5 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-caption-1 text-[var(--text-secondary)] focus:outline-none shrink-0"
+            className="w-full sm:w-auto lg:w-full xl:w-auto px-2.5 py-2 sm:py-1.5 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-caption-1 text-[var(--text-secondary)] focus:outline-none shrink-0"
           >
             <option value="all">All Accounts</option>
             {accounts.map((a) => (
@@ -327,8 +327,8 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                             {tx.category}
                           </span>
                         </div>
-                        <div className="font-footnote text-[var(--text-muted)] truncate flex items-center gap-1 mt-0.5">
-                          <span>
+                        <div className="font-footnote text-[var(--text-muted)] flex flex-wrap items-center gap-x-1 gap-y-0.5 mt-0.5">
+                          <span className="truncate max-w-[140px] sm:max-w-none">
                             {tx.type === 'transfer'
                               ? `${srcAccount?.name || 'Account'} → ${targetAccount?.name || 'Account'}`
                               : srcAccount?.name || 'Account'}
@@ -340,7 +340,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                               <span>•</span>
                               <span
                                 className={cn(
-                                  'font-medium px-1.5 py-0.2 rounded-full text-[10px]',
+                                  'font-medium px-1.5 py-0.2 rounded-full text-[10px] whitespace-nowrap',
                                   tx.createdBy !== 'You'
                                     ? 'bg-sky-500/15 text-sky-400'
                                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
@@ -383,10 +383,10 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                         type="button"
                         aria-label={`Delete ${tx.category} transaction`}
                         onClick={() => handleDelete(tx.id)}
-                        className="size-7 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-transform duration-160 active:scale-[0.97]"
+                        className="size-8 rounded-lg text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
                         title="Delete and reverse balance change"
                       >
-                        <TrashIcon className="size-3.5" />
+                        <TrashIcon className="size-4" />
                       </button>
                     </div>
                   </div>

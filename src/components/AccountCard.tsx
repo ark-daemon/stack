@@ -378,7 +378,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         brand.borderClass,
         onSelectAccount && 'cursor-pointer active:scale-[0.98]',
         isSelected && 'ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-black',
-        compact ? 'min-w-[270px] sm:min-w-[290px]' : 'w-full'
+        compact ? 'min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px]' : 'w-full'
       )}
     >
       {/* Top Row: Brand Logo + Name + Actions */}
@@ -418,13 +418,13 @@ export const AccountCard: React.FC<AccountCardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             aria-label={`Toggle partner sharing for ${account.name}`}
             onClick={handleToggleShared}
             className={cn(
-              'size-7 rounded-lg flex items-center justify-center transition-transform duration-160 active:scale-[0.97]',
+              'size-8 rounded-lg flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]',
               account.isShared
                 ? 'bg-sky-400/25 text-sky-200 border border-sky-300/35'
                 : 'bg-white/5 hover:bg-white/15 text-white/60 hover:text-white'
@@ -435,7 +435,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 : 'Personal account (tap to share with partner)'
             }
           >
-            <Users className="size-3.5" />
+            <Users className="size-4" />
           </button>
 
           <button
@@ -446,10 +446,10 @@ export const AccountCard: React.FC<AccountCardProps> = ({
               setBalanceInput(String(account.balance));
               setEditingBalance(true);
             }}
-            className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-160 active:scale-[0.97]"
+            className="size-8 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             title="Edit spendable balance"
           >
-            <Pencil className="size-3.5" />
+            <Pencil className="size-4" />
           </button>
 
           {(canHavePockets || hasHoldingsDrawer) && (
@@ -460,7 +460,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 e.stopPropagation();
                 setExpanded((prev) => !prev);
               }}
-              className="size-7 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-transform duration-160 active:scale-[0.97]"
+              className="size-8 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             >
               {expanded ? (
                 <ChevronUp className="size-4" />

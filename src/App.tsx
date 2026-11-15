@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Wallet,
@@ -40,19 +40,33 @@ import { refreshCryptoPortfolioPrices } from './services/crypto';
 import { scheduleBackgroundAutoSync } from './services/sync';
 import { AccountCard } from './components/AccountCard';
 import { QuickEntryBar } from './components/QuickEntryBar';
-import { ManualEntryModal } from './components/ManualEntryModal';
 import { LedgerFeed } from './components/LedgerFeed';
 import { BudgetPanel } from './components/BudgetPanel';
 import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
-import { SettingsModal } from './components/SettingsModal';
-import { PartnerAuthModal } from './components/PartnerAuthModal';
 import { cn, formatCurrency } from './lib/utils';
+
+const ManualEntryModal = lazy(() =>
+  import('./components/ManualEntryModal').then((m) => ({
+    default: m.ManualEntryModal,
+  }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  }))
+);
+const PartnerAuthModal = lazy(() =>
+  import('./components/PartnerAuthModal').then((m) => ({
+    default: m.PartnerAuthModal,
+  }))
+);
 
 export function App() {
   const [activeMobileTab, setActiveMobileTab] = useState<
     'dashboard' | 'ledger' | 'budgets' | 'settings'
   >('dashboard');
+  const [isInitializingDb, setIsInitializingDb] = useState(true);
   const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>('PHP');
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -77,7 +91,8 @@ export function App() {
 
   // Initialize DB and live data on boot
   useEffect(() => {
-    ensureSeedData().then(() => {
+    ensureSeedData().finally(() => {
+      setIsInitializingDb(false);
       scheduleBackgroundAutoSync();
     });
     fetchUsdPhpRate().then(setFxSnapshot);
@@ -118,7 +133,9 @@ export function App() {
   }, [isDarkMode]);
 
   // Live IndexedDB queries using Dexie hooks (0 latency, auto-updating)
-  const accounts = useLiveQuery(() => db.accounts.toArray()) ?? [];
+  const accountsRaw = useLiveQuery(() => db.accounts.toArray());
+  const accounts = accountsRaw ?? [];
+  const isHydrating = isInitializingDb || accountsRaw === undefined;
   const transactions =
     useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray()) ??
     [];
@@ -239,21 +256,21 @@ export function App() {
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200">
       {/* 1. Cupertino Liquid Glass Navigation Bar */}
-      <header className="sticky top-0 z-40 apple-glass-nav px-4 sm:px-6 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 apple-glass-nav px-2.5 sm:px-6 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Logo + Tagline */}
-          <div className="flex items-center gap-2.5">
-            <div className="size-9 rounded-[11px] bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-sm">
-              <div className="size-full bg-black rounded-[9px] flex items-center justify-center text-white font-black text-sm tracking-tighter">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <div className="size-8 sm:size-9 rounded-[10px] sm:rounded-[11px] bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-sm shrink-0">
+              <div className="size-full bg-black rounded-[8px] sm:rounded-[9px] flex items-center justify-center text-white font-black text-xs sm:text-sm tracking-tighter">
                 S
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-headline tracking-tight text-[var(--text-primary)]">
+                <span className="hidden min-[360px]:inline font-headline tracking-tight text-[var(--text-primary)]">
                   Stack
                 </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/25">
+                <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/25">
                   Offline
                 </span>
               </div>
@@ -263,8 +280,8 @@ export function App() {
             </div>
           </div>
 
-          {/* Right: iOS Segmented Currency Control + 44px Touch Buttons */}
-          <div className="flex items-center gap-2">
+          {/* Right: iOS Segmented Currency Control + Responsive Touch Buttons */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Apple HIG Segmented Control for Base Currency */}
             <div className="apple-segmented-control" role="tablist">
               {(['PHP', 'USD', 'USDT'] as CurrencyCode[]).map((cur) => (
@@ -275,13 +292,13 @@ export function App() {
                   aria-selected={displayCurrency === cur}
                   data-active={displayCurrency === cur}
                   onClick={() => handleCurrencyChange(cur)}
-                  className="apple-segmented-item tabular-nums whitespace-nowrap active:scale-[0.98]"
+                  className="apple-segmented-item tabular-nums whitespace-nowrap px-2! py-1! sm:px-2.5! sm:py-1.5! active:scale-[0.98]"
                   title={`Switch Base Currency to ${cur}`}
                 >
                   <span className="hidden sm:inline">
                     {cur === 'PHP' ? '₱ PHP' : cur === 'USD' ? '$ USD' : '₮ USDT'}
                   </span>
-                  <span className="sm:hidden font-semibold">
+                  <span className="sm:hidden font-semibold text-xs">
                     {cur === 'PHP' ? '₱' : cur === 'USD' ? '$' : '₮'}
                   </span>
                 </button>
@@ -293,7 +310,7 @@ export function App() {
               type="button"
               aria-label="Open partner sharing and login"
               onClick={() => setIsPartnerModalOpen(true)}
-              className="touch-target px-2.5 rounded-[12px] bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/25 flex items-center gap-1.5 text-xs font-semibold transition-transform duration-160 active:scale-[0.97]"
+              className="h-9 sm:h-11 px-2 sm:px-2.5 rounded-[11px] sm:rounded-[12px] bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/25 inline-flex items-center justify-center gap-1.5 text-xs font-semibold touch-manipulation transition-transform duration-160 active:scale-[0.97]"
               title="Partner Login & Joint Accounts"
             >
               <Users className="size-4 shrink-0" />
@@ -305,12 +322,12 @@ export function App() {
               )}
             </button>
 
-            {/* Dark/Light mode toggle (44x44px touch target) */}
+            {/* Dark/Light mode toggle */}
             <button
               type="button"
               aria-label="Toggle theme appearance"
               onClick={handleToggleTheme}
-              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
+              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             >
               {isDarkMode ? (
                 <Sun className="size-4.5 text-amber-400" />
@@ -319,12 +336,12 @@ export function App() {
               )}
             </button>
 
-            {/* Settings gear (44x44px touch target) */}
+            {/* Settings gear */}
             <button
               type="button"
               aria-label="Open settings"
               onClick={() => setIsSettingsOpen(true)}
-              className="touch-target rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
+              className="size-9 sm:size-11 rounded-[11px] sm:rounded-[12px] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center touch-manipulation transition-transform duration-160 active:scale-[0.97]"
             >
               <SettingsIcon className="size-4.5" />
             </button>
@@ -357,8 +374,8 @@ export function App() {
             DESKTOP EXPERIENCE: 3-COLUMN WIDESCREEN DASHBOARD (lg & xl viewport)
            ========================================================================= */}
         <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: 320px (~3.5/12 cols) - Net Worth Card & Stacked Bank Cards */}
-          <div className="lg:col-span-4 space-y-4">
+          {/* LEFT COLUMN: 2-col at 1024px, 3-col at 1280px+ */}
+          <div className="lg:col-span-5 xl:col-span-4 space-y-4">
             {/* Master Net Worth Summary Card */}
             <div className="apple-glass-card p-5 text-[var(--text-primary)] relative overflow-hidden">
               <div className="flex items-center justify-between">
@@ -370,9 +387,13 @@ export function App() {
                 </span>
               </div>
 
-              <div className="mt-2.5 font-large-title tabular-nums">
-                {formatCurrency(totalNetWorth, displayCurrency)}
-              </div>
+              {isHydrating ? (
+                <div className="mt-2.5 h-10 w-48 rounded-xl bg-[var(--bg-elevated)] animate-pulse" />
+              ) : (
+                <div className="mt-2.5 font-large-title tabular-nums">
+                  {formatCurrency(totalNetWorth, displayCurrency)}
+                </div>
+              )}
 
               {portfolio.totalOlaDebt > 0 && (
                 <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-xl bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1.5">
@@ -480,8 +501,8 @@ export function App() {
             </div>
           </div>
 
-          {/* CENTER COLUMN: Flex-1 (~5/12 cols) - Sticky Quick Entry & Chronological Ledger */}
-          <div className="lg:col-span-5 space-y-4">
+          {/* CENTER COLUMN: Sticky Quick Entry & Chronological Ledger */}
+          <div className="lg:col-span-7 xl:col-span-5 space-y-4">
             <div className="sticky top-[4.25rem] z-20">
               <QuickEntryBar
                 accounts={accounts}
@@ -506,8 +527,8 @@ export function App() {
             />
           </div>
 
-          {/* RIGHT COLUMN: 360px (~3.5/12 cols) - Budgets, Donut Chart, OLA Loans, Recurring Bills */}
-          <div className="lg:col-span-3 space-y-4">
+          {/* RIGHT COLUMN: Budgets, Donut Chart, OLA Loans, Recurring Bills (2-col grid at 1024px, stacked sidebar at 1280px+) */}
+          <div className="lg:col-span-12 xl:col-span-3 space-y-4">
             <BudgetPanel
               budgets={budgets}
               recurringBills={recurringBills}
@@ -533,9 +554,13 @@ export function App() {
                 <div className="font-caption-2 uppercase font-semibold text-[var(--text-muted)] tracking-wider">
                   Total Net Worth
                 </div>
-                <div className="mt-1 font-title-1 tabular-nums">
-                  {formatCurrency(totalNetWorth, displayCurrency)}
-                </div>
+                {isHydrating ? (
+                  <div className="mt-1.5 h-8 w-44 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+                ) : (
+                  <div className="mt-1 font-title-1 tabular-nums">
+                    {formatCurrency(totalNetWorth, displayCurrency)}
+                  </div>
+                )}
                 {portfolio.totalOlaDebt > 0 && (
                   <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-lg bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1">
                     <span className="text-rose-400 font-medium">
@@ -558,18 +583,18 @@ export function App() {
 
               {/* Horizontal Bank & Asset Cards Carousel */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between px-1 gap-2">
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                <div className="flex flex-wrap items-center justify-between px-1 gap-2">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider whitespace-nowrap">
                     Accounts &amp; Pockets ({filteredTopAccounts.length})
                   </span>
-                  <div className="flex items-center gap-1 text-[10px]">
+                  <div className="flex items-center gap-1 text-[10px] overflow-x-auto no-scrollbar">
                     {(['all', 'shared', 'personal'] as const).map((scope) => (
                       <button
                         key={scope}
                         type="button"
                         onClick={() => setAccountScopeFilter(scope)}
                         className={cn(
-                          'px-2 py-0.5 rounded-full font-semibold capitalize transition-colors tabular-nums',
+                          'px-2.5 py-1 rounded-full font-semibold capitalize whitespace-nowrap shrink-0 touch-manipulation transition-colors tabular-nums',
                           accountScopeFilter === scope
                             ? 'bg-[#007AFF] text-white'
                             : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
@@ -585,21 +610,28 @@ export function App() {
                   </div>
                 </div>
                 <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
-                  {filteredTopAccounts.map((acc) => (
-                    <AccountCard
-                      key={acc.id}
-                      account={acc}
-                      pockets={pocketsByParent.get(acc.id) || []}
-                      valuation={portfolio.accountsById.get(acc.id)}
-                      cryptoHoldings={cryptoHoldings}
-                      stockHoldings={stockHoldings}
-                      displayCurrency={displayCurrency}
-                      usdToPhp={fxSnapshot.usdToPhp}
-                      compact
-                      isSelected={selectedAccountId === acc.id}
-                      onSelectAccount={setSelectedAccountId}
-                    />
-                  ))}
+                  {isHydrating ? (
+                    <>
+                      <div className="min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px] h-44 rounded-[20px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
+                      <div className="min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px] h-44 rounded-[20px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] opacity-60 animate-pulse" />
+                    </>
+                  ) : (
+                    filteredTopAccounts.map((acc) => (
+                      <AccountCard
+                        key={acc.id}
+                        account={acc}
+                        pockets={pocketsByParent.get(acc.id) || []}
+                        valuation={portfolio.accountsById.get(acc.id)}
+                        cryptoHoldings={cryptoHoldings}
+                        stockHoldings={stockHoldings}
+                        displayCurrency={displayCurrency}
+                        usdToPhp={fxSnapshot.usdToPhp}
+                        compact
+                        isSelected={selectedAccountId === acc.id}
+                        onSelectAccount={setSelectedAccountId}
+                      />
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -615,16 +647,24 @@ export function App() {
               />
 
               {/* Recent Ledger Feed */}
-              <LedgerFeed
-                transactions={transactions}
-                accounts={accounts}
-                displayCurrency={displayCurrency}
-                usdToPhp={fxSnapshot.usdToPhp}
-                onOpenManualModal={() => {
-                  setManualInitialText('');
-                  setIsManualModalOpen(true);
-                }}
-              />
+              {isHydrating ? (
+                <div className="apple-glass-card p-6 space-y-3">
+                  <div className="h-4 w-32 rounded-full bg-[var(--bg-elevated)] animate-pulse" />
+                  <div className="h-14 w-full rounded-xl bg-[var(--bg-elevated)] animate-pulse" />
+                  <div className="h-14 w-full rounded-xl bg-[var(--bg-elevated)] animate-pulse" />
+                </div>
+              ) : (
+                <LedgerFeed
+                  transactions={transactions}
+                  accounts={accounts}
+                  displayCurrency={displayCurrency}
+                  usdToPhp={fxSnapshot.usdToPhp}
+                  onOpenManualModal={() => {
+                    setManualInitialText('');
+                    setIsManualModalOpen(true);
+                  }}
+                />
+              )}
 
               {/* Kinsenas (15th / Month-End) Payday Cashflow */}
               <KinsenasPlannerCard
@@ -758,7 +798,12 @@ export function App() {
           <button
             type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className="touch-target flex flex-col items-center gap-0.5 font-caption-2 text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-transform duration-160 active:scale-[0.96]"
+            className={cn(
+              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
+              isSettingsOpen
+                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+            )}
           >
             <SettingsIcon className="size-5" />
             <span>Settings</span>
@@ -766,42 +811,50 @@ export function App() {
         </div>
       </nav>
 
-      {/* Modals */}
-      <ManualEntryModal
-        isOpen={isManualModalOpen}
-        onClose={() => setIsManualModalOpen(false)}
-        accounts={accounts}
-        initialNote={manualInitialText}
-      />
+      {/* Lazy-Loaded Modals */}
+      <Suspense fallback={null}>
+        {isManualModalOpen && (
+          <ManualEntryModal
+            isOpen={isManualModalOpen}
+            onClose={() => setIsManualModalOpen(false)}
+            accounts={accounts}
+            initialNote={manualInitialText}
+          />
+        )}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        displayCurrency={displayCurrency}
-        onCurrencyChange={handleCurrencyChange}
-        isDarkMode={isDarkMode}
-        onToggleTheme={handleToggleTheme}
-        fxSnapshot={fxSnapshot}
-        onRefreshFx={handleRefreshFx}
-        aiParsingEnabled={aiParsingEnabled}
-        onToggleAiParsing={handleToggleAiParsing}
-        geminiApiKey={geminiApiKey}
-        onSaveGeminiApiKey={handleSaveGeminiApiKey}
-        supabaseUrl={supabaseUrl}
-        supabaseAnonKey={supabaseAnonKey}
-        onSaveSupabaseCreds={handleSaveSupabaseCreds}
-      />
+        {isSettingsOpen && (
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            displayCurrency={displayCurrency}
+            onCurrencyChange={handleCurrencyChange}
+            isDarkMode={isDarkMode}
+            onToggleTheme={handleToggleTheme}
+            fxSnapshot={fxSnapshot}
+            onRefreshFx={handleRefreshFx}
+            aiParsingEnabled={aiParsingEnabled}
+            onToggleAiParsing={handleToggleAiParsing}
+            geminiApiKey={geminiApiKey}
+            onSaveGeminiApiKey={handleSaveGeminiApiKey}
+            supabaseUrl={supabaseUrl}
+            supabaseAnonKey={supabaseAnonKey}
+            onSaveSupabaseCreds={handleSaveSupabaseCreds}
+          />
+        )}
 
-      <PartnerAuthModal
-        isOpen={isPartnerModalOpen}
-        onClose={() => setIsPartnerModalOpen(false)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        accounts={accounts}
-        displayCurrency={displayCurrency}
-        usdToPhp={fxSnapshot.usdToPhp}
-        supabaseUrl={supabaseUrl}
-        supabaseAnonKey={supabaseAnonKey}
-      />
+        {isPartnerModalOpen && (
+          <PartnerAuthModal
+            isOpen={isPartnerModalOpen}
+            onClose={() => setIsPartnerModalOpen(false)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            supabaseUrl={supabaseUrl}
+            supabaseAnonKey={supabaseAnonKey}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }
