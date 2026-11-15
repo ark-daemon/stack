@@ -22,8 +22,8 @@ export default defineConfig({
         'logos/unionbank.png',
       ],
       manifest: {
-        name: 'stackd - Personal Finance',
-        short_name: 'stackd',
+        name: 'stakd - Personal Finance',
+        short_name: 'stakd',
         description: 'Local-first net worth and expense tracker',
         theme_color: '#0B0F17',
         background_color: '#0B0F17',

@@ -11,7 +11,7 @@ import {
   type OlaLoan,
 } from '../db';
 
-export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase Dashboard -> SQL Editor to enable 7-table stackd Cloud Sync & Partner Sharing
+export const SUPABASE_SETUP_SQL = `-- Run this in your Supabase Dashboard -> SQL Editor to enable 7-table stakd Cloud Sync & Partner Sharing
 create table if not exists accounts (
   id text primary key,
   name text not null,
@@ -46,7 +46,7 @@ create table if not exists transactions (
   "createdByEmail" text
 );
 
--- Upgrade existing stackd Supabase tables cleanly if already created earlier
+-- Upgrade existing stakd Supabase tables cleanly if already created earlier
 alter table accounts add column if not exists "isShared" boolean default false;
 alter table accounts add column if not exists "sharedWithPartner" text;
 alter table accounts add column if not exists "ownerEmail" text;
@@ -170,7 +170,7 @@ export async function exportTransactionsToCsv(): Promise<void> {
 
   triggerFileDownload(
     csvContent,
-    'stackd_transactions_export.csv',
+    'stakd_transactions_export.csv',
     'text/csv;charset=utf-8;'
   );
 }
@@ -209,7 +209,7 @@ export async function exportFullBackupJson(): Promise<void> {
   const datePart = new Date().toISOString().slice(0, 10);
   triggerFileDownload(
     JSON.stringify(snapshot, null, 2),
-    `stackd_backup_${datePart}.json`,
+    `stakd_backup_${datePart}.json`,
     'application/json'
   );
 }

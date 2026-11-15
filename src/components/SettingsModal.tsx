@@ -183,7 +183,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Settings & Preferences
               </h2>
               <p className="font-caption-2 text-[var(--text-muted)]">
-                stackd • 100% Local-First & Private
+                stakd • 100% Local-First & Private
               </p>
             </div>
             <button

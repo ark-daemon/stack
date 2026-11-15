@@ -299,7 +299,7 @@ export function App() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="hidden min-[360px]:inline font-headline tracking-tight text-[var(--text-primary)]">
-                  stackd
+                  stakd
                 </span>
                 <span className="hidden md:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/25">
                   Offline
