@@ -378,7 +378,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         brand.borderClass,
         onSelectAccount && 'cursor-pointer active:scale-[0.98]',
         isSelected && 'ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-black',
-        compact ? 'min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px]' : 'w-full'
+        compact ? 'snap-start min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px]' : 'w-full'
       )}
     >
       {/* Top Row: Brand Logo + Name + Actions */}
@@ -482,6 +482,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
           >
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               value={balanceInput}
               onChange={(e) => setBalanceInput(e.target.value)}

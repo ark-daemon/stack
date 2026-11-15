@@ -123,13 +123,17 @@ export function App() {
     });
   }, []);
 
-  // Sync theme class on HTML element
+  // Sync theme class on HTML element + browser chrome theme-color
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
+    const themeColor = isDarkMode ? '#000000' : '#F2F2F7';
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((meta) => meta.setAttribute('content', themeColor));
   }, [isDarkMode]);
 
   // Live IndexedDB queries using Dexie hooks (0 latency, auto-updating)
@@ -256,7 +260,7 @@ export function App() {
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200">
       {/* 1. Cupertino Liquid Glass Navigation Bar */}
-      <header className="sticky top-0 z-40 apple-glass-nav px-2.5 sm:px-6 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+      <header className="sticky top-0 z-40 apple-glass-nav py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] sm:px-6">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Logo + Tagline */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -369,7 +373,7 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto pt-4 sm:pt-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:px-6 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
         {/* =========================================================================
             DESKTOP EXPERIENCE: 3-COLUMN WIDESCREEN DASHBOARD (lg & xl viewport)
            ========================================================================= */}
@@ -609,7 +613,7 @@ export function App() {
                     ))}
                   </div>
                 </div>
-                <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
+                <div className="apple-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
                   {isHydrating ? (
                     <>
                       <div className="min-w-[244px] min-[375px]:min-w-[268px] sm:min-w-[290px] h-44 rounded-[20px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
@@ -745,13 +749,13 @@ export function App() {
           setManualInitialText('');
           setIsManualModalOpen(true);
         }}
-        className="lg:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] text-white shadow-xl flex items-center justify-center transition-transform duration-160 active:scale-[0.96]"
+        className="lg:hidden fixed right-[max(1rem,env(safe-area-inset-right,0px))] bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 size-14 rounded-full bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] text-white shadow-xl flex items-center justify-center transition-transform duration-160 active:scale-[0.96]"
       >
         <Plus className="size-6.5" />
       </button>
 
       {/* Cupertino Frosted Bottom Tab Bar */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 apple-glass-nav h-[calc(54px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] px-3">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 apple-glass-nav h-[calc(54px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]">
         <div className="h-[54px] flex items-center justify-around">
           <button
             type="button"

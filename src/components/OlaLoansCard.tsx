@@ -346,6 +346,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
               </label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 value={principalInput}
@@ -361,6 +362,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
               </label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="1"
                 value={installmentInput}
@@ -739,7 +741,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       type="button"
                       aria-label={`Delete ${loan.appName} loan`}
                       onClick={() => deleteOlaLoan(loan.id)}
-                      className="text-[var(--text-muted)] hover:text-rose-400 p-0.5"
+                      className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 transition-transform duration-120 active:scale-[0.95]"
                       title="Delete loan"
                     >
                       <Trash2 className="size-3" />
@@ -851,7 +853,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                     type="button"
                     aria-label={`Delete ${loan.appName}`}
                     onClick={() => deleteOlaLoan(loan.id)}
-                    className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 shrink-0"
+                    className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 shrink-0 transition-transform duration-120 active:scale-[0.95]"
                   >
                     <Trash2 className="size-3" />
                   </button>

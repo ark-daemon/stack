@@ -167,6 +167,10 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
             <SearchIcon className="absolute left-3 top-2.5 size-4 text-[var(--text-muted)]" />
             <input
               type="text"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search ledger by note, category, or bank..."

@@ -120,6 +120,10 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           <input
             ref={inputRef}
             type="text"
+            enterKeyHint="send"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={input}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 180)}

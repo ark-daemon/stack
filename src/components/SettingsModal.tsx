@@ -29,6 +29,7 @@ import {
 } from '../services/sync';
 import { fetchUsdPhpRate, type FxRateSnapshot } from '../services/fx';
 import { cn } from '../lib/utils';
+import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -66,6 +67,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveSupabaseCreds,
 }) => {
   const [apiKeyInput, setApiKeyInput] = useState(geminiApiKey);
+  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
   const [urlInput, setUrlInput] = useState(supabaseUrl);
   const [anonKeyInput, setAnonKeyInput] = useState(supabaseAnonKey);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -161,30 +163,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] emil-modal-sheet"
+        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sheet-content emil-modal-sheet"
       >
-        {/* iOS Drag Handle */}
-        <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
+        <div {...dragHandleProps}>
+          {/* iOS Drag Handle */}
+          <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
 
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-          <div>
-            <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
-              Settings & Preferences
-            </h2>
-            <p className="font-caption-2 text-[var(--text-muted)]">
-              Stack • 100% Local-First & Private
-            </p>
+          {/* Header */}
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+            <div>
+              <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
+                Settings & Preferences
+              </h2>
+              <p className="font-caption-2 text-[var(--text-muted)]">
+                Stack • 100% Local-First & Private
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close settings"
+              onClick={onClose}
+              className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
+            >
+              <X className="size-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Close settings"
-            onClick={onClose}
-            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
-          >
-            <X className="size-4" />
-          </button>
         </div>
 
         {/* 1. Global Display Currency Switcher (Apple Segmented Control) */}
@@ -281,7 +286,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onChange={(e) => onToggleAiParsing(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-black/20 dark:bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#6366F1]" />
+              <div className="w-9 h-5 bg-black/20 dark:bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-160 peer-checked:bg-[#6366F1]" />
             </label>
           </div>
 

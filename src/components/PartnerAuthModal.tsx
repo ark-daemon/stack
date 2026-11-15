@@ -28,6 +28,7 @@ import {
   type PartnerProfile,
 } from '../services/sync';
 import { cn, formatCurrency } from '../lib/utils';
+import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
 
 interface PartnerAuthModalProps {
   isOpen: boolean;
@@ -51,6 +52,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
   supabaseAnonKey,
 }) => {
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
+  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
   const [profile, setProfile] = useState<PartnerProfile>({
     userName: 'You',
     userEmail: '',
@@ -205,37 +207,40 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] emil-modal-sheet"
+        className="w-full max-w-lg rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sheet-content emil-modal-sheet"
       >
-        {/* iOS Drag Handle */}
-        <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
+        <div {...dragHandleProps}>
+          {/* iOS Drag Handle */}
+          <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-2 sm:hidden" />
 
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-2.5">
-            <div className="size-9 rounded-xl bg-[#007AFF]/15 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
-              <Users className="size-5" />
+          {/* Header */}
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2.5">
+              <div className="size-9 rounded-xl bg-[#007AFF]/15 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                <Users className="size-5" />
+              </div>
+              <div>
+                <h2 className="font-headline text-base font-bold text-[var(--text-primary)] text-balance">
+                  Partner Sharing &amp; Login
+                </h2>
+                <p className="font-caption-2 text-[var(--text-muted)]">
+                  {profile.isAuthenticated
+                    ? `Signed in as ${profile.userEmail}`
+                    : 'Private personal wallets + Joint partner accounts'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-headline text-base font-bold text-[var(--text-primary)] text-balance">
-                Partner Sharing &amp; Login
-              </h2>
-              <p className="font-caption-2 text-[var(--text-muted)]">
-                {profile.isAuthenticated
-                  ? `Signed in as ${profile.userEmail}`
-                  : 'Private personal wallets + Joint partner accounts'}
-              </p>
-            </div>
+            <button
+              type="button"
+              aria-label="Close partner sharing"
+              onClick={onClose}
+              className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
+            >
+              <X className="size-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Close partner sharing"
-            onClick={onClose}
-            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-160 active:scale-[0.97]"
-          >
-            <X className="size-4" />
-          </button>
         </div>
 
         {/* Inline Status Notice */}
@@ -344,6 +349,10 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
                   <Mail className="size-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
                   <input
                     type="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="you@email.com"
@@ -541,7 +550,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
                 onChange={(e) => handleToggleAutoSync(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-black/20 dark:bg-white/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#007AFF]" />
+              <div className="w-9 h-5 bg-black/20 dark:bg-white/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-transform after:duration-160 peer-checked:bg-[#007AFF]" />
             </label>
           </div>
 

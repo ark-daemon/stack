@@ -80,6 +80,18 @@ body {
   letter-spacing: -0.015em;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* SF Pro Optical Tracking Scales */
@@ -88,6 +100,7 @@ body {
   line-height: 41px;
   letter-spacing: -0.022em;
   font-weight: 700;
+  font-optical-sizing: auto;
 }
 
 .font-title-1 {
@@ -95,6 +108,7 @@ body {
   line-height: 34px;
   letter-spacing: -0.020em;
   font-weight: 700;
+  font-optical-sizing: auto;
 }
 
 .font-title-2 {
@@ -153,11 +167,23 @@ body {
   font-weight: 400;
 }
 
+/* Prevent iOS Safari automatic viewport zoom on form controls under 16px */
 .font-caption-2 {
   font-size: 11px;
   line-height: 13px;
   letter-spacing: 0.006em;
   font-weight: 400;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  input[class],
+  textarea[class],
+  select[class] {
+    font-size: 16px;
+  }
 }
 
 .tabular-nums {
@@ -253,10 +279,23 @@ body {
 
 /* Responsive Touch & Feedback Primitives */
 .emil-press {
-  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+  transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out);
 }
 .emil-press:active {
   transform: scale(0.97);
+}
+
+/* Lock scroll chaining inside mobile bottom sheets */
+.sheet-content {
+  overscroll-behavior: contain;
+}
+
+/* Mobile horizontal account snap rail */
+.apple-carousel {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -286,6 +325,34 @@ body {
   scrollbar-width: none;
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass-nav,
+  .apple-glass-card {
+    background: var(--bg-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgba(60, 60, 67, 0.35);
+    --text-secondary: rgba(60, 60, 67, 0.85);
+  }
+  .dark {
+    --border-subtle: rgba(255, 255, 255, 0.35);
+    --text-secondary: rgba(235, 235, 245, 0.88);
+  }
+  .apple-glass-card {
+    border-color: var(--border-subtle);
+  }
+}
+
+@keyframes modal-reduced-motion {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -294,5 +361,9 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .emil-modal-backdrop,
+  .emil-modal-sheet {
+    animation: modal-reduced-motion 140ms ease-out forwards !important;
   }
 }

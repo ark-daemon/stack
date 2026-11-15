@@ -4,6 +4,7 @@ import { type Account } from '../db';
 import { recordTransaction } from '../domain/ledger';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../services/parser';
 import { cn, formatCurrency } from '../lib/utils';
+import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
 
 interface ManualEntryModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [sourceAccountId, setSourceAccountId] = useState<string>('gcash');
   const [targetAccountId, setTargetAccountId] = useState<string>('gotyme');
   const [note, setNote] = useState(initialNote);
+  const { sheetRef, dragHandleProps } = useSheetDragDismiss({ isOpen, onClose });
 
   useEffect(() => {
     if (isOpen) {
@@ -98,25 +100,28 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto emil-modal-sheet"
+        className="w-full max-w-md rounded-t-[28px] sm:rounded-[22px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-h-[92dvh] overflow-y-auto sheet-content emil-modal-sheet"
       >
-        {/* iOS Page Sheet Drag Handle */}
-        <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
+        <div {...dragHandleProps}>
+          {/* iOS Page Sheet Drag Handle */}
+          <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
 
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
-            New Transaction
-          </h2>
-          <button
-            type="button"
-            aria-label="Close modal"
-            onClick={onClose}
-            className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-[0.97]"
-          >
-            <X className="size-4" />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
+              New Transaction
+            </h2>
+            <button
+              type="button"
+              aria-label="Close modal"
+              onClick={onClose}
+              className="touch-target size-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-transform duration-150 active:scale-[0.97]"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
 
         {/* Apple HIG Segmented Control for Transaction Type */}
