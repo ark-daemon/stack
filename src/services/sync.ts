@@ -7,6 +7,7 @@ import {
   type RecurringBill,
   type CryptoHolding,
   type StockHolding,
+  type OlaLoan,
 } from '../db';
 
 export interface StackBackupSnapshot {
@@ -18,6 +19,7 @@ export interface StackBackupSnapshot {
   recurring: RecurringBill[];
   cryptoHoldings: CryptoHolding[];
   stockHoldings: StockHolding[];
+  loans?: OlaLoan[];
 }
 
 export async function exportTransactionsToCsv(): Promise<void> {
@@ -83,6 +85,7 @@ export async function exportFullBackupJson(): Promise<void> {
     recurring,
     cryptoHoldings,
     stockHoldings,
+    loans,
   ] = await Promise.all([
     db.accounts.toArray(),
     db.transactions.toArray(),
@@ -90,10 +93,11 @@ export async function exportFullBackupJson(): Promise<void> {
     db.recurring.toArray(),
     db.cryptoHoldings.toArray(),
     db.stockHoldings.toArray(),
+    db.loans.toArray(),
   ]);
 
   const snapshot: StackBackupSnapshot = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     accounts,
     transactions,
@@ -101,6 +105,7 @@ export async function exportFullBackupJson(): Promise<void> {
     recurring,
     cryptoHoldings,
     stockHoldings,
+    loans,
   };
 
   const datePart = new Date().toISOString().slice(0, 10);
@@ -129,6 +134,7 @@ export async function importFullBackupJson(
       db.recurring,
       db.cryptoHoldings,
       db.stockHoldings,
+      db.loans,
     ],
     async () => {
       if (mode === 'replace') {
@@ -139,6 +145,7 @@ export async function importFullBackupJson(
           db.recurring.clear(),
           db.cryptoHoldings.clear(),
           db.stockHoldings.clear(),
+          db.loans.clear(),
         ]);
       }
 
@@ -151,6 +158,7 @@ export async function importFullBackupJson(
         await db.cryptoHoldings.bulkPut(parsed.cryptoHoldings);
       if (parsed.stockHoldings?.length)
         await db.stockHoldings.bulkPut(parsed.stockHoldings);
+      if (parsed.loans?.length) await db.loans.bulkPut(parsed.loans);
     }
   );
 

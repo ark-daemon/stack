@@ -20,10 +20,12 @@ import {
   type Transaction,
   type Account,
   type CurrencyCode,
+  type OlaLoan,
 } from '../db';
 import { recordTransaction } from '../domain/ledger';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
+import { OlaLoansCard } from './OlaLoansCard';
 import { cn, formatCurrency } from '../lib/utils';
 
 interface BudgetPanelProps {
@@ -31,6 +33,7 @@ interface BudgetPanelProps {
   recurringBills: RecurringBill[];
   transactions: Transaction[];
   accounts: Account[];
+  loans?: OlaLoan[];
   displayCurrency: CurrencyCode;
   usdToPhp: number;
   categorySpending?: Map<string, number>;
@@ -42,6 +45,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Transportation: '#38BDF8',
   Utilities: '#EC4899',
   Subscriptions: '#8B5CF6',
+  'Loan & OLA': '#F43F5E',
   Shopping: '#10B981',
   Health: '#EF4444',
   Investments: '#06B6D4',
@@ -53,6 +57,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
   recurringBills,
   transactions,
   accounts,
+  loans = [],
   displayCurrency,
   usdToPhp,
   categorySpending: propCategorySpending,
@@ -511,6 +516,14 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
           })}
         </div>
       </div>
+
+      {/* 2.5 OLA & Installment Loans */}
+      <OlaLoansCard
+        loans={loans}
+        accounts={accounts}
+        displayCurrency={displayCurrency}
+        usdToPhp={usdToPhp}
+      />
 
       {/* 3. Upcoming Recurring Bills Card */}
       <div className="apple-glass-card p-4 shadow-sm space-y-3">

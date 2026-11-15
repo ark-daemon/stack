@@ -75,6 +75,29 @@ export interface AppSetting {
   value: any;
 }
 
+export type OlaPaymentFrequency =
+  | 'monthly'
+  | 'bimonthly'
+  | 'biweekly'
+  | 'weekly'
+  | 'onetime';
+
+export interface OlaLoan {
+  id: string;
+  appName: string; // e.g. "GLoan", "SPayLater", "Billease"
+  loanLabel?: string; // e.g. "Cash Loan", "iPhone 16 Installment"
+  principalReceived: number; // How much the user actually got
+  installmentAmount: number; // How much they pay every schedule
+  totalInstallments: number; // Total number of payments
+  paidInstallments: number; // Number of payments completed so far
+  frequency: OlaPaymentFrequency; // Every when they pay
+  nextDueDate: string; // ISO 8601
+  paymentAccountId: string; // Default wallet/bank used to pay (e.g. 'gcash')
+  accentColor?: string;
+  status: 'active' | 'paid';
+  createdAt: string;
+}
+
 export class StackDatabase extends Dexie {
   accounts!: Table<Account>;
   transactions!: Table<Transaction>;
@@ -82,6 +105,7 @@ export class StackDatabase extends Dexie {
   recurring!: Table<RecurringBill>;
   cryptoHoldings!: Table<CryptoHolding>;
   stockHoldings!: Table<StockHolding>;
+  loans!: Table<OlaLoan>;
   settings!: Table<AppSetting>;
 
   constructor() {
@@ -93,6 +117,16 @@ export class StackDatabase extends Dexie {
       recurring: 'id, nextDueDate',
       cryptoHoldings: 'id, symbol',
       stockHoldings: 'id, symbol, market',
+      settings: 'key',
+    });
+    this.version(2).stores({
+      accounts: 'id, name, type, parentAccountId',
+      transactions: 'id, type, category, sourceAccountId, targetAccountId, date',
+      budgets: 'id, category',
+      recurring: 'id, nextDueDate',
+      cryptoHoldings: 'id, symbol',
+      stockHoldings: 'id, symbol, market',
+      loans: 'id, appName, status, nextDueDate',
       settings: 'key',
     });
   }

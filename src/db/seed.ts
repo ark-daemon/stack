@@ -7,6 +7,7 @@ import {
   type RecurringBill,
   type CryptoHolding,
   type StockHolding,
+  type OlaLoan,
 } from './index';
 
 export interface PresetBrandConfig {
@@ -383,6 +384,41 @@ export function buildSampleRecurring(now = new Date()): RecurringBill[] {
   ];
 }
 
+export function buildSampleLoans(now = new Date()): OlaLoan[] {
+  return [
+    {
+      id: 'ola-spaylater-sample',
+      appName: 'SPayLater (Shopee)',
+      loanLabel: 'Work Monitor 6-mo BNPL',
+      principalReceived: 6000,
+      installmentAmount: 1120,
+      totalInstallments: 6,
+      paidInstallments: 2,
+      frequency: 'monthly',
+      nextDueDate: formatISO(addDays(now, 4)),
+      paymentAccountId: 'seabank',
+      accentColor: '#EE4D2D',
+      status: 'active',
+      createdAt: formatISO(subDays(now, 60)),
+    },
+    {
+      id: 'ola-gloan-sample',
+      appName: 'GLoan (GCash)',
+      loanLabel: 'Emergency Cash Loan',
+      principalReceived: 9700,
+      installmentAmount: 985,
+      totalInstallments: 12,
+      paidInstallments: 4,
+      frequency: 'bimonthly',
+      nextDueDate: formatISO(addDays(now, 8)),
+      paymentAccountId: 'gcash',
+      accentColor: '#005CE6',
+      status: 'active',
+      createdAt: formatISO(subDays(now, 65)),
+    },
+  ];
+}
+
 export async function ensureSeedData(): Promise<void> {
   const initialized = await db.settings.get('db_initialized');
   if (initialized?.value) return;
@@ -415,6 +451,7 @@ export async function restoreSampleData(): Promise<void> {
       db.recurring,
       db.cryptoHoldings,
       db.stockHoldings,
+      db.loans,
       db.settings,
     ],
     async () => {
@@ -424,6 +461,7 @@ export async function restoreSampleData(): Promise<void> {
       await db.recurring.clear();
       await db.cryptoHoldings.clear();
       await db.stockHoldings.clear();
+      await db.loans.clear();
 
       await db.accounts.bulkPut([...baseAccounts, ...DEFAULT_POCKETS]);
       await db.cryptoHoldings.bulkPut(DEFAULT_CRYPTO_HOLDINGS);
@@ -431,6 +469,7 @@ export async function restoreSampleData(): Promise<void> {
       await db.budgets.bulkPut(DEFAULT_BUDGETS);
       await db.recurring.bulkPut(buildSampleRecurring(now));
       await db.transactions.bulkPut(buildSampleTransactions(now));
+      await db.loans.bulkPut(buildSampleLoans(now));
 
       await db.settings.put({ key: 'db_initialized', value: true });
       await db.settings.put({ key: 'is_demo_data', value: true });
@@ -462,6 +501,7 @@ export async function resetToZero(): Promise<void> {
       db.recurring,
       db.cryptoHoldings,
       db.stockHoldings,
+      db.loans,
       db.settings,
     ],
     async () => {
@@ -470,6 +510,7 @@ export async function resetToZero(): Promise<void> {
       await db.cryptoHoldings.clear();
       await db.stockHoldings.clear();
       await db.recurring.clear();
+      await db.loans.clear();
 
       await db.accounts.bulkPut(zeroAccounts);
       await db.budgets.bulkPut(DEFAULT_BUDGETS);

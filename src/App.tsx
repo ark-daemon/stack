@@ -41,6 +41,7 @@ import { QuickEntryBar } from './components/QuickEntryBar';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { LedgerFeed } from './components/LedgerFeed';
 import { BudgetPanel } from './components/BudgetPanel';
+import { OlaLoansCard } from './components/OlaLoansCard';
 import { SettingsModal } from './components/SettingsModal';
 import { cn, formatCurrency } from './lib/utils';
 
@@ -116,6 +117,8 @@ export function App() {
     useLiveQuery(() => db.recurring.orderBy('nextDueDate').toArray()) ?? [];
   const cryptoHoldings = useLiveQuery(() => db.cryptoHoldings.toArray()) ?? [];
   const stockHoldings = useLiveQuery(() => db.stockHoldings.toArray()) ?? [];
+  const olaLoans =
+    useLiveQuery(() => db.loans.orderBy('nextDueDate').toArray()) ?? [];
   const isDemoData =
     useLiveQuery(() => db.settings.get('is_demo_data'))?.value ?? false;
 
@@ -160,15 +163,16 @@ export function App() {
     return map;
   }, [pockets]);
 
-  // Deep Portfolio Valuation: deterministic calculation of Net Worth, accounts, and monthly cashflow
+  // Deep Portfolio Valuation: deterministic calculation of Net Worth, accounts, OLA debt, and monthly cashflow
   const portfolio = useMemo(() => {
     return evaluatePortfolio(
       accounts,
       transactions,
       displayCurrency,
-      fxSnapshot.usdToPhp
+      fxSnapshot.usdToPhp,
+      olaLoans
     );
-  }, [accounts, transactions, displayCurrency, fxSnapshot.usdToPhp]);
+  }, [accounts, transactions, displayCurrency, fxSnapshot.usdToPhp, olaLoans]);
 
   const totalNetWorth = portfolio.totalNetWorth;
   const monthlyMetrics = portfolio.monthlyMetrics;
@@ -327,6 +331,17 @@ export function App() {
                 {formatCurrency(totalNetWorth, displayCurrency)}
               </div>
 
+              {portfolio.totalOlaDebt > 0 && (
+                <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-xl bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1.5">
+                  <span className="text-rose-400 font-medium">
+                    OLA Debt: -{formatCurrency(portfolio.totalOlaDebt, displayCurrency)}
+                  </span>
+                  <span className="text-[var(--text-primary)] font-semibold">
+                    After OLA: {formatCurrency(portfolio.netWorthAfterDebt, displayCurrency)}
+                  </span>
+                </div>
+              )}
+
               {/* Monthly Cashflow Stats */}
               <div className="mt-4 pt-3.5 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2 text-xs tabular-nums">
                 <div>
@@ -404,13 +419,14 @@ export function App() {
             />
           </div>
 
-          {/* RIGHT COLUMN: 360px (~3.5/12 cols) - Budgets, Donut Chart, Recurring Bills */}
+          {/* RIGHT COLUMN: 360px (~3.5/12 cols) - Budgets, Donut Chart, OLA Loans, Recurring Bills */}
           <div className="lg:col-span-3 space-y-4">
             <BudgetPanel
               budgets={budgets}
               recurringBills={recurringBills}
               transactions={transactions}
               accounts={accounts}
+              loans={olaLoans}
               displayCurrency={displayCurrency}
               usdToPhp={fxSnapshot.usdToPhp}
               categorySpending={portfolio.categorySpending}
@@ -433,6 +449,16 @@ export function App() {
                 <div className="mt-1 font-title-1 tabular-nums">
                   {formatCurrency(totalNetWorth, displayCurrency)}
                 </div>
+                {portfolio.totalOlaDebt > 0 && (
+                  <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums rounded-lg bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-2.5 py-1">
+                    <span className="text-rose-400 font-medium">
+                      OLA Debt: -{formatCurrency(portfolio.totalOlaDebt, displayCurrency)}
+                    </span>
+                    <span className="text-[var(--text-primary)] font-semibold">
+                      After OLA: {formatCurrency(portfolio.netWorthAfterDebt, displayCurrency)}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs tabular-nums">
                   <span className="font-medium text-emerald-500 dark:text-emerald-400">
                     +{formatCurrency(monthlyMetrics.income, displayCurrency)} in
@@ -489,6 +515,14 @@ export function App() {
                   setIsManualModalOpen(true);
                 }}
               />
+
+              {/* OLA & Installment Loans */}
+              <OlaLoansCard
+                loans={olaLoans}
+                accounts={accounts}
+                displayCurrency={displayCurrency}
+                usdToPhp={fxSnapshot.usdToPhp}
+              />
             </>
           )}
 
@@ -522,6 +556,7 @@ export function App() {
               recurringBills={recurringBills}
               transactions={transactions}
               accounts={accounts}
+              loans={olaLoans}
               displayCurrency={displayCurrency}
               usdToPhp={fxSnapshot.usdToPhp}
               categorySpending={portfolio.categorySpending}

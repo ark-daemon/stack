@@ -1,5 +1,11 @@
-import { type Account, type Transaction, type Budget, type CurrencyCode } from '../db';
+import {
+  type Account,
+  type Transaction,
+  type CurrencyCode,
+  type OlaLoan,
+} from '../db';
 import { convertCurrency } from '../services/fx';
+import { computeOlaLoanMetrics } from './loans';
 import { isThisMonth, parseISO } from 'date-fns';
 
 export interface PocketValuation {
@@ -30,6 +36,8 @@ export interface PortfolioValuation {
   baseCurrency: CurrencyCode;
   usdToPhpRate: number;
   totalNetWorth: number;
+  totalOlaDebt: number;
+  netWorthAfterDebt: number;
   accountsById: Map<string, AccountValuation>;
   monthlyMetrics: MonthlyCashflowMetrics;
   categorySpending: Map<string, number>;
@@ -39,7 +47,7 @@ export interface PortfolioValuation {
 /**
  * Deep Portfolio Valuation Module:
  * Evaluates the multi-currency financial state of accounts, nested pockets,
- * cashflow metrics, and budgets into the selected Base Display Currency.
+ * cashflow metrics, budgets, and OLA debt into the selected Base Display Currency.
  * 
  * Pure, deterministic function — zero side-effects, 100% testable.
  */
@@ -47,7 +55,8 @@ export function evaluatePortfolio(
   accounts: Account[],
   transactions: Transaction[],
   baseCurrency: CurrencyCode,
-  usdToPhpRate: number
+  usdToPhpRate: number,
+  loans: OlaLoan[] = []
 ): PortfolioValuation {
   const topAccounts = accounts.filter((a) => !a.isPocket);
   const pockets = accounts.filter((a) => a.isPocket);
@@ -168,10 +177,19 @@ export function evaluatePortfolio(
 
   const totalMonthSpent = monthlyExpense;
 
+  const totalOlaDebt = loans
+    .filter((l) => l.status !== 'paid')
+    .reduce((sum, loan) => {
+      const { remainingBalance } = computeOlaLoanMetrics(loan);
+      return sum + convertCurrency(remainingBalance, 'PHP', baseCurrency, usdToPhpRate);
+    }, 0);
+
   return {
     baseCurrency,
     usdToPhpRate,
     totalNetWorth,
+    totalOlaDebt,
+    netWorthAfterDebt: totalNetWorth - totalOlaDebt,
     accountsById,
     monthlyMetrics: {
       income: monthlyIncome,

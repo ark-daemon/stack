@@ -19,6 +19,7 @@ export const EXPENSE_CATEGORIES = [
   'Transportation',
   'Utilities',
   'Subscriptions',
+  'Loan & OLA',
   'Shopping',
   'Health',
   'Investments',
@@ -172,6 +173,22 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     'pagibig',
     'bonds',
     'etf',
+  ],
+  'Loan & OLA': [
+    'ola',
+    'loan',
+    'gloan',
+    'ggives',
+    'gcredit',
+    'spaylater',
+    'sloan',
+    'billease',
+    'tala',
+    'homecredit',
+    'atome',
+    'juanhand',
+    'lazpaylater',
+    'installment',
   ],
 };
 
@@ -415,7 +432,7 @@ export async function parseWithGemini(
   const accountNames = accounts.map((a) => `${a.id} (${a.name})`).join(', ');
   const prompt = `You are a financial transaction parser for a Philippine personal finance app.
 Available accounts: ${accountNames}
-Allowed expense categories: Food & Dining, Transportation, Utilities, Subscriptions, Shopping, Health, Investments, General
+Allowed expense categories: Food & Dining, Transportation, Utilities, Subscriptions, Loan & OLA, Shopping, Health, Investments, General
 Allowed income categories: Salary, Freelance, Dividends & Yield, Bonus & Gift, Other Income
 
 Parse the user input into strict JSON with this exact shape:
