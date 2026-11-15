@@ -1,11 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Wallet,
-  BookOpen,
-  PieChart,
   Settings as SettingsIcon,
-  Plus,
   Moon,
   Sun,
   Globe,
@@ -45,6 +41,7 @@ import { BudgetPanel } from './components/BudgetPanel';
 import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
 import { SegmentedControl } from './components/SegmentedControl';
+import { MobileFloatingDock } from './components/MobileFloatingDock';
 import { cn, formatCurrency } from './lib/utils';
 
 const ManualEntryModal = lazy(() =>
@@ -385,7 +382,7 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto pt-4 sm:pt-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:px-6 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto pt-4 sm:pt-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:px-6 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
         {/* =========================================================================
             DESKTOP EXPERIENCE: 3-COLUMN WIDESCREEN DASHBOARD (lg & xl viewport)
            ========================================================================= */}
@@ -730,79 +727,16 @@ export function App() {
         </div>
       </main>
 
-      {/* Cupertino Floating Action Button "+" for tactile manual entry on mobile (48px+ touch area) */}
-      <button
-        type="button"
-        aria-label="Add transaction"
-        onClick={() => {
+      <MobileFloatingDock
+        activeTab={activeMobileTab}
+        isSettingsOpen={isSettingsOpen}
+        onSelectTab={setActiveMobileTab}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onAddTransaction={() => {
           setManualInitialText('');
           setIsManualModalOpen(true);
         }}
-        className="lg:hidden fixed right-[max(1rem,env(safe-area-inset-right,0px))] bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 size-14 rounded-full bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] text-white shadow-xl flex items-center justify-center transition-transform duration-160 active:scale-[0.96]"
-      >
-        <Plus className="size-6.5" />
-      </button>
-
-      {/* Cupertino Frosted Bottom Tab Bar */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 apple-glass-tabbar h-[calc(54px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]">
-        <div className="h-[54px] flex items-center justify-around">
-          <button
-            type="button"
-            onClick={() => setActiveMobileTab('dashboard')}
-            className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
-              activeMobileTab === 'dashboard'
-                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            )}
-          >
-            <Wallet className="size-5" />
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveMobileTab('ledger')}
-            className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
-              activeMobileTab === 'ledger'
-                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            )}
-          >
-            <BookOpen className="size-5" />
-            <span>Ledger</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveMobileTab('budgets')}
-            className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
-              activeMobileTab === 'budgets'
-                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            )}
-          >
-            <PieChart className="size-5" />
-            <span>Budgets</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen(true)}
-            className={cn(
-              'touch-target flex flex-col items-center gap-0.5 font-caption-2 transition-transform duration-160 active:scale-[0.96]',
-              isSettingsOpen
-                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            )}
-          >
-            <SettingsIcon className="size-5" />
-            <span>Settings</span>
-          </button>
-        </div>
-      </nav>
+      />
 
       {/* Lazy-Loaded Modals */}
       <Suspense fallback={null}>

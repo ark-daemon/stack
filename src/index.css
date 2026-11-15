@@ -26,6 +26,7 @@
   --apple-glass-border: rgba(255, 255, 255, 0.45);
   --apple-glass-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
   --apple-tabbar-shadow: 0 -4px 20px -2px rgba(0, 0, 0, 0.06);
+  --apple-dock-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --apple-segmented-bg: rgba(118, 118, 128, 0.12);
 
   /* Emil Kowalski High-Craft Easing Curves */
@@ -58,6 +59,7 @@
   --apple-glass-border: rgba(255, 255, 255, 0.14);
   --apple-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --apple-tabbar-shadow: 0 -8px 28px 0 rgba(0, 0, 0, 0.45);
+  --apple-dock-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.10);
   --apple-segmented-bg: rgba(118, 118, 128, 0.24);
 
   /* Emil Kowalski High-Craft Easing Curves */
@@ -220,6 +222,19 @@ button,
   transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
+.apple-glass-dock {
+  background: var(--apple-glass-bg);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 0.5px solid var(--apple-glass-border);
+  box-shadow: var(--apple-dock-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
+}
+
+.dark .apple-glass-dock {
+  box-shadow: var(--apple-dock-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
 .apple-glass-card {
   background: var(--apple-glass-bg);
   backdrop-filter: blur(20px) saturate(180%);
@@ -362,6 +377,7 @@ button,
 @media (prefers-reduced-transparency: reduce) {
   .apple-glass-nav,
   .apple-glass-tabbar,
+  .apple-glass-dock,
   .apple-glass-card {
     background: var(--bg-surface);
     backdrop-filter: none;
@@ -382,7 +398,8 @@ button,
   }
   .apple-glass-card,
   .apple-glass-nav,
-  .apple-glass-tabbar {
+  .apple-glass-tabbar,
+  .apple-glass-dock {
     border-color: var(--border-subtle);
   }
 }
