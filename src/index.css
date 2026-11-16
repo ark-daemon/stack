@@ -1,453 +1,411 @@
-@import "tailwindcss";
+@layer ui-sdk;
 
-@custom-variant dark (&:where(.dark, .dark *));
+@import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
 
 :root {
-  /* Apple System Palette (Light) */
-  --apple-blue: #007AFF;
-  --apple-green: #34C759;
-  --apple-indigo: #5856D6;
-  --apple-orange: #FF9500;
-  --apple-pink: #FF2D55;
-  --apple-purple: #AF52DE;
-  --apple-red: #FF3B30;
-  --apple-teal: #5AC8FA;
-  --apple-yellow: #FFCC00;
+  color-scheme: light;
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
 
-  --bg-base: #F2F2F7; /* iOS System Grouped Background */
+  --bg-base: #F6F8FA;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #E5E5EA;
-  --border-subtle: rgba(60, 60, 67, 0.12);
-  --text-primary: #000000;
-  --text-secondary: rgba(60, 60, 67, 0.68);
-  --text-muted: rgba(60, 60, 67, 0.58);
+  --bg-elevated: #EEF2F6;
+  --border-subtle: #D0D7DE;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --brand-primary: #234E68;
+  --brand-primary-hover: #1B3F55;
+  --brand-tint: rgba(35, 78, 104, 0.1);
 
-  --apple-glass-bg: rgba(255, 255, 255, 0.78);
-  --apple-glass-border: rgba(255, 255, 255, 0.45);
-  --apple-glass-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
-  --apple-tabbar-shadow: 0 -4px 20px -2px rgba(0, 0, 0, 0.06);
-  --apple-dock-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.05);
-  --apple-segmented-bg: rgba(118, 118, 128, 0.12);
+  --ui-background: #FFFFFF;
+  --ui-foreground: #0F172A;
+  --ui-muted: #EEF2F6;
+  --ui-muted-foreground: #475569;
+  --ui-border: #D0D7DE;
+  --ui-input: #64748B;
+  --ui-primary: #234E68;
+  --ui-primary-foreground: #FFFFFF;
+  --ui-destructive: #DC2626;
+  --ui-ring: rgba(35, 78, 104, 0.25);
+  --ui-ring-border: #234E68;
+  --ui-overlay: rgba(15, 23, 42, 0.45);
+  --ui-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 8px 24px -6px rgba(15, 23, 42, 0.12);
+  --ui-radius: 0.5rem;
+  --ui-spacing: 0.25rem;
+  --ui-font-size: 0.875rem;
+  --ui-line-height: 1.5;
+  --ui-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ui-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Emil Kowalski High-Craft Easing Curves */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* shadcn/ui semantic tokens mapped to project tokens */
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--brand-primary);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-elevated);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--brand-tint);
+  --accent-foreground: var(--brand-primary);
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--brand-primary);
+  --radius: 0.75rem;
 }
 
 .dark {
-  /* Apple System Palette (Dark) */
-  --apple-blue: #0A84FF;
-  --apple-green: #30D158;
-  --apple-indigo: #5E5CE6;
-  --apple-orange: #FF9F0A;
-  --apple-pink: #FF375F;
-  --apple-purple: #BF5AF2;
-  --apple-red: #FF453A;
-  --apple-teal: #64D2FF;
-  --apple-yellow: #FFD60A;
+  color-scheme: dark;
+  --lightningcss-light: ;
+  --lightningcss-dark: initial;
 
-  --bg-base: #000000; /* Pure iOS OLED Black */
-  --bg-surface: #1C1C1E; /* iOS System Secondary Background */
-  --bg-elevated: #2C2C2E; /* iOS System Tertiary Background */
-  --border-subtle: rgba(255, 255, 255, 0.12);
-  --text-primary: #FFFFFF;
-  --text-secondary: rgba(235, 235, 245, 0.68);
-  --text-muted: rgba(235, 235, 245, 0.56);
+  --bg-base: #0D1117;
+  --bg-surface: #161B22;
+  --bg-elevated: #21262D;
+  --border-subtle: #30363D;
+  --text-primary: #F0F6FC;
+  --text-secondary: #C9D1D9;
+  --text-muted: #9DA7B3;
+  --brand-primary: #38BDF8;
+  --brand-primary-hover: #0EA5E9;
+  --brand-tint: rgba(56, 189, 248, 0.14);
 
-  --apple-glass-bg: rgba(28, 28, 30, 0.78);
-  --apple-glass-border: rgba(255, 255, 255, 0.14);
-  --apple-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --apple-tabbar-shadow: 0 -8px 28px 0 rgba(0, 0, 0, 0.45);
-  --apple-dock-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.10);
-  --apple-segmented-bg: rgba(118, 118, 128, 0.24);
+  --ui-background: #161B22;
+  --ui-foreground: #F0F6FC;
+  --ui-muted: #21262D;
+  --ui-muted-foreground: #9DA7B3;
+  --ui-border: #30363D;
+  --ui-input: #6E7681;
+  --ui-primary: #38BDF8;
+  --ui-primary-foreground: #0D1117;
+  --ui-destructive: #F87171;
+  --ui-ring: rgba(56, 189, 248, 0.3);
+  --ui-ring-border: #38BDF8;
+  --ui-overlay: rgba(1, 4, 9, 0.72);
+  --ui-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 12px 30px -8px rgba(0, 0, 0, 0.7);
 
-  /* Emil Kowalski High-Craft Easing Curves */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* shadcn/ui semantic tokens dark mapped */
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--brand-primary);
+  --primary-foreground: #0D1117;
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-elevated);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--brand-tint);
+  --accent-foreground: var(--brand-primary);
+  --destructive: #F87171;
+  --destructive-foreground: #0D1117;
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--brand-primary);
 }
 
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--ui-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-base);
-  color: var(--text-primary);
-  /* Cupertino SF Pro Font Stack */
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
-  line-height: 1.45;
-  letter-spacing: 0em;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  overflow-x: hidden;
-  overscroll-behavior: none;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  transition: background-color 220ms var(--ease-out), color 180ms var(--ease-out);
-}
+@layer components {
+  [data-slot="button"]:not([data-pending]) [data-show="pending"] {
+    display: none;
+  }
 
-button,
-[role="button"],
-[role="tab"] {
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
+  /* Allow multi-line / taller custom action buttons and sub-sheet cards to size naturally */
+  [data-slot="button"].btn-auto {
+    height: auto;
+  }
 
-/* SF Pro Optical Tracking Scales (tighter headings, neutral body, slightly open small text) */
-.font-large-title {
-  font-size: 34px;
-  line-height: 1.15;
-  letter-spacing: -0.024em;
-  font-weight: 700;
-  font-optical-sizing: auto;
-}
+  /* Calm Cash Captain surface card */
+  .apple-glass-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
 
-.font-title-1 {
-  font-size: 28px;
-  line-height: 1.18;
-  letter-spacing: -0.022em;
-  font-weight: 700;
-  font-optical-sizing: auto;
-}
+  .dark .apple-glass-card {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
 
-.font-title-2 {
-  font-size: 22px;
-  line-height: 1.24;
-  letter-spacing: -0.018em;
-  font-weight: 600;
-  font-optical-sizing: auto;
-}
+  .apple-glass-nav {
+    background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
 
-.font-title-3 {
-  font-size: 20px;
-  line-height: 1.25;
-  letter-spacing: -0.014em;
-  font-weight: 600;
-  font-optical-sizing: auto;
-}
+  .apple-glass-dock {
+    background-color: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+  }
 
-.font-headline {
-  font-size: 17px;
-  line-height: 1.29;
-  letter-spacing: -0.010em;
-  font-weight: 600;
-  font-optical-sizing: auto;
-}
+  .dark .apple-glass-dock {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
 
-.font-body {
-  font-size: 17px;
-  line-height: 1.35;
-  letter-spacing: -0.005em;
-  font-weight: 400;
-}
+  .apple-glass-popover {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--ui-shadow);
+  }
 
-.font-callout {
-  font-size: 16px;
-  line-height: 1.31;
-  letter-spacing: 0em;
-  font-weight: 400;
-}
+  .apple-segmented-control {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    padding: 0.25rem;
+  }
 
-.font-subheadline {
-  font-size: 15px;
-  line-height: 1.33;
-  letter-spacing: 0em;
-  font-weight: 400;
-}
+  .apple-segmented-pill {
+    background-color: var(--ui-primary);
+    border-radius: 0.5rem;
+  }
 
-.font-footnote {
-  font-size: 13px;
-  line-height: 1.38;
-  letter-spacing: 0.003em;
-  font-weight: 400;
-}
+  .apple-segmented-item {
+    color: var(--text-secondary);
+    border-radius: 0.5rem;
+    font-weight: 500;
+  }
 
-.font-caption-1 {
-  font-size: 12px;
-  line-height: 1.35;
-  letter-spacing: 0.008em;
-  font-weight: 400;
-}
+  .apple-segmented-item[data-checked],
+  .apple-segmented-item[data-selected],
+  .apple-segmented-item[aria-selected="true"] {
+    color: var(--ui-primary-foreground);
+    font-weight: 600;
+  }
 
-/* Prevent iOS Safari automatic viewport zoom on form controls under 16px */
-.font-caption-2 {
-  font-size: 11px;
-  line-height: 1.25;
-  letter-spacing: 0.014em;
-  font-weight: 400;
+  .apple-dock-active-pill {
+    background-color: var(--brand-tint);
+    color: var(--brand-primary);
+  }
+
+  .apple-carousel {
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    touch-action: pan-y;
+    overscroll-behavior-x: contain;
+  }
+
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="radio"] {
+    touch-action: manipulation;
+  }
+
+  /* Typography helpers aligned with desktop readability */
+  .font-large-title {
+    font-size: 2rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .font-title-1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .font-title-2 {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .font-headline {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+
+  .font-subhead {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .font-footnote {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .font-caption-1 {
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+
+  .font-caption-2 {
+    font-size: 0.6875rem;
+    line-height: 1.3;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  @keyframes materializeSm {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .animate-materialize-sm {
+    animation: materializeSm 160ms ease-out;
+  }
+
+  /* Ensure @ui-sdk Slider, Progress, and Field inside flexible cards fill their column cleanly */
+  [data-slot="field"] {
+    width: 100%;
+  }
+
+  [data-slot="slider"],
+  [data-slot="progress"] {
+    min-width: 0;
+    width: 100%;
+  }
+
+  [data-slot="segmented-control"] {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    padding: 0.25rem;
+  }
+
+  [data-slot="segmented-control-indicator"] {
+    background-color: var(--ui-primary);
+    border-radius: 0.5rem;
+  }
+
+  [data-slot="segmented-control-item"] {
+    color: var(--text-secondary);
+    z-index: 1;
+  }
+
+  [data-slot="segmented-control-item"][data-checked],
+  [data-slot="segmented-control-item"][data-selected] {
+    color: var(--ui-primary-foreground);
+    font-weight: 600;
+  }
+
+  [data-slot="dialog-backdrop"],
+  [data-slot="alert-dialog-backdrop"] {
+    z-index: 50;
+    background-color: var(--ui-overlay);
+    backdrop-filter: blur(4px);
+  }
+
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    z-index: 50;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1.25rem;
+    box-shadow: var(--ui-shadow);
+  }
+
+  .cash-sidebar-tabs [data-slot="tabs-list"] {
+    border: 0;
+    gap: 0.25rem;
+  }
+
+  .cash-sidebar-tabs [data-slot="tabs-tab"] {
+    width: 100%;
+    height: auto;
+    justify-content: flex-start;
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    border-radius: 0.75rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.75rem;
+  }
+
+  .cash-sidebar-tabs [data-slot="tabs-tab"]:hover:not([data-disabled]) {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  .cash-sidebar-tabs [data-slot="tabs-tab"][data-selected] {
+    background-color: var(--brand-tint);
+    color: var(--brand-primary);
+    font-weight: 600;
+  }
+
+  .cash-sidebar-tabs [data-slot="tabs-panel"]:not([hidden]) {
+    padding-block-start: 0;
+  }
 }
 
 @media (pointer: coarse) {
   input,
-  textarea,
   select,
-  input[class],
-  textarea[class],
-  select[class] {
-    font-size: 16px;
-  }
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Cupertino Translucent Glass Materials with Scroll-Edge Luminance */
-.apple-glass-nav {
-  background: var(--apple-glass-bg);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border-bottom: 0.5px solid transparent;
-  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 220ms var(--ease-out);
-}
-
-.apple-glass-nav[data-scrolled="true"] {
-  border-bottom-color: var(--border-subtle);
-  box-shadow: 0 4px 18px -4px rgba(0, 0, 0, 0.08);
-}
-
-.apple-glass-tabbar {
-  background: var(--apple-glass-bg);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border-top: 0.5px solid var(--apple-glass-border);
-  box-shadow: var(--apple-tabbar-shadow);
-  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
-}
-
-.apple-glass-dock {
-  background: var(--apple-glass-bg);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 0.5px solid var(--apple-glass-border);
-  box-shadow: var(--apple-dock-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
-}
-
-.dark .apple-glass-dock {
-  box-shadow: var(--apple-dock-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-}
-
-.apple-glass-popover {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  border: 0.5px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 18px 48px -10px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.04);
-}
-
-.dark .apple-glass-popover {
-  background: rgba(28, 28, 30, 0.93);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 22px 54px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-}
-
-.apple-glass-card {
-  background: var(--apple-glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid var(--apple-glass-border);
-  box-shadow: var(--apple-glass-shadow);
-  border-radius: 20px;
-  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
-}
-
-/* Apple HIG Segmented Control with Interruptible Gliding Pill */
-.apple-segmented-control {
-  display: flex;
-  padding: 2px;
-  background-color: var(--apple-segmented-bg);
-  border-radius: 11px;
-}
-
-.apple-segmented-pill-animate {
-  transition: transform 240ms var(--ease-out), width 240ms var(--ease-out);
-}
-
-.apple-segmented-item {
-  flex: 1;
-  padding: 5px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  text-align: center;
-  border-radius: 9px;
-  transition: color 160ms var(--ease-out), transform 140ms var(--ease-out);
-  color: var(--text-secondary);
-}
-
-.apple-segmented-item[data-active="true"] {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-/* Modal & Anchored Materialize Transitions (blur + scale together per Apple §12) */
-@keyframes modal-backdrop-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes modal-sheet-desktop {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: scale(0.96) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0px);
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes sub-sheet-enter {
-  from {
-    opacity: 0.7;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes popover-bottom-right-enter {
-  from {
-    opacity: 0;
-    transform: scale(0.92) translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.emil-sub-sheet {
-  transform-origin: bottom center;
-  animation: sub-sheet-enter 220ms var(--ease-drawer) forwards;
-}
-
-.apple-popover-bottom-right {
-  transform-origin: bottom right;
-  animation: popover-bottom-right-enter 180ms var(--ease-out) forwards;
-}
-
-@keyframes materialize-sm {
-  from {
-    opacity: 0;
-    transform: scale(0.985) translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.animate-materialize-sm {
-  transform-origin: top center;
-  animation: materialize-sm 180ms var(--ease-out) forwards;
-}
-
-.emil-modal-backdrop {
-  animation: modal-backdrop-enter 180ms var(--ease-out) forwards;
-}
-
-.emil-modal-sheet {
-  animation: modal-sheet-desktop 220ms var(--ease-out) forwards;
-  transform-origin: center;
-}
-
-/* Mobile bottom sheets & scrim dimming are driven by interruptible rAF springs */
-@media (max-width: 639px) {
-  .emil-modal-backdrop,
-  .emil-modal-sheet {
-    animation: none;
-    transform-origin: bottom center;
-  }
-}
-
-/* Responsive Touch & Feedback Primitives */
-.emil-press {
-  transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out);
-}
-.emil-press:active {
-  transform: scale(0.97);
-}
-
-/* Lock scroll chaining inside mobile bottom sheets */
-.sheet-content {
-  overscroll-behavior: contain;
-}
-
-/* Mobile horizontal account snap rail */
-.apple-carousel {
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 16px;
-  touch-action: pan-y;
-  overscroll-behavior-x: contain;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .hover-scale {
-    transition: transform 160ms var(--ease-out);
-  }
-  .hover-scale:hover {
-    transform: scale(1.02);
-  }
-}
-
-/* Apple 44pt Touch Target Utility */
-.touch-target {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Hide scrollbars on carousels */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .apple-glass-nav,
-  .apple-glass-tabbar,
-  .apple-glass-dock,
-  .apple-glass-popover,
-  .apple-glass-card {
-    background: var(--bg-surface);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  :root {
-    --border-subtle: rgba(60, 60, 67, 0.35);
-    --text-secondary: rgba(60, 60, 67, 0.85);
-    --text-muted: rgba(60, 60, 67, 0.72);
-  }
-  .dark {
-    --border-subtle: rgba(255, 255, 255, 0.35);
-    --text-secondary: rgba(235, 235, 245, 0.88);
-    --text-muted: rgba(235, 235, 245, 0.74);
-  }
-  .apple-glass-card,
-  .apple-glass-nav,
-  .apple-glass-tabbar,
-  .apple-glass-dock {
-    border-color: var(--border-subtle);
+  textarea {
+    font-size: 16px !important;
   }
 }
 

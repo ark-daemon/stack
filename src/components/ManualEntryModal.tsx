@@ -21,8 +21,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
 import { db, type Account, type RecurrenceCadence } from '../db';
 import { recordTransaction } from '../domain/ledger';
+import { scheduleBackgroundAutoSync } from '../services/sync';
 import {
   advanceRecurringDueDate,
   getCadenceLabel,
@@ -34,9 +36,17 @@ import {
   scanReceiptWithGemini,
   type ParsedQuickEntry,
 } from '../services/parser';
+import { Button } from './ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import { Input } from './ui/input';
 import { cn, formatCurrency } from '../lib/utils';
 import { triggerHaptic } from '../lib/haptics';
-import { useSheetDragDismiss } from '../hooks/useSheetDragDismiss';
 import { SegmentedControl } from './SegmentedControl';
 import { DatePickerSubSheet } from './entry/DatePickerSubSheet';
 import { CategoryPickerSubSheet } from './entry/CategoryPickerSubSheet';
@@ -123,7 +133,6 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [templateSavedMsg, setTemplateSavedMsg] = useState(false);
 
-  // Sub-sheet states
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [accountPickerTarget, setAccountPickerTarget] = useState<
@@ -134,13 +143,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const phraseInputRef = useRef<HTMLInputElement>(null);
   const receiptFileInputRef = useRef<HTMLInputElement>(null);
 
-  const { sheetRef, backdropRef, dragHandleProps, requestClose } =
-    useSheetDragDismiss({
-      isOpen,
-      onClose,
-    });
-
-  // Reset form state whenever modal opens
+  // Exclude `accounts` from deps so background Dexie updates do not wipe active typing
   useEffect(() => {
     if (!isOpen) return;
 
@@ -209,7 +212,6 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       return;
     }
 
-    // Manual / Numpad / Expense / Income / Transfer / Scan launch mode
     setSurfaceMode(initialMode === 'scan' ? 'quick' : 'numpad');
     setPhrase('');
     const nextType =
@@ -231,9 +233,9 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     setSelectedDateIso(new Date().toISOString());
     setTags([]);
     setForeignHint(null);
-  }, [isOpen, initialMode, initialNote, initialPrefill, accounts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialMode, initialNote, initialPrefill]);
 
-  // Live Tier-1 regex parse whenever typing in Quick Entry phrase bar
   const liveParsed: ParsedQuickEntry | null = useMemo(() => {
     if (surfaceMode !== 'quick' || !phrase.trim()) return null;
     return previewQuickEntry(phrase, accounts, usdToPhpRate);
@@ -264,8 +266,6 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       setForeignHint(null);
     }
   }, [liveParsed]);
-
-  if (!isOpen) return null;
 
   const selectedSource =
     accounts.find((a) => a.id === sourceAccountId) || accounts[0];
@@ -431,10 +431,11 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         recurrence: cadence,
         nextDueDate: advanceRecurringDueDate(selectedDateIso, cadence),
       });
+      scheduleBackgroundAutoSync();
     }
 
     triggerHaptic('commit');
-    requestClose();
+    onClose();
   };
 
   const handleSaveAsTemplate = () => {
@@ -479,41 +480,26 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   return (
     <>
-      <div
-        ref={backdropRef}
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
-        onClick={() => requestClose()}
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
       >
-        <div
-          ref={sheetRef}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md rounded-t-[28px] sm:rounded-[24px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] max-h-[92dvh] overflow-y-auto sheet-content emil-modal-sheet"
+        <DialogContent
+          showCloseButton={true}
+          className="sm:max-w-md max-h-[92dvh] overflow-y-auto p-0 gap-0 rounded-t-[24px] sm:rounded-2xl bg-card border-border"
         >
-          {/* Sticky Drag Handle & Header */}
-          <div {...dragHandleProps} className="px-5 pt-3 pb-3">
-            <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
-
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => requestClose()}
-                className="size-10 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] touch-manipulation transition-transform duration-150 active:scale-[0.95]"
-              >
-                <X className="size-4.5" />
-              </button>
-
-              <h2 className="font-headline text-base font-bold text-[var(--text-primary)]">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-border/70">
+            <div className="flex items-center justify-between gap-2 pr-8">
+              <DialogTitle className="font-headline text-base font-bold">
                 {headerTitle}
-              </h2>
+              </DialogTitle>
 
-              <button
+              <Button
                 type="button"
-                aria-label={
-                  surfaceMode === 'quick'
-                    ? 'Switch to numpad entry'
-                    : 'Switch to quick phrase entry'
-                }
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   const next = surfaceMode === 'quick' ? 'numpad' : 'quick';
                   setSurfaceMode(next);
@@ -521,7 +507,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                     setTimeout(() => phraseInputRef.current?.focus(), 100);
                   }
                 }}
-                className="h-10 px-3 rounded-full bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 touch-manipulation transition-transform duration-150 active:scale-[0.95]"
+                className="rounded-full gap-1.5 text-xs font-semibold"
                 title={
                   surfaceMode === 'quick' ? 'Open numpad' : 'Quick phrase mode'
                 }
@@ -533,529 +519,536 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <Zap className="size-3.5 text-amber-400" />
+                    <Zap className="size-3.5 text-amber-500" />
                     <span>Quick</span>
                   </>
                 )}
-              </button>
+              </Button>
             </div>
-          </div>
+            <DialogDescription className="sr-only">
+              Add an expense, income, or transfer transaction
+            </DialogDescription>
+          </DialogHeader>
 
-          {/* Scan Receipt Banner (when opened via Scan Receipt) */}
-          {initialMode === 'scan' && (
-            <div className="mx-5 mb-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                  <Camera className="size-4 text-[#007AFF] dark:text-[#0A84FF]" />
-                  <span>Scan a Receipt Photo</span>
-                </div>
-                <button
-                  type="button"
-                  disabled={aiBusy}
-                  onClick={() => receiptFileInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] text-white text-xs font-semibold flex items-center gap-1.5 touch-manipulation active:scale-[0.96] disabled:opacity-50"
-                >
-                  {aiBusy ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Camera className="size-3.5" />
-                  )}
-                  <span>{aiBusy ? 'Reading...' : 'Choose Photo'}</span>
-                </button>
-              </div>
-              <input
-                ref={receiptFileInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleReceiptFileChange}
-                className="hidden"
-              />
-              {receiptError && (
-                <div className="text-[11px] text-amber-500 dark:text-amber-400 flex items-center justify-between gap-2">
-                  <span>{receiptError}</span>
-                  {onOpenSettings && !geminiApiKey.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        requestClose();
-                        onOpenSettings();
-                      }}
-                      className="underline font-semibold shrink-0"
-                    >
-                      Open Settings
-                    </button>
-                  )}
-                </div>
-              )}
-              {!geminiApiKey.trim() && !receiptError && (
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Uses your free Gemini API key from Settings when you upload a photo, or enter details manually below.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* QUICK ENTRY INPUT ROW */}
-          {surfaceMode === 'quick' && (
-            <div className="px-5 pb-3 border-b border-[var(--border-subtle)]/70">
-              <div className="flex items-center gap-2.5 py-1.5">
-                {aiBusy ? (
-                  <Loader2 className="size-4.5 animate-spin text-[#007AFF] shrink-0" />
-                ) : (
-                  <Zap className="size-4.5 text-amber-400 fill-amber-400 shrink-0" />
-                )}
-                <input
-                  ref={phraseInputRef}
-                  type="text"
-                  enterKeyHint="done"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={phrase}
-                  onChange={(e) => setPhrase(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      if (hasParsedPreview) {
-                        void handleSave();
-                      } else if (aiParsingEnabled && geminiApiKey.trim()) {
-                        void handleAiPhraseParse();
-                      }
-                    }
-                  }}
-                  placeholder="378 grab yesterday or +5k salary last friday"
-                  className="w-full min-w-0 bg-transparent text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none font-medium"
-                />
-                {phrase && (
-                  <button
-                    type="button"
-                    aria-label="Clear quick entry"
-                    onClick={() => {
-                      setPhrase('');
-                      setAmountStr('0');
-                      setForeignHint(null);
-                      phraseInputRef.current?.focus();
-                    }}
-                    className="size-6 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)] flex items-center justify-center shrink-0"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {phrase.trim() && !liveParsed && aiParsingEnabled && geminiApiKey.trim() && (
-                <button
-                  type="button"
-                  onClick={handleAiPhraseParse}
-                  className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#007AFF]/12 text-[#007AFF] dark:text-[#38BDF8] text-xs font-semibold"
-                >
-                  <Sparkles className="size-3.5" />
-                  <span>Parse phrase with AI</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* TRY THESE EXAMPLES (when Quick Entry phrase has not matched yet) */}
-          {showQuickEmptyExamples && (
-            <div className="px-5 pt-4 pb-2 space-y-3">
-              <div className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                Try these examples
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {QUICK_EXAMPLE_ROWS.map((ex) => (
-                  <button
-                    key={ex.phrase}
-                    type="button"
-                    onClick={() => {
-                      setPhrase(ex.phrase);
-                      triggerHaptic('snap');
-                    }}
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-[var(--bg-elevated)]/80 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)]/80 text-left touch-manipulation transition-transform duration-140 active:scale-[0.97]"
-                  >
-                    <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
-                      {ex.phrase}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      {ex.tag}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* CONFIRMATION CARD / MANUAL ENTRY FORM */}
-          {(hasParsedPreview || surfaceMode === 'numpad' || initialMode === 'scan') && (
-            <div className="px-5 pt-4 space-y-3.5">
-              {/* Type Segmented Control (Manual mode) OR Compact Status Pill (Quick Entry Confirmation) */}
-              {surfaceMode === 'numpad' ? (
-                <SegmentedControl
-                  value={txType}
-                  onChange={(nextType) => {
-                    setTxType(nextType);
-                    if (nextType === 'expense') setCategory('Food & Dining');
-                    if (nextType === 'income') setCategory('Salary');
-                    if (nextType === 'transfer') setCategory('Internal Transfer');
-                  }}
-                  itemClassName="capitalize font-subheadline"
-                  options={[
-                    {
-                      value: 'expense',
-                      label: 'expense',
-                      activeClassName: 'text-rose-500 font-bold',
-                    },
-                    {
-                      value: 'income',
-                      label: 'income',
-                      activeClassName: 'text-emerald-500 font-bold',
-                    },
-                    {
-                      value: 'transfer',
-                      label: 'transfer',
-                      activeClassName:
-                        'text-[#007AFF] dark:text-[#0A84FF] font-bold',
-                    },
-                  ]}
-                />
-              ) : (
+          <div className="pb-5">
+            {initialMode === 'scan' && (
+              <div className="mx-5 mt-3 mb-2 rounded-2xl bg-muted border border-border p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <button
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <Camera className="size-4 text-primary" />
+                    <span>Scan a Receipt Photo</span>
+                  </div>
+                  <Button
                     type="button"
-                    onClick={() => {
-                      const order: ('expense' | 'income' | 'transfer')[] = [
-                        'expense',
-                        'income',
-                        'transfer',
-                      ];
-                      const next =
-                        order[(order.indexOf(txType) + 1) % order.length];
-                      setTxType(next);
-                      if (next === 'expense') setCategory('Food & Dining');
-                      if (next === 'income') setCategory('Salary');
-                      if (next === 'transfer') setCategory('Internal Transfer');
-                    }}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border touch-manipulation active:scale-[0.96]',
-                      txType === 'expense' &&
-                        'bg-rose-500/12 text-rose-500 dark:text-rose-400 border-rose-500/25',
-                      txType === 'income' &&
-                        'bg-emerald-500/12 text-emerald-500 dark:text-emerald-400 border-emerald-500/25',
-                      txType === 'transfer' &&
-                        'bg-[#007AFF]/12 text-[#007AFF] dark:text-[#0A84FF] border-[#007AFF]/25'
-                    )}
-                    title="Tap to switch Expense / Income / Transfer"
+                    size="sm"
+                    disabled={aiBusy}
+                    onClick={() => receiptFileInputRef.current?.click()}
+                    className="rounded-full text-xs font-semibold gap-1.5"
                   >
-                    {txType === 'expense' ? (
-                      <ArrowUpRight className="size-3.5" />
-                    ) : txType === 'income' ? (
-                      <ArrowDownLeft className="size-3.5" />
+                    {aiBusy ? (
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <ArrowRightLeft className="size-3.5" />
+                      <Camera className="size-3.5" />
                     )}
-                    <span className="capitalize">{txType}</span>
-                  </button>
-
-                  {txType !== 'transfer' && numericAmount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleSaveAsTemplate}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] touch-manipulation active:scale-[0.96]"
-                    >
-                      <BookmarkPlus className="size-3.5" />
-                      <span>{templateSavedMsg ? 'Saved!' : 'Template'}</span>
-                    </button>
-                  )}
+                    <span>{aiBusy ? 'Reading...' : 'Choose Photo'}</span>
+                  </Button>
                 </div>
-              )}
-
-              {/* Hero Amount + Merchant Note */}
-              <div className="space-y-1">
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSurfaceMode((m) => (m === 'quick' ? 'numpad' : 'quick'))
-                    }
-                    className={cn(
-                      'text-3xl font-extrabold tabular-nums tracking-tight text-left touch-manipulation',
-                      txType === 'expense' &&
-                        'text-rose-500 dark:text-rose-400',
-                      txType === 'income' &&
-                        'text-emerald-500 dark:text-emerald-400',
-                      txType === 'transfer' &&
-                        'text-[#007AFF] dark:text-[#0A84FF]'
-                    )}
-                    title="Tap to edit amount with keypad"
-                  >
-                    {txType === 'expense'
-                      ? '-'
-                      : txType === 'income'
-                      ? '+'
-                      : ''}
-                    {formatHeroCurrency()}
-                  </button>
-
-                  {foreignHint && (
-                    <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
-                      ({foreignHint.amount.toLocaleString()}{' '}
-                      {foreignHint.currency})
-                    </span>
-                  )}
-                </div>
-
                 <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Merchant or short note (e.g. Grab, Ramen dinner)"
-                  className="w-full bg-transparent text-[16px] sm:text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none py-0.5"
+                  ref={receiptFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleReceiptFileChange}
+                  className="hidden"
                 />
-              </div>
-
-              {/* Stacked Interactive Field Rows (Date, Category, Account) */}
-              <div className="space-y-2">
-                {/* Date Row */}
-                <button
-                  type="button"
-                  onClick={() => setIsDatePickerOpen(true)}
-                  className="w-full min-h-[52px] px-3.5 py-2 rounded-2xl bg-[var(--bg-elevated)]/70 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)]/80 flex items-center justify-between gap-3 text-left touch-manipulation transition-transform duration-140 active:scale-[0.985]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="size-8 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 text-[var(--text-secondary)]">
-                      <Calendar className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                        Date
-                      </div>
-                      <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                        {formatDateRowLabel(selectedDateIso)}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronRight className="size-4 text-[var(--text-muted)] shrink-0" />
-                </button>
-
-                {/* Category Row (for Expense & Income) */}
-                {txType !== 'transfer' && (
-                  <button
-                    type="button"
-                    onClick={() => setIsCategoryPickerOpen(true)}
-                    className="w-full min-h-[52px] px-3.5 py-2 rounded-2xl bg-[var(--bg-elevated)]/70 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)]/80 flex items-center justify-between gap-3 text-left touch-manipulation transition-transform duration-140 active:scale-[0.985]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="size-8 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 text-base">
-                        {getCategoryEmoji(category)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                          Category
-                        </div>
-                        <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                          {category}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="size-4 text-[var(--text-muted)] shrink-0" />
-                  </button>
-                )}
-
-                {/* Account Row */}
-                <button
-                  type="button"
-                  onClick={() => setAccountPickerTarget('source')}
-                  className="w-full min-h-[52px] px-3.5 py-2 rounded-2xl bg-[var(--bg-elevated)]/70 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)]/80 flex items-center justify-between gap-3 text-left touch-manipulation transition-transform duration-140 active:scale-[0.985]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="size-8 rounded-xl flex items-center justify-center shrink-0 text-white shadow-2xs"
-                      style={{
-                        background:
-                          selectedSource?.accentColor ||
-                          (selectedSource?.isShared ? '#007AFF' : '#6366F1'),
-                      }}
-                    >
-                      {selectedSource?.isShared ? (
-                        <Users className="size-4" />
-                      ) : (
-                        <Wallet className="size-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5">
-                        <span>
-                          {txType === 'transfer' ? 'From Account' : 'Account'}
-                        </span>
-                        {selectedSource?.isShared && (
-                          <span className="text-[10px] font-semibold text-[#007AFF] dark:text-[#38BDF8]">
-                            • Shared
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                        {selectedSource?.isPocket
-                          ? `↳ ${selectedSource.name}`
-                          : selectedSource?.name || 'Choose account'}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronRight className="size-4 text-[var(--text-muted)] shrink-0" />
-                </button>
-
-                {/* Transfer Target Account Row */}
-                {txType === 'transfer' && (
-                  <button
-                    type="button"
-                    onClick={() => setAccountPickerTarget('target')}
-                    className="w-full min-h-[52px] px-3.5 py-2 rounded-2xl bg-[var(--bg-elevated)]/70 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)]/80 flex items-center justify-between gap-3 text-left touch-manipulation transition-transform duration-140 active:scale-[0.985]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="size-8 rounded-xl bg-[#007AFF]/15 text-[#007AFF] dark:text-[#0A84FF] flex items-center justify-center shrink-0">
-                        <ArrowRightLeft className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                          To Account
-                        </div>
-                        <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                          {selectedTarget?.isPocket
-                            ? `↳ ${selectedTarget.name}`
-                            : selectedTarget?.name || 'Choose target'}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="size-4 text-[var(--text-muted)] shrink-0" />
-                  </button>
-                )}
-              </div>
-
-              {/* Make Recurring Switch + Cadence Pill */}
-              {txType !== 'transfer' && (
-                <div className="flex items-center justify-between gap-3 py-1 px-1">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="size-8 rounded-xl bg-[var(--bg-elevated)] flex items-center justify-center shrink-0 text-[var(--text-secondary)]">
-                      <Repeat className="size-4" />
-                    </span>
-                    <span className="text-sm font-medium text-[var(--text-primary)]">
-                      Make recurring
-                    </span>
-                    {isRecurring && (
-                      <button
+                {receiptError && (
+                  <div className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center justify-between gap-2">
+                    <span>{receiptError}</span>
+                    {onOpenSettings && !geminiApiKey.trim() && (
+                      <Button
                         type="button"
-                        onClick={() => setIsCadencePickerOpen(true)}
-                        className="px-2.5 py-1 rounded-full bg-[#007AFF]/15 text-[#007AFF] dark:text-[#0A84FF] text-xs font-semibold flex items-center gap-1 touch-manipulation active:scale-[0.96]"
+                        variant="link"
+                        size="xs"
+                        onClick={() => {
+                          onClose();
+                          onOpenSettings();
+                        }}
+                        className="shrink-0"
                       >
-                        <span>{getCadenceLabel(cadence)}</span>
-                        <ChevronRight className="size-3" />
-                      </button>
+                        Open Settings
+                      </Button>
                     )}
                   </div>
+                )}
+                {!geminiApiKey.trim() && !receiptError && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Uses your free Gemini API key from Settings when you upload a photo, or enter details manually below.
+                  </p>
+                )}
+              </div>
+            )}
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isRecurring}
-                    aria-label="Make recurring"
-                    onClick={() => {
-                      const next = !isRecurring;
-                      setIsRecurring(next);
-                      triggerHaptic('snap');
-                      if (next) {
-                        setIsCadencePickerOpen(true);
+            {surfaceMode === 'quick' && (
+              <div className="px-5 py-3 border-b border-border/70">
+                <div className="flex items-center gap-2">
+                  {aiBusy ? (
+                    <Loader2 className="size-4.5 animate-spin text-primary shrink-0" />
+                  ) : (
+                    <Zap className="size-4.5 text-amber-500 fill-amber-500 shrink-0" />
+                  )}
+                  <Input
+                    ref={phraseInputRef}
+                    type="text"
+                    aria-label="Modal quick transaction phrase"
+                    enterKeyHint="done"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={phrase}
+                    onChange={(e) => setPhrase(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (hasParsedPreview) {
+                          void handleSave();
+                        } else if (aiParsingEnabled && geminiApiKey.trim()) {
+                          void handleAiPhraseParse();
+                        }
                       }
                     }}
-                    className={cn(
-                      'w-12 h-7 rounded-full p-0.5 transition-colors duration-180 flex items-center shrink-0 touch-manipulation',
-                      isRecurring
-                        ? 'bg-[#007AFF] dark:bg-[#0A84FF] justify-end'
-                        : 'bg-neutral-400/35 dark:bg-white/20 justify-start'
-                    )}
-                  >
-                    <span className="size-6 rounded-full bg-white shadow-sm" />
-                  </button>
+                    placeholder="378 grab yesterday or +5k salary last friday"
+                    className="border-0 bg-transparent shadow-none focus-visible:ring-0 px-0 text-[16px] sm:text-sm font-medium"
+                  />
+                  {phrase && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-xs"
+                      aria-label="Clear quick entry"
+                      onClick={() => {
+                        setPhrase('');
+                        setAmountStr('0');
+                        setForeignHint(null);
+                        phraseInputRef.current?.focus();
+                      }}
+                      className="rounded-full shrink-0"
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  )}
                 </div>
-              )}
 
-              {/* Tags Input Bar (#vietnam2025) */}
-              <div className="rounded-2xl bg-[var(--bg-elevated)]/70 border border-[var(--border-subtle)]/80 px-3.5 py-2 flex flex-wrap items-center gap-1.5">
-                <Hash className="size-4 text-[var(--text-muted)] shrink-0" />
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#007AFF]/15 text-[#007AFF] dark:text-[#38BDF8] text-xs font-semibold"
+                {phrase.trim() && !liveParsed && aiParsingEnabled && geminiApiKey.trim() && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={handleAiPhraseParse}
+                    className="mt-1.5 rounded-full gap-1.5"
                   >
-                    <span>#{tag}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${tag} tag`}
-                      onClick={() =>
-                        setTags((prev) => prev.filter((t) => t !== tag))
-                      }
-                      className="hover:opacity-75"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={handleTagKeyDown}
-                  onBlur={() => commitTagToken(tagInput)}
-                  placeholder="Add tags (e.g. #trip)"
-                  className="flex-1 min-w-[110px] bg-transparent text-[16px] sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none py-1"
-                />
+                    <Sparkles className="size-3.5" />
+                    <span>Parse phrase with AI</span>
+                  </Button>
+                )}
               </div>
+            )}
 
-              {/* Optional Tactile Numpad (when opened in Numpad / Expense / Income / Transfer mode) */}
-              {surfaceMode === 'numpad' && (
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  {NUMPAD_KEYS.map((key) => (
-                    <button
-                      key={key}
+            {showQuickEmptyExamples && (
+              <div className="px-5 pt-4 pb-2 space-y-3">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Try these examples
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_EXAMPLE_ROWS.map((ex) => (
+                    <Button
+                      key={ex.phrase}
                       type="button"
-                      onClick={() => handleKeyPress(key)}
-                      className="h-11 rounded-xl bg-[var(--bg-elevated)] hover:opacity-90 border border-[var(--border-subtle)] text-base font-bold text-[var(--text-primary)] flex items-center justify-center tabular-nums touch-manipulation transition-transform duration-120 active:scale-[0.95]"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPhrase(ex.phrase);
+                        triggerHaptic('snap');
+                      }}
+                      className="h-auto rounded-full px-3 py-1.5 gap-2 text-left"
                     >
-                      {key === 'DEL' ? <Delete className="size-5" /> : key}
-                    </button>
+                      <span className="font-mono text-xs font-medium">
+                        {ex.phrase}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {ex.tag}
+                      </span>
+                    </Button>
                   ))}
                 </div>
-              )}
-
-              {/* Primary Add / Save Action */}
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={numericAmount <= 0}
-                  className={cn(
-                    'w-full sm:w-auto px-5 py-3.5 rounded-full font-bold text-sm text-white flex items-center justify-center gap-2 touch-manipulation transition-transform duration-140 active:scale-[0.97]',
-                    numericAmount > 0
-                      ? 'bg-[#007AFF] dark:bg-[#0A84FF] hover:opacity-95 cursor-pointer shadow-md'
-                      : 'bg-[#007AFF]/40 dark:bg-[#0A84FF]/40 cursor-not-allowed'
-                  )}
-                >
-                  {numericAmount > 0 && surfaceMode === 'numpad' && (
-                    <Check className="size-4 stroke-[2.5]" />
-                  )}
-                  <span>
-                    {surfaceMode === 'quick'
-                      ? 'Add Transaction'
-                      : `Save ${txType}`}
-                  </span>
-                  <ArrowRight className="size-4" />
-                </button>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
+            )}
 
-      {/* Layered Native-Style Sub-Sheets */}
+            {(hasParsedPreview || surfaceMode === 'numpad' || initialMode === 'scan') && (
+              <div className="px-5 pt-4 space-y-3.5">
+                {surfaceMode === 'numpad' ? (
+                  <SegmentedControl
+                    value={txType}
+                    onChange={(nextType) => {
+                      setTxType(nextType);
+                      if (nextType === 'expense') setCategory('Food & Dining');
+                      if (nextType === 'income') setCategory('Salary');
+                      if (nextType === 'transfer') setCategory('Internal Transfer');
+                    }}
+                    ariaLabel="Transaction type"
+                    itemClassName="capitalize font-subhead"
+                    options={[
+                      {
+                        value: 'expense',
+                        label: 'expense',
+                        activeClassName: 'text-rose-500 font-bold',
+                      },
+                      {
+                        value: 'income',
+                        label: 'income',
+                        activeClassName: 'text-emerald-500 font-bold',
+                      },
+                      {
+                        value: 'transfer',
+                        label: 'transfer',
+                        activeClassName: 'font-bold',
+                      },
+                    ]}
+                  />
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const order: ('expense' | 'income' | 'transfer')[] = [
+                          'expense',
+                          'income',
+                          'transfer',
+                        ];
+                        const next =
+                          order[(order.indexOf(txType) + 1) % order.length];
+                        setTxType(next);
+                        if (next === 'expense') setCategory('Food & Dining');
+                        if (next === 'income') setCategory('Salary');
+                        if (next === 'transfer') setCategory('Internal Transfer');
+                      }}
+                      className={cn(
+                        'rounded-full text-xs font-semibold gap-1.5',
+                        txType === 'expense' &&
+                          'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25',
+                        txType === 'income' &&
+                          'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+                        txType === 'transfer' &&
+                          'bg-accent text-accent-foreground border-primary/25'
+                      )}
+                      title="Tap to switch Expense / Income / Transfer"
+                    >
+                      {txType === 'expense' ? (
+                        <ArrowUpRight className="size-3.5" />
+                      ) : txType === 'income' ? (
+                        <ArrowDownLeft className="size-3.5" />
+                      ) : (
+                        <ArrowRightLeft className="size-3.5" />
+                      )}
+                      <span className="capitalize">{txType}</span>
+                    </Button>
+
+                    {txType !== 'transfer' && numericAmount > 0 && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleSaveAsTemplate}
+                        className="rounded-full text-[11px] font-medium gap-1"
+                      >
+                        <BookmarkPlus className="size-3.5" />
+                        <span>{templateSavedMsg ? 'Saved!' : 'Template'}</span>
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSurfaceMode((m) => (m === 'quick' ? 'numpad' : 'quick'))
+                      }
+                      className={cn(
+                        'text-3xl font-extrabold tabular-nums tracking-tight text-left touch-manipulation',
+                        txType === 'expense' &&
+                          'text-rose-600 dark:text-rose-400',
+                        txType === 'income' &&
+                          'text-emerald-600 dark:text-emerald-400',
+                        txType === 'transfer' && 'text-primary'
+                      )}
+                      title="Tap to edit amount with keypad"
+                    >
+                      {txType === 'expense'
+                        ? '-'
+                        : txType === 'income'
+                        ? '+'
+                        : ''}
+                      {formatHeroCurrency()}
+                    </button>
+
+                    {foreignHint && (
+                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                        ({foreignHint.amount.toLocaleString()}{' '}
+                        {foreignHint.currency})
+                      </span>
+                    )}
+                  </div>
+
+                  <Input
+                    type="text"
+                    aria-label="Transaction note"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Merchant or short note (e.g. Grab, Ramen dinner)"
+                    className="border-border bg-muted/40"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setIsDatePickerOpen(true)}
+                    className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="size-8 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 text-muted-foreground">
+                        <Calendar className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-muted-foreground">
+                          Date
+                        </div>
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {formatDateRowLabel(selectedDateIso)}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                  </Button>
+
+                  {txType !== 'transfer' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsCategoryPickerOpen(true)}
+                      className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="size-8 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 text-base">
+                          {getCategoryEmoji(category)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium text-muted-foreground">
+                            Category
+                          </div>
+                          <div className="text-sm font-semibold text-foreground truncate">
+                            {category}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setAccountPickerTarget('source')}
+                    className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="size-8 rounded-xl flex items-center justify-center shrink-0 text-white shadow-2xs"
+                        style={{
+                          background:
+                            selectedSource?.accentColor ||
+                            (selectedSource?.isShared ? '#0284C7' : '#234E68'),
+                        }}
+                      >
+                        {selectedSource?.isShared ? (
+                          <Users className="size-4" />
+                        ) : (
+                          <Wallet className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                          <span>
+                            {txType === 'transfer' ? 'From Account' : 'Account'}
+                          </span>
+                          {selectedSource?.isShared && (
+                            <span className="text-[10px] font-semibold text-primary">
+                              • Shared
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {selectedSource?.isPocket
+                            ? `↳ ${selectedSource.name}`
+                            : selectedSource?.name || 'Choose account'}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                  </Button>
+
+                  {txType === 'transfer' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setAccountPickerTarget('target')}
+                      className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="size-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center shrink-0">
+                          <ArrowRightLeft className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium text-muted-foreground">
+                            To Account
+                          </div>
+                          <div className="text-sm font-semibold text-foreground truncate">
+                            {selectedTarget?.isPocket
+                              ? `↳ ${selectedTarget.name}`
+                              : selectedTarget?.name || 'Choose target'}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                    </Button>
+                  )}
+                </div>
+
+                {txType !== 'transfer' && (
+                  <div className="flex items-center justify-between gap-3 py-1 px-1">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="size-8 rounded-xl bg-muted flex items-center justify-center shrink-0 text-muted-foreground">
+                        <Repeat className="size-4" />
+                      </span>
+                      <span className="text-sm font-medium">
+                        Make recurring
+                      </span>
+                      {isRecurring && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => setIsCadencePickerOpen(true)}
+                          className="rounded-full bg-accent text-accent-foreground gap-1"
+                        >
+                          <span>{getCadenceLabel(cadence)}</span>
+                          <ChevronRight className="size-3" />
+                        </Button>
+                      )}
+                    </div>
+
+                    <Switch
+                      checked={isRecurring}
+                      aria-label="Make recurring"
+                      onCheckedChange={(checked) => {
+                        setIsRecurring(checked);
+                        triggerHaptic('snap');
+                        if (checked) {
+                          setIsCadencePickerOpen(true);
+                        }
+                      }}
+                      className={cn(
+                        'w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0',
+                        isRecurring
+                          ? 'bg-primary justify-end'
+                          : 'bg-muted-foreground/30 justify-start'
+                      )}
+                    >
+                      <SwitchThumb className="size-5 rounded-full bg-background shadow-sm" />
+                    </Switch>
+                  </div>
+                )}
+
+                <div className="rounded-2xl bg-muted/60 border border-border/80 px-3 py-2 flex flex-wrap items-center gap-1.5">
+                  <Hash className="size-4 text-muted-foreground shrink-0" />
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-semibold"
+                    >
+                      <span>#{tag}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Remove ${tag} tag`}
+                        onClick={() =>
+                          setTags((prev) => prev.filter((t) => t !== tag))
+                        }
+                        className="size-4 hover:opacity-75"
+                      >
+                        <X className="size-3" />
+                      </Button>
+                    </span>
+                  ))}
+                  <Input
+                    type="text"
+                    aria-label="Add transaction tag"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={handleTagKeyDown}
+                    onBlur={() => commitTagToken(tagInput)}
+                    placeholder="Add tags (e.g. #trip)"
+                    className="flex-1 min-w-[110px] h-7 border-0 bg-transparent shadow-none focus-visible:ring-0 px-1 text-xs"
+                  />
+                </div>
+
+                {surfaceMode === 'numpad' && (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {NUMPAD_KEYS.map((key) => (
+                      <Button
+                        key={key}
+                        type="button"
+                        variant="secondary"
+                        aria-label={key === 'DEL' ? 'Delete digit' : undefined}
+                        onClick={() => handleKeyPress(key)}
+                        className="h-11 rounded-xl border border-border text-base font-bold tabular-nums"
+                      >
+                        {key === 'DEL' ? <Delete className="size-5" /> : key}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <Button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={numericAmount <= 0}
+                    size="lg"
+                    className="w-full sm:w-auto px-5 rounded-full font-bold gap-2"
+                  >
+                    {numericAmount > 0 && surfaceMode === 'numpad' && (
+                      <Check className="size-4 stroke-[2.5]" />
+                    )}
+                    <span>
+                      {surfaceMode === 'quick'
+                        ? 'Add Transaction'
+                        : `Save ${txType}`}
+                    </span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <DatePickerSubSheet
         isOpen={isDatePickerOpen}
         selectedDateIso={selectedDateIso}

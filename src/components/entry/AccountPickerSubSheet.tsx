@@ -1,6 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Search, Users, Wallet, X } from 'lucide-react';
-import { type Account } from '../../db';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, type Account } from '../../db';
+import { isPartnerOwnedId } from '../../services/sync';
+import { Button } from '../ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import { Input } from '../ui/input';
 import { cn, formatCurrency } from '../../lib/utils';
 
 interface AccountPickerSubSheetProps {
@@ -24,6 +42,8 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const partnerNameSetting = useLiveQuery(() => db.settings.get('partner_name'))
+    ?.value as string | undefined;
 
   useEffect(() => {
     if (isOpen) {
@@ -40,28 +60,39 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
     });
 
     return {
-      sharedAccounts: visible.filter((a) => Boolean(a.isShared)),
-      personalAccounts: visible.filter((a) => !a.isShared),
+      sharedAccounts: visible.filter(
+        (a) => Boolean(a.isShared) || isPartnerOwnedId(a.id)
+      ),
+      personalAccounts: visible.filter(
+        (a) => !a.isShared && !isPartnerOwnedId(a.id)
+      ),
     };
   }, [accounts, excludeAccountId, search]);
 
-  if (!isOpen) return null;
-
   const renderAccountRow = (acc: Account) => {
     const active = acc.id === selectedAccountId;
+    const isPartnerAcc = isPartnerOwnedId(acc.id);
+    const ownerLabel = isPartnerAcc
+      ? (partnerNameSetting && partnerNameSetting !== 'Partner'
+          ? partnerNameSetting
+          : undefined) ||
+        acc.ownerEmail?.split('@')[0] ||
+        'Partner'
+      : null;
     return (
-      <button
+      <Button
         key={acc.id}
         type="button"
+        variant="ghost"
         onClick={() => {
           onSelect(acc.id);
           onClose();
         }}
         className={cn(
-          'w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left touch-manipulation transition-transform duration-140 active:scale-[0.98]',
+          'w-full h-auto min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left font-normal',
           active
-            ? 'bg-[#007AFF]/12 dark:bg-[#0A84FF]/16 border-[#007AFF]/40'
-            : 'bg-[var(--bg-elevated)]/70 hover:bg-[var(--bg-elevated)] border-[var(--border-subtle)]/70'
+            ? 'bg-accent border-primary/40 text-foreground hover:bg-accent'
+            : 'bg-muted/60 hover:bg-muted border-border/70 text-foreground'
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -69,7 +100,7 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
             className="size-7 rounded-lg flex items-center justify-center shrink-0 text-white shadow-2xs"
             style={{
               background:
-                acc.accentColor || (acc.isShared ? '#007AFF' : '#6366F1'),
+                acc.accentColor || (acc.isShared ? '#0284C7' : '#234E68'),
             }}
           >
             {acc.isShared ? (
@@ -79,64 +110,53 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+            <div className="text-sm font-semibold truncate">
               {acc.isPocket ? `↳ ${acc.name}` : acc.name}
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+            <div className="text-[11px] text-muted-foreground tabular-nums truncate">
               {formatCurrency(acc.balance, acc.currency)}
+              {ownerLabel ? ` · Shared by ${ownerLabel}` : ''}
             </div>
           </div>
         </div>
 
         {active && (
-          <span className="size-5 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] text-white flex items-center justify-center shrink-0">
+          <span className="size-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
             <Check className="size-3 stroke-[2.75]" />
           </span>
         )}
-      </button>
+      </Button>
     );
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 emil-modal-backdrop"
-      onClick={onClose}
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[82dvh] flex flex-col rounded-t-[28px] sm:rounded-[24px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl emil-sub-sheet overflow-hidden"
-      >
-        {/* Top Handle & Header */}
-        <div className="px-5 pt-3 pb-3 border-b border-[var(--border-subtle)]/70 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-neutral-400/40 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
-          <div className="relative flex items-center justify-center min-h-[40px]">
-            <button
-              type="button"
-              aria-label="Close account picker"
-              onClick={onClose}
-              className="absolute left-0 size-10 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] touch-manipulation active:scale-[0.95]"
-            >
-              <X className="size-4.5" />
-            </button>
-            <h3 className="font-headline text-base font-bold text-[var(--text-primary)]">
-              {title}
-            </h3>
-          </div>
-        </div>
+      <DialogContent className="sm:max-w-md max-h-[82dvh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden bg-card border-border">
+        <DialogHeader className="px-5 py-3.5 border-b border-border shrink-0">
+          <DialogTitle className="text-base font-bold text-center">
+            {title}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Select an account for this transaction
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* Grouped Accounts Scroll List */}
-        <div className="flex-1 overflow-y-auto sheet-content px-5 py-3 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-4">
           {sharedAccounts.length > 0 && (
             <div className="space-y-2">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() =>
                   setCollapsed((p) => ({ ...p, shared: !p.shared }))
                 }
-                className="w-full flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--text-muted)] px-1 py-1 touch-manipulation"
+                className="w-full justify-between text-[11px] font-semibold tracking-wider text-muted-foreground px-1 h-7"
               >
                 <span>SHARED</span>
                 {collapsed.shared && !search.trim() ? (
@@ -144,9 +164,9 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
                 ) : (
                   <ChevronUp className="size-3.5" />
                 )}
-              </button>
+              </Button>
               {(!collapsed.shared || search.trim()) && (
-                <div className="space-y-1.5">
+                <div className="flex flex-col gap-1.5">
                   {sharedAccounts.map(renderAccountRow)}
                 </div>
               )}
@@ -155,12 +175,14 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
 
           {personalAccounts.length > 0 && (
             <div className="space-y-2">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() =>
                   setCollapsed((p) => ({ ...p, personal: !p.personal }))
                 }
-                className="w-full flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--text-muted)] px-1 py-1 touch-manipulation"
+                className="w-full justify-between text-[11px] font-semibold tracking-wider text-muted-foreground px-1 h-7"
               >
                 <span>MY ACCOUNTS</span>
                 {collapsed.personal && !search.trim() ? (
@@ -168,9 +190,9 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
                 ) : (
                   <ChevronUp className="size-3.5" />
                 )}
-              </button>
+              </Button>
               {(!collapsed.personal || search.trim()) && (
-                <div className="space-y-1.5">
+                <div className="flex flex-col gap-1.5">
                   {personalAccounts.map(renderAccountRow)}
                 </div>
               )}
@@ -178,26 +200,26 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
           )}
 
           {sharedAccounts.length === 0 && personalAccounts.length === 0 && (
-            <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="py-8 text-center text-xs text-muted-foreground">
               No matching accounts found.
             </div>
           )}
         </div>
 
-        {/* Thumb-Zone Bottom Search */}
-        <div className="px-5 pt-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-[var(--border-subtle)]/70 bg-[var(--bg-surface)] shrink-0">
-          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF]">
-            <Search className="size-4 text-[var(--text-muted)] shrink-0" />
-            <input
+        <div className="px-5 py-3 border-t border-border bg-card shrink-0">
+          <div className="relative flex items-center">
+            <Search className="size-4 text-muted-foreground absolute left-3 pointer-events-none" />
+            <Input
               type="search"
+              aria-label="Search accounts"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search accounts"
-              className="w-full min-w-0 bg-transparent text-[16px] sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              className="pl-9 rounded-full bg-muted border-border"
             />
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

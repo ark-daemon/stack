@@ -1,7 +1,7 @@
 import { addDays, addMonths, addWeeks, parseISO } from 'date-fns';
 import { db, type OlaLoan, type OlaPaymentFrequency } from '../db';
 import { recordTransaction } from './ledger';
-import { scheduleBackgroundAutoSync } from '../services/sync';
+import { queuePendingRemoteDelete, scheduleBackgroundAutoSync } from '../services/sync';
 
 export interface PresetOlaApp {
   id: string;
@@ -287,5 +287,6 @@ export function rankOlaLoansForPayoff(loans: OlaLoan[]): OlaPayoffRecommendation
  */
 export async function deleteOlaLoan(loanId: string): Promise<void> {
   await db.loans.delete(loanId);
+  await queuePendingRemoteDelete('loans', loanId);
   scheduleBackgroundAutoSync();
 }

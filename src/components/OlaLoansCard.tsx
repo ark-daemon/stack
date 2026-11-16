@@ -12,6 +12,49 @@ import {
 } from 'lucide-react';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@ui-sdk/react/alert-dialog';
+import { Button } from '@ui-sdk/react/button';
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
+import { DateInput } from '@ui-sdk/react/date-input';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import { Input } from '@ui-sdk/react/input';
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+} from '@ui-sdk/react/number-input';
+import {
+  Progress,
+  ProgressIndicator,
+  ProgressLabel,
+  ProgressTrack,
+} from '@ui-sdk/react/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select';
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+  SliderValue,
+} from '@ui-sdk/react/slider';
+import {
   type Account,
   type CurrencyCode,
   type OlaLoan,
@@ -38,6 +81,51 @@ interface OlaLoansCardProps {
   usdToPhp: number;
 }
 
+function paymentsPerMonth(freq: OlaPaymentFrequency): number {
+  switch (freq) {
+    case 'bimonthly':
+      return 2;
+    case 'biweekly':
+      return 26 / 12;
+    case 'weekly':
+      return 52 / 12;
+    case 'monthly':
+    case 'onetime':
+    default:
+      return 1;
+  }
+}
+
+function simulateMonthsToPayoff(
+  orderedLoans: OlaLoan[],
+  extraMonthlyPhp: number
+): number {
+  const balances = orderedLoans.map((l) => computeOlaLoanMetrics(l).remainingBalance);
+  const monthlyRates = orderedLoans.map(
+    (l) => l.installmentAmount * paymentsPerMonth(l.frequency)
+  );
+  let months = 0;
+
+  while (months < 120 && balances.some((b) => b > 0.01)) {
+    months += 1;
+    for (let i = 0; i < balances.length; i += 1) {
+      if (balances[i] > 0) {
+        balances[i] = Math.max(0, balances[i] - monthlyRates[i]);
+      }
+    }
+    let pool = extraMonthlyPhp;
+    for (let i = 0; i < balances.length && pool > 0; i += 1) {
+      if (balances[i] > 0) {
+        const applied = Math.min(balances[i], pool);
+        balances[i] -= applied;
+        pool -= applied;
+      }
+    }
+  }
+
+  return months;
+}
+
 export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   loans,
   accounts,
@@ -57,12 +145,12 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const [selectedPresetId, setSelectedPresetId] = useState<string>('gloan');
   const [customAppName, setCustomAppName] = useState('');
   const [loanLabel, setLoanLabel] = useState('');
-  const [principalInput, setPrincipalInput] = useState('');
-  const [installmentInput, setInstallmentInput] = useState('');
-  const [totalCountInput, setTotalCountInput] = useState('6');
-  const [paidCountInput, setPaidCountInput] = useState('0');
+  const [principalInput, setPrincipalInput] = useState<number | null>(null);
+  const [installmentInput, setInstallmentInput] = useState<number | null>(null);
+  const [totalCountInput, setTotalCountInput] = useState<number | null>(6);
+  const [paidCountInput, setPaidCountInput] = useState<number | null>(0);
   const [frequency, setFrequency] = useState<OlaPaymentFrequency>('monthly');
-  const [nextDueDate, setNextDueDate] = useState(() =>
+  const [nextDueDate, setNextDueDate] = useState<string | null>(() =>
     new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
   );
   const [paymentAccountId, setPaymentAccountId] = useState<string>('gcash');
@@ -72,6 +160,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'due' | 'fee'>('due');
+  const [extraMonthlyPhp, setExtraMonthlyPhp] = useState(0);
 
   const activeLoans = useMemo(
     () => loans.filter((l) => l.status !== 'paid'),
@@ -132,6 +221,32 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
     usdToPhp
   );
 
+  const acceleratorStats = useMemo(() => {
+    if (activeLoans.length === 0 || extraMonthlyPhp <= 0) {
+      return { daysSaved: 0, installmentsSaved: 0, monthsLeft: 0 };
+    }
+    const ordered = payoffRankings.map((r) => r.loan);
+    const baselineMonths = simulateMonthsToPayoff(ordered, 0);
+    const acceleratedMonths = simulateMonthsToPayoff(ordered, extraMonthlyPhp);
+    const monthsSaved = Math.max(0, baselineMonths - acceleratedMonths);
+    const daysSaved = monthsSaved * 30;
+    const totalRemainingInstallments = ordered.reduce(
+      (sum, l) => sum + computeOlaLoanMetrics(l).remainingInstallments,
+      0
+    );
+    const avgInstallment =
+      ordered.reduce((sum, l) => sum + l.installmentAmount, 0) /
+      Math.max(1, ordered.length);
+    const installmentsSaved = Math.min(
+      totalRemainingInstallments,
+      Math.max(
+        monthsSaved,
+        Math.floor((extraMonthlyPhp * acceleratedMonths) / Math.max(1, avgInstallment))
+      )
+    );
+    return { daysSaved, installmentsSaved, monthsLeft: acceleratedMonths };
+  }, [activeLoans.length, payoffRankings, extraMonthlyPhp]);
+
   const selectedPreset =
     PRESET_OLA_APPS.find((p) => p.id === selectedPresetId) ||
     PRESET_OLA_APPS[0];
@@ -141,13 +256,30 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
       ? customAppName.trim() || 'Custom OLA'
       : selectedPreset.name;
 
-  // Live cost preview metrics while filling form
-  const previewPrincipal = Math.max(0, parseFloat(principalInput) || 0);
-  const previewInstallment = Math.max(0, parseFloat(installmentInput) || 0);
-  const previewTotalCount = Math.max(1, parseInt(totalCountInput, 10) || 1);
+  const presetSelectItems = useMemo(
+    () => PRESET_OLA_APPS.map((p) => ({ value: p.id, label: p.name })),
+    []
+  );
+
+  const frequencySelectItems = useMemo(
+    () =>
+      (Object.entries(OLA_FREQUENCY_LABELS) as [OlaPaymentFrequency, string][]).map(
+        ([value, label]) => ({ value, label })
+      ),
+    []
+  );
+
+  const accountSelectItems = useMemo(
+    () => topAccounts.map((a) => ({ value: a.id, label: a.name })),
+    [topAccounts]
+  );
+
+  const previewPrincipal = Math.max(0, principalInput ?? 0);
+  const previewInstallment = Math.max(0, installmentInput ?? 0);
+  const previewTotalCount = Math.max(1, Math.floor(totalCountInput ?? 1));
   const previewPaidCount = Math.max(
     0,
-    Math.min(parseInt(paidCountInput, 10) || 0, previewTotalCount)
+    Math.min(Math.floor(paidCountInput ?? 0), previewTotalCount)
   );
   const livePreview = computeOlaLoanMetrics({
     principalReceived: previewPrincipal,
@@ -159,7 +291,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   const handleFrequencyChange = (nextFreq: OlaPaymentFrequency) => {
     setFrequency(nextFreq);
     if (nextFreq === 'onetime') {
-      setTotalCountInput('1');
+      setTotalCountInput(1);
     }
   };
 
@@ -167,10 +299,10 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
     setSelectedPresetId('gloan');
     setCustomAppName('');
     setLoanLabel('');
-    setPrincipalInput('');
-    setInstallmentInput('');
-    setTotalCountInput('6');
-    setPaidCountInput('0');
+    setPrincipalInput(null);
+    setInstallmentInput(null);
+    setTotalCountInput(6);
+    setPaidCountInput(0);
     setFrequency('monthly');
     setCreditToWallet(false);
     setFormError(null);
@@ -180,16 +312,16 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
     e.preventDefault();
     setFormError(null);
 
-    const principal = parseFloat(principalInput);
-    const installment = parseFloat(installmentInput);
-    const totalCount = parseInt(totalCountInput, 10);
-    const paidCount = parseInt(paidCountInput, 10) || 0;
+    const principal = principalInput;
+    const installment = installmentInput;
+    const totalCount = Math.floor(totalCountInput ?? 0);
+    const paidCount = Math.floor(paidCountInput ?? 0);
 
-    if (!Number.isFinite(principal) || principal < 0) {
+    if (principal === null || !Number.isFinite(principal) || principal < 0) {
       setFormError('Enter how much money you got.');
       return;
     }
-    if (!Number.isFinite(installment) || installment <= 0) {
+    if (installment === null || !Number.isFinite(installment) || installment <= 0) {
       setFormError('Enter how much you pay per schedule.');
       return;
     }
@@ -204,6 +336,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
 
     setSubmitting(true);
     try {
+      const resolvedDue = nextDueDate || new Date().toISOString().slice(0, 10);
       await createOlaLoan({
         appName: resolvedAppName,
         loanLabel: loanLabel.trim() || undefined,
@@ -212,7 +345,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
         totalInstallments: totalCount,
         paidInstallments: paidCount,
         frequency,
-        nextDueDate: new Date(nextDueDate || Date.now()).toISOString(),
+        nextDueDate: new Date(resolvedDue).toISOString(),
         paymentAccountId: paymentAccountId || topAccounts[0]?.id || 'gcash',
         accentColor: selectedPreset.accentColor,
         creditReceivedToAccountId: creditToWallet ? creditAccountId : undefined,
@@ -244,255 +377,308 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
 
   return (
     <div className="apple-glass-card p-4 shadow-sm space-y-3">
-      {/* Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Landmark className="size-4 text-rose-400 shrink-0" />
-          <h3 className="font-semibold text-xs text-[var(--text-primary)] whitespace-nowrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <Landmark className="size-4 text-rose-500 dark:text-rose-400 shrink-0" />
+          <h3 className="font-semibold text-sm text-[var(--text-primary)] whitespace-nowrap">
             OLA Loans
           </h3>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {totalRemainingPhp > 0 && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/25 tabular-nums">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 tabular-nums">
               {formatCurrency(totalRemainingDisplayed, displayCurrency)} left
             </span>
           )}
-          <button
+          <Button
             type="button"
             onClick={() => setAdding((v) => !v)}
-            className="text-[11px] font-medium text-[#6366F1] dark:text-[#38BDF8] hover:underline flex items-center gap-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
+            className="btn-auto h-auto px-2 py-1 rounded-lg bg-transparent border-0 text-xs font-semibold text-[var(--brand-primary)] hover:underline flex items-center gap-1"
           >
-            <Plus className="size-3" />
-            {adding ? 'Close' : 'Add'}
-          </button>
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>{adding ? 'Close loan form' : 'Add OLA loan'}</span>
+          </Button>
         </div>
       </div>
 
       {feedback && (
-        <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-xs flex items-center gap-1.5">
-          <CheckCircle2 className="size-3.5 shrink-0" />
+        <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-1.5">
+          <CheckCircle2 className="size-4 shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
 
-      {/* Add OLA Form */}
       {adding && (
         <form
           onSubmit={handleCreateOla}
-          className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3 space-y-2.5 text-xs"
+          className="rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3.5 space-y-3 text-xs"
         >
-          {/* Quick App Preset Pills */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-[var(--text-secondary)] block">
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">
               Which OLA / BNPL App?
-            </label>
-            <div className="flex flex-wrap gap-1">
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               {PRESET_OLA_APPS.slice(0, 7).map((preset) => {
                 const active = selectedPresetId === preset.id;
                 return (
-                  <button
+                  <Button
                     key={preset.id}
                     type="button"
                     onClick={() => setSelectedPresetId(preset.id)}
                     className={cn(
-                      'px-2 py-1 rounded-lg text-[10px] font-semibold border transition-colors',
+                      'btn-auto h-auto px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors',
                       active
-                        ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                        ? 'bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] border-[var(--brand-primary)]'
                         : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                     )}
                   >
                     {preset.name.replace(/\s*\([^)]*\)/, '')}
-                  </button>
+                  </Button>
                 );
               })}
-              <select
-                aria-label="Choose OLA app"
-                value={selectedPresetId}
-                onChange={(e) => setSelectedPresetId(e.target.value)}
-                className="px-2 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
-              >
-                {PRESET_OLA_APPS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
             </div>
+
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
+                Lending app preset
+              </FieldLabel>
+              <Select
+                value={selectedPresetId}
+                onValueChange={(next) => next && setSelectedPresetId(next)}
+                items={presetSelectItems}
+              >
+                <SelectTrigger className="w-full h-9 px-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {presetSelectItems.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      <SelectItemIndicator />
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
 
             {selectedPresetId === 'custom' && (
-              <input
+              <Field>
+                <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
+                  Custom lending app name
+                </FieldLabel>
+                <Input
+                  type="text"
+                  value={customAppName}
+                  onValueChange={setCustomAppName}
+                  placeholder="Enter app name (e.g. Maya Personal Loan)"
+                  className="w-full h-9 px-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                />
+              </Field>
+            )}
+
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
+                Loan label (optional)
+              </FieldLabel>
+              <Input
                 type="text"
-                value={customAppName}
-                onChange={(e) => setCustomAppName(e.target.value)}
-                placeholder="Enter app name (e.g. Maya Personal Loan)"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
-                autoFocus
+                value={loanLabel}
+                onValueChange={setLoanLabel}
+                placeholder="Label (optional, e.g. Phone, Emergency cash)"
+                className="w-full h-9 px-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
               />
-            )}
-
-            <input
-              type="text"
-              value={loanLabel}
-              onChange={(e) => setLoanLabel(e.target.value)}
-              placeholder="Label (optional, e.g. Phone, Emergency cash)"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
-            />
+            </Field>
           </div>
 
-          {/* Core Loan Inputs: How much got, how much pay, schedule */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
                 How much you got (₱)
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
+              </FieldLabel>
+              <NumberInput
                 value={principalInput}
-                onChange={(e) => setPrincipalInput(e.target.value)}
-                placeholder="e.g. 10000"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#007AFF]"
-              />
-            </div>
+                onValueChange={(v) => setPrincipalInput(v)}
+                min={0}
+                step={0.01}
+              >
+                <NumberInputGroup className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg">
+                  <NumberInputDecrement aria-label="Decrease principal" />
+                  <NumberInputControl
+                    placeholder="10000"
+                    className="w-full text-xs text-[var(--text-primary)] tabular-nums"
+                  />
+                  <NumberInputIncrement aria-label="Increase principal" />
+                </NumberInputGroup>
+              </NumberInput>
+            </Field>
 
-            <div>
-              <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1">
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
                 Pay per schedule (₱)
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="1"
+              </FieldLabel>
+              <NumberInput
                 value={installmentInput}
-                onChange={(e) => setInstallmentInput(e.target.value)}
-                placeholder="e.g. 1950"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#007AFF]"
-              />
-            </div>
+                onValueChange={(v) => setInstallmentInput(v)}
+                min={0}
+                step={0.01}
+              >
+                <NumberInputGroup className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg">
+                  <NumberInputDecrement aria-label="Decrease installment" />
+                  <NumberInputControl
+                    placeholder="1950"
+                    className="w-full text-xs text-[var(--text-primary)] tabular-nums"
+                  />
+                  <NumberInputIncrement aria-label="Increase installment" />
+                </NumberInputGroup>
+              </NumberInput>
+            </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
                 Every when you pay
-              </label>
-              <select
+              </FieldLabel>
+              <Select
                 value={frequency}
-                onChange={(e) =>
-                  handleFrequencyChange(e.target.value as OlaPaymentFrequency)
-                }
-                className="w-full px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
+                onValueChange={(val) => val && handleFrequencyChange(val)}
+                items={frequencySelectItems}
               >
-                {Object.entries(OLA_FREQUENCY_LABELS).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <div>
-                <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1 whitespace-nowrap">
-                  Total pays
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="120"
-                  value={totalCountInput}
-                  onChange={(e) => setTotalCountInput(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#007AFF]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1 whitespace-nowrap">
-                  Paid
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={previewTotalCount}
-                  value={paidCountInput}
-                  onChange={(e) => setPaidCountInput(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#007AFF]"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Next Due Date + Pay From Account */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1">
-                Next due date
-              </label>
-              <input
-                type="date"
-                value={nextDueDate}
-                onChange={(e) => setNextDueDate(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-medium text-[var(--text-muted)] block mb-1">
-                Pay from account
-              </label>
-              <select
-                value={paymentAccountId}
-                onChange={(e) => setPaymentAccountId(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#007AFF]"
-              >
-                {topAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Optional deposit received cash to wallet */}
-          <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2 space-y-1.5">
-            <label className="flex items-center gap-2 cursor-pointer text-[11px] text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={creditToWallet}
-                onChange={(e) => setCreditToWallet(e.target.checked)}
-                className="rounded accent-[#007AFF]"
-              />
-              <span>Add received ₱ amount to my wallet balance now</span>
-            </label>
-            {creditToWallet && (
-              <div className="flex items-center gap-2 pl-5">
-                <span className="text-[10px] text-[var(--text-muted)]">
-                  Deposit into:
-                </span>
-                <select
-                  value={creditAccountId}
-                  onChange={(e) => setCreditAccountId(e.target.value)}
-                  className="px-2 py-1 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none"
-                >
-                  {topAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
+                <SelectTrigger className="w-full h-9 px-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {frequencySelectItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <SelectItemIndicator />
+                      {item.label}
+                    </SelectItem>
                   ))}
-                </select>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Field>
+                <FieldLabel className="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">
+                  Total pays
+                </FieldLabel>
+                <NumberInput
+                  value={totalCountInput}
+                  onValueChange={(v) => setTotalCountInput(v)}
+                  min={1}
+                  max={120}
+                  step={1}
+                >
+                  <NumberInputGroup className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg">
+                    <NumberInputDecrement aria-label="Decrease total pays" />
+                    <NumberInputControl className="w-full text-xs text-[var(--text-primary)] tabular-nums" />
+                    <NumberInputIncrement aria-label="Increase total pays" />
+                  </NumberInputGroup>
+                </NumberInput>
+              </Field>
+              <Field>
+                <FieldLabel className="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">
+                  Paid count
+                </FieldLabel>
+                <NumberInput
+                  value={paidCountInput}
+                  onValueChange={(v) => setPaidCountInput(v)}
+                  min={0}
+                  max={previewTotalCount}
+                  step={1}
+                >
+                  <NumberInputGroup className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg">
+                    <NumberInputDecrement aria-label="Decrease paid count" />
+                    <NumberInputControl className="w-full text-xs text-[var(--text-primary)] tabular-nums" />
+                    <NumberInputIncrement aria-label="Increase paid count" />
+                  </NumberInputGroup>
+                </NumberInput>
+              </Field>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
+                Next due date
+              </FieldLabel>
+              <DateInput
+                value={nextDueDate}
+                onValueChange={(val) => setNextDueDate(val)}
+                className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg text-xs text-[var(--text-primary)]"
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel className="text-xs font-medium text-[var(--text-muted)]">
+                Pay from account
+              </FieldLabel>
+              <Select
+                value={paymentAccountId}
+                onValueChange={(val) => val && setPaymentAccountId(val)}
+                items={accountSelectItems}
+              >
+                <SelectTrigger className="w-full h-9 px-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {accountSelectItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <SelectItemIndicator />
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 space-y-2">
+            <Field className="flex-row! items-center gap-2">
+              <Checkbox
+                checked={creditToWallet}
+                onCheckedChange={(checked) => setCreditToWallet(checked === true)}
+              >
+                <CheckboxIndicator />
+              </Checkbox>
+              <FieldLabel className="text-xs text-[var(--text-primary)] cursor-pointer font-normal">
+                Add received ₱ amount to my wallet balance now
+              </FieldLabel>
+            </Field>
+
+            {creditToWallet && (
+              <div className="pl-6">
+                <Field>
+                  <FieldLabel className="text-xs text-[var(--text-muted)]">
+                    Deposit loan proceeds into
+                  </FieldLabel>
+                  <Select
+                    value={creditAccountId}
+                    onValueChange={(val) => val && setCreditAccountId(val)}
+                    items={accountSelectItems}
+                  >
+                    <SelectTrigger className="w-full h-8 px-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accountSelectItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          <SelectItemIndicator />
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
               </div>
             )}
           </div>
 
-          {/* Live Cost Transparency Preview */}
           {(previewPrincipal > 0 || previewInstallment > 0) && (
-            <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2.5 space-y-1 text-[11px] tabular-nums">
-              <div className="flex items-center gap-1 font-semibold text-rose-400">
-                <Sparkles className="size-3 shrink-0" />
+            <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2.5 space-y-1 text-xs tabular-nums">
+              <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                <Sparkles className="size-3.5 shrink-0" />
                 <span>Loan Summary Preview</span>
               </div>
               <div className="text-[var(--text-primary)]">
@@ -528,14 +714,14 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   × {previewTotalCount})
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span>
                   Interest &amp; Fees:{' '}
                   <strong
                     className={
                       livePreview.interestAndFees > 0
-                        ? 'text-rose-400'
-                        : 'text-emerald-400'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
                     }
                   >
                     {livePreview.interestAndFees >= 0 ? '+' : ''}
@@ -570,67 +756,113 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
           )}
 
           {formError && (
-            <div className="text-[11px] text-rose-400 font-medium">
+            <div className="text-xs text-rose-600 dark:text-rose-400 font-medium">
               {formError}
             </div>
           )}
 
-          <div className="flex justify-end gap-1.5 pt-1">
-            <button
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
               type="button"
               onClick={() => {
                 setAdding(false);
                 resetForm();
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-black/10 dark:bg-white/10 text-[11px] text-[var(--text-secondary)]"
+              className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]"
             >
-              Cancel
-            </button>
-            <button
+              Cancel loan form
+            </Button>
+            <Button
               type="submit"
               disabled={submitting}
-              className="px-3 py-1.5 rounded-lg bg-[#007AFF] dark:bg-[#0A84FF] text-white font-semibold text-[11px] transition-transform duration-150 active:scale-[0.97] disabled:opacity-50"
+              className="btn-auto h-auto px-3.5 py-1.5 rounded-lg bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] font-semibold text-xs border-0 disabled:opacity-50"
             >
               {submitting ? 'Saving...' : 'Save OLA Loan'}
-            </button>
+            </Button>
           </div>
         </form>
       )}
 
-      {/* Active OLA Loans List */}
       {loans.length === 0 && !adding ? (
-        <div className="py-4 text-center text-xs text-[var(--text-muted)]">
-          No OLA loans tracked. Tap <strong>+ Add</strong> to log GLoan,
+        <div className="py-5 text-center text-xs text-[var(--text-muted)]">
+          No OLA loans tracked. Choose <strong>Add OLA loan</strong> to log GLoan,
           SPayLater, Billease, or any installment.
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
+          {activeLoans.length > 0 && (
+            <div className="rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-3.5 space-y-2.5">
+              <Field>
+                <Slider
+                  value={extraMonthlyPhp}
+                  onValueChange={(next) =>
+                    setExtraMonthlyPhp(Array.isArray(next) ? next[0] : next)
+                  }
+                  min={0}
+                  max={20000}
+                  step={500}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <FieldLabel className="font-semibold text-[var(--text-primary)]">
+                      Extra monthly loan payment
+                    </FieldLabel>
+                    <SliderValue
+                      aria-label="Extra monthly loan payment amount"
+                      className="font-bold text-[var(--brand-primary)] tabular-nums"
+                    >
+                      {formatCurrency(
+                        convertCurrency(extraMonthlyPhp, 'PHP', displayCurrency, usdToPhp),
+                        displayCurrency
+                      )}
+                    </SliderValue>
+                  </div>
+                  <SliderControl className="mt-2">
+                    <SliderTrack>
+                      <SliderIndicator />
+                      <SliderThumb />
+                    </SliderTrack>
+                  </SliderControl>
+                </Slider>
+              </Field>
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
+                <span>
+                  {extraMonthlyPhp > 0
+                    ? `Pays off ~${acceleratorStats.daysSaved} days earlier (${acceleratorStats.monthsLeft} mo left)`
+                    : 'Slide to simulate extra monthly payoff'}
+                </span>
+                {extraMonthlyPhp > 0 && (
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {acceleratorStats.installmentsSaved} fewer payments
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeLoans.length > 0 && topPriority && topPriority.metrics.interestAndFees > 0 && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-2.5 text-xs space-y-1.5">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 whitespace-nowrap">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
                   <Flame className="size-3.5 shrink-0" />
                   <span>Payoff Priority</span>
                 </div>
                 {activeLoans.length > 1 && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() =>
                       setSortBy((prev) => (prev === 'due' ? 'fee' : 'due'))
                     }
-                    className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-primary)] flex items-center gap-1 hover:border-amber-400/50 transition-transform duration-160 active:scale-[0.97] whitespace-nowrap shrink-0"
+                    className="btn-auto h-auto px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1 hover:border-amber-400/50 whitespace-nowrap shrink-0"
                   >
-                    <ArrowUpDown className="size-2.5 text-amber-400 shrink-0" />
-                    <span>
-                      {sortBy === 'due' ? 'Sort: Due' : 'Sort: Fee'}
-                    </span>
-                  </button>
+                    <ArrowUpDown className="size-3 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>{sortBy === 'due' ? 'Sort: Due' : 'Sort: Fee'}</span>
+                  </Button>
                 )}
               </div>
-              <div className="text-[11px] text-[var(--text-primary)] tabular-nums leading-snug">
+              <div className="text-xs text-[var(--text-primary)] tabular-nums leading-snug">
                 <span className="font-semibold">#1 Pay First:</span>{' '}
                 <span>{topPriority.loan.appName}</span>{' '}
-                <span className="text-rose-400 font-semibold whitespace-nowrap">
+                <span className="text-rose-600 dark:text-rose-400 font-semibold whitespace-nowrap">
                   ({topPriority.metrics.interestPercentage}% • +
                   {formatCurrency(
                     convertCurrency(
@@ -644,7 +876,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   )
                 </span>
               </div>
-              <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
+              <div className="text-xs text-[var(--text-muted)] tabular-nums">
                 Total extra fees across {activeLoans.length} active OLA
                 {activeLoans.length > 1 ? 's' : ''}:{' '}
                 <span className="text-[var(--text-secondary)] font-medium">
@@ -684,38 +916,40 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
               displayCurrency,
               usdToPhp
             );
+            const deleteLabel = `Remove ${loan.appName}${
+              loan.loanLabel ? ` (${loan.loanLabel})` : ''
+            } loan`;
 
             return (
               <div
                 key={loan.id}
-                className="rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-3 text-xs space-y-2"
+                className="rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-3.5 text-xs space-y-2.5"
               >
-                {/* Top Row: Brand dot, Name, Frequency badge & Delete */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className="size-2 rounded-full shrink-0"
+                        className="size-2.5 rounded-full shrink-0"
                         style={{
-                          backgroundColor: loan.accentColor || '#6366F1',
+                          backgroundColor: loan.accentColor || '#234E68',
                         }}
                       />
-                      <span className="font-semibold text-[var(--text-primary)] truncate">
+                      <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
                         {loan.appName}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] font-medium">
+                      <span className="text-xs px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] font-medium">
                         {OLA_FREQUENCY_SHORT_LABELS[loan.frequency]}
                       </span>
                       {activeLoans.length > 1 &&
                         rankByLoanId.get(loan.id) === 1 &&
                         metrics.interestAndFees > 0 && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25 font-semibold">
+                          <span className="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 font-semibold">
                             Highest Fee
                           </span>
                         )}
                     </div>
                     {loan.loanLabel && (
-                      <div className="text-[11px] text-[var(--text-secondary)] truncate pl-3.5 mt-0.5">
+                      <div className="text-xs text-[var(--text-secondary)] truncate pl-4 mt-0.5">
                         {loan.loanLabel}
                       </div>
                     )}
@@ -724,82 +958,101 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
                       className={cn(
-                        'text-[10px] font-medium flex items-center gap-0.5 px-1.5 py-0.5 rounded-full',
+                        'text-xs font-medium flex items-center gap-1 px-2 py-0.5 rounded-full',
                         daysLeft < 0
-                          ? 'bg-rose-500/15 text-rose-400'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           : daysLeft <= 4
-                          ? 'bg-amber-500/15 text-amber-400'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
                           : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                       )}
                     >
-                      <Clock className="size-2.5" />
+                      <Clock className="size-3" />
                       {daysLeft === 0
                         ? 'Due today'
                         : daysLeft > 0
                         ? `Due ${daysLeft}d (${format(dueDate, 'MMM d')})`
                         : `Overdue (${format(dueDate, 'MMM d')})`}
                     </span>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${loan.appName} loan`}
-                      onClick={() => deleteOlaLoan(loan.id)}
-                      className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 transition-transform duration-120 active:scale-[0.95]"
-                      title="Delete loan"
-                    >
-                      <Trash2 className="size-3" />
-                    </button>
+
+                    <AlertDialog>
+                      <AlertDialogTrigger
+                        aria-label={deleteLabel}
+                        className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md border-0 bg-transparent"
+                        title="Delete loan"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </AlertDialogTrigger>
+                      <AlertDialogBackdrop />
+                      <AlertDialogContent className="p-5 max-w-sm">
+                        <AlertDialogTitle>Delete {loan.appName} loan?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Removes this loan tracker from OLA Loans. Existing paid transactions stay in your ledger.
+                        </AlertDialogDescription>
+                        <div className="mt-4 flex justify-end gap-2">
+                          <AlertDialogClose className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)]">
+                            Cancel
+                          </AlertDialogClose>
+                          <AlertDialogClose
+                            value="confirm"
+                            data-agent-confirm={`Deletes the ${loan.appName} loan schedule`}
+                            action={() => deleteOlaLoan(loan.id)}
+                            className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                          >
+                            Confirm loan removal
+                          </AlertDialogClose>
+                        </div>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
 
-                {/* Key Metrics Grid: Got / Pay / Left */}
-                <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2 tabular-nums">
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 tabular-nums">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-[var(--text-muted)] truncate">
-                      Got
-                    </div>
-                    <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
+                    <div className="text-xs text-[var(--text-muted)] truncate">Got</div>
+                    <div className="font-semibold text-[var(--text-primary)] text-xs whitespace-nowrap truncate mt-0.5">
                       {formatCurrency(dispGot, displayCurrency)}
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] text-[var(--text-muted)] truncate">
+                    <div className="text-xs text-[var(--text-muted)] truncate">
                       Pay / Term
                     </div>
-                    <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
+                    <div className="font-semibold text-[var(--text-primary)] text-xs whitespace-nowrap truncate mt-0.5">
                       {formatCurrency(dispInstallment, displayCurrency)}
                     </div>
                   </div>
                   <div className="min-w-0 text-right">
-                    <div className="text-[10px] text-[var(--text-muted)] truncate">
-                      Left
-                    </div>
-                    <div className="font-bold text-rose-400 text-[11px] whitespace-nowrap truncate">
+                    <div className="text-xs text-[var(--text-muted)] truncate">Left</div>
+                    <div className="font-bold text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap truncate mt-0.5">
                       {formatCurrency(dispRemaining, displayCurrency)}
                     </div>
                   </div>
                 </div>
 
-                {/* Progress Bar + Transparency Metadata + Action Button */}
                 <div className="space-y-2">
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-[width] duration-250 ease-out"
-                        style={{
-                          width: `${metrics.progressPercentage}%`,
-                          backgroundColor: loan.accentColor || '#6366F1',
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums">
+                  <div className="space-y-1.5">
+                    <Progress value={metrics.progressPercentage} max={100}>
+                      <ProgressLabel className="sr-only">
+                        {loan.appName} repayment progress
+                      </ProgressLabel>
+                      <ProgressTrack className="h-2 rounded-full bg-[var(--bg-elevated)]">
+                        <ProgressIndicator
+                          className="rounded-full"
+                          style={{
+                            backgroundColor: loan.accentColor || 'var(--brand-primary)',
+                          }}
+                        />
+                      </ProgressTrack>
+                    </Progress>
+                    <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
                       <span className="text-[var(--text-muted)]">
                         {loan.paidInstallments}/{loan.totalInstallments} paid
                       </span>
                       <span
                         className={
                           metrics.interestAndFees > 0
-                            ? 'text-rose-400 font-medium'
-                            : 'text-emerald-400 font-medium'
+                            ? 'text-rose-600 dark:text-rose-400 font-medium'
+                            : 'text-emerald-700 dark:text-emerald-400 font-medium'
                         }
                       >
                         {metrics.interestAndFees > 0
@@ -810,55 +1063,74 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[10px] text-[var(--text-muted)] truncate">
+                    <span className="text-xs text-[var(--text-muted)] truncate">
                       Via {acc?.name || 'Wallet'}
                     </span>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handlePayInstallment(loan)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 transition-transform duration-160 active:scale-[0.97] shrink-0"
+                      className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 shrink-0"
                       title={`Log installment via ${acc?.name || 'account'} and move due date`}
                     >
-                      <Check className="size-3" />
+                      <Check className="size-3.5" aria-hidden="true" />
                       <span>
-                        Pay {formatCurrency(dispInstallment, displayCurrency)}
+                        Pay {loan.appName} {formatCurrency(dispInstallment, displayCurrency)}
                       </span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
             );
           })}
 
-          {/* Completed Loans */}
           {paidLoans.length > 0 && (
-            <div className="pt-1 space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="pt-1 space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Paid Off ({paidLoans.length})
               </div>
               {paidLoans.map((loan) => (
                 <div
                   key={loan.id}
-                  className="rounded-xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] p-2 text-xs flex items-center justify-between gap-2 opacity-75"
+                  className="rounded-xl bg-[var(--bg-base)]/70 border border-[var(--border-subtle)] p-2.5 text-xs flex items-center justify-between gap-2 opacity-80"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="font-medium text-[var(--text-primary)] truncate line-through">
                       {loan.appName}
                     </span>
-                    <span className="text-[10px] text-[var(--text-muted)] tabular-nums shrink-0">
+                    <span className="text-xs text-[var(--text-muted)] tabular-nums shrink-0">
                       {loan.totalInstallments}/{loan.totalInstallments}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${loan.appName}`}
-                    onClick={() => deleteOlaLoan(loan.id)}
-                    className="text-[var(--text-muted)] hover:text-rose-400 p-0.5 shrink-0 transition-transform duration-120 active:scale-[0.95]"
-                  >
-                    <Trash2 className="size-3" />
-                  </button>
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      aria-label={`Remove paid ${loan.appName} record`}
+                      className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 shrink-0 border-0 bg-transparent"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </AlertDialogTrigger>
+                    <AlertDialogBackdrop />
+                    <AlertDialogContent className="p-5 max-w-sm">
+                      <AlertDialogTitle>Remove paid {loan.appName} record?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Clears this completed loan entry from your paid list.
+                      </AlertDialogDescription>
+                      <div className="mt-4 flex justify-end gap-2">
+                        <AlertDialogClose className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)]">
+                          Cancel
+                        </AlertDialogClose>
+                        <AlertDialogClose
+                          value="confirm"
+                          data-agent-confirm={`Deletes paid ${loan.appName} loan record`}
+                          action={() => deleteOlaLoan(loan.id)}
+                          className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                        >
+                          Confirm loan removal
+                        </AlertDialogClose>
+                      </div>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               ))}
             </div>

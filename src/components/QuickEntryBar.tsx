@@ -8,6 +8,9 @@ import {
   AlertCircle,
   Loader2,
 } from 'lucide-react';
+import { Button } from '@ui-sdk/react/button';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import { Input } from '@ui-sdk/react/input';
 import { type Account } from '../db';
 import {
   previewQuickEntry,
@@ -114,80 +117,80 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
 
   return (
     <div className="apple-glass-card p-3.5 shadow-sm">
-      <form onSubmit={handleSubmit} className="relative flex items-center gap-1.5 sm:gap-2">
-        <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)] rounded-[14px] border border-[var(--border-subtle)] focus-within:border-[#007AFF] dark:focus-within:border-[#0A84FF] transition-colors">
-          <div className="pl-3.5 pr-2 text-[#007AFF] dark:text-[#0A84FF] flex items-center pointer-events-none">
-            {aiLoading ? (
-              <Loader2 className="size-4.5 animate-spin" />
-            ) : (
-              <Zap className="size-4.5" />
-            )}
+      <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
+        <Field className="flex-1 min-w-0">
+          <FieldLabel className="sr-only">Quick transaction phrase</FieldLabel>
+          <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)] rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[var(--brand-primary)] transition-colors">
+            <div className="pl-3.5 pr-2 text-[var(--brand-primary)] flex items-center pointer-events-none">
+              {aiLoading ? (
+                <Loader2 className="size-4.5 animate-spin" />
+              ) : (
+                <Zap className="size-4.5" />
+              )}
+            </div>
+            <Input
+              ref={inputRef}
+              type="text"
+              enterKeyHint="send"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={input}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setTimeout(() => setIsFocused(false), 180)}
+              onValueChange={(next) => setInput(next)}
+              placeholder='Quick entry: 150 lunch'
+              className="h-auto w-full min-w-0 py-2.5 pr-2 sm:pr-3 bg-transparent border-0 shadow-none text-[16px] sm:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+            <kbd
+              className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-caption-2 font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] mr-2 pointer-events-none"
+              title="Press / anywhere to focus"
+            >
+              /
+            </kbd>
           </div>
-          <input
-            ref={inputRef}
-            type="text"
-            enterKeyHint="send"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={input}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setTimeout(() => setIsFocused(false), 180)}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder='Quick entry: 150 lunch'
-            className="w-full min-w-0 py-2.5 pr-2 sm:pr-3 bg-transparent text-[13px] sm:text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-          />
-          <kbd
-            className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-caption-2 font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] mr-2 pointer-events-none"
-            title="Press / anywhere to focus"
-          >
-            /
-          </kbd>
-        </div>
+        </Field>
 
-        <button
+        <Button
           type="button"
           onClick={() => onOpenManualModal(input)}
-          aria-label="Open manual numeric pad entry"
-          className="touch-target px-2.5 sm:px-3 py-2 rounded-[14px] bg-[var(--bg-elevated)]/80 hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-subheadline font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-transform duration-150 active:scale-[0.97] shrink-0"
+          className="btn-auto h-auto px-3 py-2.5 rounded-[12px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 shrink-0"
           title="Open tactile numpad modal"
         >
-          <Calculator className="size-4" />
-          <span className="hidden sm:inline">Numpad</span>
-        </button>
+          <Calculator className="size-4" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Numpad</span>
+        </Button>
 
-        <button
+        <Button
           type="submit"
           disabled={!input.trim() || aiLoading}
-          aria-label="Log transaction"
           className={cn(
-            'touch-target px-3 sm:px-4 py-2 rounded-[14px] font-headline text-xs font-semibold text-white flex items-center gap-1 transition-transform duration-150 active:scale-[0.97] shrink-0',
+            'btn-auto h-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 shrink-0',
             input.trim()
-              ? 'bg-[#007AFF] dark:bg-[#0A84FF] hover:opacity-90 cursor-pointer shadow-xs'
-              : 'bg-[#007AFF]/40 dark:bg-[#0A84FF]/40 cursor-not-allowed'
+              ? 'bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] hover:opacity-90 cursor-pointer shadow-xs border-0'
+              : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
           )}
         >
           <span>Log</span>
-          <ArrowRight className="size-3.5" />
-        </button>
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Button>
       </form>
 
-      {/* Live 0ms Tier-1 Regex Parse Preview Pill Strip */}
       {livePreview && (
         <div className="animate-materialize-sm mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+            <span className="text-[11px] uppercase font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
               Instant Match
             </span>
             <span
               className={cn(
                 'font-semibold px-2 py-0.5 rounded-lg tabular-nums',
                 livePreview.type === 'expense' &&
-                  'bg-rose-500/15 text-rose-400',
+                  'bg-rose-500/15 text-rose-700 dark:text-rose-400',
                 livePreview.type === 'income' &&
-                  'bg-emerald-500/15 text-emerald-400',
+                  'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
                 livePreview.type === 'transfer' &&
-                  'bg-sky-500/15 text-sky-400'
+                  'bg-sky-500/15 text-sky-700 dark:text-sky-400'
               )}
             >
               {livePreview.type === 'expense'
@@ -195,12 +198,15 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 : livePreview.type === 'income'
                 ? '+'
                 : '⇄'}{' '}
-              {formatCurrency(livePreview.amount, 'PHP')}
+              {formatCurrency(
+                livePreview.amount,
+                accounts.find((a) => a.id === livePreview.sourceAccountId)?.currency || 'PHP'
+              )}
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)] font-medium">
               {livePreview.category}
             </span>
-            <span className="px-2 py-0.5 rounded-lg bg-[#6366F1]/15 text-[#6366F1] dark:text-[#38BDF8] font-medium">
+            <span className="px-2 py-0.5 rounded-lg bg-[var(--brand-tint)] text-[var(--brand-primary)] font-medium">
               {livePreview.type === 'transfer'
                 ? `${livePreview.sourceAccountName} → ${livePreview.targetAccountName}`
                 : livePreview.sourceAccountName}
@@ -211,7 +217,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               </span>
             )}
             {livePreview.dateLabel && livePreview.dateLabel !== 'Today' && (
-              <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 dark:text-amber-400 font-medium">
+              <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 font-medium">
                 {livePreview.dateLabel}
               </span>
             )}
@@ -223,23 +229,22 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             {livePreview.tags?.map((tag) => (
               <span
                 key={tag}
-                className="px-2 py-0.5 rounded-lg bg-[#007AFF]/12 text-[#007AFF] dark:text-[#38BDF8] font-medium"
+                className="px-2 py-0.5 rounded-lg bg-[var(--brand-tint)] text-[var(--brand-primary)] font-medium"
               >
                 #{tag}
               </span>
             ))}
           </div>
-          <span className="text-[11px] text-[var(--text-muted)]">
+          <span className="text-xs text-[var(--text-muted)]">
             Press Enter ↵
           </span>
         </div>
       )}
 
-      {/* Tier 2 AI Fallback hint when regex doesn't match */}
       {input.trim() && !livePreview && (
         <div className="animate-materialize-sm mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="size-3.5 text-[#38BDF8]" />
+            <Sparkles className="size-3.5 text-[var(--brand-primary)]" />
             {aiParsingEnabled && geminiApiKey.trim() ? (
               <span>Press Enter to parse with Gemini 1.5 Flash AI</span>
             ) : (
@@ -249,34 +254,33 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               </span>
             )}
           </div>
-          <button
+          <Button
             type="button"
             onClick={() => onOpenManualModal(input)}
-            className="text-[#6366F1] dark:text-[#38BDF8] font-medium hover:underline"
+            className="btn-auto h-auto px-2 py-1 text-[var(--brand-primary)] font-medium hover:underline bg-transparent border-0"
           >
             Use Numpad →
-          </button>
+          </Button>
         </div>
       )}
 
-      {/* Quick syntax chips when focused and empty */}
       {isFocused && !input.trim() && !feedback && (
         <div className="animate-materialize-sm mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <span className="text-[10px] font-medium text-[var(--text-muted)] shrink-0">
+          <span className="text-xs font-medium text-[var(--text-muted)] shrink-0">
             Try:
           </span>
           {QUICK_EXAMPLES.map((example) => (
-            <button
+            <Button
               key={example}
               type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
               }}
               onClick={() => setInput(example)}
-              className="px-3 py-1.5 min-h-[32px] rounded-full bg-[var(--bg-elevated)] hover:bg-[#6366F1]/15 active:scale-[0.97] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 flex items-center touch-manipulation transition-colors"
+              className="btn-auto h-auto px-3 py-1.5 min-h-[32px] rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--brand-tint)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 flex items-center transition-colors"
             >
               {example}
-            </button>
+            </Button>
           ))}
         </div>
       )}

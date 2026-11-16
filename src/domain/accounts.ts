@@ -4,7 +4,11 @@ import {
   syncCryptoAccountTotal,
   syncStockAccountTotal,
 } from '../services/crypto';
-import { scheduleBackgroundAutoSync } from '../services/sync';
+import {
+  isPartnerOwnedId,
+  queuePendingRemoteDelete,
+  scheduleBackgroundAutoSync,
+} from '../services/sync';
 
 export interface CreatePocketParams {
   name: string;
@@ -64,6 +68,9 @@ export async function toggleAccountShared(
   const account = await db.accounts.get(accountId);
   if (!account) {
     throw new Error(`Account not found: ${accountId}`);
+  }
+  if (isPartnerOwnedId(accountId)) {
+    return Boolean(account.isShared);
   }
 
   const nextShared = !account.isShared;
@@ -167,6 +174,7 @@ export async function closePocketAndRefund(
     }
     await db.accounts.delete(pocket.id);
   });
+  await queuePendingRemoteDelete('accounts', pocket.id);
   scheduleBackgroundAutoSync();
 }
 
@@ -205,7 +213,9 @@ export async function addCryptoHolding(
  */
 export async function removeCryptoHolding(id: string): Promise<void> {
   await db.cryptoHoldings.delete(id);
+  await queuePendingRemoteDelete('crypto_holdings', id);
   await syncCryptoAccountTotal();
+  scheduleBackgroundAutoSync();
 }
 
 /**
@@ -269,5 +279,7 @@ export async function removeStockHolding(
   usdToPhp: number
 ): Promise<void> {
   await db.stockHoldings.delete(id);
+  await queuePendingRemoteDelete('stock_holdings', id);
   await syncStockAccountTotal(usdToPhp);
+  scheduleBackgroundAutoSync();
 }

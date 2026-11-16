@@ -54,29 +54,27 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
 
   return (
     <div className="apple-glass-card p-4 shadow-sm space-y-3">
-      {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <CalendarClock className="size-4 text-[#007AFF] dark:text-[#38BDF8] shrink-0" />
-          <h3 className="font-semibold text-xs text-[var(--text-primary)] truncate">
+          <CalendarClock className="size-4 text-[var(--brand-primary)] shrink-0" />
+          <h3 className="font-semibold text-sm text-[var(--text-primary)] truncate">
             Kinsenas Cashflow
           </h3>
         </div>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#007AFF]/12 dark:bg-[#0A84FF]/15 text-[#007AFF] dark:text-[#38BDF8] border border-[#007AFF]/20 whitespace-nowrap shrink-0 tabular-nums">
+        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 whitespace-nowrap shrink-0 tabular-nums">
           {summary.daysRemainingInCycle}d to cutoff
         </span>
       </div>
 
-      {/* Main Payday Cushion Hero */}
       <div
         className={cn(
-          'rounded-xl border p-3 space-y-1',
+          'rounded-xl border p-3.5 space-y-1',
           isShort
             ? 'bg-rose-500/10 border-rose-500/25'
             : 'bg-emerald-500/10 border-emerald-500/25'
         )}
       >
-        <div className="flex items-center justify-between gap-2 text-[10px]">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-semibold uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap">
             {isShort ? 'Short Before Payday' : 'Left Until Payday'}
           </span>
@@ -88,8 +86,8 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <span
             className={cn(
-              'text-lg font-bold tracking-normal whitespace-nowrap',
-              isShort ? 'text-rose-400' : 'text-emerald-400'
+              'text-xl font-bold tracking-normal whitespace-nowrap',
+              isShort ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
             )}
           >
             {isShort ? '-' : ''}
@@ -98,15 +96,15 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
               displayCurrency
             )}
           </span>
-          <span className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 whitespace-nowrap">
+          <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1 whitespace-nowrap">
             {isShort ? (
               <>
-                <AlertTriangle className="size-3 text-rose-400 shrink-0" />
+                <AlertTriangle className="size-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                 <span>Top up needed</span>
               </>
             ) : (
               <>
-                <ShieldCheck className="size-3 text-emerald-400 shrink-0" />
+                <ShieldCheck className="size-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <span>
                   ~{formatCurrency(summary.safePerDay, displayCurrency)}/day
                 </span>
@@ -116,27 +114,26 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         </div>
       </div>
 
-      {/* 3-Column Snapshot: Spendable Cash / Due Now / Next Cutoff */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-2.5 text-xs tabular-nums">
+      <div className="grid grid-cols-3 gap-2 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)] p-3 text-xs tabular-nums">
         <div className="min-w-0">
-          <div className="text-[10px] text-[var(--text-muted)] truncate">Cash Ready</div>
-          <div className="font-semibold text-[var(--text-primary)] text-[11px] whitespace-nowrap truncate">
+          <div className="text-xs text-[var(--text-muted)] truncate">Cash Ready</div>
+          <div className="font-semibold text-[var(--text-primary)] text-xs whitespace-nowrap truncate mt-0.5">
             {formatCurrency(summary.liquidCashInBase, displayCurrency, {
               compact: true,
             })}
           </div>
         </div>
         <div className="min-w-0">
-          <div className="text-[10px] text-[var(--text-muted)] truncate">This Cutoff</div>
-          <div className="font-semibold text-rose-400 text-[11px] whitespace-nowrap truncate">
+          <div className="text-xs text-[var(--text-muted)] truncate">This Cutoff</div>
+          <div className="font-semibold text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap truncate mt-0.5">
             -{formatCurrency(summary.dueThisCycleTotal, displayCurrency, {
               compact: true,
             })}
           </div>
         </div>
         <div className="min-w-0 text-right">
-          <div className="text-[10px] text-[var(--text-muted)] truncate">Next Cutoff</div>
-          <div className="font-semibold text-[var(--text-secondary)] text-[11px] whitespace-nowrap truncate">
+          <div className="text-xs text-[var(--text-muted)] truncate">Next Cutoff</div>
+          <div className="font-semibold text-[var(--text-secondary)] text-xs whitespace-nowrap truncate mt-0.5">
             -{formatCurrency(summary.dueNextCycleTotal, displayCurrency, {
               compact: true,
             })}
@@ -144,12 +141,12 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         </div>
       </div>
 
-      {/* Toggle Tabs: This Cutoff vs Next Cutoff */}
       <div className="space-y-2">
         <SegmentedControl
           value={viewCycle}
           onChange={setViewCycle}
-          itemClassName="py-1! px-2! text-[10px]! font-semibold tabular-nums"
+          ariaLabel="Kinsenas cutoff window"
+          itemClassName="py-1.5! px-2.5! text-xs! font-semibold tabular-nums"
           options={[
             { value: 'current', label: `Due Now (${summary.thisCycleItems.length})` },
             { value: 'next', label: `Next Cutoff (${summary.nextCycleItems.length})` },

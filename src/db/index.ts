@@ -28,6 +28,7 @@ export interface Account {
   isShared?: boolean;
   sharedWithPartner?: string;
   ownerEmail?: string;
+  ownerId?: string;
 }
 
 export interface Transaction {

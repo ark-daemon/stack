@@ -1,5 +1,6 @@
 import { db, type Transaction } from '../db';
 import {
+  queuePendingRemoteDelete,
   resolveActiveActorIdentity,
   scheduleBackgroundAutoSync,
 } from '../services/sync';
@@ -137,6 +138,7 @@ export async function reverseTransaction(txId: string): Promise<void> {
 
     await db.transactions.delete(txId);
   });
+  await queuePendingRemoteDelete('transactions', txId);
   scheduleBackgroundAutoSync();
 }
 

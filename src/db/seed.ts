@@ -499,8 +499,8 @@ export async function resetToZero(): Promise<void> {
     logoUrl: preset.logoUrl,
     isPocket: false,
     autoCalculateFromHoldings: preset.autoCalculateFromHoldings,
-    isShared: preset.isShared,
-    sharedWithPartner: preset.sharedWithPartner,
+    isShared: false,
+    sharedWithPartner: undefined,
   }));
 
   await db.transaction(
