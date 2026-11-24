@@ -1,0 +1,621 @@
+import {
+  ACCOUNT_PRESETS,
+  CURRENCY_CODES,
+  type Account,
+  type AccountType,
+  type BudgetCategory,
+  type CategoryColor,
+  type CreditCard,
+  type CurrencyCode,
+  type TransactionType,
+} from '../types/finance';
+import {getTodayISO} from './format';
+
+export interface QuickEntryAccountOption {
+  id: string;
+  name: string;
+  institution: string;
+  preset: string;
+  accountType: AccountType;
+  currency: CurrencyCode;
+  color: CategoryColor;
+  scope?: 'mine' | 'together';
+  isCreditCard?: boolean;
+  statementBalance?: number;
+  creditLimit?: number;
+}
+
+export interface ParsedQuickEntry {
+  valid: boolean;
+  type: TransactionType;
+  amount: number;
+  currency: CurrencyCode;
+  currencyAmbiguous?: boolean;
+  merchant: string;
+  date: string;
+  tags: string[];
+  matchedAccount?: QuickEntryAccountOption;
+  matchedToAccount?: QuickEntryAccountOption;
+  matchedCategory?: BudgetCategory;
+  inferredCategoryLabel: string;
+}
+
+const INCOME_KEYWORDS = [
+  'salary',
+  'payroll',
+  'sweldo',
+  'bonus',
+  'freelance',
+  'client',
+  'dividend',
+  'interest',
+  'refund',
+  'cashback',
+  'received',
+  'income',
+];
+
+const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; label: string}[] = [
+  {
+    keywords: [
+      'mcdo',
+      'mcdonalds',
+      'jollibee',
+      'chowking',
+      'mang inasal',
+      'kfc',
+      'starbucks',
+      'sbux',
+      'coffee',
+      'bubble tea',
+      'milk tea',
+      'pho',
+      'ramen',
+      'lunch',
+      'dinner',
+      'breakfast',
+      'grabfood',
+      'foodpanda',
+      'grocery',
+      'groceries',
+      'sm groceries',
+      'south groceries',
+      'snr',
+      'landers',
+      'puregold',
+      'sm supermarket',
+      'robinsons',
+      'kwek',
+      'snack',
+    ],
+    categoryHints: ['grocer', 'dining', 'food', 'eat', 'coffee', 'restaurant', 'snack'],
+    label: 'Food & Groceries',
+  },
+  {
+    keywords: [
+      'grab',
+      'angkas',
+      'joyride',
+      'moveit',
+      'move it',
+      'mrt',
+      'lrt',
+      'jeep',
+      'gas',
+      'petron',
+      'shell',
+      'caltex',
+      'toll',
+      'rfid',
+      'easytrip',
+      'autosweep',
+      'parking',
+      'commute',
+    ],
+    categoryHints: ['transport', 'commute', 'ride', 'fuel', 'car', 'transit'],
+    label: 'Transport & Commute',
+  },
+  {
+    keywords: [
+      'meralco',
+      'maynilad',
+      'manila water',
+      'pldt',
+      'converge',
+      'globe',
+      'smart',
+      'dito',
+      'rent',
+      'condo',
+      'assoc',
+      'dues',
+      'electric',
+      'water',
+      'internet',
+      'wifi',
+    ],
+    categoryHints: ['housing', 'utilit', 'bill', 'rent', 'home'],
+    label: 'Housing & Bills',
+  },
+  {
+    keywords: [
+      'shopee',
+      'lazada',
+      'tiktok',
+      'uniqlo',
+      'nike',
+      'zara',
+      'spotify',
+      'netflix',
+      'youtube',
+      'icloud',
+      'cinema',
+      'movie',
+      'steam',
+      'date',
+      'flowers',
+    ],
+    categoryHints: ['shop', 'stream', 'sub', 'leisure', 'lifestyle', 'entertain'],
+    label: 'Shopping & Leisure',
+  },
+  {
+    keywords: [
+      'mercury',
+      'watsons',
+      'pharmacy',
+      'medicine',
+      'gym',
+      'anytime',
+      'dentist',
+      'clinic',
+      'hospital',
+      'doctor',
+      'vitamins',
+    ],
+    categoryHints: ['health', 'wellness', 'fitness', 'med'],
+    label: 'Health & Wellness',
+  },
+  {
+    keywords: ['cebu pacific', 'cebupac', 'pal', 'airasia', 'hotel', 'airbnb', 'flight', 'klook'],
+    categoryHints: ['travel', 'trip', 'vacation', 'getaway'],
+    label: 'Travel & Trips',
+  },
+];
+
+const WEEKDAYS: Record<string, number> = {
+  sunday: 0,
+  sun: 0,
+  monday: 1,
+  mon: 1,
+  tuesday: 2,
+  tue: 2,
+  tues: 2,
+  wednesday: 3,
+  wed: 3,
+  thursday: 4,
+  thu: 4,
+  thurs: 4,
+  friday: 5,
+  fri: 5,
+  saturday: 6,
+  sat: 6,
+};
+
+const MONTHS: Record<string, number> = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+};
+
+function toISODate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getLastWeekdayISO(targetDay: number): string {
+  const d = new Date();
+  const curr = d.getDay();
+  let diff = (curr - targetDay + 7) % 7;
+  if (diff === 0) diff = 7;
+  d.setDate(d.getDate() - diff);
+  return toISODate(d);
+}
+
+export function buildAccountOptions(
+  accounts: Account[],
+  creditCards: CreditCard[] = []
+): QuickEntryAccountOption[] {
+  const regular: QuickEntryAccountOption[] = accounts.map((acc) => ({
+    id: acc.id,
+    name: acc.name,
+    institution: acc.institution,
+    preset: acc.preset,
+    accountType: acc.accountType,
+    currency: acc.currency,
+    color: acc.color,
+    scope: acc.scope,
+    isCreditCard: false,
+  }));
+  const cards: QuickEntryAccountOption[] = creditCards.map((card) => ({
+    id: card.id,
+    name: card.name,
+    institution: card.issuer || 'Credit Card',
+    preset: 'credit_card',
+    accountType: 'bank',
+    currency: card.currency,
+    color: 'plum',
+    scope: 'mine',
+    isCreditCard: true,
+    statementBalance: card.statementBalance,
+    creditLimit: card.creditLimit,
+  }));
+  return [...regular, ...cards];
+}
+
+function findAccountMatch(
+  text: string,
+  accounts: QuickEntryAccountOption[],
+  excludeId?: string
+): {
+  account?: QuickEntryAccountOption;
+  matchedToken?: string;
+} {
+  const lower = text.toLowerCase();
+  // Prefer full exact name matches before shorter single-word/issuer tokens
+  for (const acc of accounts) {
+    if (excludeId && acc.id === excludeId) continue;
+    const accNameLower = acc.name.toLowerCase().trim();
+    if (accNameLower.length >= 2) {
+      const escaped = accNameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${escaped}\\b`, 'i').test(lower)) {
+        return {account: acc, matchedToken: accNameLower};
+      }
+    }
+  }
+  for (const acc of accounts) {
+    if (excludeId && acc.id === excludeId) continue;
+    const accNameLower = acc.name.toLowerCase();
+    const firstWord = accNameLower.split(/\s+/)[0];
+    const presetObj = ACCOUNT_PRESETS.find((p) => p.id === acc.preset);
+    const issuerLower = acc.institution.toLowerCase().trim();
+    const candidates = [
+      ...(firstWord.length >= 3 ? [firstWord] : []),
+      ...(issuerLower.length >= 3 && issuerLower !== 'credit card' ? [issuerLower] : []),
+      ...(presetObj?.keywords ?? []),
+    ];
+    for (const token of candidates) {
+      if (token.length < 2) continue;
+      const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${escaped}\\b`, 'i').test(lower)) {
+        return {account: acc, matchedToken: token};
+      }
+    }
+  }
+  return {};
+}
+
+export function parseQuickEntry(
+  rawInput: string,
+  accounts: Account[],
+  categories: BudgetCategory[],
+  defaultCurrency: CurrencyCode,
+  creditCards: CreditCard[] = []
+): ParsedQuickEntry {
+  const allAccountOptions = buildAccountOptions(accounts, creditCards);
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      type: 'expense',
+      amount: 0,
+      currency: defaultCurrency,
+      merchant: '',
+      date: getTodayISO(),
+      tags: [],
+      inferredCategoryLabel: categories[0]?.name ?? 'General',
+    };
+  }
+
+  let working = trimmed;
+
+  // 1. Extract #tags (up to 5)
+  const tags: string[] = [];
+  working = working.replace(/#([a-zA-Z0-9_-]{1,28})/g, (_, tag: string) => {
+    if (tags.length < 5) tags.push(tag.toLowerCase());
+    return ' ';
+  });
+
+  // 2. Detect explicit income prefix (+), expense prefix (-), or transfer phrasing
+  let type: TransactionType = 'expense';
+  if (/^\+/.test(working)) {
+    type = 'income';
+    working = working.replace(/^\+\s*/, '');
+  } else if (/^-/.test(working)) {
+    type = 'expense';
+    working = working.replace(/^-\s*/, '');
+  } else if (/\btransfer\b/i.test(working) || /\bfrom\s+.+\s+to\s+.+/i.test(working)) {
+    type = 'transfer';
+  }
+
+  // 3. Extract relative and specific dates (yesterday, today, last friday, apr 1)
+  let date = getTodayISO();
+  if (/\byesterday\b/i.test(working)) {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    date = toISODate(d);
+    working = working.replace(/\byesterday\b/gi, ' ');
+  } else if (/\btoday\b/i.test(working)) {
+    date = getTodayISO();
+    working = working.replace(/\btoday\b/gi, ' ');
+  } else {
+    const lastDayMatch = working.match(
+      /\blast\s+(sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat)\b/i
+    );
+    if (lastDayMatch) {
+      const target = WEEKDAYS[lastDayMatch[1].toLowerCase()];
+      if (target !== undefined) {
+        date = getLastWeekdayISO(target);
+        working = working.replace(lastDayMatch[0], ' ');
+      }
+    } else {
+      const monthDayMatch = working.match(
+        /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})\b/i
+      );
+      if (monthDayMatch) {
+        const monthIdx = MONTHS[monthDayMatch[1].toLowerCase()];
+        const dayNum = parseInt(monthDayMatch[2], 10);
+        if (monthIdx !== undefined && dayNum >= 1 && dayNum <= 31) {
+          const now = new Date();
+          const candidate = new Date(now.getFullYear(), monthIdx, dayNum);
+          date = toISODate(candidate);
+          working = working.replace(monthDayMatch[0], ' ');
+        }
+      }
+    }
+  }
+
+  // 4. Extract prefixed currency symbols or ISO codes (guarding English-word ISO codes)
+  let currency: CurrencyCode = defaultCurrency;
+  let currencyAmbiguous = false;
+
+  const prefixedPatterns: {regex: RegExp; code: CurrencyCode}[] = [
+    {regex: /S\$\s*/i, code: 'SGD'},
+    {regex: /HK\$\s*/i, code: 'HKD'},
+    {regex: /NT\$\s*/i, code: 'TWD'},
+    {regex: /NZ\$\s*/i, code: 'NZD'},
+    {regex: /MX\$\s*/i, code: 'MXN'},
+    {regex: /A\$\s*/i, code: 'AUD'},
+    {regex: /CA\$\s*/i, code: 'CAD'},
+    {regex: /R\$\s*/i, code: 'BRL'},
+    {regex: /\bRM\s*(?=\d)/i, code: 'MYR'},
+    {regex: /₱\s*/, code: 'PHP'},
+    {regex: /€\s*/, code: 'EUR'},
+    {regex: /£\s*/, code: 'GBP'},
+    {regex: /¥\s*/, code: 'JPY'},
+    {regex: /₩\s*/, code: 'KRW'},
+    {regex: /฿\s*/, code: 'THB'},
+    {regex: /₫\s*/, code: 'VND'},
+    {regex: /₹\s*/, code: 'INR'},
+    {regex: /₺\s*/, code: 'TRY'},
+    {regex: /₪\s*/, code: 'ILS'},
+    {regex: /₦\s*/, code: 'NGN'},
+    {regex: /₴\s*/, code: 'UAH'},
+    {regex: /₽\s*/, code: 'RUB'},
+  ];
+
+  // ISO codes that collide with common English words require adjacency to a number (e.g. "500 TRY" or "TRY 500")
+  const WORD_COLLISION_CODES = new Set<string>([
+    'ALL', 'TRY', 'TOP', 'PEN', 'CUP', 'GEL', 'MAD', 'BOB', 'KID', 'RON',
+    'MOP', 'BTN', 'MNT', 'NAD', 'PAB', 'SOS', 'BAM', 'ERN', 'IMP', 'JEP',
+    'LAK', 'LYD', 'PGK', 'SCR', 'SHP', 'STN', 'VUV', 'GYD', 'FOK',
+  ]);
+  const SAFE_FREE_CODES = CURRENCY_CODES.filter((c) => !WORD_COLLISION_CODES.has(c));
+  const ADJACENT_ONLY_CODES = CURRENCY_CODES.filter((c) => WORD_COLLISION_CODES.has(c));
+
+  let matchedCurrency = false;
+  for (const p of prefixedPatterns) {
+    if (p.regex.test(working)) {
+      currency = p.code;
+      working = working.replace(p.regex, ' ');
+      matchedCurrency = true;
+      break;
+    }
+  }
+
+  if (!matchedCurrency) {
+    const safeRegex = new RegExp(`\\b(${SAFE_FREE_CODES.join('|')})\\b`, 'i');
+    const safeMatch = working.match(safeRegex);
+    if (safeMatch) {
+      currency = safeMatch[1].toUpperCase() as CurrencyCode;
+      working = working.replace(safeMatch[0], ' ');
+      matchedCurrency = true;
+    } else if (ADJACENT_ONLY_CODES.length > 0) {
+      const adjList = ADJACENT_ONLY_CODES.join('|');
+      const afterNumRegex = new RegExp(
+        `(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)\\s+(${adjList})\\b`,
+        'i'
+      );
+      const beforeNumRegex = new RegExp(
+        `\\b(${adjList})\\s+(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)`,
+        'i'
+      );
+      const afterMatch = working.match(afterNumRegex);
+      const beforeMatch = !afterMatch ? working.match(beforeNumRegex) : null;
+      if (afterMatch) {
+        currency = afterMatch[2].toUpperCase() as CurrencyCode;
+        working = working.replace(afterMatch[0], afterMatch[1]);
+        matchedCurrency = true;
+      } else if (beforeMatch) {
+        currency = beforeMatch[1].toUpperCase() as CurrencyCode;
+        working = working.replace(beforeMatch[0], beforeMatch[2]);
+        matchedCurrency = true;
+      }
+    }
+
+    if (!matchedCurrency && /\$/.test(working)) {
+      currency = 'USD';
+      currencyAmbiguous = true;
+      working = working.replace(/\$/g, ' ');
+    }
+  }
+
+  // 5. Extract amount with optional k / m shorthand (e.g. 1.5k -> 1500, 85k -> 85000)
+  let amount = 0;
+  const amountMatch = working.match(/(?:^|\s)(\d+(?:,\d{3})*(?:\.\d+)?)\s*([km])?(?=\s|$)/i);
+  if (amountMatch) {
+    const baseNum = parseFloat(amountMatch[1].replace(/,/g, ''));
+    const suffix = amountMatch[2]?.toLowerCase();
+    if (Number.isFinite(baseNum) && baseNum > 0) {
+      amount = suffix === 'k' ? baseNum * 1000 : suffix === 'm' ? baseNum * 1_000_000 : baseNum;
+    }
+    working = working.replace(amountMatch[0], ' ');
+  }
+
+  // 6. Match Accounts & Credit Cards (support "from X to Y" for transfers)
+  let matchedAccount: QuickEntryAccountOption | undefined;
+  let matchedToAccount: QuickEntryAccountOption | undefined;
+
+  if (type === 'transfer') {
+    const fromToMatch = working.match(/\bfrom\s+(.+?)\s+to\s+(.+)$/i);
+    if (fromToMatch) {
+      const fromRes = findAccountMatch(fromToMatch[1], allAccountOptions);
+      matchedAccount = fromRes.account;
+      const toRes = findAccountMatch(fromToMatch[2], allAccountOptions, matchedAccount?.id);
+      matchedToAccount = toRes.account;
+    } else {
+      const toMatch = working.match(/\bto\s+(.+)$/i);
+      if (toMatch) {
+        const toRes = findAccountMatch(toMatch[1], allAccountOptions);
+        matchedToAccount = toRes.account;
+        const fromRes = findAccountMatch(
+          working.replace(toMatch[0], ''),
+          allAccountOptions,
+          matchedToAccount?.id
+        );
+        matchedAccount = fromRes.account;
+      } else {
+        const first = findAccountMatch(working, allAccountOptions);
+        matchedAccount = first.account;
+        if (first.matchedToken) {
+          const rest = working.replace(
+            new RegExp(`\\b${first.matchedToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'),
+            ' '
+          );
+          matchedToAccount = findAccountMatch(rest, allAccountOptions, matchedAccount?.id).account;
+        }
+      }
+    }
+    if (!matchedAccount && allAccountOptions.length >= 1) matchedAccount = allAccountOptions[0];
+    if (!matchedToAccount && allAccountOptions.length >= 2) {
+      matchedToAccount = allAccountOptions.find((a) => a.id !== matchedAccount?.id);
+    }
+  } else {
+    const lowerFull = trimmed.toLowerCase();
+    if (type === 'expense' && INCOME_KEYWORDS.some((kw) => lowerFull.includes(kw))) {
+      type = 'income';
+    }
+    const found = findAccountMatch(working, allAccountOptions);
+    if (found.account && found.matchedToken) {
+      matchedAccount = found.account;
+      working = working.replace(
+        new RegExp(`\\b${found.matchedToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'),
+        ' '
+      );
+    }
+  }
+
+  // 7. Clean remaining text as Merchant / Description
+  let merchant: string;
+  if (type === 'transfer') {
+    merchant =
+      matchedAccount && matchedToAccount
+        ? `Transfer ${matchedAccount.name} → ${matchedToAccount.name}`
+        : 'Account Transfer';
+  } else {
+    const cleanedMerchant = working
+      .replace(/\b(at|on|via|using|from|to|for)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    merchant = cleanedMerchant
+      ? cleanedMerchant
+          .split(' ')
+          .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ''))
+          .join(' ')
+      : type === 'income'
+        ? 'Salary'
+        : 'Quick Expense';
+  }
+
+  // 8. Infer category from merchant/tags
+  let matchedCategory: BudgetCategory | undefined;
+  let inferredCategoryLabel =
+    type === 'transfer'
+      ? 'Transfer'
+      : type === 'income'
+        ? 'Salary'
+        : categories[0]?.name ?? 'General';
+
+  if (type === 'expense') {
+    const searchHaystack = `${merchant} ${tags.join(' ')}`.toLowerCase();
+    for (const rule of MERCHANT_CATEGORY_HINTS) {
+      if (rule.keywords.some((kw) => searchHaystack.includes(kw))) {
+        inferredCategoryLabel = rule.label;
+        const foundCat = categories.find((c) =>
+          rule.categoryHints.some((hint) => c.name.toLowerCase().includes(hint))
+        );
+        if (foundCat) {
+          matchedCategory = foundCat;
+          inferredCategoryLabel = foundCat.name;
+        }
+        break;
+      }
+    }
+    if (!matchedCategory) {
+      matchedCategory = categories.find((c) => searchHaystack.includes(c.name.toLowerCase()));
+      if (matchedCategory) inferredCategoryLabel = matchedCategory.name;
+      else if (categories[0]) {
+        matchedCategory = categories[0];
+        inferredCategoryLabel = categories[0].name;
+      }
+    }
+  }
+
+  return {
+    valid: amount > 0 && merchant.length > 0,
+    type,
+    amount,
+    currency,
+    currencyAmbiguous,
+    merchant,
+    date,
+    tags,
+    matchedAccount,
+    matchedToAccount,
+    matchedCategory,
+    inferredCategoryLabel,
+  };
+}

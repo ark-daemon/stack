@@ -1,0 +1,496 @@
+import React, {useMemo, useState} from 'react';
+import {Edit3, Plus, ShieldCheck, Trash2} from 'lucide-react';
+import {AccountLogo} from '../components/AccountLogo';
+import {DatePicker} from '../components/DatePicker';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {SheetModal} from '../components/SheetModal';
+import {useFinance} from '../context/FinanceContext';
+import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
+import {buildCurrencyOptions} from '../lib/selectOptions';
+import {
+  LIMITS,
+  type BillingCycle,
+  type CurrencyCode,
+  type InsurancePolicy,
+  type InsurancePolicyType,
+} from '../types/finance';
+
+const POLICY_LABELS: Record<InsurancePolicyType, string> = {
+  life: 'Life & Term',
+  health: 'Health & HMO',
+  auto: 'Auto & Motor',
+  property: 'Home & Property',
+  travel: 'Travel',
+};
+
+function toMonthlyEquivalent(amount: number, cycle: BillingCycle): number {
+  if (cycle === 'yearly') return amount / 12;
+  if (cycle === 'semiannual') return amount / 6;
+  if (cycle === 'quarterly') return amount / 3;
+  return amount;
+}
+
+export const InsuranceView: React.FC = () => {
+  const {
+    insurancePolicies,
+    accounts,
+    currency,
+    privacyMode,
+    convertToBase,
+    saveInsurancePolicy,
+    deleteInsurancePolicy,
+    logInsurancePremium,
+  } = useFinance();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<InsurancePolicy | null>(null);
+  const [name, setName] = useState('');
+  const [provider, setProvider] = useState('');
+  const [policyType, setPolicyType] = useState<InsurancePolicyType>('health');
+  const [coverageAmount, setCoverageAmount] = useState('');
+  const [premiumAmount, setPremiumAmount] = useState('');
+  const [cycle, setCycle] = useState<BillingCycle>('monthly');
+  const [renewalDate, setRenewalDate] = useState(getTodayISO());
+  const [polCurrency, setPolCurrency] = useState<CurrencyCode>(currency);
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const [payingPolicy, setPayingPolicy] = useState<InsurancePolicy | null>(null);
+  const [payAccountId, setPayAccountId] = useState('');
+
+  const summary = useMemo(() => {
+    const totalCoverage = insurancePolicies.reduce(
+      (sum, p) => sum + convertToBase(p.coverageAmount, p.currency),
+      0
+    );
+    const monthlyCost = insurancePolicies.reduce(
+      (sum, p) => sum + convertToBase(toMonthlyEquivalent(p.premiumAmount, p.cycle), p.currency),
+      0
+    );
+    return {totalCoverage, monthlyCost, annualCost: monthlyCost * 12};
+  }, [insurancePolicies, convertToBase]);
+
+  const openModal = (pol?: InsurancePolicy) => {
+    if (pol) {
+      setEditing(pol);
+      setName(pol.name);
+      setProvider(pol.provider);
+      setPolicyType(pol.policyType);
+      setCoverageAmount(String(pol.coverageAmount));
+      setPremiumAmount(String(pol.premiumAmount));
+      setCycle(pol.cycle);
+      setRenewalDate(pol.renewalDate);
+      setPolCurrency(pol.currency);
+      setNote(pol.note);
+    } else {
+      setEditing(null);
+      setName('');
+      setProvider('');
+      setPolicyType('health');
+      setCoverageAmount('1000000');
+      setPremiumAmount('2500');
+      setCycle('monthly');
+      setRenewalDate(getTodayISO());
+      setPolCurrency(currency);
+      setNote('');
+    }
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    try {
+      await saveInsurancePolicy(
+        {
+          name: name.trim(),
+          provider: provider.trim(),
+          policyType,
+          coverageAmount: parseFloat(coverageAmount || '0') || 0,
+          premiumAmount: parseFloat(premiumAmount || '0') || 0,
+          cycle,
+          renewalDate,
+          currency: polCurrency,
+          note: note.trim(),
+        },
+        editing?.id
+      );
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogPremium = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingPolicy) return;
+    setSaving(true);
+    try {
+      const src = accounts.find((a) => a.id === payAccountId);
+      await logInsurancePremium(payingPolicy, src);
+      setPayingPolicy(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+        <div>
+          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            Insurance
+          </h1>
+          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Keep life, HMO/health, auto, property, and travel protection organized with renewal dates
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openModal()}
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium"
+        >
+          <Plus className="h-4 w-4" />
+          Add Policy
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+            Total Coverage ({currency})
+          </p>
+          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+            {formatCurrency(summary.totalCoverage, currency, {compact: true, masked: privacyMode})}
+          </p>
+        </div>
+
+        <div className="surface-card rounded-[28px] p-4 sm:p-5 min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+            Monthly Equivalent
+          </p>
+          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+            {formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})}
+          </p>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 surface-card rounded-[28px] p-4 sm:p-5 min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+            Annual Run Rate
+          </p>
+          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#5B3FD1] dark:text-[#A78BFA] truncate">
+            {formatCurrency(summary.annualCost, currency, {masked: privacyMode})}
+          </p>
+        </div>
+      </div>
+
+      {insurancePolicies.length === 0 ? (
+        <div className="surface-card rounded-[28px] p-10 text-center">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+            No policies added yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Add your health, life, auto, or property policies to stay ahead of premiums and renewals.
+          </p>
+          <button
+            type="button"
+            onClick={() => openModal()}
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium"
+          >
+            <Plus className="h-4 w-4" />
+            Add Policy
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {insurancePolicies.map((pol) => (
+            <div
+              key={pol.id}
+              className="surface-card rounded-[28px] p-4 sm:p-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    {pol.name}
+                  </h3>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'} · Renews{' '}
+                    {formatShortDate(pol.renewalDate)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openModal(pol)}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                  aria-label={`Edit ${pol.name}`}
+                >
+                  <Edit3 className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 flex items-baseline justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Coverage</p>
+                  <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+                    {formatCurrency(pol.coverageAmount, pol.currency, {masked: privacyMode})}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Premium</p>
+                  <p className="font-mono text-xs sm:text-sm font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+                    {formatCurrency(pol.premiumAmount, pol.currency, {masked: privacyMode})} / {pol.cycle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                <p className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]">{pol.note || 'Active coverage'}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayingPolicy(pol);
+                    setPayAccountId(accounts[0]?.id ?? '');
+                  }}
+                  className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                >
+                  Log Premium
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Add/Edit Policy */}
+      <SheetModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Edit Policy' : 'Add Insurance Policy'}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Policy Name
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={LIMITS.ACCOUNT_NAME_MAX}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Health & Critical Illness"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Provider
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+                placeholder="e.g. AIA, Sun Life, Maxicare"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Category
+              </label>
+              <SelectDropdown
+                ariaLabel="Policy Category"
+                value={policyType}
+                onChange={(val) => setPolicyType(val as InsurancePolicyType)}
+                options={(Object.keys(POLICY_LABELS) as InsurancePolicyType[]).map((k) => ({
+                  value: k,
+                  label: POLICY_LABELS[k],
+                }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Billing Cycle
+              </label>
+              <SelectDropdown
+                ariaLabel="Billing Cycle"
+                value={cycle}
+                onChange={(val) => setCycle(val as BillingCycle)}
+                options={[
+                  {value: 'monthly', label: 'Monthly'},
+                  {value: 'quarterly', label: 'Quarterly'},
+                  {value: 'semiannual', label: 'Semi-annual'},
+                  {value: 'yearly', label: 'Yearly'},
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Coverage
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                required
+                value={coverageAmount}
+                onChange={(e) => setCoverageAmount(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Premium
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                required
+                value={premiumAmount}
+                onChange={(e) => setPremiumAmount(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Currency
+              </label>
+              <SelectDropdown
+                ariaLabel="Policy Currency"
+                value={polCurrency}
+                onChange={(val) => setPolCurrency(val as CurrencyCode)}
+                options={buildCurrencyOptions(true)}
+                align="right"
+                menuMinWidth={240}
+                searchPlaceholder="Search currency…"
+                className="font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Next Renewal Date
+              </label>
+              <DatePicker
+                value={renewalDate}
+                onChange={setRenewalDate}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Note (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={LIMITS.SHORT_NOTE_MAX}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 pt-2">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  await deleteInsurancePolicy(editing.id);
+                  setSaving(false);
+                  setModalOpen(false);
+                }}
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Policy' : 'Add Policy'}
+            </button>
+          </div>
+        </form>
+      </SheetModal>
+
+      {/* Log Premium Sheet */}
+      <SheetModal
+        open={Boolean(payingPolicy)}
+        onClose={() => setPayingPolicy(null)}
+        title={`Log Premium: ${payingPolicy?.name ?? ''}`}
+        subtitle={
+          payingPolicy
+            ? `${formatCurrency(payingPolicy.premiumAmount, payingPolicy.currency)} (${payingPolicy.cycle})`
+            : undefined
+        }
+      >
+        <form onSubmit={handleLogPremium} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Deduct From Account (optional)
+            </label>
+            <SelectDropdown
+              ariaLabel="Deduct From Account"
+              value={payAccountId}
+              onChange={setPayAccountId}
+              searchPlaceholder="Search accounts…"
+              options={[
+                {
+                  value: '',
+                  label: 'Log expense without deducting',
+                  sublabel: 'No account balance change',
+                },
+                ...accounts.map((acc) => ({
+                  value: acc.id,
+                  label: acc.name,
+                  meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),
+                  keywords: `${acc.name} ${acc.institution} ${acc.currency}`,
+                  icon: (
+                    <AccountLogo
+                      name={acc.name}
+                      institution={acc.institution}
+                      preset={acc.preset}
+                      accountType={acc.accountType}
+                      color={acc.color}
+                      size="xs"
+                    />
+                  ),
+                })),
+              ]}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-primary w-full min-h-[46px] rounded-2xl text-sm font-medium disabled:opacity-60"
+          >
+            {saving ? 'Logging…' : 'Confirm Premium Payment'}
+          </button>
+        </form>
+      </SheetModal>
+    </div>
+  );
+};

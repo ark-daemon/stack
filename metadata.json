@@ -1,0 +1,6 @@
+{
+  "name": "Vela — Personal Budget & Portfolio",
+  "description": "A serene, mobile-friendly Progressive Web App for monthly category budgeting, cashflow tracking, and multi-asset portfolio net worth management with cross-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

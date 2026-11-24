@@ -1,44 +1,16 @@
-# Dependencies
 node_modules/
-.pnp
-.pnp.js
-
-# Environment variables
-.env
-.env*
-*.local
-
-# Build & Vite / PWA / tool outputs
-dist/
-dist-ssr/
-dev-dist/
 build/
-.next/
-.dart_tool/
-out/
+dist/
+dev-dist/
 .vite/
 coverage/
 *.tsbuildinfo
-
-# Logs & caches
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-.eslintcache
-
-# OS & editor temp files
+.aistudio/
 .DS_Store
 Thumbs.db
 desktop.ini
 .vscode/
 .idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.swp
-*.swo
-*~
+*.log
+.env*
+!.env.example

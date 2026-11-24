@@ -1,0 +1,119 @@
+import React, {useEffect} from 'react';
+import {X} from 'lucide-react';
+import {motion} from 'motion/react';
+import {useFluidSheet} from '../lib/triggerOrigin';
+
+interface SheetModalProps {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+export const SheetModal: React.FC<SheetModalProps> = ({
+  open,
+  title,
+  subtitle,
+  onClose,
+  footer,
+  children,
+}) => {
+  const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
+    open,
+    onClose,
+    enableDrag: true,
+    pushBackCanvas: true,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [open, onClose]);
+
+  if (!rendered) return null;
+
+  return (
+    <motion.div
+      style={backdropStyle}
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
+        open ? '' : 'pointer-events-none'
+      }`}
+      onClick={() => {
+        if (open) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <motion.div
+        ref={panelRef}
+        style={panelStyle}
+        className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}
+        <div
+          {...dragHandlers}
+          className={`shrink-0 select-none touch-none bg-white/90 dark:bg-[#14121F]/90 backdrop-blur-md ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
+          }`}
+        >
+          <div className="pt-2.5 pb-1 sm:hidden flex justify-center">
+            <div
+              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+                isDragging
+                  ? 'w-12 bg-[#9A95B2] dark:bg-[#5B5578]'
+                  : 'w-10 bg-[#D4D0E5] dark:bg-[#332E4A]'
+              }`}
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-2.5 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F1F5F9] truncate">
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close dialog"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
+            footer ? '' : 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
+          {children}
+        </div>
+
+        {footer && (
+          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#14121F]/92 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+};

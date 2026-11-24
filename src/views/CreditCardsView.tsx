@@ -1,0 +1,616 @@
+import React, {useMemo, useState} from 'react';
+import {CreditCard as CreditCardIcon, Edit3, Plus, Trash2} from 'lucide-react';
+import {AccountLogo} from '../components/AccountLogo';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {SheetModal} from '../components/SheetModal';
+import {useFinance} from '../context/FinanceContext';
+import {formatCurrency} from '../lib/format';
+import {buildCategorySelectOptions, buildCurrencyOptions} from '../lib/selectOptions';
+import {LIMITS, type CreditCard, type CurrencyCode} from '../types/finance';
+
+export const CreditCardsView: React.FC = () => {
+  const {
+    creditCards,
+    accounts,
+    categories,
+    currency,
+    privacyMode,
+    convertToBase,
+    saveCreditCard,
+    deleteCreditCard,
+    logCardCharge,
+    payCardStatement,
+  } = useFinance();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<CreditCard | null>(null);
+
+  const [name, setName] = useState('');
+  const [issuer, setIssuer] = useState('');
+  const [creditLimit, setCreditLimit] = useState('');
+  const [statementBalance, setStatementBalance] = useState('');
+  const [cardCurrency, setCardCurrency] = useState<CurrencyCode>(currency);
+  const [statementDay, setStatementDay] = useState('15');
+  const [dueDay, setDueDay] = useState('5');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Action sheet for Charge / Pay
+  const [actionCard, setActionCard] = useState<CreditCard | null>(null);
+  const [actionMode, setActionMode] = useState<'charge' | 'pay'>('pay');
+  const [actionAmount, setActionAmount] = useState('');
+  const [actionMerchant, setActionMerchant] = useState('');
+  const [actionAccountId, setActionAccountId] = useState('');
+  const [actionCatId, setActionCatId] = useState('');
+
+  const summary = useMemo(() => {
+    const totalBalance = creditCards.reduce(
+      (sum, c) => sum + convertToBase(c.statementBalance, c.currency),
+      0
+    );
+    const totalLimit = creditCards.reduce(
+      (sum, c) => sum + convertToBase(c.creditLimit, c.currency),
+      0
+    );
+    const utilization = totalLimit > 0 ? Math.round((totalBalance / totalLimit) * 100) : 0;
+    return {totalBalance, totalLimit, utilization};
+  }, [creditCards, convertToBase]);
+
+  const openModal = (card?: CreditCard) => {
+    if (card) {
+      setEditing(card);
+      setName(card.name);
+      setIssuer(card.issuer);
+      setCreditLimit(String(card.creditLimit));
+      setStatementBalance(String(card.statementBalance));
+      setCardCurrency(card.currency);
+      setStatementDay(String(card.statementDay));
+      setDueDay(String(card.dueDay));
+      setNote(card.note);
+    } else {
+      setEditing(null);
+      setName('');
+      setIssuer('');
+      setCreditLimit('100000');
+      setStatementBalance('0');
+      setCardCurrency(currency);
+      setStatementDay('15');
+      setDueDay('5');
+      setNote('');
+    }
+    setModalOpen(true);
+  };
+
+  const handleSaveCard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    try {
+      await saveCreditCard(
+        {
+          name: name.trim(),
+          issuer: issuer.trim(),
+          creditLimit: parseFloat(creditLimit || '0') || 0,
+          statementBalance: parseFloat(statementBalance || '0') || 0,
+          currency: cardCurrency,
+          statementDay: parseInt(statementDay || '15', 10) || 15,
+          dueDay: parseInt(dueDay || '5', 10) || 5,
+          note: note.trim(),
+        },
+        editing?.id
+      );
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openActionSheet = (card: CreditCard, mode: 'charge' | 'pay') => {
+    setActionCard(card);
+    setActionMode(mode);
+    setActionAmount(mode === 'pay' && card.statementBalance > 0 ? String(card.statementBalance) : '');
+    setActionMerchant('');
+    setActionAccountId(accounts[0]?.id ?? '');
+    setActionCatId(categories[0]?.id ?? 'general');
+  };
+
+  const handleActionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!actionCard) return;
+    const amt = parseFloat(actionAmount);
+    if (!Number.isFinite(amt) || amt <= 0) return;
+
+    setSaving(true);
+    try {
+      if (actionMode === 'charge') {
+        const cat = categories.find((c) => c.id === actionCatId);
+        await logCardCharge(
+          actionCard,
+          amt,
+          actionMerchant.trim() || `${actionCard.name} Charge`,
+          cat?.id,
+          cat?.name
+        );
+      } else {
+        const src = accounts.find((a) => a.id === actionAccountId);
+        await payCardStatement(actionCard, amt, src);
+      }
+      setActionCard(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+        <div>
+          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+            Credit Cards
+          </h1>
+          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Monitor statement balances, credit utilization, and pay directly from your accounts
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openModal()}
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+        >
+          <Plus className="h-4 w-4" />
+          Add Credit Card
+        </button>
+      </div>
+
+      {/* Summary strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
+          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+            Statement Due ({currency})
+          </p>
+          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+            {formatCurrency(summary.totalBalance, currency, {masked: privacyMode})}
+          </p>
+        </div>
+
+        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
+          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+            Combined Limit
+          </p>
+          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+            {formatCurrency(summary.totalLimit, currency, {masked: privacyMode})}
+          </p>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
+          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+            Overall Utilization
+          </p>
+          <p
+            className={`mt-2 font-mono text-xl sm:text-2xl font-semibold tabular-nums ${
+              summary.utilization >= 50
+                ? 'text-[#C84050] dark:text-[#F87D8A]'
+                : summary.utilization >= 30
+                  ? 'text-[#B87318] dark:text-[#F0B95B]'
+                  : 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+            }`}
+          >
+            {summary.utilization}%
+          </p>
+          <p className="mt-1 text-xs text-[#738291] dark:text-[#6E7E8F]">Healthy target is below 30%</p>
+        </div>
+      </div>
+
+      {creditCards.length === 0 ? (
+        <div className="surface-card rounded-[28px] p-10 text-center">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+            <CreditCardIcon className="h-5 w-5" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+            No credit cards tracked
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Add your credit cards to watch utilization and record statement payments without double-counting.
+          </p>
+          <button
+            type="button"
+            onClick={() => openModal()}
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+          >
+            <Plus className="h-4 w-4" />
+            Add Credit Card
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {creditCards.map((card) => {
+            const pct =
+              card.creditLimit > 0
+                ? Math.min(100, Math.round((card.statementBalance / card.creditLimit) * 100))
+                : 0;
+            const available = Math.max(0, card.creditLimit - card.statementBalance);
+            return (
+              <div
+                key={card.id}
+                className="surface-card rounded-[28px] p-4 sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AccountLogo
+                      name={card.name}
+                      institution={card.issuer}
+                      accountType="bank"
+                      color="indigo"
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        {card.name}
+                      </h3>
+                      <p className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        {card.issuer || 'Card'} · Statement day {card.statementDay} · Due day {card.dueDay}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openModal(card)}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Edit ${card.name}`}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-4 flex items-baseline justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+                      Statement Balance
+                    </p>
+                    <p className="font-mono text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      {formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">Available</p>
+                    <p className="font-mono text-sm font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                      {formatCurrency(available, card.currency, {masked: privacyMode})}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                    <span>Utilization</span>
+                    <span className="font-mono tabular-nums">
+                      {pct}% of {formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                    <div
+                      className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        pct >= 50
+                          ? 'bg-[#C84050] dark:bg-[#F87D8A]'
+                          : pct >= 30
+                            ? 'bg-[#B87318] dark:bg-[#F0B95B]'
+                            : 'bg-[#1F7A5A] dark:bg-[#4ADEA8]'
+                      }`}
+                      style={{width: `${pct}%`}}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center gap-2 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => openActionSheet(card, 'charge')}
+                    className="flex-1 min-h-[44px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                  >
+                    + Log Charge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openActionSheet(card, 'pay')}
+                    className="btn-primary flex-1 min-h-[44px] rounded-xl text-xs font-medium text-white transition"
+                  >
+                    Pay Statement
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add/Edit Card Modal */}
+      <SheetModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Edit Credit Card' : 'Add Credit Card'}
+        footer={
+          <div className="flex items-center gap-3">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  await deleteCreditCard(editing.id);
+                  setSaving(false);
+                  setModalOpen(false);
+                }}
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              form="credit-card-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium text-white disabled:opacity-60 transition"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Card' : 'Add Card'}
+            </button>
+          </div>
+        }
+      >
+        <form id="credit-card-form" onSubmit={handleSaveCard} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Card Name
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={LIMITS.ACCOUNT_NAME_MAX}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. BPI Amore Cashback"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Issuer / Bank
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={issuer}
+                onChange={(e) => setIssuer(e.target.value)}
+                placeholder="e.g. BPI, UnionBank, BDO"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Credit Limit
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                required
+                value={creditLimit}
+                onChange={(e) => setCreditLimit(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Statement Due
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                required
+                value={statementBalance}
+                onChange={(e) => setStatementBalance(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Currency
+              </label>
+              <SelectDropdown
+                ariaLabel="Card Currency"
+                value={cardCurrency}
+                onChange={(val) => setCardCurrency(val as CurrencyCode)}
+                options={buildCurrencyOptions(true)}
+                align="right"
+                menuMinWidth={240}
+                searchPlaceholder="Search currency…"
+                className="font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Statement Day (1–31)
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={statementDay}
+                onChange={(e) => setStatementDay(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Payment Due Day (1–31)
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={dueDay}
+                onChange={(e) => setDueDay(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              />
+            </div>
+          </div>
+        </form>
+      </SheetModal>
+
+      {/* Charge / Pay Statement Sheet */}
+      <SheetModal
+        open={Boolean(actionCard)}
+        onClose={() => setActionCard(null)}
+        title={
+          actionMode === 'charge'
+            ? `Log Charge: ${actionCard?.name ?? ''}`
+            : `Pay Statement: ${actionCard?.name ?? ''}`
+        }
+        footer={
+          <button
+            type="submit"
+            form="card-action-form"
+            disabled={saving}
+            className="btn-primary w-full min-h-[46px] rounded-2xl text-sm font-medium text-white disabled:opacity-60 transition"
+          >
+            {saving
+              ? 'Recording…'
+              : actionMode === 'charge'
+                ? 'Log Charge'
+                : 'Confirm Statement Payment'}
+          </button>
+        }
+      >
+        <form id="card-action-form" onSubmit={handleActionSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Amount ({actionCard?.currency ?? currency})
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0.01"
+              required
+              value={actionAmount}
+              onChange={(e) => setActionAmount(e.target.value)}
+              placeholder="0.00"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            />
+            {actionMode === 'pay' && actionCard && actionCard.statementBalance > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActionAmount(String(actionCard.statementBalance))}
+                  className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:opacity-90 transition"
+                >
+                  Full Statement (
+                  {formatCurrency(actionCard.statementBalance, actionCard.currency, {
+                    compact: true,
+                    masked: privacyMode,
+                  })}
+                  )
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActionAmount(String(Math.round(actionCard.statementBalance * 50) / 100))
+                  }
+                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                >
+                  50%
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActionAmount(
+                      String(Math.max(500, Math.round(actionCard.statementBalance * 0.05)))
+                    )
+                  }
+                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                >
+                  Est. Min Due
+                </button>
+              </div>
+            )}
+          </div>
+
+          {actionMode === 'charge' ? (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Merchant
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={actionMerchant}
+                  onChange={(e) => setActionMerchant(e.target.value)}
+                  placeholder="e.g. Power Mac, Landers, Uniqlo"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Category
+                </label>
+                <SelectDropdown
+                  ariaLabel="Charge Category"
+                  value={actionCatId}
+                  onChange={setActionCatId}
+                  options={buildCategorySelectOptions(categories, {includeFallbackGeneral: true})}
+                  searchPlaceholder="Search categories…"
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Pay From Account (optional)
+              </label>
+              <SelectDropdown
+                ariaLabel="Pay From Account"
+                value={actionAccountId}
+                onChange={setActionAccountId}
+                searchPlaceholder="Search accounts…"
+                options={[
+                  {
+                    value: '',
+                    label: 'Do not deduct from an account',
+                    sublabel: 'Record statement payment only',
+                  },
+                  ...accounts.map((acc) => ({
+                    value: acc.id,
+                    label: acc.name,
+                    meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),
+                    keywords: `${acc.name} ${acc.institution} ${acc.currency}`,
+                    icon: (
+                      <AccountLogo
+                        name={acc.name}
+                        institution={acc.institution}
+                        preset={acc.preset}
+                        accountType={acc.accountType}
+                        color={acc.color}
+                        size="xs"
+                      />
+                    ),
+                  })),
+                ]}
+              />
+            </div>
+          )}
+        </form>
+      </SheetModal>
+    </div>
+  );
+};

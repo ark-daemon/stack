@@ -1,1642 +1,1372 @@
-import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { toast } from 'sonner';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
-  Home,
-  TrendingUp,
-  Wallet,
-  PieChart,
-  Target,
-  ArrowRightLeft,
-  Repeat,
-  Settings as SettingsIcon,
-  Plus,
-  Moon,
-  Sun,
+  ArrowLeftRight,
+  BarChart3,
+  Check,
+  ChevronDown,
+  CreditCard,
   Eye,
   EyeOff,
-  ChevronRight,
-  Sparkles,
-  ArrowUpRight,
-  ArrowDownLeft,
+  Globe2,
+  Home,
+  Landmark,
+  Menu,
+  Moon,
+  PieChart,
+  Plus,
+  Repeat,
+  Search,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Tag,
+  Target,
   Users,
-  X,
+  Wallet,
 } from 'lucide-react';
+import {AccountModal} from './components/AccountModal';
+import {CategoryModal} from './components/CategoryModal';
+import {StakdMark} from './components/CategoryIcon';
+import {CommandPaletteModal} from './components/CommandPaletteModal';
+import {ErrorBoundary} from './components/ErrorBoundary';
+import {GuidedTourOverlay} from './components/GuidedTourOverlay';
+import {HoldingModal} from './components/HoldingModal';
+import {OfflineIndicator} from './components/PWAInstallButton';
+import {OnboardingCarouselModal} from './components/OnboardingCarouselModal';
+import {QuickEntryModal} from './components/QuickEntryModal';
+import {SelectDropdown} from './components/SelectDropdown';
+import {SheetModal} from './components/SheetModal';
+import {TrackMoreModal} from './components/TrackMoreModal';
+import {TransactionModal} from './components/TransactionModal';
+import {motion, MotionConfig} from 'motion/react';
+import {FinanceProvider, useFinance} from './context/FinanceContext';
+import {ToastProvider, useToast} from './context/ToastContext';
+import {FLUID_SPRINGS} from './lib/fluidPhysics';
+import {getCurrentMonthKey} from './lib/format';
+import {triggerHaptic} from './lib/haptics';
 import {
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-  TabsTabIcon,
-} from '@ui-sdk/react/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectItemIndicator,
-  SelectTrigger,
-  SelectValue,
-} from '@ui-sdk/react/select';
-import { Field, FieldLabel } from '@ui-sdk/react/field';
-import { db, type Account, type CurrencyCode } from './db';
-import { ensureSeedData } from './db/seed';
-import { createPocket } from './domain/accounts';
-import { evaluatePortfolio } from './domain/portfolio';
-import {
-  fetchUsdPhpRate,
-  convertCurrency,
-  getCachedFxRateSync,
-  type FxRateSnapshot,
-} from './services/fx';
-import { refreshCryptoPortfolioPrices } from './services/crypto';
-import {
-  initSupabaseAuthAndInviteSync,
-  isPartnerOwnedId,
-  scheduleBackgroundAutoSync,
-} from './services/sync';
-import { AccountCard } from './components/AccountCard';
-import { QuickEntryBar } from './components/QuickEntryBar';
-import { LedgerFeed } from './components/LedgerFeed';
-import { BudgetPanel } from './components/BudgetPanel';
-import { OlaLoansCard } from './components/OlaLoansCard';
-import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
-import { SegmentedControl } from './components/SegmentedControl';
-import { MobileFloatingDock } from './components/MobileFloatingDock';
-import { type EntryModalLaunchMode } from './components/ManualEntryModal';
-import { type ParsedQuickEntry } from './services/parser';
-import { Button } from './components/ui/button';
-import { Badge } from './components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './components/ui/dialog';
-import { Input } from './components/ui/input';
-import { Separator } from './components/ui/separator';
-import { Toaster } from './components/ui/sonner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './components/ui/table';
-import { cn, formatCurrency } from './lib/utils';
+  getInteractiveTourStorageKey,
+  shouldAutoLaunchInteractiveTour,
+} from './lib/onboarding';
+import type {
+  AssetClass,
+  BudgetCategory,
+  CurrencyCode,
+  Holding,
+  NavTab,
+  TrackModuleKey,
+  Transaction,
+  TransactionType,
+} from './types/finance';
+import {AccountsView} from './views/AccountsView';
+import {BudgetView} from './views/BudgetView';
+import {CategoriesView} from './views/CategoriesView';
+import {CreditCardsView} from './views/CreditCardsView';
+import {ForexView} from './views/ForexView';
+import {GoalsView} from './views/GoalsView';
+import {InsightsView} from './views/InsightsView';
+import {InsuranceView} from './views/InsuranceView';
+import {LoansView} from './views/LoansView';
+import {OverviewView} from './views/OverviewView';
+import {PortfolioView} from './views/PortfolioView';
+import {RecurringView} from './views/RecurringView';
+import {SettingsView} from './views/SettingsView';
+import {SignInView} from './views/SignInView';
+import {TransactionsView} from './views/TransactionsView';
 
-const ManualEntryModal = lazy(() =>
-  import('./components/ManualEntryModal').then((m) => ({
-    default: m.ManualEntryModal,
-  }))
-);
-const SettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((m) => ({
-    default: m.SettingsModal,
-  }))
-);
-const PartnerAuthModal = lazy(() =>
-  import('./components/PartnerAuthModal').then((m) => ({
-    default: m.PartnerAuthModal,
-  }))
-);
-
-export type DesktopNavView =
-  | 'home'
-  | 'networth'
-  | 'accounts'
-  | 'budget'
-  | 'goals'
-  | 'transactions'
-  | 'recurring';
-
-const DESKTOP_NAV_ITEMS: {
-  id: DesktopNavView;
+const CORE_NAV_ITEMS: {
+  key: NavTab;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{className?: string}>;
 }[] = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'networth', label: 'Net Worth', icon: TrendingUp },
-  { id: 'accounts', label: 'Accounts', icon: Wallet },
-  { id: 'budget', label: 'Budget', icon: PieChart },
-  { id: 'goals', label: 'Goals', icon: Target },
-  { id: 'transactions', label: 'Transactions', icon: ArrowRightLeft },
-  { id: 'recurring', label: 'Recurring & Loans', icon: Repeat },
+  {key: 'overview', label: 'Home', icon: Home},
+  {key: 'portfolio', label: 'Net Worth', icon: PieChart},
+  {key: 'accounts', label: 'Accounts', icon: Wallet},
+  {key: 'budget', label: 'Budget', icon: SlidersHorizontal},
+  {key: 'goals', label: 'Goals', icon: Target},
+  {key: 'transactions', label: 'Transactions', icon: ArrowLeftRight},
+  {key: 'recurring', label: 'Recurring', icon: Repeat},
+  {key: 'insights', label: 'Insights', icon: BarChart3},
+  {key: 'categories', label: 'Categories', icon: Tag},
 ];
 
-export function App() {
-  const [activeDesktopView, setActiveDesktopView] =
-    useState<DesktopNavView>('home');
-  const [isInitializingDb, setIsInitializingDb] = useState(true);
-  const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>('PHP');
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const [isHideBalances, setIsHideBalances] = useState(false);
-  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
-  const [manualInitialText, setManualInitialText] = useState('');
-  const [entryLaunchMode, setEntryLaunchMode] =
-    useState<EntryModalLaunchMode>('quick');
-  const [entryPrefill, setEntryPrefill] =
-    useState<Partial<ParsedQuickEntry> | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
-  const [accountScopeFilter, setAccountScopeFilter] = useState<
-    'all' | 'shared' | 'personal'
-  >('all');
-  const [goalFilter, setGoalFilter] = useState<'all' | 'active' | 'reached'>(
-    'all'
-  );
-  const [netWorthRange, setNetWorthRange] = useState<
-    '1M' | '3M' | 'YTD' | '1Y' | '5Y'
-  >('1Y');
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
-    null
-  );
+const MODULE_NAV_META: Record<
+  TrackModuleKey,
+  {label: string; icon: React.ComponentType<{className?: string}>}
+> = {
+  credit_cards: {label: 'Credit Cards', icon: CreditCard},
+  loans: {label: 'Loans & OLA', icon: Landmark},
+  insurance: {label: 'Insurance', icon: ShieldCheck},
+  forex: {label: 'Forex', icon: Globe2},
+};
+
+const PAGE_TITLES: Record<NavTab, string> = {
+  overview: 'Home',
+  portfolio: 'Net Worth',
+  accounts: 'Accounts',
+  budget: 'Monthly Budget',
+  goals: 'Goals',
+  transactions: 'Transactions',
+  recurring: 'Recurring',
+  insights: 'Insights',
+  categories: 'Categories',
+  credit_cards: 'Credit Cards',
+  loans: 'Loans & OLA Payoff',
+  insurance: 'Insurance',
+  forex: 'Forex Positions',
+  settings: 'Settings',
+};
+
+const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
+  'overview',
+  'portfolio',
+  'accounts',
+  'goals',
+  'transactions',
+  'recurring',
+  'insights',
+  'categories',
+  'credit_cards',
+  'loans',
+  'insurance',
+  'forex',
+  'settings',
+]);
+
+const WorkspaceSkeleton: React.FC = () => (
+  <div className="space-y-6 pb-6" aria-busy="true" aria-label="Loading workspace">
+    {/* Greeting header */}
+    <div className="flex items-start justify-between gap-4">
+      <div className="space-y-2.5">
+        <div className="shimmer-block h-7 sm:h-8 w-48 sm:w-64 rounded-xl" />
+        <div className="shimmer-block h-3.5 w-36 sm:w-52 rounded-lg" />
+      </div>
+      <div className="hidden lg:block shimmer-block h-10 w-10 rounded-2xl" />
+    </div>
+
+    {/* 2-Card Hero Row */}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+      <div className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+        <div>
+          <div className="flex items-center justify-between">
+            <div className="shimmer-block h-3.5 w-24 rounded-md" />
+            <div className="shimmer-block h-3.5 w-24 rounded-md" />
+          </div>
+          <div className="shimmer-block mt-3 h-10 w-52 rounded-xl" />
+          <div className="shimmer-block mt-2.5 h-3.5 w-32 rounded-md" />
+        </div>
+        <div className="shimmer-block mt-5 h-24 w-full rounded-2xl" />
+      </div>
+
+      <div className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+        <div className="flex items-center justify-between mb-3">
+          <div className="shimmer-block h-7 w-32 rounded-xl" />
+          <div className="shimmer-block h-4 w-16 rounded-md" />
+        </div>
+        <div className="space-y-2.5">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="flex items-center justify-between gap-3 px-2 py-1.5">
+              <div className="flex items-center gap-3">
+                <div className="shimmer-block h-8 w-8 rounded-xl" />
+                <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              </div>
+              <div className="shimmer-block h-4 w-20 rounded-md" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    {/* Desktop Quick Entry Bar */}
+    <div className="hidden sm:flex surface-card rounded-2xl px-4 py-3 items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <div className="shimmer-block h-8 w-8 rounded-xl" />
+        <div className="shimmer-block h-4 w-72 rounded-md" />
+      </div>
+      <div className="shimmer-block h-6 w-6 rounded-lg" />
+    </div>
+
+    {/* Recent Transactions Inset List */}
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between px-1">
+        <div className="shimmer-block h-3.5 w-32 rounded-md" />
+        <div className="shimmer-block h-3.5 w-16 rounded-md" />
+      </div>
+      <div className="surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+        {[0, 1, 2, 3].map((row) => (
+          <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
+            <div className="flex items-center gap-3.5">
+              <div className="shimmer-block h-10 w-10 rounded-2xl shrink-0" />
+              <div className="space-y-2">
+                <div className="shimmer-block h-3.5 w-36 rounded-md" />
+                <div className="shimmer-block h-3 w-24 rounded-md" />
+              </div>
+            </div>
+            <div className="space-y-2 flex flex-col items-end">
+              <div className="shimmer-block h-4 w-20 rounded-md" />
+              <div className="shimmer-block h-3 w-12 rounded-md" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+const StakdShell: React.FC = () => {
+  const {
+    user,
+    authLoading,
+    dataLoading,
+    profile,
+    theme,
+    privacyMode,
+    activeModules,
+    spaces,
+    activeSpaceId,
+    togetherSpace,
+    recurringItems,
+    pendingInvite,
+    usdToPhp,
+    toggleTheme,
+    togglePrivacyMode,
+    setActiveSpace,
+    joinTogetherSpace,
+    dismissPendingInvite,
+    seedSampleData,
+    updatePreferences,
+  } = useFinance();
+  const {showToast} = useToast();
+
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
+
+  // Modals & sheets
+  const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+  const [txModalOpen, setTxModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [defaultTxType, setDefaultTxType] = useState<TransactionType>('expense');
+  const [defaultTxToAccountId, setDefaultTxToAccountId] = useState<string | undefined>(undefined);
+  const [defaultTxAmount, setDefaultTxAmount] = useState<number | undefined>(undefined);
+  const [defaultTxCurrency, setDefaultTxCurrency] = useState<CurrencyCode | undefined>(undefined);
+
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState<BudgetCategory | null>(null);
+
+  const [holdingModalOpen, setHoldingModalOpen] = useState(false);
+  const [editingHolding, setEditingHolding] = useState<Holding | null>(null);
+  const [defaultHoldingClass, setDefaultHoldingClass] = useState<AssetClass>('stocks');
+
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [trackMoreOpen, setTrackMoreOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourInitialStepId, setTourInitialStepId] = useState<string | undefined>(undefined);
+  const [onboardingCarouselOpen, setOnboardingCarouselOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
+  const [joiningInvite, setJoiningInvite] = useState(false);
+  const [inviteError, setInviteError] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
 
-  // Create Goal / Pocket Dialog state
-  const [isGoalDialogOpen, setIsGoalDialogOpen] = useState(false);
-  const [goalName, setGoalName] = useState('');
-  const [goalTarget, setGoalTarget] = useState('50000');
-  const [goalInitial, setGoalInitial] = useState('0');
-  const [goalParentId, setGoalParentId] = useState('gotyme');
-
-  const openTransactionModal = (
-    mode: EntryModalLaunchMode,
-    initialText = '',
-    prefill: Partial<ParsedQuickEntry> | null = null
-  ) => {
-    setEntryLaunchMode(mode);
-    setManualInitialText(initialText);
-    setEntryPrefill(prefill);
-    setIsManualModalOpen(true);
-  };
-
+  // Scroll-edge awareness for translucent floating top chrome (no harsh static divider at top)
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 4);
+    const onScroll = () => {
+      const scrolled = window.scrollY > 8;
+      setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
+    };
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', onScroll, {passive: true});
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const [fxSnapshot, setFxSnapshot] = useState<FxRateSnapshot>(
-    getCachedFxRateSync()
-  );
-
-  const [aiParsingEnabled, setAiParsingEnabled] = useState(false);
-  const [geminiApiKey, setGeminiApiKey] = useState('');
-  const [supabaseUrl, setSupabaseUrl] = useState('');
-  const [supabaseAnonKey, setSupabaseAnonKey] = useState('');
-
+  // Automatically trigger Interactive Tour as the default first-login walkthrough
   useEffect(() => {
-    let cancelled = false;
-    let disposeAuthSync: (() => void) | undefined;
-    ensureSeedData().finally(() => {
-      if (cancelled) return;
-      setIsInitializingDb(false);
-      initSupabaseAuthAndInviteSync({
-        onPartnerInviteParam: () => {
-          setIsPartnerModalOpen(true);
-        },
-        onSignedIn: (email) => {
-          db.settings.put({ key: 'user_email', value: email });
-        },
-      }).then((cleanup) => {
-        if (cancelled) {
-          cleanup();
-        } else {
-          disposeAuthSync = cleanup;
-        }
-      });
-      scheduleBackgroundAutoSync();
-    });
-    fetchUsdPhpRate().then(setFxSnapshot);
-    refreshCryptoPortfolioPrices(false);
-
-    db.settings.get('display_currency').then((s) => {
-      if (s?.value) setDisplayCurrency(s.value);
-    });
-    db.settings.get('theme').then((s) => {
-      if (s?.value) {
-        setIsDarkMode(s.value === 'dark');
-      } else {
-        setIsDarkMode(false);
+    const userId = user?.uid ?? null;
+    let alreadySeenLocally = false;
+    if (userId) {
+      try {
+        alreadySeenLocally =
+          window.localStorage.getItem(getInteractiveTourStorageKey(userId)) === '1';
+      } catch {
+        // ignore storage restrictions
       }
-    });
-    db.settings.get('ai_parsing_enabled').then((s) => {
-      if (typeof s?.value === 'boolean') setAiParsingEnabled(s.value);
-    });
-    db.settings.get('gemini_api_key').then((s) => {
-      if (s?.value) setGeminiApiKey(s.value);
-    });
-    db.settings.get('supabase_url').then((s) => {
-      if (s?.value) setSupabaseUrl(s.value);
-    });
-    db.settings.get('supabase_anon_key').then((s) => {
-      if (s?.value) setSupabaseAnonKey(s.value);
-    });
-
-    return () => {
-      cancelled = true;
-      disposeAuthSync?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
     }
-    const themeColor = isDarkMode ? '#0D1117' : '#F6F8FA';
-    document
-      .querySelectorAll('meta[name="theme-color"]')
-      .forEach((meta) => meta.setAttribute('content', themeColor));
-  }, [isDarkMode]);
 
-  const accountsRaw = useLiveQuery(() => db.accounts.toArray());
-  const accounts = accountsRaw ?? [];
-  const isHydrating = isInitializingDb || accountsRaw === undefined;
-  const transactions =
-    useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray()) ??
-    [];
-  const budgets = useLiveQuery(() => db.budgets.toArray()) ?? [];
-  const recurringBills =
-    useLiveQuery(() => db.recurring.orderBy('nextDueDate').toArray()) ?? [];
-  const cryptoHoldings = useLiveQuery(() => db.cryptoHoldings.toArray()) ?? [];
-  const stockHoldings = useLiveQuery(() => db.stockHoldings.toArray()) ?? [];
-  const olaLoans =
-    useLiveQuery(() => db.loans.orderBy('nextDueDate').toArray()) ?? [];
-  const isDemoData =
-    useLiveQuery(() => db.settings.get('is_demo_data'))?.value ?? false;
-  const userEmailSetting = useLiveQuery(() => db.settings.get('user_email'))
-    ?.value as string | undefined;
-  const partnerNameSetting = useLiveQuery(() => db.settings.get('partner_name'))
-    ?.value as string | undefined;
-
-  const userName = useMemo(() => {
-    if (userEmailSetting) {
-      const prefix = userEmailSetting.split('@')[0];
-      return prefix.charAt(0).toUpperCase() + prefix.slice(1);
-    }
-    return 'Captain';
-  }, [userEmailSetting]);
-
-  const topAccounts = useMemo(() => {
-    const presetOrder = [
-      'gotyme',
-      'maya',
-      'gcash',
-      'seabank',
-      'bpi',
-      'unionbank',
-      'cash',
-      'crypto',
-      'stocks',
-    ];
-    return accounts
-      .filter((a) => !a.isPocket)
-      .sort((a, b) => {
-        const baseA = a.id.includes('::') ? a.id.split('::').pop()! : a.id;
-        const baseB = b.id.includes('::') ? b.id.split('::').pop()! : b.id;
-        const idxA = presetOrder.indexOf(baseA);
-        const idxB = presetOrder.indexOf(baseB);
-        const orderA = idxA === -1 ? 99 : idxA;
-        const orderB = idxB === -1 ? 99 : idxB;
-        if (orderA !== orderB) return orderA - orderB;
-        const partnerA = isPartnerOwnedId(a.id) ? 1 : 0;
-        const partnerB = isPartnerOwnedId(b.id) ? 1 : 0;
-        return partnerA - partnerB;
-      });
-  }, [accounts]);
-
-  const pocketParents = useMemo(
-    () =>
-      topAccounts.filter(
-        (a) => (a.type === 'bank' || a.type === 'wallet') && !isPartnerOwnedId(a.id)
-      ),
-    [topAccounts]
-  );
-
-  const pockets = useMemo(() => accounts.filter((a) => a.isPocket), [accounts]);
-
-  const filteredGoals = useMemo(() => {
-    if (goalFilter === 'all') return pockets;
-    return pockets.filter((pkt) => {
-      const target = pkt.targetAmount || 100000;
-      const reached = pkt.balance >= target;
-      return goalFilter === 'reached' ? reached : !reached;
+    const shouldLaunch = shouldAutoLaunchInteractiveTour({
+      authLoading,
+      dataLoading,
+      userId,
+      onboardingComplete: profile?.onboardingComplete,
+      alreadySeenLocally,
+      search: window.location.search,
     });
-  }, [pockets, goalFilter]);
 
-  const sharedAccountsCount = useMemo(
-    () => topAccounts.filter((a) => a.isShared || isPartnerOwnedId(a.id)).length,
-    [topAccounts]
-  );
-  const personalAccountsCount = topAccounts.length - sharedAccountsCount;
-
-  const filteredTopAccounts = useMemo(() => {
-    if (accountScopeFilter === 'shared') {
-      return topAccounts.filter((a) => a.isShared || isPartnerOwnedId(a.id));
-    }
-    if (accountScopeFilter === 'personal') {
-      return topAccounts.filter((a) => !a.isShared && !isPartnerOwnedId(a.id));
-    }
-    return topAccounts;
-  }, [topAccounts, accountScopeFilter]);
-
-  const pocketsByParent = useMemo(() => {
-    const map = new Map<string, Account[]>();
-    pockets.forEach((p) => {
-      if (p.parentAccountId) {
-        const list = map.get(p.parentAccountId) || [];
-        list.push(p);
-        map.set(p.parentAccountId, list);
-      }
-    });
-    return map;
-  }, [pockets]);
-
-  const portfolio = useMemo(() => {
-    return evaluatePortfolio(
-      accounts,
-      transactions,
-      displayCurrency,
-      fxSnapshot.usdToPhp,
-      olaLoans
-    );
-  }, [accounts, transactions, displayCurrency, fxSnapshot.usdToPhp, olaLoans]);
-
-  const totalNetWorth = portfolio.totalNetWorth;
-  const monthlyMetrics = portfolio.monthlyMetrics;
-
-  const scopedAssetsTotal = useMemo(() => {
-    return filteredTopAccounts.reduce((sum, acc) => {
-      const val = portfolio.accountsById.get(acc.id);
-      const disp =
-        val?.displayedTotal ??
-        convertCurrency(
-          acc.balance,
-          acc.currency,
-          displayCurrency,
-          fxSnapshot.usdToPhp
-        );
-      return sum + disp;
-    }, 0);
-  }, [filteredTopAccounts, portfolio.accountsById, displayCurrency, fxSnapshot.usdToPhp]);
-
-  const scopedNetWorth =
-    accountScopeFilter === 'all'
-      ? totalNetWorth
-      : accountScopeFilter === 'personal'
-      ? scopedAssetsTotal - portfolio.totalOlaDebt
-      : scopedAssetsTotal;
-
-  const selectedAccountObj = useMemo(
-    () => accounts.find((a) => a.id === selectedAccountId) ?? null,
-    [accounts, selectedAccountId]
-  );
-
-  const handleToggleAccountSelection = (accountId: string) => {
-    setSelectedAccountId((prev) => (prev === accountId ? null : accountId));
-  };
-
-  const handleCurrencyChange = async (c: CurrencyCode) => {
-    setDisplayCurrency(c);
-    await db.settings.put({ key: 'display_currency', value: c });
-  };
-
-  const handleToggleTheme = async () => {
-    const nextTheme = !isDarkMode;
-    setIsDarkMode(nextTheme);
-    await db.settings.put({
-      key: 'theme',
-      value: nextTheme ? 'dark' : 'light',
-    });
-  };
-
-  const handleRefreshFx = async () => {
-    const fresh = await fetchUsdPhpRate(true);
-    setFxSnapshot(fresh);
-  };
-
-  const handleToggleAiParsing = async (enabled: boolean) => {
-    setAiParsingEnabled(enabled);
-    await db.settings.put({ key: 'ai_parsing_enabled', value: enabled });
-  };
-
-  const handleSaveGeminiApiKey = async (key: string) => {
-    setGeminiApiKey(key);
-    await db.settings.put({ key: 'gemini_api_key', value: key });
-  };
-
-  const handleSaveSupabaseCreds = async (url: string, key: string) => {
-    setSupabaseUrl(url);
-    setSupabaseAnonKey(key);
-    await db.settings.put({ key: 'supabase_url', value: url });
-    await db.settings.put({ key: 'supabase_anon_key', value: key });
-  };
-
-  const handleOpenGoalDialog = () => {
-    setGoalName('');
-    setGoalTarget('50000');
-    setGoalInitial('0');
-    setGoalParentId(pocketParents[0]?.id || 'gotyme');
-    setIsGoalDialogOpen(true);
-  };
-
-  const handleCreateGoalSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const parent =
-      pocketParents.find((a) => a.id === goalParentId) || pocketParents[0];
-    if (!parent || !goalName.trim()) return;
+    if (!shouldLaunch || !userId) return;
 
     try {
-      const created = await createPocket(parent, {
-        name: goalName.trim(),
-        initialBalance: Math.max(0, parseFloat(goalInitial) || 0),
-        targetAmount: Math.max(100, parseFloat(goalTarget) || 50000),
-      });
-      setIsGoalDialogOpen(false);
-      toast.success(`Created savings goal "${created.name}" under ${parent.name}`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not create savings goal');
+      window.localStorage.setItem(getInteractiveTourStorageKey(userId), '1');
+    } catch {
+      // ignore storage restrictions
+    }
+
+    const timer = window.setTimeout(() => {
+      setTourInitialStepId(undefined);
+      setTourOpen(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [authLoading, dataLoading, user, profile]);
+
+  const navigateTo = (tab: NavTab) => {
+    triggerHaptic('selection');
+    if (tab === activeTab) {
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      return;
+    }
+    setActiveTab(tab);
+    window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+  };
+
+  const dueSoonRecurringCount = useMemo(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + 3);
+    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
+      cutoff.getDate()
+    ).padStart(2, '0')}`;
+    return recurringItems.filter(
+      (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
+    ).length;
+  }, [recurringItems]);
+
+  const handleTogglePrivacy = () => {
+    triggerHaptic('selection');
+    const nextHidden = !privacyMode;
+    void togglePrivacyMode();
+    showToast(nextHidden ? 'Balances hidden' : 'Balances visible');
+  };
+
+  const handleToggleTheme = () => {
+    triggerHaptic('selection');
+    void toggleTheme();
+  };
+
+  // Global Cmd+K / Ctrl+K, N (Quick Entry), and H (Privacy Mode) shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !paletteOpen &&
+        !quickEntryOpen &&
+        !txModalOpen &&
+        !catModalOpen &&
+        !holdingModalOpen &&
+        !accountModalOpen &&
+        !trackMoreOpen &&
+        !tourOpen &&
+        !onboardingCarouselOpen
+      ) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        const isEditable =
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          target?.isContentEditable;
+        if (isEditable) return;
+
+        const key = e.key.toLowerCase();
+        if (key === 'n') {
+          e.preventDefault();
+          setQuickEntryOpen(true);
+        } else if (key === 'h') {
+          e.preventDefault();
+          const nextHidden = !privacyMode;
+          void togglePrivacyMode();
+          showToast(nextHidden ? 'Balances hidden' : 'Balances visible');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    paletteOpen,
+    quickEntryOpen,
+    txModalOpen,
+    catModalOpen,
+    holdingModalOpen,
+    accountModalOpen,
+    trackMoreOpen,
+    tourOpen,
+    onboardingCarouselOpen,
+    privacyMode,
+    togglePrivacyMode,
+    showToast,
+  ]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <StakdMark className="h-11 w-11" />
+          <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Loading stakd…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <SignInView />;
+  }
+
+  const openQuickEntry = () => {
+    triggerHaptic('impact');
+    setQuickEntryOpen(true);
+  };
+
+  const startTour = (stepId?: string) => {
+    triggerHaptic('selection');
+    setTourInitialStepId(stepId);
+    setTourOpen(true);
+  };
+
+  const handleTourAction = (
+    type:
+      | 'quick-entry'
+      | 'add-account'
+      | 'track-more'
+      | 'toggle-privacy'
+      | 'toggle-theme'
+      | 'command-palette'
+  ) => {
+    if (type === 'quick-entry') {
+      openQuickEntry();
+    } else if (type === 'add-account') {
+      setAccountModalOpen(true);
+    } else if (type === 'track-more') {
+      setTrackMoreOpen(true);
+    } else if (type === 'toggle-privacy') {
+      handleTogglePrivacy();
+    } else if (type === 'toggle-theme') {
+      handleToggleTheme();
+    } else if (type === 'command-palette') {
+      setPaletteOpen(true);
     }
   };
 
-  const todayFormatted = useMemo(() => {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    }).format(new Date());
-  }, []);
+  const openManualTransaction = () => {
+    setEditingTx(null);
+    setDefaultTxType('expense');
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  };
 
-  const timeGreeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  }, []);
+  const openManualWithType = (type: TransactionType) => {
+    setEditingTx(null);
+    setDefaultTxType(type);
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  };
 
-  const maskedValue = (val: string) => (isHideBalances ? '••••••' : val);
+  const openTransferModal = (preset?: {
+    toAccountId?: string;
+    amount?: number;
+    currency?: CurrencyCode;
+  }) => {
+    setEditingTx(null);
+    setDefaultTxType('transfer');
+    setDefaultTxToAccountId(preset?.toAccountId);
+    setDefaultTxAmount(preset?.amount);
+    setDefaultTxCurrency(preset?.currency);
+    setTxModalOpen(true);
+  };
+
+  const openEditTransaction = (tx: Transaction) => {
+    setEditingTx(tx);
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  };
+
+  const openNewCategory = () => {
+    setEditingCat(null);
+    setCatModalOpen(true);
+  };
+
+  const openEditCategory = (cat: BudgetCategory) => {
+    setEditingCat(cat);
+    setCatModalOpen(true);
+  };
+
+  const openNewHolding = (cls: AssetClass = 'stocks') => {
+    setEditingHolding(null);
+    setDefaultHoldingClass(cls);
+    setHoldingModalOpen(true);
+  };
+
+  const openEditHolding = (holding: Holding) => {
+    setEditingHolding(holding);
+    setDefaultHoldingClass(holding.assetClass);
+    setHoldingModalOpen(true);
+  };
+
+  const handleAcceptInvite = async () => {
+    if (!pendingInvite) return;
+    setJoiningInvite(true);
+    setInviteError('');
+    try {
+      const res = await joinTogetherSpace(pendingInvite.spaceId, pendingInvite.code);
+      if (!res.ok) {
+        setInviteError(res.error || 'Could not join shared space.');
+      }
+    } finally {
+      setJoiningInvite(false);
+    }
+  };
+
+  const isMoreTabActive =
+    activeTab === 'portfolio' ||
+    activeTab === 'budget' ||
+    activeTab === 'goals' ||
+    activeTab === 'recurring' ||
+    activeTab === 'insights' ||
+    activeTab === 'categories' ||
+    activeTab === 'credit_cards' ||
+    activeTab === 'loans' ||
+    activeTab === 'insurance' ||
+    activeTab === 'forex' ||
+    activeTab === 'settings';
+
+  const alreadyInPendingSpace = Boolean(
+    pendingInvite && spaces.some((s) => s.id === pendingInvite.spaceId)
+  );
 
   return (
-    <Tabs
-      value={activeDesktopView}
-      onValueChange={(val) => {
-        if (val) setActiveDesktopView(val as DesktopNavView);
-      }}
-      orientation="vertical"
-      className="cash-sidebar-tabs min-h-dvh flex flex-row bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200"
-    >
-      {/* =========================================================================
-          CASH CAPTAIN DESKTOP LEFT SIDEBAR (lg: 1024px+)
-         ========================================================================= */}
-      <aside className="hidden lg:flex w-64 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shrink-0 h-screen sticky top-0 justify-between select-none">
-        <div className="space-y-5">
-          <div className="flex items-center gap-3 px-2 pt-1">
-            <div className="size-10 rounded-2xl bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-xs">
-              <div className="size-full bg-black rounded-[14px] flex items-center justify-center text-white font-black text-xs tracking-tighter">
-                sd
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-headline tracking-tight text-[var(--text-primary)]">
-                  stakd
-                </span>
-              </div>
-              <span className="text-[11px] text-[var(--text-muted)] font-mono">
-                local-first wealth
-              </span>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            onClick={() => openTransactionModal('quick')}
-            size="lg"
-            className="w-full rounded-full font-semibold gap-2 shadow-xs"
-          >
-            <Plus className="size-4 stroke-[2.5]" />
-            <span>New Transaction</span>
-          </Button>
-
-          <TabsList
-            aria-label="Workspace navigation"
-            className="flex flex-col border-0 gap-1"
-          >
-            {DESKTOP_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <TabsTab key={item.id} value={item.id}>
-                  <TabsTabIcon>
-                    <Icon className="size-4 shrink-0" />
-                  </TabsTabIcon>
-                  <span>{item.label}</span>
-                </TabsTab>
-              );
-            })}
-          </TabsList>
+    <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] text-[#111820] dark:text-[#F1F5F9]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-[#5B3FD1] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-64 lg:flex-col bg-white/92 dark:bg-[#110F1B]/92 backdrop-blur-xl border-r border-[#15102A]/[0.068] dark:border-white/[0.075] px-4 py-5">
+        <div className="flex items-center gap-2.5 px-2">
+          <StakdMark className="h-8 w-8 shrink-0" />
+          <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]">
+            stakd
+          </span>
         </div>
 
-        <div className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
-          <div className="px-1">
-            <SegmentedControl
-              value={displayCurrency}
-              onChange={handleCurrencyChange}
-              ariaLabel="Desktop base display currency"
-              itemClassName="tabular-nums text-xs font-semibold py-1!"
-              options={[
-                { value: 'PHP', label: '₱ PHP' },
-                { value: 'USD', label: '$ USD' },
-                { value: 'USDT', label: '₮ USDT' },
-              ]}
-            />
+        {/* Primary Quick Entry CTA */}
+        <button
+          type="button"
+          data-trigger="quick-entry"
+          data-tour="quick-entry"
+          onClick={openQuickEntry}
+          className="btn-primary mt-4 w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap"
+        >
+          <Plus className="h-4 w-4" />
+          <span>New Transaction</span>
+        </button>
+
+        {/* Active Space Switcher (when user has 1+ spaces) */}
+        {spaces.length > 0 && (
+          <div className="mt-2.5">
+            {spaces.length === 1 ? (
+              <div className="flex min-h-[38px] items-center gap-2 rounded-2xl surface-recessed px-3 py-1.5">
+                <Users className="h-3.5 w-3.5 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                <span className="truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  {spaces[0].name}
+                </span>
+              </div>
+            ) : (
+              <SelectDropdown
+                variant="sidebar"
+                ariaLabel="Active shared space"
+                value={activeSpaceId}
+                onChange={(val) => void setActiveSpace(val)}
+                leadingIcon={
+                  <Users className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                }
+                options={spaces.map((sp) => ({
+                  value: sp.id,
+                  label: sp.name,
+                }))}
+                className="rounded-2xl"
+              />
+            )}
+          </div>
+        )}
+
+        <button
+          type="button"
+          data-trigger="command-palette"
+          data-tour="command-palette"
+          onClick={() => setPaletteOpen(true)}
+          className="mt-2 w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 text-xs text-[#647484] dark:text-[#8A99A8] hover:border-[#CCC6E2] dark:hover:border-[#342F4D] transition"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Search className="h-3.5 w-3.5" />
+            Quick jump…
+          </span>
+          <span className="font-mono text-[10px] opacity-80">⌘K</span>
+        </button>
+
+        <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto pr-0.5" aria-label="Primary navigation">
+          {CORE_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.key;
+            const showDueBadge = item.key === 'recurring' && dueSoonRecurringCount > 0;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                data-tour={`nav-${item.key}`}
+                onClick={() => navigateTo(item.key)}
+                className={`relative w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+                  active
+                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="desktop-nav-active-bg"
+                    transition={FLUID_SPRINGS.indicator}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-3 min-w-0">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {showDueBadge && (
+                  <span className="relative z-10 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                    {dueSoonRecurringCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <div
+            data-tour="track-more"
+            className="mt-3 pt-3 pb-1 px-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] flex items-center justify-between"
+          >
+            <span className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+              Track More
+            </span>
+            <button
+              type="button"
+              onClick={() => setTrackMoreOpen(true)}
+              className="text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
+            >
+              Manage
+            </button>
           </div>
 
-          <div className="flex items-center justify-between px-1 gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Open partner sharing and login"
-              onClick={() => setIsPartnerModalOpen(true)}
-              className="flex-1 justify-start gap-2 min-w-0 px-2 h-auto py-1.5"
-            >
-              <div className="size-8 rounded-full bg-[var(--brand-primary)] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                {userName.charAt(0)}
-              </div>
-              <div className="min-w-0 text-left">
-                <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                  {userName}
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)] truncate">
-                  {partnerNameSetting ||
-                    (sharedAccountsCount > 0
-                      ? `${sharedAccountsCount} shared`
-                      : 'Personal')}
-                </div>
-              </div>
-            </Button>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <Button
+          {activeModules.map((modKey) => {
+            const meta = MODULE_NAV_META[modKey];
+            const Icon = meta.icon;
+            const active = activeTab === modKey;
+            return (
+              <button
+                key={modKey}
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Toggle theme appearance"
-                onClick={handleToggleTheme}
+                onClick={() => navigateTo(modKey)}
+                className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+                  active
+                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                }`}
               >
-                {isDarkMode ? (
-                  <Sun className="size-4 text-amber-400" />
-                ) : (
-                  <Moon className="size-4 text-[var(--brand-primary)]" />
+                {active && (
+                  <motion.span
+                    layoutId="desktop-nav-active-bg"
+                    transition={FLUID_SPRINGS.indicator}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
+                  />
                 )}
-              </Button>
+                <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                <span className="relative z-10">{meta.label}</span>
+              </button>
+            );
+          })}
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Open settings"
-                onClick={() => setIsSettingsOpen(true)}
-              >
-                <SettingsIcon className="size-4" />
-              </Button>
+          {activeModules.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setTrackMoreOpen(true)}
+              className="w-full min-h-[36px] flex items-center gap-2.5 rounded-2xl px-3.5 text-xs text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Cards, Loans, Insurance…</span>
+            </button>
+          )}
+
+          <div className="pt-2 space-y-0.5">
+            <button
+              type="button"
+              data-tour="nav-settings"
+              onClick={() => navigateTo('settings')}
+              className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+                activeTab === 'settings'
+                  ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                  : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              }`}
+            >
+              {activeTab === 'settings' && (
+                <motion.span
+                  layoutId="desktop-nav-active-bg"
+                  transition={FLUID_SPRINGS.indicator}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
+                />
+              )}
+              <Settings className="relative z-10 h-4 w-4 shrink-0" />
+              <span className="relative z-10">Settings</span>
+            </button>
+          </div>
+        </nav>
+
+        <div className="pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+          <div className="flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                {profile?.displayName || user.displayName || 'stakd Member'}
+              </p>
+              <p className="text-[11px] font-mono tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
+                USD/PHP ₱{usdToPhp.toFixed(2)}
+              </p>
             </div>
+            <button
+              type="button"
+              data-tour="theme-toggle"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-white dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
         </div>
       </aside>
 
-      {/* =========================================================================
-          MAIN WORKSPACE SHELL
-         ========================================================================= */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Header (< lg) */}
-        <header
-          data-scrolled={isScrolled}
-          className="lg:hidden sticky top-0 z-40 apple-glass-nav py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] px-4 flex items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="size-8 rounded-xl bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-xs shrink-0">
-              <div className="size-full bg-black rounded-[9px] flex items-center justify-center text-white font-black text-[11px] tracking-tighter">
-                sd
+      <div className="app-canvas min-h-screen">
+      {/* Mobile Compact Sticky Top Bar (52px): translucent glass with scroll-edge depth */}
+      <header
+        data-scrolled={isScrolled ? 'true' : 'false'}
+        className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
+      >
+        <div className="h-[52px] px-3.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+              aria-label="Scroll to top"
+              className="flex items-center gap-2.5 min-w-0 text-left active:opacity-80 transition"
+            >
+              <StakdMark className="h-7 w-7 shrink-0" />
+              <div className="min-w-0">
+                <span className="block font-display text-base font-semibold tracking-tight leading-tight truncate text-[#111820] dark:text-[#F1F5F9]">
+                  {PAGE_TITLES[activeTab]}
+                </span>
               </div>
-            </div>
-            <span className="font-headline tracking-tight text-[var(--text-primary)] truncate">
-              stakd
-            </span>
+            </button>
+            {togetherSpace && (
+              <button
+                type="button"
+                onClick={() => setSpaceSwitcherOpen(true)}
+                aria-label="Switch shared space"
+                className="inline-flex min-h-[30px] max-w-[130px] items-center gap-1 rounded-xl border border-[#5B3FD1]/18 dark:border-[#A78BFA]/22 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2.5 text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition shrink-0"
+              >
+                <Users className="h-3 w-3 shrink-0" />
+                <span className="truncate">{togetherSpace.name}</span>
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-75" />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <SegmentedControl
-              value={displayCurrency}
-              onChange={handleCurrencyChange}
-              ariaLabel="Base display currency"
-              itemClassName="tabular-nums px-2! py-1! text-xs font-semibold"
-              options={[
-                { value: 'PHP', label: '₱' },
-                { value: 'USD', label: '$' },
-                { value: 'USDT', label: '₮' },
-              ]}
-            />
-            <Button
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Open partner sharing and login"
-              onClick={() => setIsPartnerModalOpen(true)}
+              data-tour="mobile-privacy-toggle"
+              onClick={handleTogglePrivacy}
+              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
             >
-              <Users className="size-4 text-[var(--brand-primary)]" />
-            </Button>
-            <Button
+              {privacyMode ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+            </button>
+            <button
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Toggle theme appearance"
+              data-trigger="command-palette"
+              data-tour="mobile-command-palette"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open quick search"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
+            >
+              <Search className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              data-tour="mobile-theme-toggle"
               onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B]"
             >
-              {isDarkMode ? (
-                <Sun className="size-4 text-amber-400" />
+              {theme === 'dark' ? (
+                <Sun className="h-[18px] w-[18px]" />
               ) : (
-                <Moon className="size-4 text-[var(--brand-primary)]" />
+                <Moon className="h-[18px] w-[18px]" />
               )}
-            </Button>
-          </div>
-        </header>
-
-        {/* Mobile Quick View Strip (< lg) so all Cash Captain sections remain reachable */}
-        <div className="lg:hidden border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5">
-            {DESKTOP_NAV_ITEMS.map((item) => {
-              const isActive = activeDesktopView === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  type="button"
-                  size="xs"
-                  variant={isActive ? 'default' : 'secondary'}
-                  onClick={() => setActiveDesktopView(item.id)}
-                  className="rounded-full shrink-0"
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
+            </button>
           </div>
         </div>
+      </header>
 
-        {/* Demo Data Banner */}
-        {isDemoData && (
-          <div className="bg-[var(--brand-primary)] text-white text-xs px-4 sm:px-6 py-2 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0 truncate">
-              <Sparkles className="size-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">
-                Exploring sample Philippine bank accounts &amp; cashflow data.
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              onClick={() => setIsSettingsOpen(true)}
-              className="text-white underline font-bold shrink-0 px-1"
-            >
-              Reset to ₱0.00
-            </Button>
-          </div>
-        )}
-
-        <main className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 xl:p-10 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
-          {/* =================================================================
-              PANEL: HOME
-             ================================================================= */}
-          <TabsPanel value="home" className="space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-                  {timeGreeting}, {userName}
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  {todayFormatted}
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={isHideBalances ? 'Show balances' : 'Hide balances'}
-                onClick={() => setIsHideBalances((h) => !h)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                {isHideBalances ? (
-                  <EyeOff className="size-4.5" />
-                ) : (
-                  <Eye className="size-4.5" />
-                )}
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                      Net Worth · 1Y
-                    </span>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="xs"
-                      onClick={() => setActiveDesktopView('networth')}
-                      className="text-xs font-semibold text-[var(--brand-primary)] px-0 gap-1"
-                    >
-                      <span>View net worth</span>
-                      <ChevronRight className="size-3" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {isHydrating ? (
-                    <div className="h-9 w-44 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
-                  ) : (
-                    <div className="text-3xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
-                      {maskedValue(
-                        formatCurrency(totalNetWorth, displayCurrency)
-                      )}
-                    </div>
+      {/* Main Content Canvas */}
+      <div className="lg:pl-64">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] lg:py-8 focus:outline-none"
+        >
+          {/* Pending Shared Space Invite Banner */}
+          {pendingInvite && !alreadyInPendingSpace && (
+            <div className="mb-6 rounded-3xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Users className="h-5 w-5 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA] mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    You were invited to a shared space
+                  </p>
+                  <p className="text-xs text-[#4C3F7D] dark:text-[#C4B5FD]">
+                    Join to collaborate on shared accounts, goals, bills &amp; expenses while keeping personal accounts private.
+                  </p>
+                  {inviteError && (
+                    <p className="mt-1 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                      {inviteError}
+                    </p>
                   )}
-
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
-                    <span>
-                      +{formatCurrency(monthlyMetrics.income, displayCurrency)}
-                    </span>
-                    <span className="text-[var(--text-muted)] font-normal">
-                      income this month
-                    </span>
-                  </div>
-
-                  <div className="pt-2 h-16 w-full flex items-end">
-                    <svg
-                      className="w-full h-full text-emerald-500/20 dark:text-emerald-400/20 overflow-visible"
-                      viewBox="0 0 300 60"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop
-                            offset="0%"
-                            stopColor="currentColor"
-                            stopOpacity="0.35"
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor="currentColor"
-                            stopOpacity="0.0"
-                          />
-                        </linearGradient>
-                      </defs>
-                      <path
-                        d="M 0 50 Q 50 48, 100 45 T 200 40 T 260 30 L 290 10 L 300 8"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M 0 50 Q 50 48, 100 45 T 200 40 T 260 30 L 290 10 L 300 8 L 300 60 L 0 60 Z"
-                        fill="url(#nwGrad)"
-                      />
-                    </svg>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                    This Month
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowDownLeft className="size-4 text-emerald-500" />
-                      <span>Income</span>
-                    </div>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {maskedValue(
-                        `+${formatCurrency(monthlyMetrics.income, displayCurrency)}`
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowUpRight className="size-4 text-rose-500" />
-                      <span>Expenses</span>
-                    </div>
-                    <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
-                      {maskedValue(
-                        `-${formatCurrency(monthlyMetrics.expense, displayCurrency)}`
-                      )}
-                    </span>
-                  </div>
-
-                  <Separator className="bg-[var(--border-subtle)]" />
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowRightLeft className="size-4 text-[var(--brand-primary)]" />
-                      <span>Net cash flow</span>
-                    </div>
-                    <span
-                      className={cn(
-                        'font-semibold tabular-nums',
-                        monthlyMetrics.income >= monthlyMetrics.expense
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      )}
-                    >
-                      {maskedValue(
-                        formatCurrency(
-                          monthlyMetrics.income - monthlyMetrics.expense,
-                          displayCurrency
-                        )
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <PieChart className="size-4 text-[var(--text-muted)]" />
-                      <span>Savings rate</span>
-                    </div>
-                    <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                      {monthlyMetrics.income > 0
-                        ? `${Math.max(
-                            0,
-                            Math.round(
-                              ((monthlyMetrics.income -
-                                monthlyMetrics.expense) /
-                                monthlyMetrics.income) *
-                                100
-                            )
-                          )}%`
-                        : '—'}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Mobile-only horizontal Account Cards carousel inside Home */}
-            <div className="lg:hidden space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                  Accounts ({topAccounts.length})
-                </h2>
-                <Button
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
                   type="button"
-                  variant="link"
-                  size="xs"
-                  onClick={() => setActiveDesktopView('accounts')}
-                  className="text-xs font-semibold text-[var(--brand-primary)] px-0"
+                  onClick={dismissPendingInvite}
+                  className="min-h-[40px] rounded-xl px-3 text-xs font-medium text-[#534585] dark:text-[#C4B5FD]"
                 >
-                  All accounts
-                </Button>
-              </div>
-              <div className="apple-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
-                {topAccounts.map((acc) => (
-                  <AccountCard
-                    key={acc.id}
-                    account={acc}
-                    pockets={pocketsByParent.get(acc.id) || []}
-                    valuation={portfolio.accountsById.get(acc.id)}
-                    cryptoHoldings={cryptoHoldings}
-                    stockHoldings={stockHoldings}
-                    displayCurrency={displayCurrency}
-                    usdToPhp={fxSnapshot.usdToPhp}
-                    compact
-                    isSelected={selectedAccountId === acc.id}
-                    onSelectAccount={handleToggleAccountSelection}
-                  />
-                ))}
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  disabled={joiningInvite}
+                  onClick={handleAcceptInvite}
+                  className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium text-white disabled:opacity-60 transition"
+                >
+                  {joiningInvite ? 'Joining…' : 'Join Space'}
+                </button>
               </div>
             </div>
+          )}
 
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                    Recent Transactions
-                  </CardTitle>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="xs"
-                    onClick={() => setActiveDesktopView('transactions')}
-                    className="text-xs font-semibold text-[var(--brand-primary)] px-0 gap-1"
-                  >
-                    <span>View all</span>
-                    <ChevronRight className="size-3" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <QuickEntryBar
-                  accounts={accounts}
-                  aiParsingEnabled={aiParsingEnabled}
-                  geminiApiKey={geminiApiKey}
-                  usdToPhpRate={fxSnapshot.usdToPhp}
-                  onOpenManualModal={(initialText) =>
-                    openTransactionModal(
-                      initialText?.trim() ? 'quick' : 'expense',
-                      initialText || ''
-                    )
-                  }
-                />
-
-                <LedgerFeed
-                  transactions={transactions.slice(0, 8)}
-                  accounts={accounts}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  selectedAccountId={selectedAccountId}
-                  onSelectAccount={setSelectedAccountId}
-                  onOpenManualModal={() => openTransactionModal('quick')}
-                />
-              </CardContent>
-            </Card>
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: NET WORTH
-             ================================================================= */}
-          <TabsPanel value="networth" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Net Worth
+          {!VIEWS_WITH_SELF_HEADER.has(activeTab) && (
+            <div className="hidden lg:flex items-center justify-between gap-6 mb-6">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+                {PAGE_TITLES[activeTab]}
               </h1>
-
-              <SegmentedControl
-                value={accountScopeFilter}
-                onChange={setAccountScopeFilter}
-                ariaLabel="Net worth ownership scope"
-                itemClassName="text-xs py-1! px-2.5! font-semibold"
-                options={[
-                  { value: 'all', label: 'Combined' },
-                  { value: 'personal', label: 'Mine' },
-                  { value: 'shared', label: 'Shared' },
-                ]}
-              />
             </div>
+          )}
 
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0 py-8 px-6 text-center">
-              <CardContent className="space-y-2 p-0">
-                <div className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                  Total Valuation
-                </div>
-                <div className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] tabular-nums">
-                  {maskedValue(formatCurrency(scopedNetWorth, displayCurrency))}
-                </div>
-                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  +{formatCurrency(monthlyMetrics.income, displayCurrency)} this
-                  month
-                </div>
-
-                <div className="pt-4 flex justify-center">
-                  <div className="inline-flex rounded-full bg-[var(--bg-elevated)] p-1 border border-[var(--border-subtle)] gap-1">
-                    {(['1M', '3M', 'YTD', '1Y', '5Y'] as const).map((r) => (
-                      <Button
-                        key={r}
-                        type="button"
-                        size="xs"
-                        variant={netWorthRange === r ? 'default' : 'ghost'}
-                        onClick={() => setNetWorthRange(r)}
-                        className="rounded-full px-3 text-xs font-semibold"
-                      >
-                        {r}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                  Breakdown
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-[var(--border-subtle)] hover:bg-transparent">
-                      <TableHead className="px-6 text-xs text-[var(--text-muted)]">
-                        Assets ({filteredTopAccounts.length})
-                      </TableHead>
-                      <TableHead className="px-6 text-right text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                        {maskedValue(
-                          formatCurrency(scopedAssetsTotal, displayCurrency)
-                        )}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredTopAccounts.map((acc) => {
-                      const valuation = portfolio.accountsById.get(acc.id);
-                      const dispTotal =
-                        valuation?.displayedTotal ??
-                        convertCurrency(
-                          acc.balance,
-                          acc.currency,
-                          displayCurrency,
-                          fxSnapshot.usdToPhp
-                        );
-                      return (
-                        <TableRow
-                          key={acc.id}
-                          className="border-[var(--border-subtle)]"
-                        >
-                          <TableCell className="px-6 py-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className="size-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0"
-                                style={{
-                                  background:
-                                    acc.accentColor ||
-                                    (acc.isShared ? '#0284C7' : '#234E68'),
-                                }}
-                              >
-                                {acc.name.slice(0, 2).toUpperCase()}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                                  {acc.name}
-                                </div>
-                                <div className="text-[11px] text-[var(--text-muted)]">
-                                  {acc.currency} · {acc.type}
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="px-6 py-3 text-right font-semibold tabular-nums text-[var(--text-primary)]">
-                            {maskedValue(
-                              formatCurrency(dispTotal, displayCurrency)
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-
-                    <TableRow className="border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40">
-                      <TableCell className="px-6 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-                        Liabilities &amp; OLA Loans ({olaLoans.length})
-                      </TableCell>
-                      <TableCell className="px-6 py-3 text-right font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                        {maskedValue(
-                          `-${formatCurrency(portfolio.totalOlaDebt, displayCurrency)}`
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: ACCOUNTS
-             ================================================================= */}
-          <TabsPanel value="accounts" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Accounts
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  See every account at a glance before drilling into
-                  transactions.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handleOpenGoalDialog}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Savings Pocket</span>
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <SegmentedControl
-                value={accountScopeFilter}
-                onChange={setAccountScopeFilter}
-                ariaLabel="Account list scope"
-                itemClassName="text-xs py-1! px-3! font-semibold"
-                options={[
-                  { value: 'all', label: `All (${topAccounts.length})` },
-                  {
-                    value: 'shared',
-                    label: `Shared (${sharedAccountsCount})`,
-                  },
-                  {
-                    value: 'personal',
-                    label: `Personal (${personalAccountsCount})`,
-                  },
-                ]}
-              />
-
-              {selectedAccountObj && (
-                <div className="flex items-center gap-2 rounded-full bg-[var(--brand-tint)] border border-[var(--brand-primary)]/30 px-3 py-1.5 text-xs">
-                  <span className="font-semibold text-[var(--brand-primary)]">
-                    Selected: {selectedAccountObj.name}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="xs"
-                    onClick={() => setActiveDesktopView('transactions')}
-                    className="text-xs font-semibold px-1"
-                  >
-                    View transactions
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Clear account selection"
-                    onClick={() => setSelectedAccountId(null)}
-                    className="rounded-full"
-                  >
-                    <X className="size-3" />
-                  </Button>
-                </div>
+          {dataLoading ? (
+            <WorkspaceSkeleton />
+          ) : (
+            <div key={activeTab} className="animate-view-enter">
+              {activeTab === 'overview' && (
+                <OverviewView
+                  selectedMonth={selectedMonth}
+                  onChangeMonth={setSelectedMonth}
+                  onNavigate={navigateTo}
+                  onOpenAddTransaction={openQuickEntry}
+                  onOpenManualWithType={openManualWithType}
+                  onEditTransaction={openEditTransaction}
+                  onOpenAddHolding={() => openNewHolding('stocks')}
+                  onStartTour={() => startTour()}
+                />
+              )}
+              {activeTab === 'portfolio' && (
+                <PortfolioView
+                  onOpenAddHolding={openNewHolding}
+                  onEditHolding={openEditHolding}
+                />
+              )}
+              {activeTab === 'accounts' && (
+                <AccountsView onOpenTransfer={openTransferModal} onNavigate={navigateTo} />
+              )}
+              {activeTab === 'budget' && (
+                <BudgetView
+                  selectedMonth={selectedMonth}
+                  onChangeMonth={setSelectedMonth}
+                  onOpenAddCategory={openNewCategory}
+                  onEditCategory={openEditCategory}
+                  onOpenAddTransaction={openQuickEntry}
+                  onEditTransaction={openEditTransaction}
+                />
+              )}
+              {activeTab === 'goals' && <GoalsView />}
+              {activeTab === 'transactions' && (
+                <TransactionsView onOpenQuickEntry={openQuickEntry} />
+              )}
+              {activeTab === 'recurring' && <RecurringView />}
+              {activeTab === 'insights' && <InsightsView />}
+              {activeTab === 'categories' && <CategoriesView />}
+              {activeTab === 'credit_cards' && <CreditCardsView />}
+              {activeTab === 'loans' && <LoansView />}
+              {activeTab === 'insurance' && <InsuranceView />}
+              {activeTab === 'forex' && <ForexView />}
+              {activeTab === 'settings' && (
+                <SettingsView
+                  onOpenTrackMore={() => setTrackMoreOpen(true)}
+                  onStartTour={startTour}
+                  onOpenWelcomeCarousel={() => {
+                    triggerHaptic('selection');
+                    setOnboardingCarouselOpen(true);
+                  }}
+                />
               )}
             </div>
+          )}
+        </main>
+      </div>
+      </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {filteredTopAccounts.map((acc) => (
-                <AccountCard
-                  key={acc.id}
-                  account={acc}
-                  pockets={pocketsByParent.get(acc.id) || []}
-                  valuation={portfolio.accountsById.get(acc.id)}
-                  cryptoHoldings={cryptoHoldings}
-                  stockHoldings={stockHoldings}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  isSelected={selectedAccountId === acc.id}
-                  onSelectAccount={handleToggleAccountSelection}
+      {/* Mobile Floating Oblong Split Dock: 4-Tab Frosted Capsule + Detached Circular Quick-Add */}
+      <div
+        aria-hidden="true"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(5.75rem+env(safe-area-inset-bottom))] glass-dock-scrim"
+      />
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2"
+      >
+        <div className="mx-auto flex max-w-md items-center gap-2.5">
+          {/* Floating Frosted Oblong Capsule (Home · Accounts · Ledger · More) */}
+          <div className="pointer-events-auto glass-dock-pill flex-1 grid grid-cols-4 items-center h-[60px] rounded-full p-1.5">
+            {[
+              {key: 'overview' as NavTab, label: 'Home', icon: Home},
+              {key: 'accounts' as NavTab, label: 'Accounts', icon: Wallet},
+              {key: 'transactions' as NavTab, label: 'Ledger', icon: ArrowLeftRight},
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-tour={`mobile-nav-${item.key}`}
+                  onClick={() => navigateTo(item.key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors ${
+                    active
+                      ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                      : 'text-[#5A6978] dark:text-[#8E9EAE]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-tab-pill"
+                      transition={FLUID_SPRINGS.indicator}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)]"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-[19px] w-[19px]" />
+                  <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              data-tour="mobile-nav-more"
+              onClick={() => {
+                triggerHaptic('selection');
+                setMobileMoreOpen(true);
+              }}
+              aria-expanded={mobileMoreOpen}
+              aria-label="More workspaces and controls"
+              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors ${
+                isMoreTabActive
+                  ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                  : 'text-[#5A6978] dark:text-[#8E9EAE]'
+              }`}
+            >
+              {isMoreTabActive && (
+                <motion.span
+                  layoutId="mobile-tab-pill"
+                  transition={FLUID_SPRINGS.indicator}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)]"
                 />
-              ))}
-            </div>
-          </TabsPanel>
+              )}
+              <span className="relative z-10 flex items-center justify-center">
+                <Menu className="h-[19px] w-[19px]" />
+                {dueSoonRecurringCount > 0 && (
+                  <span
+                    className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#14121F]"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+              <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
+                More
+              </span>
+            </button>
+          </div>
 
-          {/* =================================================================
-              PANEL: BUDGET
-             ================================================================= */}
-          <TabsPanel value="budget" className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Budget
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Plan category ceilings and monitor cutoff cashflow.
-              </p>
-            </div>
+          {/* Detached Circular Quick-Add Transaction Trigger */}
+          <button
+            type="button"
+            data-trigger="quick-entry"
+            data-tour="mobile-quick-entry"
+            onClick={openQuickEntry}
+            aria-label="New transaction"
+            className="pointer-events-auto btn-primary flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full"
+          >
+            <Plus className="h-6 w-6 stroke-[2.25]" />
+          </button>
+        </div>
+      </nav>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              <div className="xl:col-span-8">
-                <BudgetPanel
-                  budgets={budgets}
-                  recurringBills={recurringBills}
-                  transactions={transactions}
-                  accounts={accounts}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  categorySpending={portfolio.categorySpending}
-                  totalMonthSpent={portfolio.totalMonthSpent}
-                  mode="budgets"
-                />
-              </div>
-
-              <div className="xl:col-span-4">
-                <KinsenasPlannerCard
-                  accounts={accounts}
-                  recurringBills={recurringBills}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
-              </div>
-            </div>
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: GOALS
-             ================================================================= */}
-          <TabsPanel value="goals" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Goals &amp; Savings Pockets
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  Emergency funds, trips, and major milestones tracked locally.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handleOpenGoalDialog}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Goal</span>
-              </Button>
-            </div>
-
-            <SegmentedControl
-              value={goalFilter}
-              onChange={setGoalFilter}
-              ariaLabel="Filter goals by status"
-              itemClassName="text-xs py-1! px-3! font-semibold"
-              options={[
-                { value: 'all', label: `All (${pockets.length})` },
-                { value: 'active', label: 'In Progress' },
-                { value: 'reached', label: 'Completed' },
-              ]}
-            />
-
-            {filteredGoals.length === 0 ? (
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 px-6 text-center max-w-lg mx-auto shadow-2xs ring-0">
-                <CardContent className="space-y-4 p-0">
-                  <div className="text-5xl">⛵</div>
-                  <h2 className="text-xl font-bold text-[var(--text-primary)]">
-                    Every goal starts somewhere.
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                    An emergency fund, a trip, something you&apos;ve been
-                    eyeing. Set a target and stakd will track it for you.
-                  </p>
-                  <Button
-                    type="button"
-                    onClick={handleOpenGoalDialog}
-                    className="rounded-full px-5 font-semibold"
-                  >
-                    Create a goal
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredGoals.map((pkt) => {
-                  const goal = pkt.targetAmount || 100000;
-                  const pct = Math.min(
-                    100,
-                    Math.round((pkt.balance / goal) * 100)
-                  );
-                  const parentAcc = accounts.find(
-                    (a) => a.id === pkt.parentAccountId
-                  );
+      {/* Mobile More Drawer Sheet */}
+      <SheetModal
+        open={mobileMoreOpen}
+        onClose={() => setMobileMoreOpen(false)}
+        title="Workspaces & Controls"
+        subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ''}`}
+      >
+        <div className="space-y-4">
+          {/* Active Shared Space Switcher */}
+          {spaces.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Active Shared Space</p>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {spaces.map((sp) => {
+                  const isSelected = sp.id === activeSpaceId;
                   return (
-                    <Card
-                      key={pkt.id}
-                      className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0"
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => void setActiveSpace(sp.id)}
+                      className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                        isSelected
+                          ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      }`}
                     >
-                      <CardContent className="p-5 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <Badge variant="secondary" className="text-xs">
-                            {parentAcc?.name || 'Savings Pocket'}
-                          </Badge>
-                          <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
-                            {pct}%
-                          </span>
-                        </div>
-
-                        <div>
-                          <div className="text-base font-bold text-[var(--text-primary)]">
-                            {pkt.name}
-                          </div>
-                          <div className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                            Target: {formatCurrency(goal, pkt.currency)}
-                          </div>
-                        </div>
-
-                        <div className="h-2 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-500 rounded-full transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-[var(--text-muted)]">Saved:</span>
-                          <span className="font-bold text-[var(--text-primary)] tabular-nums">
-                            {formatCurrency(pkt.balance, pkt.currency)}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      <span>{sp.name}</span>
+                    </button>
                   );
                 })}
               </div>
-            )}
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: TRANSACTIONS
-             ================================================================= */}
-          <TabsPanel value="transactions" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Transactions Ledger
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  Chronological history with search, category tags, and account
-                  drills.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={() => openTransactionModal('quick')}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Entry</span>
-              </Button>
             </div>
+          )}
 
-            <QuickEntryBar
-              accounts={accounts}
-              aiParsingEnabled={aiParsingEnabled}
-              geminiApiKey={geminiApiKey}
-              usdToPhpRate={fxSnapshot.usdToPhp}
-              onOpenManualModal={(initialText) =>
-                openTransactionModal(
-                  initialText?.trim() ? 'quick' : 'expense',
-                  initialText || ''
-                )
-              }
-            />
-
-            <LedgerFeed
-              transactions={transactions}
-              accounts={accounts}
-              displayCurrency={displayCurrency}
-              usdToPhp={fxSnapshot.usdToPhp}
-              selectedAccountId={selectedAccountId}
-              onSelectAccount={setSelectedAccountId}
-              onOpenManualModal={() => openTransactionModal('quick')}
-            />
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: RECURRING & LOANS
-             ================================================================= */}
-          <TabsPanel value="recurring" className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Recurring &amp; Loans
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Keep subscriptions, paydays, and OLA payoff schedules in one
-                place.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-              <div className="space-y-6">
-                <KinsenasPlannerCard
-                  accounts={accounts}
-                  recurringBills={recurringBills}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
-
-                <BudgetPanel
-                  budgets={budgets}
-                  recurringBills={recurringBills}
-                  transactions={transactions}
-                  accounts={accounts}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  categorySpending={portfolio.categorySpending}
-                  totalMonthSpent={portfolio.totalMonthSpent}
-                  mode="bills"
-                />
-              </div>
-
-              <div>
-                <OlaLoansCard
-                  loans={olaLoans}
-                  accounts={accounts}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
+          {/* Core Workspaces 2-Column Grid */}
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Workspaces</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                {key: 'portfolio' as NavTab, label: 'Net Worth', icon: PieChart},
+                {key: 'budget' as NavTab, label: 'Budget', icon: SlidersHorizontal},
+                {key: 'goals' as NavTab, label: 'Goals', icon: Target},
+                {key: 'recurring' as NavTab, label: 'Recurring', icon: Repeat},
+                {key: 'insights' as NavTab, label: 'Insights', icon: BarChart3},
+                {key: 'categories' as NavTab, label: 'Categories', icon: Tag},
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.key;
+                const showDueBadge = item.key === 'recurring' && dueSoonRecurringCount > 0;
+                return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => {
+                        navigateTo(item.key);
+                        setMobileMoreOpen(false);
+                      }}
+                      className={`min-h-[50px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium transition ${
+                        active
+                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] border border-[#5B3FD1]/22 dark:border-[#A78BFA]/25'
+                          : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className="h-4 w-4 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {showDueBadge && (
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                          {dueSoonRecurringCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </TabsPanel>
-        </main>
-      </div>
 
-      {/* =========================================================================
-          MOBILE FLOATING DOCK (< lg)
-         ========================================================================= */}
-      <MobileFloatingDock
-        activeTab={
-          activeDesktopView === 'transactions'
-            ? 'ledger'
-            : activeDesktopView === 'budget'
-            ? 'budgets'
-            : 'dashboard'
-        }
-        isSettingsOpen={isSettingsOpen}
-        onSelectTab={(tab) => {
-          if (tab === 'dashboard') setActiveDesktopView('home');
-          else if (tab === 'ledger') setActiveDesktopView('transactions');
-          else if (tab === 'budgets') setActiveDesktopView('budget');
-        }}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onLaunchEntry={(mode, prefill) =>
-          openTransactionModal(mode, '', prefill)
-        }
-      />
-
-      {/* Create Goal / Savings Pocket Dialog */}
-      <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl bg-card border-border">
-          <DialogHeader>
-            <DialogTitle>Create Savings Goal</DialogTitle>
-            <DialogDescription>
-              Create a dedicated savings pocket under one of your bank or
-              wallet accounts.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreateGoalSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="goal-name-input"
-                className="text-xs font-semibold text-foreground"
-              >
-                Goal Name
-              </label>
-              <Input
-                id="goal-name-input"
-                value={goalName}
-                onChange={(e) => setGoalName(e.target.value)}
-                placeholder="e.g. Emergency Fund, Japan Trip"
-                required
-              />
-            </div>
-
-            <Field>
-              <FieldLabel>Parent Account</FieldLabel>
-              <Select
-                value={goalParentId}
-                onValueChange={(v) => {
-                  if (v) setGoalParentId(v);
-                }}
-              >
-                <SelectTrigger className="w-full rounded-xl bg-muted/50 border-border text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {pocketParents.map((acc) => (
-                    <SelectItem key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.currency})
-                      <SelectItemIndicator />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="goal-initial-input"
-                  className="text-xs font-semibold text-foreground"
+            {/* Track More Modules */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Track More</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    setTrackMoreOpen(true);
+                  }}
+                  className="min-h-[36px] px-1 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
                 >
-                  Starting Balance
-                </label>
-                <Input
-                  id="goal-initial-input"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={goalInitial}
-                  onChange={(e) => setGoalInitial(e.target.value)}
-                />
+                  Manage
+                </button>
               </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="goal-target-input"
-                  className="text-xs font-semibold text-foreground"
+              {activeModules.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {activeModules.map((modKey) => {
+                    const meta = MODULE_NAV_META[modKey];
+                    const Icon = meta.icon;
+                    const active = activeTab === modKey;
+                    return (
+                      <button
+                        key={modKey}
+                        type="button"
+                        onClick={() => {
+                          navigateTo(modKey);
+                          setMobileMoreOpen(false);
+                        }}
+                        className={`min-h-[48px] flex items-center gap-2.5 rounded-2xl px-3.5 text-sm font-medium transition ${
+                          active
+                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] border border-[#5B3FD1]/22 dark:border-[#A78BFA]/25'
+                            : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        <span className="truncate">{meta.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    setTrackMoreOpen(true);
+                  }}
+                  className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-sm font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition"
                 >
-                  Target Goal
-                </label>
-                <Input
-                  id="goal-target-input"
-                  type="number"
-                  min={1}
-                  step="0.01"
-                  value={goalTarget}
-                  onChange={(e) => setGoalTarget(e.target.value)}
-                  required
-                />
-              </div>
+                  <Plus className="h-4 w-4" />
+                  <span>Add Cards, Loans, Insurance or Forex</span>
+                </button>
+              )}
             </div>
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsGoalDialogOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!goalName.trim()}>
-                Save Goal
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            {/* Quick Preferences + Settings */}
+            <div className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleTheme}
+                  className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
+                >
+                  {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigateTo('settings');
+                    setMobileMoreOpen(false);
+                  }}
+                  className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-medium transition ${
+                    activeTab === 'settings'
+                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      : 'bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
+                  }`}
+                >
+                  <Settings className="h-4 w-4" />
+                  <span>Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </SheetModal>
 
-      {/* Lazy-Loaded Modals */}
-      <Suspense fallback={null}>
-        {isManualModalOpen && (
-          <ManualEntryModal
-            isOpen={isManualModalOpen}
-            onClose={() => setIsManualModalOpen(false)}
-            accounts={accounts}
-            initialNote={manualInitialText}
-            initialMode={entryLaunchMode}
-            initialPrefill={entryPrefill}
-            aiParsingEnabled={aiParsingEnabled}
-            geminiApiKey={geminiApiKey}
-            usdToPhpRate={fxSnapshot.usdToPhp}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-          />
-        )}
+        {/* Mobile Quick Space Switcher Sheet */}
+        <SheetModal
+          open={spaceSwitcherOpen}
+          onClose={() => setSpaceSwitcherOpen(false)}
+          title="Shared Spaces"
+          subtitle="Switch active shared workspace or manage invites"
+        >
+          <div className="space-y-2.5">
+            {spaces.map((sp) => {
+              const isSelected = sp.id === activeSpaceId;
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => {
+                    void setActiveSpace(sp.id);
+                    setSpaceSwitcherOpen(false);
+                    showToast(`Switched to ${sp.name}`);
+                  }}
+                  className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
+                    isSelected
+                      ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Users className="h-4 w-4 shrink-0" />
+                    <span className="text-sm font-medium truncate">{sp.name}</span>
+                  </span>
+                  {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                </button>
+              );
+            })}
 
-        {isSettingsOpen && (
-          <SettingsModal
-            isOpen={isSettingsOpen}
-            onClose={() => setIsSettingsOpen(false)}
-            displayCurrency={displayCurrency}
-            onCurrencyChange={handleCurrencyChange}
-            isDarkMode={isDarkMode}
-            onToggleTheme={handleToggleTheme}
-            fxSnapshot={fxSnapshot}
-            onRefreshFx={handleRefreshFx}
-            aiParsingEnabled={aiParsingEnabled}
-            onToggleAiParsing={handleToggleAiParsing}
-            geminiApiKey={geminiApiKey}
-            onSaveGeminiApiKey={handleSaveGeminiApiKey}
-            supabaseUrl={supabaseUrl}
-            supabaseAnonKey={supabaseAnonKey}
-            onSaveSupabaseCreds={handleSaveSupabaseCreds}
-          />
-        )}
+            <button
+              type="button"
+              onClick={() => {
+                setSpaceSwitcherOpen(false);
+                navigateTo('settings');
+              }}
+              className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C192B] transition"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              Manage spaces &amp; invites
+            </button>
+          </div>
+        </SheetModal>
 
-        {isPartnerModalOpen && (
-          <PartnerAuthModal
-            isOpen={isPartnerModalOpen}
-            onClose={() => setIsPartnerModalOpen(false)}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            accounts={accounts}
-            displayCurrency={displayCurrency}
-            usdToPhp={fxSnapshot.usdToPhp}
-            supabaseUrl={supabaseUrl}
-            supabaseAnonKey={supabaseAnonKey}
-          />
-        )}
-      </Suspense>
+        {/* Modals / Mobile Bottom Sheets */}
+        <QuickEntryModal
+          open={quickEntryOpen}
+          onClose={() => setQuickEntryOpen(false)}
+          onOpenManualForm={openManualTransaction}
+        />
+        <TransactionModal
+          open={txModalOpen}
+          editing={editingTx}
+          defaultMonthKey={selectedMonth}
+          defaultType={defaultTxType}
+          defaultToAccountId={defaultTxToAccountId}
+          defaultAmount={defaultTxAmount}
+          defaultCurrency={defaultTxCurrency}
+          onClose={() => setTxModalOpen(false)}
+        />
+        <CategoryModal
+          open={catModalOpen}
+          editing={editingCat}
+          onClose={() => setCatModalOpen(false)}
+        />
+        <HoldingModal
+          open={holdingModalOpen}
+          editing={editingHolding}
+          defaultAssetClass={defaultHoldingClass}
+          onClose={() => setHoldingModalOpen(false)}
+        />
+        <AccountModal
+          open={accountModalOpen}
+          editing={null}
+          onClose={() => setAccountModalOpen(false)}
+        />
+        <CommandPaletteModal
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          onNavigate={navigateTo}
+          onAddTransaction={openQuickEntry}
+          onAddAccount={() => setAccountModalOpen(true)}
+          onOpenTrackMore={() => setTrackMoreOpen(true)}
+          onStartTour={() => startTour()}
+        />
+        <TrackMoreModal
+          open={trackMoreOpen}
+          onClose={() => setTrackMoreOpen(false)}
+          onNavigate={navigateTo}
+        />
+        <GuidedTourOverlay
+          open={tourOpen}
+          initialStepId={tourInitialStepId}
+          onClose={() => {
+            setTourOpen(false);
+            if (profile && !profile.onboardingComplete) {
+              void updatePreferences({onboardingComplete: true});
+            }
+          }}
+          onNavigate={navigateTo}
+          onAction={handleTourAction}
+        />
+        <OnboardingCarouselModal
+          open={onboardingCarouselOpen}
+          userName={profile?.displayName || user.displayName || undefined}
+          onClose={() => {
+            setOnboardingCarouselOpen(false);
+            if (profile && !profile.onboardingComplete) {
+              void updatePreferences({onboardingComplete: true});
+            }
+          }}
+          onComplete={() => {
+            setOnboardingCarouselOpen(false);
+            if (profile && !profile.onboardingComplete) {
+              void updatePreferences({onboardingComplete: true});
+            }
+          }}
+          onStartButtonTour={() => startTour()}
+          onLoadSampleData={async () => {
+            await seedSampleData();
+            showToast('PH sample data loaded', {tone: 'success'});
+          }}
+        />
 
-      <div data-agent-hidden>
-        <Toaster position="bottom-right" />
+        <OfflineIndicator />
       </div>
-    </Tabs>
+    );
+};
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <FinanceProvider>
+          <ToastProvider>
+            <StakdShell />
+          </ToastProvider>
+        </FinanceProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }
-
-export default App;

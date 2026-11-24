@@ -1,0 +1,3737 @@
+import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {onAuthStateChanged, signInWithPopup, signOut, type User} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {auth, db, googleProvider, handleFirestoreError, OperationType} from '../lib/firebase';
+import {
+  advanceDateByCadence,
+  clampNumber,
+  clampString,
+  getCurrentMonthKey,
+  getTodayISO,
+  makeInviteCode,
+  makeSafeDocId,
+  shiftMonthKey,
+} from '../lib/format';
+import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
+import {
+  buildHistoricalSnapshots,
+  SAMPLE_ACCOUNTS,
+  SAMPLE_CATEGORIES,
+  SAMPLE_CATEGORY_GROUPS,
+  SAMPLE_CREDIT_CARDS,
+  SAMPLE_FOREX,
+  SAMPLE_GOALS,
+  SAMPLE_HOLDINGS,
+  SAMPLE_INSURANCE,
+  SAMPLE_LOANS,
+  SAMPLE_POCKETS,
+  SAMPLE_RECURRING,
+  SAMPLE_TRANSACTIONS,
+} from '../lib/seedData';
+import {
+  LIMITS,
+  type Account,
+  type AccountType,
+  type AssetClass,
+  type BillingCycle,
+  type BudgetCategory,
+  type CategoryColor,
+  type CategoryGroup,
+  type CategoryIconKey,
+  type CreditCard,
+  type CurrencyCode,
+  type ForexPosition,
+  type Goal,
+  type GoalStatus,
+  type Holding,
+  type InsurancePolicy,
+  type InsurancePolicyType,
+  type Loan,
+  type NetWorthSnapshot,
+  type Pocket,
+  type RecurringCadence,
+  type RecurringItem,
+  type SavingsTarget,
+  type SavingsTargetMode,
+  type SpaceRole,
+  type ThemeMode,
+  type TogetherSpace,
+  type TrackModuleKey,
+  type Transaction,
+  type TransactionType,
+  type UserProfile,
+  getHoldingMarketValue,
+} from '../types/finance';
+
+export interface CategoryGroupInput {
+  name: string;
+  groupType: 'expense' | 'income';
+  color: CategoryColor;
+  icon: CategoryIconKey;
+  sortOrder?: number;
+}
+
+export interface CategoryInput {
+  name: string;
+  monthlyLimit: number;
+  color: CategoryColor;
+  icon: CategoryIconKey;
+  groupId?: string;
+  categoryType?: 'expense' | 'income';
+}
+
+export interface TransactionInput {
+  type: TransactionType;
+  amount: number;
+  categoryId: string;
+  categoryName: string;
+  merchant: string;
+  note: string;
+  date: string;
+  accountId?: string;
+  accountName?: string;
+  toAccountId?: string;
+  toAccountName?: string;
+  toAmount?: number;
+  toCurrency?: CurrencyCode;
+  currency?: CurrencyCode;
+  tags?: string[];
+  scope?: 'mine' | 'together';
+  recurringCadence?: RecurringCadence;
+}
+
+export interface RecurringItemInput {
+  title: string;
+  type: 'expense' | 'income';
+  amount: number;
+  currency: CurrencyCode;
+  cadence: RecurringCadence;
+  nextDueDate: string;
+  categoryId: string;
+  categoryName: string;
+  accountId?: string;
+  accountName?: string;
+  status?: 'active' | 'paused';
+  note: string;
+  scope?: 'mine' | 'together';
+}
+
+export interface GoalInput {
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  currency: CurrencyCode;
+  targetDate?: string;
+  linkedAccountId?: string;
+  status?: GoalStatus;
+  color: CategoryColor;
+  icon: CategoryIconKey;
+  note: string;
+  scope?: 'mine' | 'together';
+}
+
+export interface SpaceMemberInfo {
+  uid: string;
+  name: string;
+  role: SpaceRole;
+  isMe: boolean;
+}
+
+export interface HoldingInput {
+  assetClass: AssetClass;
+  name: string;
+  symbol: string;
+  quantity: number;
+  unitPrice: number;
+  costBasis: number;
+  apr: number;
+  institution: string;
+  note: string;
+}
+
+export interface AccountInput {
+  name: string;
+  preset: string;
+  accountType: AccountType;
+  currency: CurrencyCode;
+  balance: number;
+  institution: string;
+  color: CategoryColor;
+  note: string;
+  scope?: 'mine' | 'together';
+}
+
+export interface PocketInput {
+  accountId: string;
+  name: string;
+  balance: number;
+  targetAmount: number;
+  note: string;
+}
+
+export interface CreditCardInput {
+  name: string;
+  issuer: string;
+  creditLimit: number;
+  statementBalance: number;
+  currency: CurrencyCode;
+  statementDay: number;
+  dueDay: number;
+  note: string;
+}
+
+export interface LoanInput {
+  name: string;
+  provider: string;
+  remainingBalance: number;
+  monthlyInstallment: number;
+  remainingMonths: number;
+  monthlyFeePercent: number;
+  dueDay: number;
+  currency: CurrencyCode;
+  note: string;
+}
+
+export interface InsurancePolicyInput {
+  name: string;
+  provider: string;
+  policyType: InsurancePolicyType;
+  coverageAmount: number;
+  premiumAmount: number;
+  cycle: BillingCycle;
+  renewalDate: string;
+  currency: CurrencyCode;
+  note: string;
+}
+
+export interface ForexPositionInput {
+  foreignCurrency: CurrencyCode;
+  quoteCurrency: CurrencyCode;
+  amount: number;
+  entryRate: number;
+  location: string;
+  note: string;
+}
+
+export interface PendingInvite {
+  spaceId: string;
+  code: string;
+}
+
+interface FinanceContextValue {
+  user: User | null;
+  authLoading: boolean;
+  dataLoading: boolean;
+  profile: UserProfile | null;
+  accounts: Account[];
+  personalAccounts: Account[];
+  sharedAccounts: Account[];
+  pockets: Pocket[];
+  categoryGroups: CategoryGroup[];
+  categories: BudgetCategory[];
+  transactions: Transaction[];
+  personalTransactions: Transaction[];
+  sharedTransactions: Transaction[];
+  recurringItems: RecurringItem[];
+  personalRecurringItems: RecurringItem[];
+  sharedRecurringItems: RecurringItem[];
+  goals: Goal[];
+  personalGoals: Goal[];
+  sharedGoals: Goal[];
+  holdings: Holding[];
+  snapshots: NetWorthSnapshot[];
+  savingsTargets: SavingsTarget[];
+  creditCards: CreditCard[];
+  loans: Loan[];
+  insurancePolicies: InsurancePolicy[];
+  forexPositions: ForexPosition[];
+  spaces: TogetherSpace[];
+  activeSpaceId: string;
+  togetherSpace: TogetherSpace | null;
+  spaceMembers: SpaceMemberInfo[];
+  partnerName: string | null;
+  pendingInvite: PendingInvite | null;
+  dismissPendingInvite: () => void;
+  currency: CurrencyCode;
+  theme: ThemeMode;
+  privacyMode: boolean;
+  enabledModules: TrackModuleKey[];
+  activeModules: TrackModuleKey[];
+  fxRates: FxRatesMap;
+  usdToPhp: number;
+  fxIsLive: boolean;
+  convertToBase: (amount: number, from: CurrencyCode) => number;
+  authError: string | null;
+  signInWithGoogle: () => Promise<void>;
+  signOutUser: () => Promise<void>;
+  toggleTheme: () => Promise<void>;
+  togglePrivacyMode: () => Promise<void>;
+  toggleModule: (moduleKey: TrackModuleKey) => Promise<void>;
+  updatePreferences: (patch: {
+    displayName?: string;
+    currency?: CurrencyCode;
+    theme?: ThemeMode;
+    onboardingComplete?: boolean;
+    privacyMode?: boolean;
+    enabledModules?: TrackModuleKey[];
+  }) => Promise<void>;
+  saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
+  saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
+  clearMonthSavingsTarget: (monthKey: string) => Promise<void>;
+  saveCategoryGroup: (input: CategoryGroupInput, existingId?: string) => Promise<void>;
+  deleteCategoryGroup: (id: string) => Promise<void>;
+  saveCategory: (input: CategoryInput, existingId?: string) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  saveTransaction: (
+    input: TransactionInput,
+    existingId?: string,
+    existingScope?: 'mine' | 'together'
+  ) => Promise<void>;
+  deleteTransaction: (tx: Transaction) => Promise<void>;
+  saveRecurringItem: (
+    input: RecurringItemInput,
+    existingId?: string,
+    existingScope?: 'mine' | 'together'
+  ) => Promise<void>;
+  deleteRecurringItem: (item: RecurringItem) => Promise<void>;
+  markRecurringPaid: (item: RecurringItem, accountOverride?: Account) => Promise<void>;
+  saveGoal: (
+    input: GoalInput,
+    existingId?: string,
+    existingScope?: 'mine' | 'together'
+  ) => Promise<void>;
+  deleteGoal: (goal: Goal) => Promise<void>;
+  contributeToGoal: (goal: Goal, amount: number, sourceAccount?: Account) => Promise<void>;
+  saveAccount: (
+    input: AccountInput,
+    existingId?: string,
+    existingScope?: 'mine' | 'together'
+  ) => Promise<void>;
+  deleteAccount: (account: Account) => Promise<void>;
+  savePocket: (input: PocketInput, existingId?: string) => Promise<void>;
+  transferPocketFunds: (
+    pocket: Pocket,
+    direction: 'to_pocket' | 'to_account',
+    amount: number
+  ) => Promise<void>;
+  closePocketAndRefund: (pocket: Pocket) => Promise<void>;
+  saveHolding: (input: HoldingInput, existingId?: string) => Promise<void>;
+  deleteHolding: (id: string) => Promise<void>;
+  saveCreditCard: (input: CreditCardInput, existingId?: string) => Promise<void>;
+  deleteCreditCard: (id: string) => Promise<void>;
+  logCardCharge: (
+    card: CreditCard,
+    amount: number,
+    merchant: string,
+    categoryId?: string,
+    categoryName?: string
+  ) => Promise<void>;
+  payCardStatement: (card: CreditCard, amount: number, sourceAccount?: Account) => Promise<void>;
+  saveLoan: (input: LoanInput, existingId?: string) => Promise<void>;
+  deleteLoan: (id: string) => Promise<void>;
+  logLoanPayment: (loan: Loan, amount: number, sourceAccount?: Account) => Promise<void>;
+  saveInsurancePolicy: (input: InsurancePolicyInput, existingId?: string) => Promise<void>;
+  deleteInsurancePolicy: (id: string) => Promise<void>;
+  logInsurancePremium: (policy: InsurancePolicy, sourceAccount?: Account) => Promise<void>;
+  saveForexPosition: (input: ForexPositionInput, existingId?: string) => Promise<void>;
+  deleteForexPosition: (id: string) => Promise<void>;
+  setActiveSpace: (spaceId: string) => Promise<void>;
+  createTogetherSpace: (spaceName?: string) => Promise<TogetherSpace | null>;
+  joinTogetherSpace: (spaceId: string, inviteCode: string) => Promise<{ok: boolean; error?: string}>;
+  renameTogetherSpace: (spaceId: string, newName: string) => Promise<void>;
+  leaveTogetherSpace: (spaceId?: string) => Promise<void>;
+  seedSampleData: () => Promise<void>;
+  clearAllData: () => Promise<void>;
+}
+
+const FinanceContext = createContext<FinanceContextValue | null>(null);
+
+const LOCAL_THEME_KEY = 'stakd_theme_pref';
+const LOCAL_PRIVACY_KEY = 'stakd_privacy_pref';
+
+function getInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  const stored = window.localStorage.getItem(LOCAL_THEME_KEY) || window.localStorage.getItem('vela_theme_pref');
+  if (stored === 'dark' || stored === 'light') return stored;
+  return 'light';
+}
+
+function getInitialPrivacy(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(LOCAL_PRIVACY_KEY) === 'true';
+}
+
+function readPendingInviteFromUrl(): PendingInvite | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const spaceId = (params.get('space') || params.get('together') || '').trim();
+    const code = (params.get('code') || '').trim().toUpperCase();
+    if (spaceId && code && LIMITS.ID_PATTERN.test(spaceId) && code.length >= 6 && code.length <= 12) {
+      return {spaceId, code};
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function cleanTags(tags?: string[]): string[] {
+  if (!tags || tags.length === 0) return [];
+  const unique: string[] = [];
+  for (const raw of tags) {
+    const cleaned = raw.replace(/^#/, '').trim().toLowerCase().slice(0, LIMITS.TAG_MAX);
+    if (cleaned && !unique.includes(cleaned)) {
+      unique.push(cleaned);
+    }
+    if (unique.length >= LIMITS.MAX_TAGS) break;
+  }
+  return unique;
+}
+
+export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [personalAccounts, setPersonalAccounts] = useState<Account[]>([]);
+  const [sharedAccounts, setSharedAccounts] = useState<Account[]>([]);
+  const [pockets, setPockets] = useState<Pocket[]>([]);
+  const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
+  const [categories, setCategories] = useState<BudgetCategory[]>([]);
+  const [personalTransactions, setPersonalTransactions] = useState<Transaction[]>([]);
+  const [sharedTransactions, setSharedTransactions] = useState<Transaction[]>([]);
+  const [personalRecurringItems, setPersonalRecurringItems] = useState<RecurringItem[]>([]);
+  const [sharedRecurringItems, setSharedRecurringItems] = useState<RecurringItem[]>([]);
+  const [personalGoals, setPersonalGoals] = useState<Goal[]>([]);
+  const [sharedGoals, setSharedGoals] = useState<Goal[]>([]);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [snapshots, setSnapshots] = useState<NetWorthSnapshot[]>([]);
+  const [savingsTargets, setSavingsTargets] = useState<SavingsTarget[]>([]);
+  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [insurancePolicies, setInsurancePolicies] = useState<InsurancePolicy[]>([]);
+  const [forexPositions, setForexPositions] = useState<ForexPosition[]>([]);
+  const [spaces, setSpaces] = useState<TogetherSpace[]>([]);
+  const [localActiveSpaceId, setLocalActiveSpaceId] = useState<string>('');
+  const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(readPendingInviteFromUrl);
+
+  const [localTheme, setLocalTheme] = useState<ThemeMode>(getInitialTheme);
+  const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
+
+  const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
+
+  const theme: ThemeMode = profile?.theme ?? localTheme;
+  const currency: CurrencyCode = profile?.currency ?? 'PHP';
+  const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
+  const enabledModules: TrackModuleKey[] = useMemo(
+    () => profile?.enabledModules ?? [],
+    [profile?.enabledModules]
+  );
+
+  const activeModules: TrackModuleKey[] = useMemo(() => {
+    const set = new Set<TrackModuleKey>(enabledModules);
+    if (creditCards.length > 0) set.add('credit_cards');
+    if (loans.length > 0) set.add('loans');
+    if (insurancePolicies.length > 0) set.add('insurance');
+    if (forexPositions.length > 0) set.add('forex');
+    return Array.from(set);
+  }, [enabledModules, creditCards.length, loans.length, insurancePolicies.length, forexPositions.length]);
+
+  const convertToBase = useCallback(
+    (amount: number, from: CurrencyCode) => convertAmount(amount, from, currency, fxRates),
+    [currency, fxRates]
+  );
+
+  const activeSpaceId = useMemo(() => {
+    const preferred = localActiveSpaceId || profile?.activeSpaceId || profile?.togetherSpaceId || '';
+    if (preferred && spaces.some((s) => s.id === preferred)) return preferred;
+    return spaces[0]?.id || '';
+  }, [localActiveSpaceId, profile?.activeSpaceId, profile?.togetherSpaceId, spaces]);
+
+  const togetherSpace = useMemo<TogetherSpace | null>(
+    () => spaces.find((s) => s.id === activeSpaceId) ?? null,
+    [spaces, activeSpaceId]
+  );
+
+  const spaceMembers = useMemo<SpaceMemberInfo[]>(() => {
+    if (!togetherSpace || !user) return [];
+    return togetherSpace.memberIds.map((uid) => ({
+      uid,
+      name: togetherSpace.memberNames?.[uid] || (uid === user.uid ? 'You' : 'Member'),
+      role: togetherSpace.memberRoles?.[uid] || (uid === togetherSpace.createdBy ? 'owner' : 'member'),
+      isMe: uid === user.uid,
+    }));
+  }, [togetherSpace, user]);
+
+  const accounts = useMemo<Account[]>(() => {
+    const mine = personalAccounts.map((a) => ({...a, scope: 'mine' as const}));
+    const together = sharedAccounts.map((a) => ({
+      ...a,
+      scope: 'together' as const,
+      spaceId: activeSpaceId,
+    }));
+    return [...mine, ...together];
+  }, [personalAccounts, sharedAccounts, activeSpaceId]);
+
+  const transactions = useMemo<Transaction[]>(() => {
+    const mine = personalTransactions.map((t) => ({...t, scope: 'mine' as const}));
+    const together = sharedTransactions.map((t) => ({
+      ...t,
+      scope: 'together' as const,
+      spaceId: activeSpaceId,
+    }));
+    return [...mine, ...together].sort((a, b) => b.date.localeCompare(a.date));
+  }, [personalTransactions, sharedTransactions, activeSpaceId]);
+
+  const recurringItems = useMemo<RecurringItem[]>(() => {
+    const mine = personalRecurringItems.map((r) => ({...r, scope: 'mine' as const}));
+    const together = sharedRecurringItems.map((r) => ({
+      ...r,
+      scope: 'together' as const,
+      spaceId: activeSpaceId,
+    }));
+    return [...mine, ...together].sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  }, [personalRecurringItems, sharedRecurringItems, activeSpaceId]);
+
+  const goals = useMemo<Goal[]>(() => {
+    const mine = personalGoals.map((g) => ({...g, scope: 'mine' as const}));
+    const together = sharedGoals.map((g) => ({
+      ...g,
+      scope: 'together' as const,
+      spaceId: activeSpaceId,
+    }));
+    return [...mine, ...together].sort((a, b) => a.name.localeCompare(b.name));
+  }, [personalGoals, sharedGoals, activeSpaceId]);
+
+  const partnerName = useMemo(() => {
+    if (!togetherSpace || !user) return null;
+    const others = togetherSpace.memberIds
+      .filter((id) => id !== user.uid)
+      .map((id) => togetherSpace.memberNames?.[id] || 'Member');
+    if (others.length === 0) return null;
+    if (others.length === 1) return others[0];
+    return `${others[0]} +${others.length - 1}`;
+  }, [togetherSpace, user]);
+
+  const dismissPendingInvite = useCallback(() => {
+    setPendingInvite(null);
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('together=') || window.location.search.includes('space='))
+    ) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('together');
+      url.searchParams.delete('space');
+      url.searchParams.delete('code');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, []);
+
+  // Apply theme class to document root with gentle brightness cross-fade on toggle
+  const hasAppliedInitialThemeRef = useRef(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer: number | undefined;
+    if (hasAppliedInitialThemeRef.current) {
+      root.classList.add('theme-transitioning');
+      timer = window.setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+      }, 260);
+    } else {
+      hasAppliedInitialThemeRef.current = true;
+    }
+
+    if (theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
+    window.localStorage.setItem(LOCAL_THEME_KEY, theme);
+
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = theme === 'dark' ? '#0C0B12' : '#F7F7FA';
+
+    return () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        root.classList.remove('theme-transitioning');
+      }
+    };
+  }, [theme]);
+
+  useEffect(() => {
+    window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(privacyMode));
+  }, [privacyMode]);
+
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthLoading(false);
+      setAuthError(null);
+
+      if (!nextUser) {
+        setProfile(null);
+        setProfileReady(false);
+        setPersonalAccounts([]);
+        setSharedAccounts([]);
+        setPockets([]);
+        setCategoryGroups([]);
+        setCategories([]);
+        setPersonalTransactions([]);
+        setSharedTransactions([]);
+        setPersonalRecurringItems([]);
+        setSharedRecurringItems([]);
+        setPersonalGoals([]);
+        setSharedGoals([]);
+        setHoldings([]);
+        setSnapshots([]);
+        setSavingsTargets([]);
+        setCreditCards([]);
+        setLoans([]);
+        setInsurancePolicies([]);
+        setForexPositions([]);
+        setSpaces([]);
+        setLocalActiveSpaceId('');
+        setDataLoading(false);
+        return;
+      }
+
+      setDataLoading(true);
+      const userPath = `users/${nextUser.uid}`;
+      const userRef = doc(db, 'users', nextUser.uid);
+
+      try {
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          const initialDisplayName = clampString(
+            nextUser.displayName || 'stakd Member',
+            LIMITS.DISPLAY_NAME_MAX
+          );
+          await setDoc(userRef, {
+            uid: nextUser.uid,
+            displayName: initialDisplayName || 'stakd Member',
+            currency: 'PHP' as CurrencyCode,
+            theme: getInitialTheme(),
+            onboardingComplete: false,
+            privacyMode: false,
+            enabledModules: [],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        setProfileReady(true);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, userPath);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Attach personal real-time Firestore listeners once authenticated
+  useEffect(() => {
+    if (!user || !profileReady) return;
+
+    const uid = user.uid;
+    let loadedFlags = {
+      profile: false,
+      accounts: false,
+      pockets: false,
+      categoryGroups: false,
+      categories: false,
+      transactions: false,
+      recurringItems: false,
+      goals: false,
+      holdings: false,
+      snapshots: false,
+      savingsTargets: false,
+      creditCards: false,
+      loans: false,
+      insurance: false,
+      forex: false,
+      spaces: false,
+    };
+
+    const markLoaded = (key: keyof typeof loadedFlags) => {
+      loadedFlags = {...loadedFlags, [key]: true};
+      if (Object.values(loadedFlags).every(Boolean)) {
+        setDataLoading(false);
+      }
+    };
+
+    const unsubs: (() => void)[] = [];
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'users', uid),
+        (snap) => {
+          if (snap.exists()) setProfile(snap.data() as UserProfile);
+          markLoaded('profile');
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, `users/${uid}`)
+      )
+    );
+
+    const accPath = `users/${uid}/accounts`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, accPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Account, 'id'>), scope: 'mine' as const}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setPersonalAccounts(rows);
+          markLoaded('accounts');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, accPath)
+      )
+    );
+
+    const pktPath = `users/${uid}/pockets`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, pktPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Pocket, 'id'>)}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setPockets(rows);
+          markLoaded('pockets');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, pktPath)
+      )
+    );
+
+    const catPath = `users/${uid}/budgetCategories`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, catPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<BudgetCategory, 'id'>)}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setCategories(rows);
+          markLoaded('categories');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, catPath)
+      )
+    );
+
+    const txPath = `users/${uid}/transactions`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, txPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Transaction, 'id'>), scope: 'mine' as const}))
+            .sort((a, b) => b.date.localeCompare(a.date));
+          setPersonalTransactions(rows);
+          markLoaded('transactions');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, txPath)
+      )
+    );
+
+    const holdPath = `users/${uid}/holdings`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, holdPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Holding, 'id'>)}))
+            .sort((a, b) => getHoldingMarketValue(b) - getHoldingMarketValue(a));
+          setHoldings(rows);
+          markLoaded('holdings');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, holdPath)
+      )
+    );
+
+    const snapPath = `users/${uid}/snapshots`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, snapPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<NetWorthSnapshot, 'id'>)}))
+            .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+          setSnapshots(rows);
+          markLoaded('snapshots');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, snapPath)
+      )
+    );
+
+    const targetsPath = `users/${uid}/savingsTargets`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, targetsPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<SavingsTarget, 'id'>)}))
+            .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+          setSavingsTargets(rows);
+          markLoaded('savingsTargets');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, targetsPath)
+      )
+    );
+
+    const ccPath = `users/${uid}/creditCards`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, ccPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<CreditCard, 'id'>)}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setCreditCards(rows);
+          markLoaded('creditCards');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, ccPath)
+      )
+    );
+
+    const loanPath = `users/${uid}/loans`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, loanPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Loan, 'id'>)}))
+            .sort((a, b) => a.dueDay - b.dueDay);
+          setLoans(rows);
+          markLoaded('loans');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, loanPath)
+      )
+    );
+
+    const insPath = `users/${uid}/insurancePolicies`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, insPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<InsurancePolicy, 'id'>)}))
+            .sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
+          setInsurancePolicies(rows);
+          markLoaded('insurance');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, insPath)
+      )
+    );
+
+    const fxPath = `users/${uid}/forexPositions`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, fxPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<ForexPosition, 'id'>)}))
+            .sort((a, b) => a.foreignCurrency.localeCompare(b.foreignCurrency));
+          setForexPositions(rows);
+          markLoaded('forex');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, fxPath)
+      )
+    );
+
+    const groupPath = `users/${uid}/categoryGroups`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, groupPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<CategoryGroup, 'id'>)}))
+            .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+          setCategoryGroups(rows);
+          markLoaded('categoryGroups');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, groupPath)
+      )
+    );
+
+    const recPath = `users/${uid}/recurringItems`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, recPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<RecurringItem, 'id'>), scope: 'mine' as const}))
+            .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+          setPersonalRecurringItems(rows);
+          markLoaded('recurringItems');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, recPath)
+      )
+    );
+
+    const goalPath = `users/${uid}/goals`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, goalPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Goal, 'id'>), scope: 'mine' as const}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setPersonalGoals(rows);
+          markLoaded('goals');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, goalPath)
+      )
+    );
+
+    // Real-time listener for ALL shared spaces the user belongs to
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'spaces'), where('memberIds', 'array-contains', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<TogetherSpace, 'id'>)}))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setSpaces(rows);
+          markLoaded('spaces');
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'spaces')
+      )
+    );
+
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [user, profileReady]);
+
+  // Listen to active Shared Space subcollections when linked
+  useEffect(() => {
+    if (!user || !profileReady || !activeSpaceId) {
+      setSharedAccounts([]);
+      setSharedTransactions([]);
+      setSharedRecurringItems([]);
+      setSharedGoals([]);
+      return;
+    }
+
+    const uid = user.uid;
+    const sharedAccPath = `spaces/${activeSpaceId}/accounts`;
+    const sharedTxPath = `spaces/${activeSpaceId}/transactions`;
+    const sharedRecPath = `spaces/${activeSpaceId}/recurringItems`;
+    const sharedGoalPath = `spaces/${activeSpaceId}/goals`;
+
+    const unsubSharedAcc = onSnapshot(
+      query(collection(db, sharedAccPath), where('memberIds', 'array-contains', uid)),
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Account, 'id'>),
+            scope: 'together' as const,
+            spaceId: activeSpaceId,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setSharedAccounts(rows);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, sharedAccPath)
+    );
+
+    const unsubSharedTx = onSnapshot(
+      query(collection(db, sharedTxPath), where('memberIds', 'array-contains', uid)),
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Transaction, 'id'>),
+            scope: 'together' as const,
+            spaceId: activeSpaceId,
+          }))
+          .sort((a, b) => b.date.localeCompare(a.date));
+        setSharedTransactions(rows);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, sharedTxPath)
+    );
+
+    const unsubSharedRec = onSnapshot(
+      query(collection(db, sharedRecPath), where('memberIds', 'array-contains', uid)),
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<RecurringItem, 'id'>),
+            scope: 'together' as const,
+            spaceId: activeSpaceId,
+          }))
+          .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+        setSharedRecurringItems(rows);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, sharedRecPath)
+    );
+
+    const unsubSharedGoal = onSnapshot(
+      query(collection(db, sharedGoalPath), where('memberIds', 'array-contains', uid)),
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Goal, 'id'>),
+            scope: 'together' as const,
+            spaceId: activeSpaceId,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setSharedGoals(rows);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, sharedGoalPath)
+    );
+
+    return () => {
+      unsubSharedAcc();
+      unsubSharedTx();
+      unsubSharedRec();
+      unsubSharedGoal();
+    };
+  }, [user, profileReady, activeSpaceId]);
+
+  // Backfill memberIds on owner's shared docs whenever space membership changes
+  useEffect(() => {
+    if (!user || !togetherSpace || togetherSpace.memberIds.length < 2) return;
+    const uid = user.uid;
+    const targetMembers = togetherSpace.memberIds;
+    const targetKey = [...targetMembers].sort().join(',');
+
+    const needsSync = (ids?: string[]) => [...(ids ?? [])].sort().join(',') !== targetKey;
+
+    const accountsToSync = sharedAccounts.filter((a) => a.ownerId === uid && needsSync(a.memberIds));
+    const txToSync = sharedTransactions.filter((t) => t.ownerId === uid && needsSync(t.memberIds));
+    const recToSync = sharedRecurringItems.filter((r) => r.ownerId === uid && needsSync(r.memberIds));
+    const goalsToSync = sharedGoals.filter((g) => g.ownerId === uid && needsSync(g.memberIds));
+
+    if (
+      accountsToSync.length === 0 &&
+      txToSync.length === 0 &&
+      recToSync.length === 0 &&
+      goalsToSync.length === 0
+    ) {
+      return;
+    }
+
+    const batch = writeBatch(db);
+    accountsToSync.forEach((a) => {
+      batch.update(doc(db, 'spaces', togetherSpace.id, 'accounts', a.id), {
+        memberIds: targetMembers,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    txToSync.forEach((t) => {
+      batch.update(doc(db, 'spaces', togetherSpace.id, 'transactions', t.id), {
+        memberIds: targetMembers,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    recToSync.forEach((r) => {
+      batch.update(doc(db, 'spaces', togetherSpace.id, 'recurringItems', r.id), {
+        memberIds: targetMembers,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    goalsToSync.forEach((g) => {
+      batch.update(doc(db, 'spaces', togetherSpace.id, 'goals', g.id), {
+        memberIds: targetMembers,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    batch.commit().catch((err) => {
+      handleFirestoreError(err, OperationType.UPDATE, `spaces/${togetherSpace.id}/syncMembers`);
+    });
+  }, [user, togetherSpace, sharedAccounts, sharedTransactions, sharedRecurringItems, sharedGoals]);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as {code?: unknown}).code ?? '')
+          : '';
+      if (code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      console.error('Google Sign-In failed:', code || error);
+      let msg = 'Unable to sign in with Google right now. Please try again.';
+      if (code === 'auth/popup-closed-by-user') {
+        msg = 'Sign-in window was closed before completing.';
+      } else if (code === 'auth/popup-blocked') {
+        msg = 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        msg = `This domain (${host}) is not authorized in Firebase Authentication. Add it under Firebase Console → Authentication → Settings → Authorized domains.`;
+      } else if (code === 'auth/network-request-failed') {
+        msg = 'Network error while contacting Google Sign-In. Check your connection and try again.';
+      } else if (code) {
+        msg = `Unable to sign in with Google (${code}). Please try again.`;
+      }
+      setAuthError(msg);
+    }
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    await signOut(auth);
+  }, []);
+
+  const updatePreferences = useCallback(
+    async (patch: {
+      displayName?: string;
+      currency?: CurrencyCode;
+      theme?: ThemeMode;
+      onboardingComplete?: boolean;
+      privacyMode?: boolean;
+      enabledModules?: TrackModuleKey[];
+    }) => {
+      if (patch.theme) setLocalTheme(patch.theme);
+      if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
+      if (!user) return;
+      const path = `users/${user.uid}`;
+      try {
+        const payload: Record<string, unknown> = {updatedAt: serverTimestamp()};
+        if (patch.displayName !== undefined) {
+          payload.displayName =
+            clampString(patch.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member';
+        }
+        if (patch.currency !== undefined) payload.currency = patch.currency;
+        if (patch.theme !== undefined) payload.theme = patch.theme;
+        if (patch.onboardingComplete !== undefined) {
+          payload.onboardingComplete = Boolean(patch.onboardingComplete);
+        }
+        if (patch.privacyMode !== undefined) {
+          payload.privacyMode = Boolean(patch.privacyMode);
+        }
+        if (patch.enabledModules !== undefined) {
+          payload.enabledModules = Array.from(new Set(patch.enabledModules));
+        }
+        await updateDoc(doc(db, 'users', user.uid), payload);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user]
+  );
+
+  const toggleTheme = useCallback(async () => {
+    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    await updatePreferences({theme: next});
+  }, [theme, updatePreferences]);
+
+  const togglePrivacyMode = useCallback(async () => {
+    const next = !privacyMode;
+    setLocalPrivacy(next);
+    await updatePreferences({privacyMode: next});
+  }, [privacyMode, updatePreferences]);
+
+  const toggleModule = useCallback(
+    async (moduleKey: TrackModuleKey) => {
+      const current = profile?.enabledModules ?? [];
+      const exists = current.includes(moduleKey);
+      const next = exists ? current.filter((m) => m !== moduleKey) : [...current, moduleKey];
+      await updatePreferences({enabledModules: next});
+    },
+    [profile?.enabledModules, updatePreferences]
+  );
+
+  const saveDefaultSavingsTarget = useCallback(
+    async (mode: SavingsTargetMode, value: number) => {
+      if (!user) return;
+      const path = `users/${user.uid}`;
+      const maxVal = mode === 'percent' ? 100 : LIMITS.AMOUNT_MAX;
+      const safeValue = clampNumber(value, 0, maxVal);
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          defaultSavingsTargetMode: mode,
+          defaultSavingsTargetValue: safeValue,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user]
+  );
+
+  const saveMonthSavingsTarget = useCallback(
+    async (monthKey: string, mode: SavingsTargetMode, value: number) => {
+      if (!user) return;
+      const safeMonthKey = LIMITS.MONTH_PATTERN.test(monthKey)
+        ? monthKey
+        : getCurrentMonthKey();
+      const maxVal = mode === 'percent' ? 100 : LIMITS.AMOUNT_MAX;
+      const safeValue = clampNumber(value, 0, maxVal);
+      const path = `users/${user.uid}/savingsTargets/${safeMonthKey}`;
+      const ref = doc(db, 'users', user.uid, 'savingsTargets', safeMonthKey);
+
+      try {
+        const existingSnap = await getDoc(ref);
+        if (existingSnap.exists()) {
+          await updateDoc(ref, {
+            mode,
+            value: safeValue,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            monthKey: safeMonthKey,
+            mode,
+            value: safeValue,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [user]
+  );
+
+  const clearMonthSavingsTarget = useCallback(
+    async (monthKey: string) => {
+      if (!user) return;
+      if (!LIMITS.MONTH_PATTERN.test(monthKey)) return;
+      const path = `users/${user.uid}/savingsTargets/${monthKey}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'savingsTargets', monthKey));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const syncCurrentSnapshot = useCallback(
+    async (nextHoldings: Holding[]) => {
+      if (!user) return;
+      const monthKey = getCurrentMonthKey();
+      const accountAssets = accounts.reduce(
+        (sum, acc) => sum + Math.max(0, convertToBase(acc.balance, acc.currency)),
+        0
+      );
+      const pocketAssets = pockets.reduce((sum, p) => {
+        const parent = personalAccounts.find((a) => a.id === p.accountId);
+        return sum + convertToBase(p.balance, parent?.currency ?? currency);
+      }, 0);
+      const holdingAssets = nextHoldings
+        .filter((h) => h.assetClass !== 'debt')
+        .reduce((sum, h) => sum + getHoldingMarketValue(h), 0);
+      const forexAssets = forexPositions.reduce(
+        (sum, fx) => sum + convertToBase(fx.amount, fx.foreignCurrency),
+        0
+      );
+
+      const holdingDebt = nextHoldings
+        .filter((h) => h.assetClass === 'debt')
+        .reduce((sum, h) => sum + getHoldingMarketValue(h), 0);
+      const cardDebt = creditCards.reduce(
+        (sum, c) => sum + convertToBase(c.statementBalance, c.currency),
+        0
+      );
+      const loanDebt = loans.reduce(
+        (sum, l) => sum + convertToBase(l.remainingBalance, l.currency),
+        0
+      );
+
+      const totalAssets = accountAssets + pocketAssets + holdingAssets + forexAssets;
+      const totalLiabilities = holdingDebt + cardDebt + loanDebt;
+      const netWorth = totalAssets - totalLiabilities;
+
+      const snapPath = `users/${user.uid}/snapshots/${monthKey}`;
+      const snapRef = doc(db, 'users', user.uid, 'snapshots', monthKey);
+
+      try {
+        const existingSnap = await getDoc(snapRef);
+        const safeAssets = clampNumber(Math.round(totalAssets * 100) / 100, 0, LIMITS.QUANTITY_MAX);
+        const safeLiab = clampNumber(
+          Math.round(totalLiabilities * 100) / 100,
+          0,
+          LIMITS.QUANTITY_MAX
+        );
+        const safeNW = clampNumber(
+          Math.round(netWorth * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+
+        if (existingSnap.exists()) {
+          await updateDoc(snapRef, {
+            totalAssets: safeAssets,
+            totalLiabilities: safeLiab,
+            netWorth: safeNW,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(snapRef, {
+            ownerId: user.uid,
+            monthKey,
+            totalAssets: safeAssets,
+            totalLiabilities: safeLiab,
+            netWorth: safeNW,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, snapPath);
+      }
+    },
+    [user, accounts, pockets, personalAccounts, currency, forexPositions, creditCards, loans, convertToBase]
+  );
+
+  // Category Groups
+  const saveCategoryGroup = useCallback(
+    async (input: CategoryGroupInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('grp');
+      const path = `users/${user.uid}/categoryGroups/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'categoryGroups', docId);
+      const cleanName = clampString(input.name, LIMITS.CATEGORY_NAME_MAX) || 'Group';
+      const sortOrder = clampNumber(input.sortOrder ?? categoryGroups.length, 0, 1000);
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {
+            name: cleanName,
+            groupType: input.groupType,
+            color: input.color,
+            icon: input.icon,
+            sortOrder,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            name: cleanName,
+            groupType: input.groupType,
+            color: input.color,
+            icon: input.icon,
+            sortOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user, categoryGroups.length]
+  );
+
+  const deleteCategoryGroup = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/categoryGroups/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'categoryGroups', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  // Categories
+  const saveCategory = useCallback(
+    async (input: CategoryInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('cat');
+      const path = `users/${user.uid}/budgetCategories/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'budgetCategories', docId);
+      const cleanName = clampString(input.name, LIMITS.CATEGORY_NAME_MAX) || 'General';
+      const cleanLimit = clampNumber(input.monthlyLimit, 0, LIMITS.AMOUNT_MAX);
+      const extra: Record<string, unknown> = {};
+      if (input.groupId !== undefined) extra.groupId = clampString(input.groupId, LIMITS.ID_MAX);
+      if (input.categoryType !== undefined) extra.categoryType = input.categoryType;
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {
+            name: cleanName,
+            monthlyLimit: cleanLimit,
+            color: input.color,
+            icon: input.icon,
+            ...extra,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            name: cleanName,
+            monthlyLimit: cleanLimit,
+            color: input.color,
+            icon: input.icon,
+            ...extra,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/budgetCategories/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'budgetCategories', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  // Accounts & Pockets
+  const saveAccount = useCallback(
+    async (input: AccountInput, existingId?: string, existingScope?: 'mine' | 'together') => {
+      if (!user) return;
+      const targetScope =
+        existingScope ?? (input.scope === 'together' && togetherSpace ? 'together' : 'mine');
+      const docId = existingId || makeSafeDocId('acc');
+      const cleanName = clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Account';
+      const cleanPreset = clampString(input.preset || 'custom', 40) || 'custom';
+      const cleanInstitution = clampString(input.institution || '', LIMITS.INSTITUTION_MAX);
+      const cleanNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+      const cleanBalance = clampNumber(input.balance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+
+      if (targetScope === 'together' && togetherSpace) {
+        const path = `spaces/${togetherSpace.id}/accounts/${docId}`;
+        const ref = doc(db, 'spaces', togetherSpace.id, 'accounts', docId);
+        const ownerName =
+          clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+          'You';
+        try {
+          if (existingId) {
+            await updateDoc(ref, {
+              name: cleanName,
+              preset: cleanPreset,
+              accountType: input.accountType,
+              currency: input.currency,
+              balance: cleanBalance,
+              institution: cleanInstitution,
+              color: input.color,
+              note: cleanNote,
+              ownerName,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await setDoc(ref, {
+              ownerId: user.uid,
+              ownerName,
+              memberIds: togetherSpace.memberIds,
+              name: cleanName,
+              preset: cleanPreset,
+              accountType: input.accountType,
+              currency: input.currency,
+              balance: cleanBalance,
+              institution: cleanInstitution,
+              color: input.color,
+              note: cleanNote,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (error) {
+          handleFirestoreError(
+            error,
+            existingId ? OperationType.UPDATE : OperationType.CREATE,
+            path
+          );
+        }
+        return;
+      }
+
+      const path = `users/${user.uid}/accounts/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'accounts', docId);
+      try {
+        if (existingId) {
+          await updateDoc(ref, {
+            name: cleanName,
+            preset: cleanPreset,
+            accountType: input.accountType,
+            currency: input.currency,
+            balance: cleanBalance,
+            institution: cleanInstitution,
+            color: input.color,
+            note: cleanNote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            name: cleanName,
+            preset: cleanPreset,
+            accountType: input.accountType,
+            currency: input.currency,
+            balance: cleanBalance,
+            institution: cleanInstitution,
+            color: input.color,
+            note: cleanNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user, togetherSpace, profile?.displayName]
+  );
+
+  const deleteAccount = useCallback(
+    async (account: Account) => {
+      if (!user) return;
+      if (account.ownerId !== user.uid) return;
+      if (account.scope === 'together' && togetherSpace) {
+        const path = `spaces/${togetherSpace.id}/accounts/${account.id}`;
+        try {
+          await deleteDoc(doc(db, 'spaces', togetherSpace.id, 'accounts', account.id));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, path);
+        }
+        return;
+      }
+
+      const path = `users/${user.uid}/accounts/${account.id}`;
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'users', user.uid, 'accounts', account.id));
+        pockets
+          .filter((p) => p.accountId === account.id)
+          .forEach((p) => batch.delete(doc(db, 'users', user.uid, 'pockets', p.id)));
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, togetherSpace, pockets]
+  );
+
+  const savePocket = useCallback(
+    async (input: PocketInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('pkt');
+      const path = `users/${user.uid}/pockets/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'pockets', docId);
+      const cleanName = clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Savings Pocket';
+      const cleanBalance = clampNumber(input.balance, 0, LIMITS.QUANTITY_MAX);
+      const cleanTarget = clampNumber(input.targetAmount, 0, LIMITS.QUANTITY_MAX);
+      const cleanNote = clampString(input.note || '', LIMITS.SHORT_NOTE_MAX);
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {
+            name: cleanName,
+            balance: cleanBalance,
+            targetAmount: cleanTarget,
+            note: cleanNote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            accountId: input.accountId,
+            name: cleanName,
+            balance: cleanBalance,
+            targetAmount: cleanTarget,
+            note: cleanNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const transferPocketFunds = useCallback(
+    async (pocket: Pocket, direction: 'to_pocket' | 'to_account', amount: number) => {
+      if (!user) return;
+      const parentAccount = personalAccounts.find((a) => a.id === pocket.accountId);
+      if (!parentAccount) return;
+      const cleanAmt = clampNumber(amount, 0.01, LIMITS.AMOUNT_MAX);
+      const actualAmt = direction === 'to_account' ? Math.min(cleanAmt, pocket.balance) : cleanAmt;
+      if (actualAmt <= 0) return;
+
+      const nextPocketBalance =
+        direction === 'to_pocket'
+          ? Math.round((pocket.balance + actualAmt) * 100) / 100
+          : Math.max(0, Math.round((pocket.balance - actualAmt) * 100) / 100);
+      const nextAccountBalance =
+        direction === 'to_pocket'
+          ? Math.round((parentAccount.balance - actualAmt) * 100) / 100
+          : Math.round((parentAccount.balance + actualAmt) * 100) / 100;
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid, 'pockets', pocket.id), {
+        balance: nextPocketBalance,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'users', user.uid, 'accounts', parentAccount.id), {
+        balance: nextAccountBalance,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/pockets/${pocket.id}`);
+      }
+    },
+    [user, personalAccounts]
+  );
+
+  const closePocketAndRefund = useCallback(
+    async (pocket: Pocket) => {
+      if (!user) return;
+      const parentAccount = personalAccounts.find((a) => a.id === pocket.accountId);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'users', user.uid, 'pockets', pocket.id));
+      if (parentAccount && pocket.balance > 0) {
+        batch.update(doc(db, 'users', user.uid, 'accounts', parentAccount.id), {
+          balance: Math.round((parentAccount.balance + pocket.balance) * 100) / 100,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `users/${user.uid}/pockets/${pocket.id}`);
+      }
+    },
+    [user, personalAccounts]
+  );
+
+  // Transactions (supports income, expense, account-to-account transfer, and optional recurring creation)
+  const saveTransaction = useCallback(
+    async (
+      input: TransactionInput,
+      existingId?: string,
+      existingScope?: 'mine' | 'together'
+    ) => {
+      if (!user) return;
+      const targetScope =
+        existingScope ?? (input.scope === 'together' && togetherSpace ? 'together' : 'mine');
+      const docId = existingId || makeSafeDocId('tx');
+
+      const safeDate = LIMITS.DATE_PATTERN.test(input.date)
+        ? input.date
+        : `${getCurrentMonthKey()}-01`;
+      const monthKey = safeDate.slice(0, 7);
+      const safeCategoryId =
+        input.type === 'transfer'
+          ? 'transfer'
+          : input.type === 'income'
+            ? LIMITS.ID_PATTERN.test(input.categoryId)
+              ? input.categoryId.slice(0, LIMITS.ID_MAX)
+              : 'income'
+            : LIMITS.ID_PATTERN.test(input.categoryId)
+              ? input.categoryId.slice(0, LIMITS.ID_MAX)
+              : 'general';
+      const safeCategoryName =
+        input.type === 'transfer'
+          ? 'Transfer'
+          : input.type === 'income'
+            ? clampString(input.categoryName || 'Salary', LIMITS.CATEGORY_NAME_MAX) || 'Salary'
+            : clampString(input.categoryName || 'General', LIMITS.CATEGORY_NAME_MAX) || 'General';
+
+      const linkedAccount = input.accountId
+        ? accounts.find((a) => a.id === input.accountId)
+        : undefined;
+      const linkedCard =
+        !linkedAccount && input.accountId
+          ? creditCards.find((c) => c.id === input.accountId)
+          : undefined;
+      const linkedToAccount = input.toAccountId
+        ? accounts.find((a) => a.id === input.toAccountId)
+        : undefined;
+      const linkedToCard =
+        !linkedToAccount && input.toAccountId
+          ? creditCards.find((c) => c.id === input.toAccountId)
+          : undefined;
+
+      const safeAccountId = linkedAccount?.id ?? linkedCard?.id ?? '';
+      const safeAccountName = linkedAccount
+        ? clampString(linkedAccount.name, LIMITS.ACCOUNT_NAME_MAX)
+        : linkedCard
+          ? clampString(linkedCard.name, LIMITS.ACCOUNT_NAME_MAX)
+          : clampString(input.accountName || '', LIMITS.ACCOUNT_NAME_MAX);
+      const safeToAccountId = linkedToAccount?.id ?? linkedToCard?.id ?? '';
+      const safeToAccountName = linkedToAccount
+        ? clampString(linkedToAccount.name, LIMITS.ACCOUNT_NAME_MAX)
+        : linkedToCard
+          ? clampString(linkedToCard.name, LIMITS.ACCOUNT_NAME_MAX)
+          : clampString(input.toAccountName || '', LIMITS.ACCOUNT_NAME_MAX);
+
+      const safeAmount = clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX);
+      const safeCurrency: CurrencyCode =
+        input.currency ?? linkedAccount?.currency ?? linkedCard?.currency ?? currency;
+      const safeToCurrency: CurrencyCode | undefined =
+        input.type === 'transfer'
+          ? input.toCurrency ?? linkedToAccount?.currency ?? linkedToCard?.currency ?? safeCurrency
+          : undefined;
+      const safeToAmount: number | undefined =
+        input.type === 'transfer'
+          ? clampNumber(
+              input.toAmount && input.toAmount > 0
+                ? input.toAmount
+                : convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates),
+              0,
+              LIMITS.AMOUNT_MAX
+            )
+          : undefined;
+
+      const defaultMerchant =
+        input.type === 'transfer'
+          ? safeAccountName && safeToAccountName
+            ? linkedToCard
+              ? `Card Payment · ${safeAccountName} → ${safeToAccountName}`
+              : `Transfer ${safeAccountName} → ${safeToAccountName}`
+            : 'Account Transfer'
+          : input.type === 'income'
+            ? 'Income Deposit'
+            : 'Expense';
+      const safeMerchant = clampString(input.merchant, LIMITS.MERCHANT_MAX) || defaultMerchant;
+      const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+      const safeTags = cleanTags(input.tags);
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+
+      const isShared = targetScope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/transactions/${docId}`
+        : `users/${user.uid}/transactions/${docId}`;
+      const txRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'transactions', docId)
+        : doc(db, 'users', user.uid, 'transactions', docId);
+
+      try {
+        const batch = writeBatch(db);
+        const optionalFields: Record<string, unknown> = {
+          currency: safeCurrency,
+          tags: safeTags,
+          loggedByName,
+        };
+        if (safeAccountId) optionalFields.accountId = safeAccountId;
+        if (safeAccountName) optionalFields.accountName = safeAccountName;
+        if (input.type === 'transfer') {
+          if (safeToAccountId) optionalFields.toAccountId = safeToAccountId;
+          if (safeToAccountName) optionalFields.toAccountName = safeToAccountName;
+          if (safeToAmount !== undefined) optionalFields.toAmount = safeToAmount;
+          if (safeToCurrency) optionalFields.toCurrency = safeToCurrency;
+        }
+
+        if (existingId) {
+          batch.update(txRef, {
+            type: input.type,
+            amount: safeAmount,
+            categoryId: safeCategoryId,
+            categoryName: safeCategoryName,
+            merchant: safeMerchant,
+            note: safeNote,
+            date: safeDate,
+            monthKey,
+            ...optionalFields,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          if (isShared && togetherSpace) {
+            batch.set(txRef, {
+              ownerId: user.uid,
+              memberIds: togetherSpace.memberIds,
+              type: input.type,
+              amount: safeAmount,
+              categoryId: safeCategoryId,
+              categoryName: safeCategoryName,
+              merchant: safeMerchant,
+              note: safeNote,
+              date: safeDate,
+              monthKey,
+              ...optionalFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(txRef, {
+              ownerId: user.uid,
+              type: input.type,
+              amount: safeAmount,
+              categoryId: safeCategoryId,
+              categoryName: safeCategoryName,
+              merchant: safeMerchant,
+              note: safeNote,
+              date: safeDate,
+              monthKey,
+              ...optionalFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          // Atomically adjust source account or credit card balance if owned by current user
+          if (linkedAccount && linkedAccount.ownerId === user.uid) {
+            const deltaInAccCurrency = convertAmount(
+              safeAmount,
+              safeCurrency,
+              linkedAccount.currency,
+              fxRates
+            );
+            const signedDelta = input.type === 'income' ? deltaInAccCurrency : -deltaInAccCurrency;
+            const nextBal = clampNumber(
+              Math.round((linkedAccount.balance + signedDelta) * 100) / 100,
+              -LIMITS.QUANTITY_MAX,
+              LIMITS.QUANTITY_MAX
+            );
+            const accRef =
+              linkedAccount.scope === 'together' && togetherSpace
+                ? doc(db, 'spaces', togetherSpace.id, 'accounts', linkedAccount.id)
+                : doc(db, 'users', user.uid, 'accounts', linkedAccount.id);
+            batch.update(accRef, {
+              balance: nextBal,
+              updatedAt: serverTimestamp(),
+            });
+          } else if (linkedCard && linkedCard.ownerId === user.uid) {
+            const deltaInCardCurrency = convertAmount(
+              safeAmount,
+              safeCurrency,
+              linkedCard.currency,
+              fxRates
+            );
+            // Liability semantics: expense or cash advance increases statementBalance; refund/income decreases it
+            const signedCardDelta =
+              input.type === 'income' ? -deltaInCardCurrency : deltaInCardCurrency;
+            const nextCardBal = clampNumber(
+              Math.round((linkedCard.statementBalance + signedCardDelta) * 100) / 100,
+              0,
+              LIMITS.UNIT_PRICE_MAX
+            );
+            batch.update(doc(db, 'users', user.uid, 'creditCards', linkedCard.id), {
+              statementBalance: nextCardBal,
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          // Atomically credit destination account OR pay down destination credit card on transfer
+          if (
+            input.type === 'transfer' &&
+            linkedToAccount &&
+            linkedToAccount.ownerId === user.uid &&
+            linkedToAccount.id !== safeAccountId
+          ) {
+            const creditInDestCurrency =
+              safeToAmount !== undefined
+                ? convertAmount(
+                    safeToAmount,
+                    safeToCurrency ?? linkedToAccount.currency,
+                    linkedToAccount.currency,
+                    fxRates
+                  )
+                : convertAmount(safeAmount, safeCurrency, linkedToAccount.currency, fxRates);
+            const nextToBal = clampNumber(
+              Math.round((linkedToAccount.balance + creditInDestCurrency) * 100) / 100,
+              -LIMITS.QUANTITY_MAX,
+              LIMITS.QUANTITY_MAX
+            );
+            const toAccRef =
+              linkedToAccount.scope === 'together' && togetherSpace
+                ? doc(db, 'spaces', togetherSpace.id, 'accounts', linkedToAccount.id)
+                : doc(db, 'users', user.uid, 'accounts', linkedToAccount.id);
+            batch.update(toAccRef, {
+              balance: nextToBal,
+              updatedAt: serverTimestamp(),
+            });
+          } else if (
+            input.type === 'transfer' &&
+            linkedToCard &&
+            linkedToCard.ownerId === user.uid &&
+            linkedToCard.id !== safeAccountId
+          ) {
+            const paymentInCardCurrency =
+              safeToAmount !== undefined
+                ? convertAmount(
+                    safeToAmount,
+                    safeToCurrency ?? linkedToCard.currency,
+                    linkedToCard.currency,
+                    fxRates
+                  )
+                : convertAmount(safeAmount, safeCurrency, linkedToCard.currency, fxRates);
+            const nextCardBal = clampNumber(
+              Math.round((linkedToCard.statementBalance - paymentInCardCurrency) * 100) / 100,
+              0,
+              LIMITS.UNIT_PRICE_MAX
+            );
+            batch.update(doc(db, 'users', user.uid, 'creditCards', linkedToCard.id), {
+              statementBalance: nextCardBal,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        // Optionally create RecurringItem in the same atomic batch (works for new & already-logged income/expense)
+        if (input.recurringCadence && input.type !== 'transfer') {
+          const recId = makeSafeDocId('rec');
+          const nextDueDate = advanceDateByCadence(safeDate, input.recurringCadence);
+          const recRef =
+            isShared && togetherSpace
+              ? doc(db, 'spaces', togetherSpace.id, 'recurringItems', recId)
+              : doc(db, 'users', user.uid, 'recurringItems', recId);
+          const recPayload: Record<string, unknown> = {
+            ownerId: user.uid,
+            title: safeMerchant,
+            type: input.type,
+            amount: safeAmount,
+            currency: safeCurrency,
+            cadence: input.recurringCadence,
+            nextDueDate,
+            categoryId: safeCategoryId,
+            categoryName: safeCategoryName,
+            status: 'active',
+            lastPaidDate: safeDate,
+            note: safeNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (safeAccountId) recPayload.accountId = safeAccountId;
+          if (safeAccountName) recPayload.accountName = safeAccountName;
+          if (isShared && togetherSpace) {
+            recPayload.loggedByName = loggedByName;
+            recPayload.memberIds = togetherSpace.memberIds;
+          }
+          batch.set(recRef, recPayload);
+        }
+
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user, togetherSpace, currency, profile?.displayName, accounts, creditCards, fxRates]
+  );
+
+  const deleteTransaction = useCallback(
+    async (tx: Transaction) => {
+      if (!user) return;
+      if (tx.ownerId !== user.uid) return;
+      const isShared = tx.scope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/transactions/${tx.id}`
+        : `users/${user.uid}/transactions/${tx.id}`;
+      const txRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'transactions', tx.id)
+        : doc(db, 'users', user.uid, 'transactions', tx.id);
+
+      try {
+        const batch = writeBatch(db);
+        batch.delete(txRef);
+
+        if (tx.accountId) {
+          const linkedAccount = accounts.find((a) => a.id === tx.accountId);
+          const linkedCard = !linkedAccount
+            ? creditCards.find((c) => c.id === tx.accountId)
+            : undefined;
+          if (linkedAccount && linkedAccount.ownerId === user.uid) {
+            const deltaInAccCurrency = convertAmount(
+              tx.amount,
+              tx.currency ?? currency,
+              linkedAccount.currency,
+              fxRates
+            );
+            const rollbackDelta =
+              tx.type === 'income' ? -deltaInAccCurrency : deltaInAccCurrency;
+            const nextBal = clampNumber(
+              Math.round((linkedAccount.balance + rollbackDelta) * 100) / 100,
+              -LIMITS.QUANTITY_MAX,
+              LIMITS.QUANTITY_MAX
+            );
+            const accRef =
+              linkedAccount.scope === 'together' && togetherSpace
+                ? doc(db, 'spaces', togetherSpace.id, 'accounts', linkedAccount.id)
+                : doc(db, 'users', user.uid, 'accounts', linkedAccount.id);
+            batch.update(accRef, {
+              balance: nextBal,
+              updatedAt: serverTimestamp(),
+            });
+          } else if (linkedCard && linkedCard.ownerId === user.uid) {
+            const deltaInCardCurrency = convertAmount(
+              tx.amount,
+              tx.currency ?? currency,
+              linkedCard.currency,
+              fxRates
+            );
+            // Reverse liability impact
+            const rollbackCardDelta =
+              tx.type === 'income' ? deltaInCardCurrency : -deltaInCardCurrency;
+            const nextCardBal = clampNumber(
+              Math.round((linkedCard.statementBalance + rollbackCardDelta) * 100) / 100,
+              0,
+              LIMITS.UNIT_PRICE_MAX
+            );
+            batch.update(doc(db, 'users', user.uid, 'creditCards', linkedCard.id), {
+              statementBalance: nextCardBal,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        if (tx.type === 'transfer' && tx.toAccountId) {
+          const destAccount = accounts.find((a) => a.id === tx.toAccountId);
+          const destCard = !destAccount
+            ? creditCards.find((c) => c.id === tx.toAccountId)
+            : undefined;
+          if (destAccount && destAccount.ownerId === user.uid && destAccount.id !== tx.accountId) {
+            const destDelta = convertAmount(
+              tx.toAmount ?? tx.amount,
+              tx.toCurrency ?? tx.currency ?? currency,
+              destAccount.currency,
+              fxRates
+            );
+            const nextToBal = clampNumber(
+              Math.round((destAccount.balance - destDelta) * 100) / 100,
+              -LIMITS.QUANTITY_MAX,
+              LIMITS.QUANTITY_MAX
+            );
+            const toAccRef =
+              destAccount.scope === 'together' && togetherSpace
+                ? doc(db, 'spaces', togetherSpace.id, 'accounts', destAccount.id)
+                : doc(db, 'users', user.uid, 'accounts', destAccount.id);
+            batch.update(toAccRef, {
+              balance: nextToBal,
+              updatedAt: serverTimestamp(),
+            });
+          } else if (destCard && destCard.ownerId === user.uid && destCard.id !== tx.accountId) {
+            const destDelta = convertAmount(
+              tx.toAmount ?? tx.amount,
+              tx.toCurrency ?? tx.currency ?? currency,
+              destCard.currency,
+              fxRates
+            );
+            // Reverse card payment: restore statement balance
+            const nextCardBal = clampNumber(
+              Math.round((destCard.statementBalance + destDelta) * 100) / 100,
+              0,
+              LIMITS.UNIT_PRICE_MAX
+            );
+            batch.update(doc(db, 'users', user.uid, 'creditCards', destCard.id), {
+              statementBalance: nextCardBal,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, togetherSpace, accounts, creditCards, currency, fxRates]
+  );
+
+  // Recurring Items
+  const saveRecurringItem = useCallback(
+    async (
+      input: RecurringItemInput,
+      existingId?: string,
+      existingScope?: 'mine' | 'together'
+    ) => {
+      if (!user) return;
+      const targetScope =
+        existingScope ?? (input.scope === 'together' && togetherSpace ? 'together' : 'mine');
+      const docId = existingId || makeSafeDocId('rec');
+      const isShared = targetScope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/recurringItems/${docId}`
+        : `users/${user.uid}/recurringItems/${docId}`;
+      const ref = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'recurringItems', docId)
+        : doc(db, 'users', user.uid, 'recurringItems', docId);
+
+      const safeTitle = clampString(input.title, LIMITS.MERCHANT_MAX) || 'Recurring Item';
+      const safeAmount = clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX);
+      const safeDue = LIMITS.DATE_PATTERN.test(input.nextDueDate)
+        ? input.nextDueDate
+        : getTodayISO();
+      const safeCatId = LIMITS.ID_PATTERN.test(input.categoryId)
+        ? input.categoryId.slice(0, LIMITS.ID_MAX)
+        : input.type === 'income'
+          ? 'income'
+          : 'general';
+      const safeCatName =
+        clampString(input.categoryName || (input.type === 'income' ? 'Salary' : 'General'), LIMITS.CATEGORY_NAME_MAX) ||
+        'General';
+      const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+      const linkedAccount = input.accountId
+        ? accounts.find((a) => a.id === input.accountId)
+        : undefined;
+      const linkedCard =
+        !linkedAccount && input.accountId
+          ? creditCards.find((c) => c.id === input.accountId)
+          : undefined;
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+
+      const payload: Record<string, unknown> = {
+        title: safeTitle,
+        type: input.type,
+        amount: safeAmount,
+        currency: input.currency,
+        cadence: input.cadence,
+        nextDueDate: safeDue,
+        categoryId: safeCatId,
+        categoryName: safeCatName,
+        status: input.status ?? 'active',
+        note: safeNote,
+        updatedAt: serverTimestamp(),
+      };
+      if (linkedAccount) {
+        payload.accountId = linkedAccount.id;
+        payload.accountName = clampString(linkedAccount.name, LIMITS.ACCOUNT_NAME_MAX);
+      } else if (linkedCard) {
+        payload.accountId = linkedCard.id;
+        payload.accountName = clampString(linkedCard.name, LIMITS.ACCOUNT_NAME_MAX);
+      } else if (input.accountId === '') {
+        payload.accountId = '';
+        payload.accountName = '';
+      }
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, payload);
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...(isShared && togetherSpace
+              ? {loggedByName, memberIds: togetherSpace.memberIds}
+              : {}),
+            ...payload,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    [user, togetherSpace, accounts, creditCards, profile?.displayName]
+  );
+
+  const deleteRecurringItem = useCallback(
+    async (item: RecurringItem) => {
+      if (!user || item.ownerId !== user.uid) return;
+      const isShared = item.scope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/recurringItems/${item.id}`
+        : `users/${user.uid}/recurringItems/${item.id}`;
+      try {
+        await deleteDoc(
+          isShared
+            ? doc(db, 'spaces', togetherSpace!.id, 'recurringItems', item.id)
+            : doc(db, 'users', user.uid, 'recurringItems', item.id)
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, togetherSpace]
+  );
+
+  const markRecurringPaid = useCallback(
+    async (item: RecurringItem, accountOverride?: Account) => {
+      if (!user) return;
+      const isShared = item.scope === 'together' && Boolean(togetherSpace);
+      const today = getTodayISO();
+      const nextDueDate = advanceDateByCadence(item.nextDueDate, item.cadence);
+      const txId = makeSafeDocId('tx');
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+      const targetAccount =
+        accountOverride ??
+        (item.accountId ? accounts.find((a) => a.id === item.accountId) : undefined);
+      const targetCard =
+        !targetAccount && !accountOverride && item.accountId
+          ? creditCards.find((c) => c.id === item.accountId)
+          : undefined;
+
+      const batch = writeBatch(db);
+      const recRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'recurringItems', item.id)
+        : doc(db, 'users', user.uid, 'recurringItems', item.id);
+      batch.update(recRef, {
+        nextDueDate,
+        lastPaidDate: today,
+        updatedAt: serverTimestamp(),
+      });
+
+      const txRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'transactions', txId)
+        : doc(db, 'users', user.uid, 'transactions', txId);
+      const txPayload: Record<string, unknown> = {
+        ownerId: user.uid,
+        type: item.type,
+        amount: item.amount,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        merchant: item.title,
+        note: item.note || `Recurring ${item.cadence}`,
+        date: today,
+        monthKey: today.slice(0, 7),
+        currency: item.currency,
+        tags: ['recurring'],
+        loggedByName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (targetAccount) {
+        txPayload.accountId = targetAccount.id;
+        txPayload.accountName = clampString(targetAccount.name, LIMITS.ACCOUNT_NAME_MAX);
+      } else if (targetCard) {
+        txPayload.accountId = targetCard.id;
+        txPayload.accountName = clampString(targetCard.name, LIMITS.ACCOUNT_NAME_MAX);
+      }
+      if (isShared && togetherSpace) {
+        txPayload.memberIds = togetherSpace.memberIds;
+      }
+      batch.set(txRef, txPayload);
+
+      if (targetAccount && targetAccount.ownerId === user.uid) {
+        const delta = convertAmount(item.amount, item.currency, targetAccount.currency, fxRates);
+        const signed = item.type === 'income' ? delta : -delta;
+        const nextBal = clampNumber(
+          Math.round((targetAccount.balance + signed) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          targetAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', targetAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', targetAccount.id);
+        batch.update(accRef, {
+          balance: nextBal,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (targetCard && targetCard.ownerId === user.uid) {
+        const delta = convertAmount(item.amount, item.currency, targetCard.currency, fxRates);
+        const signedCard = item.type === 'income' ? -delta : delta;
+        const nextCardBal = clampNumber(
+          Math.round((targetCard.statementBalance + signedCard) * 100) / 100,
+          0,
+          LIMITS.UNIT_PRICE_MAX
+        );
+        batch.update(doc(db, 'users', user.uid, 'creditCards', targetCard.id), {
+          statementBalance: nextCardBal,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `recurringItems/${item.id}/pay`);
+      }
+    },
+    [user, togetherSpace, accounts, creditCards, profile?.displayName, fxRates]
+  );
+
+  // Goals
+  const saveGoal = useCallback(
+    async (input: GoalInput, existingId?: string, existingScope?: 'mine' | 'together') => {
+      if (!user) return;
+      const targetScope =
+        existingScope ?? (input.scope === 'together' && togetherSpace ? 'together' : 'mine');
+      const docId = existingId || makeSafeDocId('goal');
+      const isShared = targetScope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/goals/${docId}`
+        : `users/${user.uid}/goals/${docId}`;
+      const ref = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'goals', docId)
+        : doc(db, 'users', user.uid, 'goals', docId);
+
+      const safeName = clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Savings Goal';
+      const safeTarget = clampNumber(input.targetAmount, 1, LIMITS.QUANTITY_MAX);
+      const safeCurrent = clampNumber(input.currentAmount, 0, LIMITS.QUANTITY_MAX);
+      const safeDate =
+        input.targetDate && LIMITS.DATE_PATTERN.test(input.targetDate) ? input.targetDate : '';
+      const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+      const ownerName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+
+      const payload: Record<string, unknown> = {
+        name: safeName,
+        targetAmount: safeTarget,
+        currentAmount: safeCurrent,
+        currency: input.currency,
+        targetDate: safeDate,
+        linkedAccountId: input.linkedAccountId ? clampString(input.linkedAccountId, LIMITS.ID_MAX) : '',
+        status: input.status ?? (safeCurrent >= safeTarget ? 'completed' : 'active'),
+        color: input.color,
+        icon: input.icon,
+        note: safeNote,
+        updatedAt: serverTimestamp(),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, payload);
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...(isShared && togetherSpace
+              ? {ownerName, memberIds: togetherSpace.memberIds}
+              : {}),
+            ...payload,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    [user, togetherSpace, profile?.displayName]
+  );
+
+  const deleteGoal = useCallback(
+    async (goal: Goal) => {
+      if (!user || goal.ownerId !== user.uid) return;
+      const isShared = goal.scope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/goals/${goal.id}`
+        : `users/${user.uid}/goals/${goal.id}`;
+      try {
+        await deleteDoc(
+          isShared
+            ? doc(db, 'spaces', togetherSpace!.id, 'goals', goal.id)
+            : doc(db, 'users', user.uid, 'goals', goal.id)
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, togetherSpace]
+  );
+
+  const contributeToGoal = useCallback(
+    async (goal: Goal, amount: number, sourceAccount?: Account) => {
+      if (!user) return;
+      const safeAdd = clampNumber(amount, 0.01, LIMITS.AMOUNT_MAX);
+      const nextAmount = clampNumber(
+        Math.round((goal.currentAmount + safeAdd) * 100) / 100,
+        0,
+        LIMITS.QUANTITY_MAX
+      );
+      const nextStatus: GoalStatus =
+        goal.status === 'archived'
+          ? 'archived'
+          : nextAmount >= goal.targetAmount
+            ? 'completed'
+            : 'active';
+      const isShared = goal.scope === 'together' && Boolean(togetherSpace);
+
+      const batch = writeBatch(db);
+      const goalRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'goals', goal.id)
+        : doc(db, 'users', user.uid, 'goals', goal.id);
+      batch.update(goalRef, {
+        currentAmount: nextAmount,
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (sourceAccount && sourceAccount.ownerId === user.uid) {
+        const debitInAcc = convertAmount(safeAdd, goal.currency, sourceAccount.currency, fxRates);
+        const nextBal = clampNumber(
+          Math.round((sourceAccount.balance - debitInAcc) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          sourceAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', sourceAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', sourceAccount.id);
+        batch.update(accRef, {
+          balance: nextBal,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `goals/${goal.id}/contribute`);
+      }
+    },
+    [user, togetherSpace, fxRates]
+  );
+
+  // Holdings
+  const saveHolding = useCallback(
+    async (input: HoldingInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('hld');
+      const path = `users/${user.uid}/holdings/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'holdings', docId);
+
+      const usesUnits = input.assetClass === 'stocks' || input.assetClass === 'crypto';
+      const safeName = clampString(input.name, LIMITS.HOLDING_NAME_MAX) || 'Untitled Holding';
+      const safeSymbol = clampString(input.symbol.toUpperCase(), LIMITS.SYMBOL_MAX);
+      const safeQuantity = usesUnits
+        ? clampNumber(input.quantity, 0, LIMITS.QUANTITY_MAX)
+        : 1;
+      const safeUnitPrice = clampNumber(input.unitPrice, 0, LIMITS.UNIT_PRICE_MAX);
+      const safeCostBasis = clampNumber(input.costBasis, 0, LIMITS.QUANTITY_MAX);
+      const safeApr = clampNumber(input.apr, 0, LIMITS.APR_MAX);
+      const safeInstitution = clampString(input.institution || '', LIMITS.INSTITUTION_MAX);
+      const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {
+            assetClass: input.assetClass,
+            name: safeName,
+            symbol: safeSymbol,
+            quantity: safeQuantity,
+            unitPrice: safeUnitPrice,
+            costBasis: safeCostBasis,
+            apr: safeApr,
+            institution: safeInstitution,
+            note: safeNote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            assetClass: input.assetClass,
+            name: safeName,
+            symbol: safeSymbol,
+            quantity: safeQuantity,
+            unitPrice: safeUnitPrice,
+            costBasis: safeCostBasis,
+            apr: safeApr,
+            institution: safeInstitution,
+            note: safeNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        const simulatedHolding: Holding = {
+          id: docId,
+          ownerId: user.uid,
+          assetClass: input.assetClass,
+          name: safeName,
+          symbol: safeSymbol,
+          quantity: safeQuantity,
+          unitPrice: safeUnitPrice,
+          costBasis: safeCostBasis,
+          apr: safeApr,
+          institution: safeInstitution,
+          note: safeNote,
+        };
+        const nextHoldings = existingId
+          ? holdings.map((h) => (h.id === existingId ? simulatedHolding : h))
+          : [...holdings, simulatedHolding];
+        await syncCurrentSnapshot(nextHoldings);
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user, holdings, syncCurrentSnapshot]
+  );
+
+  const deleteHolding = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/holdings/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'holdings', id));
+        const nextHoldings = holdings.filter((h) => h.id !== id);
+        await syncCurrentSnapshot(nextHoldings);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, holdings, syncCurrentSnapshot]
+  );
+
+  // Credit Cards
+  const saveCreditCard = useCallback(
+    async (input: CreditCardInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('cc');
+      const path = `users/${user.uid}/creditCards/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'creditCards', docId);
+      const payload = {
+        name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Credit Card',
+        issuer: clampString(input.issuer || '', 60),
+        creditLimit: clampNumber(input.creditLimit, 0, LIMITS.UNIT_PRICE_MAX),
+        statementBalance: clampNumber(input.statementBalance, 0, LIMITS.UNIT_PRICE_MAX),
+        currency: input.currency,
+        statementDay: Math.round(clampNumber(input.statementDay, 1, 31)),
+        dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
+        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {...payload, updatedAt: serverTimestamp()});
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const deleteCreditCard = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/creditCards/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'creditCards', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const logCardCharge = useCallback(
+    async (
+      card: CreditCard,
+      amount: number,
+      merchant: string,
+      categoryId?: string,
+      categoryName?: string
+    ) => {
+      if (!user) return;
+      const cleanAmt = clampNumber(amount, 0.01, LIMITS.AMOUNT_MAX);
+      const nextBalance = clampNumber(
+        Math.round((card.statementBalance + cleanAmt) * 100) / 100,
+        0,
+        LIMITS.UNIT_PRICE_MAX
+      );
+      const today = getTodayISO();
+      const txId = makeSafeDocId('tx');
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid, 'creditCards', card.id), {
+        statementBalance: nextBalance,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+        ownerId: user.uid,
+        type: 'expense',
+        amount: cleanAmt,
+        categoryId: categoryId || categories[0]?.id || 'general',
+        categoryName: clampString(categoryName || categories[0]?.name || 'General', 60),
+        merchant: clampString(merchant || `${card.name} Charge`, LIMITS.MERCHANT_MAX),
+        note: clampString(`Charged to ${card.name}`, LIMITS.NOTE_MAX),
+        date: today,
+        monthKey: today.slice(0, 7),
+        accountId: card.id,
+        accountName: clampString(card.name, LIMITS.ACCOUNT_NAME_MAX),
+        currency: card.currency,
+        tags: ['card'],
+        loggedByName:
+          clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+          'You',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
+      }
+    },
+    [user, categories, profile?.displayName]
+  );
+
+  const payCardStatement = useCallback(
+    async (card: CreditCard, amount: number, sourceAccount?: Account) => {
+      if (!user) return;
+      const cleanAmt = clampNumber(amount, 0.01, LIMITS.AMOUNT_MAX);
+      const nextBalance = Math.max(0, Math.round((card.statementBalance - cleanAmt) * 100) / 100);
+      const today = getTodayISO();
+      const txId = makeSafeDocId('tx');
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid, 'creditCards', card.id), {
+        statementBalance: nextBalance,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (sourceAccount && sourceAccount.ownerId === user.uid) {
+        const deduct = convertAmount(cleanAmt, card.currency, sourceAccount.currency, fxRates);
+        const nextAccBal = clampNumber(
+          Math.round((sourceAccount.balance - deduct) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          sourceAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', sourceAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', sourceAccount.id);
+        batch.update(accRef, {balance: nextAccBal, updatedAt: serverTimestamp()});
+      }
+
+      if (sourceAccount) {
+        const deductInSource = clampNumber(
+          Math.round(convertAmount(cleanAmt, card.currency, sourceAccount.currency, fxRates) * 100) / 100,
+          0.01,
+          LIMITS.AMOUNT_MAX
+        );
+        batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+          ownerId: user.uid,
+          type: 'transfer',
+          amount: deductInSource,
+          categoryId: 'transfer',
+          categoryName: 'Transfer',
+          merchant: clampString(`Card Payment · ${sourceAccount.name} → ${card.name}`, LIMITS.MERCHANT_MAX),
+          note: clampString(`Paid ${card.name} statement from ${sourceAccount.name}`, LIMITS.NOTE_MAX),
+          date: today,
+          monthKey: today.slice(0, 7),
+          accountId: sourceAccount.id,
+          accountName: clampString(sourceAccount.name, LIMITS.ACCOUNT_NAME_MAX),
+          toAccountId: card.id,
+          toAccountName: clampString(card.name, LIMITS.ACCOUNT_NAME_MAX),
+          toAmount: cleanAmt,
+          toCurrency: card.currency,
+          currency: sourceAccount.currency,
+          tags: ['card-payment'],
+          loggedByName:
+            clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+            'You',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+          ownerId: user.uid,
+          type: 'transfer',
+          amount: cleanAmt,
+          categoryId: 'transfer',
+          categoryName: 'Transfer',
+          merchant: clampString(`${card.name} Payment`, LIMITS.MERCHANT_MAX),
+          note: clampString('Credit card statement payment', LIMITS.NOTE_MAX),
+          date: today,
+          monthKey: today.slice(0, 7),
+          toAccountId: card.id,
+          toAccountName: clampString(card.name, LIMITS.ACCOUNT_NAME_MAX),
+          toAmount: cleanAmt,
+          toCurrency: card.currency,
+          currency: card.currency,
+          tags: ['card-payment'],
+          loggedByName:
+            clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+            'You',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
+      }
+    },
+    [user, fxRates, togetherSpace, profile?.displayName]
+  );
+
+  // Loans & OLA
+  const saveLoan = useCallback(
+    async (input: LoanInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('loan');
+      const path = `users/${user.uid}/loans/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'loans', docId);
+      const payload = {
+        name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
+        provider: clampString(input.provider || '', 60),
+        remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
+        monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
+        remainingMonths: Math.round(clampNumber(input.remainingMonths, 0, 600)),
+        monthlyFeePercent: clampNumber(input.monthlyFeePercent, 0, 100),
+        dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
+        currency: input.currency,
+        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {...payload, updatedAt: serverTimestamp()});
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const deleteLoan = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/loans/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'loans', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const logLoanPayment = useCallback(
+    async (loan: Loan, amount: number, sourceAccount?: Account) => {
+      if (!user) return;
+      const cleanAmt = clampNumber(amount, 0.01, LIMITS.AMOUNT_MAX);
+      const nextBal = Math.max(0, Math.round((loan.remainingBalance - cleanAmt) * 100) / 100);
+      const nextMonths = nextBal <= 0 ? 0 : Math.max(0, loan.remainingMonths - 1);
+      const today = getTodayISO();
+      const txId = makeSafeDocId('tx');
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid, 'loans', loan.id), {
+        remainingBalance: nextBal,
+        remainingMonths: nextMonths,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (sourceAccount && sourceAccount.ownerId === user.uid) {
+        const deduct = convertAmount(cleanAmt, loan.currency, sourceAccount.currency, fxRates);
+        const nextAccBal = clampNumber(
+          Math.round((sourceAccount.balance - deduct) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          sourceAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', sourceAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', sourceAccount.id);
+        batch.update(accRef, {balance: nextAccBal, updatedAt: serverTimestamp()});
+      }
+
+      batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+        ownerId: user.uid,
+        type: 'expense',
+        amount: cleanAmt,
+        categoryId: categories[0]?.id || 'general',
+        categoryName: 'Loan Payment',
+        merchant: clampString(`${loan.name} Installment`, LIMITS.MERCHANT_MAX),
+        note: clampString(
+          sourceAccount ? `Paid from ${sourceAccount.name}` : `Payment to ${loan.provider || loan.name}`,
+          LIMITS.NOTE_MAX
+        ),
+        date: today,
+        monthKey: today.slice(0, 7),
+        ...(sourceAccount ? {accountId: sourceAccount.id, accountName: sourceAccount.name} : {}),
+        currency: loan.currency,
+        tags: ['loan'],
+        loggedByName:
+          clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+          'You',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/loans/${loan.id}`);
+      }
+    },
+    [user, fxRates, togetherSpace, categories, profile?.displayName]
+  );
+
+  // Insurance Policies
+  const saveInsurancePolicy = useCallback(
+    async (input: InsurancePolicyInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('ins');
+      const path = `users/${user.uid}/insurancePolicies/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'insurancePolicies', docId);
+      const safeRenewal = LIMITS.DATE_PATTERN.test(input.renewalDate)
+        ? input.renewalDate
+        : getTodayISO();
+      const payload = {
+        name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Insurance Policy',
+        provider: clampString(input.provider || '', 60),
+        policyType: input.policyType,
+        coverageAmount: clampNumber(input.coverageAmount, 0, 100_000_000_000),
+        premiumAmount: clampNumber(input.premiumAmount, 0, LIMITS.AMOUNT_MAX),
+        cycle: input.cycle,
+        renewalDate: safeRenewal,
+        currency: input.currency,
+        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {...payload, updatedAt: serverTimestamp()});
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const deleteInsurancePolicy = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/insurancePolicies/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'insurancePolicies', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const logInsurancePremium = useCallback(
+    async (policy: InsurancePolicy, sourceAccount?: Account) => {
+      if (!user || policy.premiumAmount <= 0) return;
+      const today = getTodayISO();
+      const txId = makeSafeDocId('tx');
+      const batch = writeBatch(db);
+
+      if (sourceAccount && sourceAccount.ownerId === user.uid) {
+        const deduct = convertAmount(
+          policy.premiumAmount,
+          policy.currency,
+          sourceAccount.currency,
+          fxRates
+        );
+        const nextAccBal = clampNumber(
+          Math.round((sourceAccount.balance - deduct) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          sourceAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', sourceAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', sourceAccount.id);
+        batch.update(accRef, {balance: nextAccBal, updatedAt: serverTimestamp()});
+      }
+
+      batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+        ownerId: user.uid,
+        type: 'expense',
+        amount: policy.premiumAmount,
+        categoryId: categories[0]?.id || 'general',
+        categoryName: 'Insurance',
+        merchant: clampString(`${policy.name} Premium`, LIMITS.MERCHANT_MAX),
+        note: clampString(
+          `${policy.provider || 'Policy'} (${policy.cycle})`,
+          LIMITS.NOTE_MAX
+        ),
+        date: today,
+        monthKey: today.slice(0, 7),
+        ...(sourceAccount ? {accountId: sourceAccount.id, accountName: sourceAccount.name} : {}),
+        currency: policy.currency,
+        tags: ['insurance'],
+        loggedByName:
+          clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+          'You',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.WRITE,
+          `users/${user.uid}/insurancePolicies/${policy.id}`
+        );
+      }
+    },
+    [user, fxRates, togetherSpace, categories, profile?.displayName]
+  );
+
+  // Forex Positions
+  const saveForexPosition = useCallback(
+    async (input: ForexPositionInput, existingId?: string) => {
+      if (!user) return;
+      const docId = existingId || makeSafeDocId('fx');
+      const path = `users/${user.uid}/forexPositions/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'forexPositions', docId);
+      const payload = {
+        foreignCurrency: input.foreignCurrency,
+        quoteCurrency: input.quoteCurrency,
+        amount: clampNumber(input.amount, 0, LIMITS.QUANTITY_MAX),
+        entryRate: clampNumber(input.entryRate, 0.000001, 10_000_000),
+        location: clampString(input.location || '', LIMITS.INSTITUTION_MAX),
+        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+      };
+
+      try {
+        if (existingId) {
+          await updateDoc(ref, {...payload, updatedAt: serverTimestamp()});
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [user]
+  );
+
+  const deleteForexPosition = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/forexPositions/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'forexPositions', id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  // Multi-Member Shared Spaces (Partner, Family, Friends, Trips, Groups)
+  const setActiveSpace = useCallback(
+    async (nextSpaceId: string) => {
+      setLocalActiveSpaceId(nextSpaceId);
+      if (!user) return;
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          activeSpaceId: nextSpaceId,
+          togetherSpaceId: nextSpaceId,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+      }
+    },
+    [user]
+  );
+
+  const createTogetherSpace = useCallback(
+    async (spaceName?: string): Promise<TogetherSpace | null> => {
+      if (!user) return null;
+      const existingJoined = Array.from(
+        new Set([
+          ...(profile?.joinedSpaceIds ?? []),
+          ...(profile?.togetherSpaceId ? [profile.togetherSpaceId] : []),
+          ...spaces.map((s) => s.id),
+        ])
+      ).filter(Boolean);
+      if (existingJoined.length >= LIMITS.MAX_JOINED_SPACES) {
+        return null;
+      }
+
+      const newSpaceId = makeSafeDocId('spc');
+      const inviteCode = makeInviteCode();
+      const myName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+      const cleanName = clampString(spaceName || 'Shared Space', 60) || 'Shared Space';
+      const nextJoined = [...existingJoined, newSpaceId].slice(0, LIMITS.MAX_JOINED_SPACES);
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'spaces', newSpaceId), {
+        name: cleanName,
+        createdBy: user.uid,
+        memberIds: [user.uid],
+        memberNames: {[user.uid]: myName},
+        memberRoles: {[user.uid]: 'owner' as SpaceRole},
+        primaryCurrency: currency,
+        inviteCode,
+        status: 'active',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'users', user.uid), {
+        joinedSpaceIds: nextJoined,
+        activeSpaceId: newSpaceId,
+        togetherSpaceId: newSpaceId,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+        setLocalActiveSpaceId(newSpaceId);
+        return {
+          id: newSpaceId,
+          name: cleanName,
+          createdBy: user.uid,
+          memberIds: [user.uid],
+          memberNames: {[user.uid]: myName},
+          memberRoles: {[user.uid]: 'owner'},
+          primaryCurrency: currency,
+          inviteCode,
+          status: 'active',
+        };
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `spaces/${newSpaceId}`);
+        return null;
+      }
+    },
+    [user, profile?.displayName, profile?.joinedSpaceIds, profile?.togetherSpaceId, spaces, currency]
+  );
+
+  const joinTogetherSpace = useCallback(
+    async (rawSpaceId: string, rawCode: string): Promise<{ok: boolean; error?: string}> => {
+      if (!user) return {ok: false, error: 'Please sign in first.'};
+      const cleanSpaceId = rawSpaceId.trim();
+      const cleanCode = rawCode.trim().toUpperCase();
+      if (!cleanSpaceId || !LIMITS.ID_PATTERN.test(cleanSpaceId)) {
+        return {ok: false, error: 'Enter a valid Space ID.'};
+      }
+      if (cleanCode.length < 6) {
+        return {ok: false, error: 'Enter the 6-character invite code.'};
+      }
+
+      const existingJoined = Array.from(
+        new Set([
+          ...(profile?.joinedSpaceIds ?? []),
+          ...(profile?.togetherSpaceId ? [profile.togetherSpaceId] : []),
+          ...spaces.map((s) => s.id),
+        ])
+      ).filter(Boolean);
+
+      const spaceRef = doc(db, 'spaces', cleanSpaceId);
+      try {
+        const snap = await getDoc(spaceRef);
+        if (!snap.exists()) {
+          return {ok: false, error: 'Invite not found or space was closed.'};
+        }
+        const data = snap.data() as Omit<TogetherSpace, 'id'>;
+        if (data.memberIds.includes(user.uid)) {
+          const nextJoined = Array.from(new Set([...existingJoined, cleanSpaceId])).slice(
+            0,
+            LIMITS.MAX_JOINED_SPACES
+          );
+          await updateDoc(doc(db, 'users', user.uid), {
+            joinedSpaceIds: nextJoined,
+            activeSpaceId: cleanSpaceId,
+            togetherSpaceId: cleanSpaceId,
+            updatedAt: serverTimestamp(),
+          });
+          setLocalActiveSpaceId(cleanSpaceId);
+          dismissPendingInvite();
+          return {ok: true};
+        }
+        if (data.memberIds.length >= LIMITS.MAX_SPACE_MEMBERS) {
+          return {
+            ok: false,
+            error: `This space has reached the ${LIMITS.MAX_SPACE_MEMBERS}-member limit.`,
+          };
+        }
+        if (existingJoined.length >= LIMITS.MAX_JOINED_SPACES) {
+          return {
+            ok: false,
+            error: `You can join up to ${LIMITS.MAX_JOINED_SPACES} shared spaces.`,
+          };
+        }
+        if (data.inviteCode.toUpperCase() !== cleanCode) {
+          return {ok: false, error: 'Invite code does not match. Please double-check it.'};
+        }
+
+        const myName =
+          clampString(profile?.displayName || user.displayName || 'Member', LIMITS.DISPLAY_NAME_MAX) ||
+          'Member';
+        const nextJoined = Array.from(new Set([...existingJoined, cleanSpaceId])).slice(
+          0,
+          LIMITS.MAX_JOINED_SPACES
+        );
+        const batch = writeBatch(db);
+        batch.update(spaceRef, {
+          memberIds: [...data.memberIds, user.uid],
+          memberNames: {...data.memberNames, [user.uid]: myName},
+          memberRoles: {
+            ...(data.memberRoles ?? {[data.createdBy]: 'owner'}),
+            [user.uid]: 'member' as SpaceRole,
+          },
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'users', user.uid), {
+          joinedSpaceIds: nextJoined,
+          activeSpaceId: cleanSpaceId,
+          togetherSpaceId: cleanSpaceId,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+        setLocalActiveSpaceId(cleanSpaceId);
+        dismissPendingInvite();
+        return {ok: true};
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `spaces/${cleanSpaceId}`);
+        return {ok: false, error: 'Could not join this shared space.'};
+      }
+    },
+    [user, profile?.displayName, profile?.joinedSpaceIds, profile?.togetherSpaceId, spaces, dismissPendingInvite]
+  );
+
+  const renameTogetherSpace = useCallback(
+    async (targetSpaceId: string, newName: string) => {
+      if (!user) return;
+      const cleanName = clampString(newName, 60);
+      if (!cleanName) return;
+      try {
+        await updateDoc(doc(db, 'spaces', targetSpaceId), {
+          name: cleanName,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `spaces/${targetSpaceId}`);
+      }
+    },
+    [user]
+  );
+
+  const leaveTogetherSpace = useCallback(
+    async (targetSpaceId?: string) => {
+      if (!user) return;
+      const currentSpace = targetSpaceId
+        ? spaces.find((s) => s.id === targetSpaceId) ?? null
+        : togetherSpace;
+      if (!currentSpace) return;
+
+      const remainingSpaceIds = spaces
+        .map((s) => s.id)
+        .filter((id) => id !== currentSpace.id);
+      const nextActive = remainingSpaceIds[0] || '';
+
+      try {
+        const batch = writeBatch(db);
+        if (currentSpace.createdBy === user.uid && currentSpace.memberIds.length === 1) {
+          batch.delete(doc(db, 'spaces', currentSpace.id));
+        } else if (currentSpace.createdBy !== user.uid) {
+          const nextMembers = currentSpace.memberIds.filter((id) => id !== user.uid);
+          const nextNames = {...currentSpace.memberNames};
+          delete nextNames[user.uid];
+          const nextRoles = {...(currentSpace.memberRoles ?? {})};
+          delete nextRoles[user.uid];
+          batch.update(doc(db, 'spaces', currentSpace.id), {
+            memberIds: nextMembers,
+            memberNames: nextNames,
+            memberRoles: nextRoles,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        batch.update(doc(db, 'users', user.uid), {
+          joinedSpaceIds: remainingSpaceIds,
+          activeSpaceId: nextActive,
+          togetherSpaceId: nextActive,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+        setLocalActiveSpaceId(nextActive);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `spaces/${currentSpace.id}/leave`);
+      }
+    },
+    [user, spaces, togetherSpace]
+  );
+
+  // Seed Sample Data (PH PHP defaults)
+  const seedSampleData = useCallback(async () => {
+    if (!user) return;
+    const uid = user.uid;
+    const currentMonth = getCurrentMonthKey();
+    const myName =
+      clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+      'You';
+    const batch = writeBatch(db);
+
+    for (const grp of SAMPLE_CATEGORY_GROUPS) {
+      batch.set(doc(db, 'users', uid, 'categoryGroups', grp.id), {
+        ownerId: uid,
+        name: grp.name,
+        groupType: grp.groupType,
+        color: grp.color,
+        icon: grp.icon,
+        sortOrder: grp.sortOrder,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const acc of SAMPLE_ACCOUNTS) {
+      batch.set(doc(db, 'users', uid, 'accounts', acc.id), {
+        ownerId: uid,
+        name: acc.name,
+        preset: acc.preset,
+        accountType: acc.accountType,
+        currency: acc.currency,
+        balance: acc.balance,
+        institution: acc.institution,
+        color: acc.color,
+        note: acc.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const pkt of SAMPLE_POCKETS) {
+      batch.set(doc(db, 'users', uid, 'pockets', pkt.id), {
+        ownerId: uid,
+        accountId: pkt.accountId,
+        name: pkt.name,
+        balance: pkt.balance,
+        targetAmount: pkt.targetAmount,
+        note: pkt.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const cat of SAMPLE_CATEGORIES) {
+      batch.set(doc(db, 'users', uid, 'budgetCategories', cat.id), {
+        ownerId: uid,
+        name: cat.name,
+        monthlyLimit: cat.monthlyLimit,
+        color: cat.color,
+        icon: cat.icon,
+        groupId: cat.groupId,
+        categoryType: cat.categoryType,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const tx of SAMPLE_TRANSACTIONS) {
+      const dayStr = String(tx.dayOffset).padStart(2, '0');
+      const date = `${currentMonth}-${dayStr}`;
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        type: tx.type,
+        amount: tx.amount,
+        categoryId: tx.categoryId,
+        categoryName: tx.categoryName,
+        merchant: tx.merchant,
+        note: tx.note,
+        date,
+        monthKey: currentMonth,
+        accountId: tx.accountId,
+        accountName: tx.accountName,
+        currency: tx.currency,
+        tags: tx.tags,
+        loggedByName: myName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (tx.toAccountId) payload.toAccountId = tx.toAccountId;
+      if (tx.toAccountName) payload.toAccountName = tx.toAccountName;
+      if (tx.toAmount !== undefined) payload.toAmount = tx.toAmount;
+      if (tx.toCurrency) payload.toCurrency = tx.toCurrency;
+      batch.set(doc(db, 'users', uid, 'transactions', tx.id), payload);
+    }
+
+    for (const rec of SAMPLE_RECURRING) {
+      const dayStr = String(rec.dayOfMonth).padStart(2, '0');
+      batch.set(doc(db, 'users', uid, 'recurringItems', rec.id), {
+        ownerId: uid,
+        title: rec.title,
+        type: rec.type,
+        amount: rec.amount,
+        currency: rec.currency,
+        cadence: rec.cadence,
+        nextDueDate: `${currentMonth}-${dayStr}`,
+        categoryId: rec.categoryId,
+        categoryName: rec.categoryName,
+        accountId: rec.accountId,
+        accountName: rec.accountName,
+        status: 'active',
+        note: rec.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const g of SAMPLE_GOALS) {
+      const targetMonth = shiftMonthKey(currentMonth, g.monthsAhead);
+      batch.set(doc(db, 'users', uid, 'goals', g.id), {
+        ownerId: uid,
+        name: g.name,
+        targetAmount: g.targetAmount,
+        currentAmount: g.currentAmount,
+        currency: g.currency,
+        targetDate: `${targetMonth}-01`,
+        linkedAccountId: g.linkedAccountId ?? '',
+        status: g.status,
+        color: g.color,
+        icon: g.icon,
+        note: g.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    let holdingAssets = 0;
+    let holdingLiab = 0;
+    for (const h of SAMPLE_HOLDINGS) {
+      const val = getHoldingMarketValue(h);
+      if (h.assetClass === 'debt') holdingLiab += val;
+      else holdingAssets += val;
+
+      batch.set(doc(db, 'users', uid, 'holdings', h.id), {
+        ownerId: uid,
+        assetClass: h.assetClass,
+        name: h.name,
+        symbol: h.symbol,
+        quantity: h.quantity,
+        unitPrice: h.unitPrice,
+        costBasis: h.costBasis,
+        apr: h.apr,
+        institution: h.institution,
+        note: h.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const cc of SAMPLE_CREDIT_CARDS) {
+      batch.set(doc(db, 'users', uid, 'creditCards', cc.id), {
+        ownerId: uid,
+        name: cc.name,
+        issuer: cc.issuer,
+        creditLimit: cc.creditLimit,
+        statementBalance: cc.statementBalance,
+        currency: cc.currency,
+        statementDay: cc.statementDay,
+        dueDay: cc.dueDay,
+        note: cc.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const loan of SAMPLE_LOANS) {
+      batch.set(doc(db, 'users', uid, 'loans', loan.id), {
+        ownerId: uid,
+        name: loan.name,
+        provider: loan.provider,
+        remainingBalance: loan.remainingBalance,
+        monthlyInstallment: loan.monthlyInstallment,
+        remainingMonths: loan.remainingMonths,
+        monthlyFeePercent: loan.monthlyFeePercent,
+        dueDay: loan.dueDay,
+        currency: loan.currency,
+        note: loan.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const ins of SAMPLE_INSURANCE) {
+      batch.set(doc(db, 'users', uid, 'insurancePolicies', ins.id), {
+        ownerId: uid,
+        name: ins.name,
+        provider: ins.provider,
+        policyType: ins.policyType,
+        coverageAmount: ins.coverageAmount,
+        premiumAmount: ins.premiumAmount,
+        cycle: ins.cycle,
+        renewalDate: ins.renewalDate,
+        currency: ins.currency,
+        note: ins.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const fx of SAMPLE_FOREX) {
+      batch.set(doc(db, 'users', uid, 'forexPositions', fx.id), {
+        ownerId: uid,
+        foreignCurrency: fx.foreignCurrency,
+        quoteCurrency: fx.quoteCurrency,
+        amount: fx.amount,
+        entryRate: fx.entryRate,
+        location: fx.location,
+        note: fx.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const snap of buildHistoricalSnapshots()) {
+      batch.set(doc(db, 'users', uid, 'snapshots', snap.monthKey), {
+        ownerId: uid,
+        monthKey: snap.monthKey,
+        totalAssets: snap.totalAssets,
+        totalLiabilities: snap.totalLiabilities,
+        netWorth: snap.netWorth,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const sampleAccTotal =
+      SAMPLE_ACCOUNTS.reduce((s, a) => s + a.balance, 0) +
+      SAMPLE_POCKETS.reduce((s, p) => s + p.balance, 0);
+    const sampleCardDebt = SAMPLE_CREDIT_CARDS.reduce((s, c) => s + c.statementBalance, 0);
+    const sampleLoanDebt = SAMPLE_LOANS.reduce((s, l) => s + l.remainingBalance, 0);
+    const currentAssets = sampleAccTotal + holdingAssets;
+    const currentLiabilities = holdingLiab + sampleCardDebt + sampleLoanDebt;
+
+    batch.set(doc(db, 'users', uid, 'snapshots', currentMonth), {
+      ownerId: uid,
+      monthKey: currentMonth,
+      totalAssets: Math.round(currentAssets * 100) / 100,
+      totalLiabilities: Math.round(currentLiabilities * 100) / 100,
+      netWorth: Math.round((currentAssets - currentLiabilities) * 100) / 100,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'users', uid), {
+      currency: 'PHP',
+      onboardingComplete: true,
+      defaultSavingsTargetMode: 'percent',
+      defaultSavingsTargetValue: 25,
+      enabledModules: ['credit_cards', 'loans', 'insurance', 'forex'],
+      updatedAt: serverTimestamp(),
+    });
+
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/seed`);
+    }
+  }, [user, profile?.displayName]);
+
+  const clearAllData = useCallback(async () => {
+    if (!user) return;
+    const uid = user.uid;
+    const subcollections = [
+      'accounts',
+      'pockets',
+      'categoryGroups',
+      'budgetCategories',
+      'transactions',
+      'recurringItems',
+      'goals',
+      'holdings',
+      'snapshots',
+      'savingsTargets',
+      'creditCards',
+      'loans',
+      'insurancePolicies',
+      'forexPositions',
+    ];
+    try {
+      const batch = writeBatch(db);
+      for (const colName of subcollections) {
+        const snap = await getDocs(
+          query(collection(db, `users/${uid}/${colName}`), where('ownerId', '==', uid))
+        );
+        snap.docs.forEach((d) => batch.delete(d.ref));
+      }
+      batch.update(doc(db, 'users', uid), {
+        defaultSavingsTargetMode: 'fixed',
+        defaultSavingsTargetValue: 0,
+        enabledModules: [],
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/clearAll`);
+    }
+  }, [user]);
+
+  const value = useMemo<FinanceContextValue>(
+    () => ({
+      user,
+      authLoading,
+      dataLoading,
+      profile,
+      accounts,
+      personalAccounts,
+      sharedAccounts,
+      pockets,
+      categoryGroups,
+      categories,
+      transactions,
+      personalTransactions,
+      sharedTransactions,
+      recurringItems,
+      personalRecurringItems,
+      sharedRecurringItems,
+      goals,
+      personalGoals,
+      sharedGoals,
+      holdings,
+      snapshots,
+      savingsTargets,
+      creditCards,
+      loans,
+      insurancePolicies,
+      forexPositions,
+      spaces,
+      activeSpaceId,
+      togetherSpace,
+      spaceMembers,
+      partnerName,
+      pendingInvite,
+      dismissPendingInvite,
+      currency,
+      theme,
+      privacyMode,
+      enabledModules,
+      activeModules,
+      fxRates,
+      usdToPhp,
+      fxIsLive,
+      convertToBase,
+      authError,
+      signInWithGoogle,
+      signOutUser,
+      toggleTheme,
+      togglePrivacyMode,
+      toggleModule,
+      updatePreferences,
+      saveDefaultSavingsTarget,
+      saveMonthSavingsTarget,
+      clearMonthSavingsTarget,
+      saveCategoryGroup,
+      deleteCategoryGroup,
+      saveCategory,
+      deleteCategory,
+      saveTransaction,
+      deleteTransaction,
+      saveRecurringItem,
+      deleteRecurringItem,
+      markRecurringPaid,
+      saveGoal,
+      deleteGoal,
+      contributeToGoal,
+      saveAccount,
+      deleteAccount,
+      savePocket,
+      transferPocketFunds,
+      closePocketAndRefund,
+      saveHolding,
+      deleteHolding,
+      saveCreditCard,
+      deleteCreditCard,
+      logCardCharge,
+      payCardStatement,
+      saveLoan,
+      deleteLoan,
+      logLoanPayment,
+      saveInsurancePolicy,
+      deleteInsurancePolicy,
+      logInsurancePremium,
+      saveForexPosition,
+      deleteForexPosition,
+      setActiveSpace,
+      createTogetherSpace,
+      joinTogetherSpace,
+      renameTogetherSpace,
+      leaveTogetherSpace,
+      seedSampleData,
+      clearAllData,
+    }),
+    [
+      user,
+      authLoading,
+      dataLoading,
+      profile,
+      accounts,
+      personalAccounts,
+      sharedAccounts,
+      pockets,
+      categoryGroups,
+      categories,
+      transactions,
+      personalTransactions,
+      sharedTransactions,
+      recurringItems,
+      personalRecurringItems,
+      sharedRecurringItems,
+      goals,
+      personalGoals,
+      sharedGoals,
+      holdings,
+      snapshots,
+      savingsTargets,
+      creditCards,
+      loans,
+      insurancePolicies,
+      forexPositions,
+      spaces,
+      activeSpaceId,
+      togetherSpace,
+      spaceMembers,
+      partnerName,
+      pendingInvite,
+      dismissPendingInvite,
+      currency,
+      theme,
+      privacyMode,
+      enabledModules,
+      activeModules,
+      fxRates,
+      usdToPhp,
+      fxIsLive,
+      convertToBase,
+      authError,
+      signInWithGoogle,
+      signOutUser,
+      toggleTheme,
+      togglePrivacyMode,
+      toggleModule,
+      updatePreferences,
+      saveDefaultSavingsTarget,
+      saveMonthSavingsTarget,
+      clearMonthSavingsTarget,
+      saveCategoryGroup,
+      deleteCategoryGroup,
+      saveCategory,
+      deleteCategory,
+      saveTransaction,
+      deleteTransaction,
+      saveRecurringItem,
+      deleteRecurringItem,
+      markRecurringPaid,
+      saveGoal,
+      deleteGoal,
+      contributeToGoal,
+      saveAccount,
+      deleteAccount,
+      savePocket,
+      transferPocketFunds,
+      closePocketAndRefund,
+      saveHolding,
+      deleteHolding,
+      saveCreditCard,
+      deleteCreditCard,
+      logCardCharge,
+      payCardStatement,
+      saveLoan,
+      deleteLoan,
+      logLoanPayment,
+      saveInsurancePolicy,
+      deleteInsurancePolicy,
+      logInsurancePremium,
+      saveForexPosition,
+      deleteForexPosition,
+      setActiveSpace,
+      createTogetherSpace,
+      joinTogetherSpace,
+      renameTogetherSpace,
+      leaveTogetherSpace,
+      seedSampleData,
+      clearAllData,
+    ]
+  );
+
+  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+};
+
+export function useFinance(): FinanceContextValue {
+  const ctx = useContext(FinanceContext);
+  if (!ctx) throw new Error('useFinance must be used inside FinanceProvider');
+  return ctx;
+}

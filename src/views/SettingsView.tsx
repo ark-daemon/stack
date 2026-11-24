@@ -1,0 +1,1431 @@
+import React, {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {
+  ArrowRight,
+  Check,
+  Compass,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  FileJson,
+  FileSpreadsheet,
+  Keyboard,
+  LayoutGrid,
+  Loader2,
+  LogOut,
+  Moon,
+  Pencil,
+  Play,
+  Plus,
+  Scale,
+  Sparkles,
+  Sun,
+  Trash2,
+  User,
+  Users,
+  Vibrate,
+  VibrateOff,
+  Zap,
+} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
+import {LIVE_TOUR_STEPS} from '../components/GuidedTourOverlay';
+import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
+import {PWAInstallButton} from '../components/PWAInstallButton';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
+import {FLUID_SPRINGS} from '../lib/fluidPhysics';
+import {
+  exportCombinedDataCsvAsync,
+  exportFullBackupJson,
+  exportPortfolioCsvAsync,
+  exportTransactionsCsvAsync,
+  getAvatarColorClass,
+  getInitials,
+} from '../lib/format';
+import {
+  getHapticsEnabled,
+  isHapticsSupported,
+  setHapticsEnabled,
+  subscribeHapticsEnabled,
+  triggerHaptic,
+} from '../lib/haptics';
+import {buildCurrencyOptions} from '../lib/selectOptions';
+import {LIMITS, type CurrencyCode} from '../types/finance';
+
+interface SettingsViewProps {
+  onOpenTrackMore?: () => void;
+  onStartTour?: (stepId?: string) => void;
+  onOpenWelcomeCarousel?: () => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  onOpenTrackMore,
+  onStartTour,
+  onOpenWelcomeCarousel,
+}) => {
+  const {
+    user,
+    profile,
+    accounts,
+    pockets,
+    categories,
+    transactions,
+    recurringItems,
+    goals,
+    sharedAccounts,
+    sharedTransactions,
+    holdings,
+    savingsTargets,
+    creditCards,
+    loans,
+    insurancePolicies,
+    forexPositions,
+    spaces,
+    activeSpaceId,
+    togetherSpace,
+    spaceMembers,
+    currency,
+    theme,
+    privacyMode,
+    activeModules,
+    togglePrivacyMode,
+    updatePreferences,
+    setActiveSpace,
+    createTogetherSpace,
+    joinTogetherSpace,
+    renameTogetherSpace,
+    leaveTogetherSpace,
+    seedSampleData,
+    clearAllData,
+    signOutUser,
+  } = useFinance();
+  const {showToast} = useToast();
+
+  const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
+  const [displayName, setDisplayName] = useState(
+    profile?.displayName || user?.displayName || 'stakd Member'
+  );
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [busyAction, setBusyAction] = useState<'sample' | 'clear' | 'name' | 'space' | null>(null);
+  const [legalOpen, setLegalOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalDocTab>('privacy');
+
+  // Multi-space management state
+  const [spaceNameInput, setSpaceNameInput] = useState('');
+  const [joinInput, setJoinInput] = useState('');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [spaceError, setSpaceError] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [renamingSpace, setRenamingSpace] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+
+  useEffect(() => {
+    setRenamingSpace(false);
+    setRenameValue(togetherSpace?.name ?? '');
+  }, [togetherSpace?.id, togetherSpace?.name]);
+
+  const hapticsEnabled = useSyncExternalStore(
+    subscribeHapticsEnabled,
+    getHapticsEnabled,
+    () => true
+  );
+  const hapticsSupported = isHapticsSupported();
+
+  const flashNotice = (msg: string) => {
+    showToast(msg, {tone: 'success'});
+  };
+
+  const handleToggleHaptics = () => {
+    const next = !hapticsEnabled;
+    setHapticsEnabled(next);
+    if (next) {
+      triggerHaptic('selection');
+      showToast('Haptic feedback enabled.');
+    } else {
+      showToast('Haptic feedback disabled.');
+    }
+  };
+
+  const [exportState, setExportState] = useState<{
+    kind: 'combined' | 'transactions' | 'portfolio';
+    percent: number;
+    stage: string;
+    done: boolean;
+  } | null>(null);
+  const exportResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportResetTimerRef.current !== null) {
+        window.clearTimeout(exportResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isExportingCsv = exportState !== null && !exportState.done;
+
+  const scheduleExportReset = () => {
+    if (exportResetTimerRef.current !== null) {
+      window.clearTimeout(exportResetTimerRef.current);
+    }
+    exportResetTimerRef.current = window.setTimeout(() => {
+      setExportState(null);
+      exportResetTimerRef.current = null;
+    }, 1800);
+  };
+
+  const handleExportCombinedCsv = async () => {
+    if (isExportingCsv) return;
+    if (transactions.length === 0 && holdings.length === 0) {
+      triggerHaptic('warning');
+      showToast('No transactions or portfolio holdings to export yet.');
+      return;
+    }
+    if (exportResetTimerRef.current !== null) {
+      window.clearTimeout(exportResetTimerRef.current);
+      exportResetTimerRef.current = null;
+    }
+    setExportState({
+      kind: 'combined',
+      percent: 8,
+      stage: 'Preparing workspace data…',
+      done: false,
+    });
+    try {
+      await exportCombinedDataCsvAsync(transactions, holdings, currency, ({percent, stage}) => {
+        setExportState({kind: 'combined', percent, stage, done: percent >= 100});
+      });
+      triggerHaptic('success');
+      flashNotice(
+        `Exported ${transactions.length} ${transactions.length === 1 ? 'transaction' : 'transactions'} and ${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`
+      );
+      scheduleExportReset();
+    } catch {
+      setExportState(null);
+      triggerHaptic('warning');
+      showToast('Could not generate the CSV export. Please try again.', {tone: 'danger'});
+    }
+  };
+
+  const handleExportTransactionsCsv = async () => {
+    if (isExportingCsv) return;
+    if (transactions.length === 0) {
+      triggerHaptic('warning');
+      showToast('No transactions to export yet.');
+      return;
+    }
+    if (exportResetTimerRef.current !== null) {
+      window.clearTimeout(exportResetTimerRef.current);
+      exportResetTimerRef.current = null;
+    }
+    setExportState({
+      kind: 'transactions',
+      percent: 8,
+      stage: 'Preparing transactions…',
+      done: false,
+    });
+    try {
+      await exportTransactionsCsvAsync(transactions, currency, ({percent, stage}) => {
+        setExportState({kind: 'transactions', percent, stage, done: percent >= 100});
+      });
+      triggerHaptic('success');
+      flashNotice(
+        `Exported ${transactions.length} ${transactions.length === 1 ? 'transaction' : 'transactions'} as CSV.`
+      );
+      scheduleExportReset();
+    } catch {
+      setExportState(null);
+      triggerHaptic('warning');
+      showToast('Could not generate the transactions CSV. Please try again.', {tone: 'danger'});
+    }
+  };
+
+  const handleExportPortfolioCsv = async () => {
+    if (isExportingCsv) return;
+    if (holdings.length === 0) {
+      triggerHaptic('warning');
+      showToast('No portfolio holdings to export yet.');
+      return;
+    }
+    if (exportResetTimerRef.current !== null) {
+      window.clearTimeout(exportResetTimerRef.current);
+      exportResetTimerRef.current = null;
+    }
+    setExportState({
+      kind: 'portfolio',
+      percent: 8,
+      stage: 'Preparing portfolio holdings…',
+      done: false,
+    });
+    try {
+      await exportPortfolioCsvAsync(holdings, currency, ({percent, stage}) => {
+        setExportState({kind: 'portfolio', percent, stage, done: percent >= 100});
+      });
+      triggerHaptic('success');
+      flashNotice(
+        `Exported ${holdings.length} portfolio ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`
+      );
+      scheduleExportReset();
+    } catch {
+      setExportState(null);
+      triggerHaptic('warning');
+      showToast('Could not generate the portfolio CSV. Please try again.', {tone: 'danger'});
+    }
+  };
+
+  const handleExportFullBackupJson = () => {
+    exportFullBackupJson({
+      currency,
+      accounts,
+      pockets,
+      categories,
+      transactions,
+      recurringItems,
+      goals,
+      holdings,
+      creditCards,
+      loans,
+      insurancePolicies,
+      forexPositions,
+      defaultSavingsTarget:
+        profile?.defaultSavingsTargetValue && profile.defaultSavingsTargetValue > 0
+          ? {
+              mode: profile.defaultSavingsTargetMode ?? 'fixed',
+              value: profile.defaultSavingsTargetValue,
+            }
+          : null,
+      savingsTargets,
+    });
+    triggerHaptic('success');
+    flashNotice('Full JSON backup downloaded.');
+  };
+
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim()) return;
+    setBusyAction('name');
+    try {
+      await updatePreferences({displayName: displayName.trim()});
+      flashNotice('Display name updated.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCurrencyChange = async (next: CurrencyCode) => {
+    await updatePreferences({currency: next});
+    flashNotice(`Base display currency set to ${next}.`);
+  };
+
+  const handleCreateSpace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSpaceError('');
+    if (spaces.length >= LIMITS.MAX_JOINED_SPACES) {
+      setSpaceError(`You can join up to ${LIMITS.MAX_JOINED_SPACES} shared spaces.`);
+      return;
+    }
+    setBusyAction('space');
+    try {
+      const created = await createTogetherSpace(spaceNameInput.trim() || 'Shared Space');
+      if (created) {
+        setSpaceNameInput('');
+        flashNotice(`"${created.name}" created. Share the invite link with your group.`);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleJoinSpace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSpaceError('');
+    let spaceId = joinInput.trim();
+    let code = joinCodeInput.trim().toUpperCase();
+
+    if (spaceId.includes('space=') || spaceId.includes('together=')) {
+      try {
+        const parsed = new URL(spaceId);
+        spaceId =
+          parsed.searchParams.get('space')?.trim() ||
+          parsed.searchParams.get('together')?.trim() ||
+          '';
+        code = parsed.searchParams.get('code')?.trim().toUpperCase() || code;
+      } catch {
+        // fallback to manual input
+      }
+    }
+
+    setBusyAction('space');
+    try {
+      const res = await joinTogetherSpace(spaceId, code);
+      if (res.ok) {
+        setJoinInput('');
+        setJoinCodeInput('');
+        flashNotice('Joined shared space!');
+      } else {
+        setSpaceError(res.error || 'Could not join right now.');
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!togetherSpace || !renameValue.trim()) return;
+    setBusyAction('space');
+    try {
+      await renameTogetherSpace(togetherSpace.id, renameValue.trim());
+      setRenamingSpace(false);
+      flashNotice('Space renamed.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const inviteUrl =
+    togetherSpace && typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}?space=${encodeURIComponent(
+          togetherSpace.id
+        )}&code=${encodeURIComponent(togetherSpace.inviteCode)}`
+      : '';
+
+  const copyInviteLink = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      flashNotice('Copy manually from the invite box below.');
+    }
+  };
+
+  const handleSeedSample = async () => {
+    setBusyAction('sample');
+    try {
+      await seedSampleData();
+      flashNotice('Philippine PHP sample data loaded.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleClearAll = async () => {
+    setBusyAction('clear');
+    try {
+      await clearAllData();
+      setConfirmClear(false);
+      flashNotice('All personal records cleared.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const isOwnerOfActiveSpace = Boolean(
+    togetherSpace &&
+      user &&
+      (togetherSpace.createdBy === user.uid || togetherSpace.memberRoles?.[user.uid] === 'owner')
+  );
+
+  return (
+    <div className="space-y-6 max-w-3xl pb-8">
+      <div>
+        <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          Settings
+        </h1>
+        <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+          Manage shared spaces, currency preferences, offline install, and data backups
+        </p>
+      </div>
+
+      {/* 3-Tab Segmented Header */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1">
+        <button
+          type="button"
+          onClick={() => {
+            if (settingsTab !== 'spaces') triggerHaptic('selection');
+            setSettingsTab('spaces');
+          }}
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+            settingsTab === 'spaces'
+              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+          }`}
+        >
+          {settingsTab === 'spaces' && (
+            <motion.span
+              layoutId="settings-tab-pill"
+              transition={FLUID_SPRINGS.indicator}
+              aria-hidden="true"
+              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
+            />
+          )}
+          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate">
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              Spaces{spaces.length > 0 ? ` (${spaces.length})` : ''}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (settingsTab !== 'personal') triggerHaptic('selection');
+            setSettingsTab('personal');
+          }}
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+            settingsTab === 'personal'
+              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+          }`}
+        >
+          {settingsTab === 'personal' && (
+            <motion.span
+              layoutId="settings-tab-pill"
+              transition={FLUID_SPRINGS.indicator}
+              aria-hidden="true"
+              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
+            />
+          )}
+          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
+            <User className="h-4 w-4 shrink-0" />
+            <span>Personal</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (settingsTab !== 'tutorial') triggerHaptic('selection');
+            setSettingsTab('tutorial');
+          }}
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+            settingsTab === 'tutorial'
+              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+          }`}
+        >
+          {settingsTab === 'tutorial' && (
+            <motion.span
+              layoutId="settings-tab-pill"
+              transition={FLUID_SPRINGS.indicator}
+              aria-hidden="true"
+              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
+            />
+          )}
+          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
+            <Compass className="h-4 w-4 shrink-0" />
+            <span>Tutorial</span>
+          </span>
+        </button>
+      </div>
+
+      {settingsTab === 'spaces' ? (
+        <div className="space-y-6">
+          {/* Active Space Switcher List */}
+          {spaces.length > 0 && (
+            <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    Your Spaces
+                  </h2>
+                  <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    Switch active space (up to {LIMITS.MAX_JOINED_SPACES} spaces, {LIMITS.MAX_SPACE_MEMBERS} members each)
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {spaces.map((sp) => {
+                  const active = sp.id === activeSpaceId;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => void setActiveSpace(sp.id)}
+                      className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
+                        active
+                          ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D]'
+                          : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                          {sp.name}
+                        </p>
+                        <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                          {sp.memberIds.length} {sp.memberIds.length === 1 ? 'member' : 'members'}
+                        </p>
+                      </div>
+                      {active && (
+                        <span className="shrink-0 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                          Active
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Active Space Detail: Members, Rename, Invite Link, Leave */}
+          {togetherSpace && (
+            <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  {renamingSpace ? (
+                    <form onSubmit={handleRenameSubmit} className="animate-origin-left flex flex-wrap sm:flex-nowrap items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busyAction === 'space'}
+                        className="btn-primary min-h-[44px] rounded-xl px-4 text-xs font-medium"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenamingSpace(false)}
+                        className="min-h-[44px] rounded-xl px-3 text-xs text-[#738291] dark:text-[#6E7E8F] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                        {togetherSpace.name}
+                      </h2>
+                      {isOwnerOfActiveSpace && (
+                        <button
+                          type="button"
+                          onClick={() => setRenamingSpace(true)}
+                          aria-label="Rename space"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <p className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    {sharedAccounts.length} shared {sharedAccounts.length === 1 ? 'account' : 'accounts'} ·{' '}
+                    {sharedTransactions.length} shared {sharedTransactions.length === 1 ? 'transaction' : 'transactions'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busyAction === 'space'}
+                  onClick={async () => {
+                    setBusyAction('space');
+                    await leaveTogetherSpace(togetherSpace.id);
+                    setBusyAction(null);
+                    flashNotice(`Left "${togetherSpace.name}".`);
+                  }}
+                  className="min-h-[38px] rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                >
+                  Leave Space
+                </button>
+              </div>
+
+              {/* Members list */}
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                  Members ({spaceMembers.length} / {LIMITS.MAX_SPACE_MEMBERS})
+                </p>
+                <div className="divide-y divide-[#111820]/[0.06] dark:divide-white/[0.06] rounded-2xl border border-[#111820]/[0.06] dark:border-white/[0.06] overflow-hidden">
+                  {spaceMembers.map((m) => (
+                    <div
+                      key={m.uid}
+                      className="flex items-center justify-between gap-3 px-4 py-3 bg-[#F8F7FC] dark:bg-[#0F0D18]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(m.name)}`}>
+                          {getInitials(m.name)}
+                        </span>
+                        <span className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                          {m.name} {m.isMe ? '(You)' : ''}
+                        </span>
+                      </div>
+                      <span className="text-xs font-medium capitalize text-[#738291] dark:text-[#6E7E8F]">
+                        {m.role}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Invite Link */}
+              {spaceMembers.length < LIMITS.MAX_SPACE_MEMBERS && (
+                <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2.5">
+                  <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    Invite People to {togetherSpace.name}
+                  </p>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Anyone with this link can join this shared space. Great for partners, family, roommates, or group trips. Your personal accounts stay private.
+                  </p>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={inviteUrl}
+                      className="w-full sm:flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 font-mono text-xs text-[#111820] dark:text-[#F1F5F9]"
+                    />
+                    <button
+                      type="button"
+                      onClick={copyInviteLink}
+                      className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-medium"
+                    >
+                      {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedLink ? 'Copied' : 'Copy Link'}
+                    </button>
+                  </div>
+                  <p className="font-mono text-[11px] text-[#738291] dark:text-[#6E7E8F] break-all">
+                    Space ID: {togetherSpace.id} · Invite Code: {togetherSpace.inviteCode}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Create or Join Space */}
+          <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                {spaces.length > 0 ? 'Create or Join Another Space' : 'Start a Shared Space'}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Create separate spaces for your partner, household, family budget, or upcoming trips while keeping personal accounts private.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <form
+                onSubmit={handleCreateSpace}
+                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+              >
+                <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Create a New Space
+                </p>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={spaceNameInput}
+                  onChange={(e) => setSpaceNameInput(e.target.value)}
+                  placeholder="e.g. Partner Fund, Family, Japan Trip"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                />
+                <button
+                  type="submit"
+                  disabled={busyAction === 'space'}
+                  className="btn-primary w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium disabled:opacity-60"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create Space &amp; Invite Link
+                </button>
+              </form>
+
+              <form
+                onSubmit={handleJoinSpace}
+                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+              >
+                <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Join with an Invite
+                </p>
+                <input
+                  type="text"
+                  value={joinInput}
+                  onChange={(e) => setJoinInput(e.target.value)}
+                  placeholder="Paste invite link or Space ID"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={joinCodeInput}
+                    onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Code (if manual)"
+                    className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 font-mono text-xs uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyAction === 'space' || !joinInput.trim()}
+                    className="shrink-0 min-h-[42px] rounded-xl bg-[#111820] dark:bg-[#F1F5F9] px-4 text-xs font-medium text-white dark:text-[#0C0B12] disabled:opacity-40 transition"
+                  >
+                    Join
+                  </button>
+                </div>
+                {spaceError && (
+                  <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                    {spaceError}
+                  </p>
+                )}
+              </form>
+            </div>
+          </section>
+        </div>
+      ) : settingsTab === 'personal' ? (
+        <div className="space-y-6">
+          {/* PWA Install Card (ONLY here in Settings) */}
+          <PWAInstallButton variant="card" />
+
+          {/* Preferences */}
+          <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-6">
+            <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+              Preferences
+            </h2>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">Appearance</p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Crisp White light or Obsidian Violet dark
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1 w-full sm:w-56">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (theme !== 'light') triggerHaptic('selection');
+                    updatePreferences({theme: 'light'});
+                  }}
+                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors ${
+                    theme === 'light'
+                      ? 'text-[#111820]'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  {theme === 'light' && (
+                    <motion.span
+                      layoutId="settings-theme-pill"
+                      transition={FLUID_SPRINGS.indicator}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                    <Sun className="h-3.5 w-3.5" />
+                    Light
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (theme !== 'dark') triggerHaptic('selection');
+                    updatePreferences({theme: 'dark'});
+                  }}
+                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors ${
+                    theme === 'dark'
+                      ? 'text-[#F1F5F9]'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  {theme === 'dark' && (
+                    <motion.span
+                      layoutId="settings-theme-pill"
+                      transition={FLUID_SPRINGS.indicator}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                    <Moon className="h-3.5 w-3.5" />
+                    Dark
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Base Display Currency (160+ World Currencies)
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Converts accounts, forex, and transactions into your chosen currency (Rates by ExchangeRate-API)
+                </p>
+              </div>
+              <SelectDropdown
+                ariaLabel="Base Display Currency"
+                value={currency}
+                onChange={(val) => handleCurrencyChange(val as CurrencyCode)}
+                options={buildCurrencyOptions(false)}
+                align="right"
+                menuMinWidth={260}
+                searchPlaceholder="Search 160+ currencies…"
+                className="min-h-[44px] w-full sm:w-64"
+              />
+            </div>
+
+            <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Privacy Mode
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Mask balances as ••••• when reviewing finances in public
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void togglePrivacyMode()}
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+              >
+                {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {privacyMode ? 'Balances Hidden' : 'Balances Visible'}
+              </button>
+            </div>
+
+            <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Haptic Feedback
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Subtle vibration cues for tabs, toggles, sheets, and actions
+                  {!hapticsSupported ? ' (unsupported on this browser)' : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hapticsEnabled}
+                aria-label="Toggle haptic feedback"
+                onClick={handleToggleHaptics}
+                className={`min-h-[44px] w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 rounded-2xl border px-4 text-xs font-medium transition ${
+                  hapticsEnabled
+                    ? 'border-[#5B3FD1]/30 dark:border-[#A78BFA]/30 bg-[#F3F0FF]/80 dark:bg-[#221B3D]/80 text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D]'
+                    : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {hapticsEnabled ? (
+                    <Vibrate className="h-4 w-4" />
+                  ) : (
+                    <VibrateOff className="h-4 w-4" />
+                  )}
+                  <span>{hapticsEnabled ? 'Enabled' : 'Disabled'}</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    hapticsEnabled
+                      ? 'bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                      : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                  }`}
+                >
+                  <motion.span
+                    layout
+                    transition={FLUID_SPRINGS.indicator}
+                    className={`h-4 w-4 rounded-full bg-white dark:bg-[#0C0B12] shadow-xs ${
+                      hapticsEnabled ? 'ml-auto' : 'mr-auto'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+
+            {onOpenTrackMore && (
+              <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    Track More Modules
+                  </p>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    {activeModules.length} of 4 optional modules enabled (Credit Cards, Loans, Insurance, Forex)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenTrackMore}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <LayoutGrid className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                  Configure Modules
+                </button>
+              </div>
+            )}
+
+            {onStartTour && (
+              <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    Interactive Button Tour
+                  </p>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Replay the spotlight walkthrough across all {LIVE_TOUR_STEPS.length} workspace controls anytime
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onStartTour()}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-[#F3F0FF] dark:bg-[#221B3D] px-4 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] transition whitespace-nowrap"
+                >
+                  <Compass className="h-4 w-4" />
+                  Replay Tour
+                </button>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveName}
+              className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-end justify-between gap-3"
+            >
+              <div className="flex-1">
+                <label
+                  htmlFor="settings-display-name"
+                  className="block text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                >
+                  Display Name
+                </label>
+                <input
+                  id="settings-display-name"
+                  type="text"
+                  maxLength={LIMITS.DISPLAY_NAME_MAX}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="mt-1.5 w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busyAction === 'name'}
+                className="btn-primary min-h-[44px] w-full sm:w-auto rounded-2xl px-5 text-sm font-medium disabled:opacity-60 whitespace-nowrap"
+              >
+                Save Name
+              </button>
+            </form>
+
+            <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Legal, Privacy &amp; Policies
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Review Privacy Policy, Terms &amp; Conditions, Cookie Policy, Pricing, and Operator details
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    {tab: 'privacy' as LegalDocTab, label: 'Privacy'},
+                    {tab: 'terms' as LegalDocTab, label: 'Terms'},
+                    {tab: 'cookies' as LegalDocTab, label: 'Cookies'},
+                    {tab: 'business' as LegalDocTab, label: 'Operator'},
+                  ]
+                ).map((item) => (
+                  <button
+                    key={item.tab}
+                    type="button"
+                    onClick={() => {
+                      setLegalTab(item.tab);
+                      setLegalOpen(true);
+                    }}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                  >
+                    <Scale className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <LegalCenterModal
+            open={legalOpen}
+            activeTab={legalTab}
+            onChangeTab={setLegalTab}
+            onClose={() => setLegalOpen(false)}
+          />
+
+          {/* Export & Data Management */}
+          <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-5">
+            <div>
+              <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                Export Data &amp; Portability
+              </h2>
+              <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Download your transactions and portfolio holdings as a CSV spreadsheet, or save a full JSON backup.
+              </p>
+            </div>
+
+            <div className="surface-recessed rounded-2xl p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="h-5 w-5 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      Export Data (CSV)
+                    </p>
+                    <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                      {transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'} ·{' '}
+                      {holdings.length} portfolio {holdings.length === 1 ? 'holding' : 'holdings'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isExportingCsv}
+                  onClick={handleExportCombinedCsv}
+                  className="btn-primary min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-wait"
+                >
+                  {exportState?.kind === 'combined' && !exportState.done ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Exporting…
+                    </>
+                  ) : exportState?.kind === 'combined' && exportState.done ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Exported
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4" />
+                      Export Data
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {exportState && (
+                  <motion.div
+                    key="csv-export-progress"
+                    initial={{opacity: 0, height: 0}}
+                    animate={{opacity: 1, height: 'auto'}}
+                    exit={{opacity: 0, height: 0}}
+                    transition={{duration: 0.2, ease: 'easeOut'}}
+                    className="overflow-hidden"
+                    aria-live="polite"
+                  >
+                    <div className="pt-2.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+                          {exportState.done ? (
+                            <Check className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA] shrink-0" />
+                          ) : (
+                            <Loader2 className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA] animate-spin shrink-0" />
+                          )}
+                          <span className="truncate">{exportState.stage}</span>
+                        </span>
+                        <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] shrink-0">
+                          {exportState.percent}%
+                        </span>
+                      </div>
+                      <div
+                        role="progressbar"
+                        aria-label="CSV export progress"
+                        aria-valuenow={exportState.percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="h-1.5 w-full rounded-full bg-[#E2E0EC]/80 dark:bg-[#262338] overflow-hidden"
+                      >
+                        <motion.div
+                          initial={{width: '0%'}}
+                          animate={{width: `${exportState.percent}%`}}
+                          transition={{duration: 0.22, ease: 'easeOut'}}
+                          className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA]"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                disabled={isExportingCsv}
+                onClick={handleExportTransactionsCsv}
+                className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 py-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-60 disabled:cursor-wait transition"
+              >
+                {exportState?.kind === 'transactions' && !exportState.done ? (
+                  <>
+                    <Loader2 className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA] animate-spin" />
+                    Exporting…
+                  </>
+                ) : exportState?.kind === 'transactions' && exportState.done ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                    Exported
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                    Transactions CSV
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isExportingCsv}
+                onClick={handleExportPortfolioCsv}
+                className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 py-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-60 disabled:cursor-wait transition"
+              >
+                {exportState?.kind === 'portfolio' && !exportState.done ? (
+                  <>
+                    <Loader2 className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA] animate-spin" />
+                    Exporting…
+                  </>
+                ) : exportState?.kind === 'portfolio' && exportState.done ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                    Exported
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                    Portfolio CSV
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isExportingCsv}
+                onClick={handleExportFullBackupJson}
+                className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 py-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-60 transition"
+              >
+                <FileJson className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                Full JSON Backup
+              </button>
+            </div>
+
+            <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={handleSeedSample}
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] px-4 py-2 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:opacity-90 disabled:opacity-60 transition"
+              >
+                <Sparkles className="h-4 w-4" />
+                {busyAction === 'sample' ? 'Loading Sample…' : 'Load PH Sample Workspace'}
+              </button>
+
+              {!confirmClear ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => setConfirmClear(true)}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Clear All Personal Records
+                </button>
+              ) : (
+                <div className="animate-origin-right grid grid-cols-2 sm:flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="min-h-[44px] rounded-xl px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyAction === 'clear'}
+                    onClick={handleClearAll}
+                    className="min-h-[44px] rounded-xl bg-[#C84050] px-4 text-xs font-medium text-white hover:bg-[#B23645] transition"
+                  >
+                    {busyAction === 'clear' ? 'Clearing…' : 'Confirm Clear'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Account */}
+          <section className="surface-card rounded-[28px] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                {profile?.displayName || user?.displayName || 'Signed in'}
+              </p>
+              <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+                {user?.email || 'Google Account'} · Real-time Firestore cloud sync active
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={signOutUser}
+              className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 py-2 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          </section>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Interactive Tour Hero Card */}
+          <section className="surface-hero rounded-[28px] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="space-y-1.5 max-w-lg">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                <Compass className="h-4 w-4" />
+                <span>Interactive Walkthrough</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+                Replay the button-by-button spotlight tour
+              </h2>
+              <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
+                Need a refresher? Follow the live spotlight across every button in stakd, or tap any specific tool below to jump straight to that step.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch gap-2 shrink-0">
+              {onStartTour && (
+                <button
+                  type="button"
+                  onClick={() => onStartTour()}
+                  className="btn-primary min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl px-5 text-sm font-semibold whitespace-nowrap"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>Start Full Tour ({LIVE_TOUR_STEPS.length})</span>
+                </button>
+              )}
+              {onOpenWelcomeCarousel && (
+                <button
+                  type="button"
+                  onClick={onOpenWelcomeCarousel}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#262040] transition whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Replay Welcome Carousel</span>
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Jump to Any Button Guide */}
+          <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                Jump to a Specific Button or Feature
+              </h2>
+              <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Click any item to launch the spotlight directly on that button
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {LIVE_TOUR_STEPS.map((step, idx) => {
+                const Icon = step.icon;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    onClick={() => onStartTour?.(step.id)}
+                    className="group flex items-start justify-between gap-3 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 text-left hover:border-[#5B3FD1]/35 dark:hover:border-[#A78BFA]/35 hover:bg-[#F3F0FF]/70 dark:hover:bg-[#1E1834] transition"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="icon-squircle mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#1C1830] text-[#5B3FD1] dark:text-[#A78BFA] shadow-xs">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                            {step.title}
+                          </p>
+                          {step.shortcut && (
+                            <kbd className="rounded border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
+                              {step.shortcut}
+                            </kbd>
+                          )}
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
+                          {step.body}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 mt-1 shrink-0 text-[#9A95B2] group-hover:text-[#5B3FD1] dark:group-hover:text-[#A78BFA] group-hover:translate-x-0.5 transition" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Quick Reference: Shortcuts & Natural-Language Syntax */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            <section className="surface-card rounded-[28px] p-5 space-y-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <Keyboard className="h-4 w-4" />
+                </span>
+                <h3 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Keyboard Shortcuts
+                </h3>
+              </div>
+
+              <div className="divide-y divide-[#15102A]/[0.06] dark:divide-white/[0.06]">
+                {[
+                  {label: 'Open Quick Entry', keys: 'N'},
+                  {label: 'Toggle Privacy Mode (hide balances)', keys: 'H'},
+                  {label: 'Open Quick Jump Search', keys: '⌘K'},
+                  {label: 'Step through Interactive Tour', keys: '← / →'},
+                  {label: 'Close modal or tour', keys: 'ESC'},
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-xs"
+                  >
+                    <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">{row.label}</span>
+                    <kbd className="shrink-0 rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2 py-0.5 font-mono text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9]">
+                      {row.keys}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="surface-card rounded-[28px] p-5 space-y-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
+                  <Zap className="h-4 w-4" />
+                </span>
+                <h3 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Quick Entry Examples
+                </h3>
+              </div>
+
+              <div className="space-y-2">
+                {[
+                  {cmd: '378 grab yesterday gcash', desc: 'Expense · auto-dated & categorized'},
+                  {cmd: '+48k salary bpi', desc: 'Income · prefix with + or k shorthand'},
+                  {cmd: '2800 jpy ramen gotyme', desc: 'Foreign FX · live conversion to base currency'},
+                  {cmd: '5k transfer from GoTyme to Cash', desc: 'Transfer · moves money between accounts'},
+                ].map((ex) => (
+                  <div
+                    key={ex.cmd}
+                    className="rounded-xl bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2"
+                  >
+                    <p className="font-mono text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                      {ex.cmd}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                      {ex.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

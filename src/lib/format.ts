@@ -1,0 +1,537 @@
+import {
+  CURRENCIES,
+  LIMITS,
+  type Account,
+  type BudgetCategory,
+  type CreditCard,
+  type CurrencyCode,
+  type ForexPosition,
+  type Goal,
+  type Holding,
+  type InsurancePolicy,
+  type Loan,
+  type Pocket,
+  type RecurringCadence,
+  type RecurringItem,
+  type SavingsTarget,
+  type SavingsTargetMode,
+  type Transaction,
+  getHoldingMarketValue,
+} from '../types/finance';
+
+export function formatCurrency(
+  value: number,
+  currency: CurrencyCode = 'PHP',
+  opts?: {compact?: boolean; signed?: boolean; masked?: boolean}
+): string {
+  if (opts?.masked) {
+    return '•••••';
+  }
+  const safeVal = Number.isFinite(value) ? value : 0;
+  const meta = CURRENCIES.find((c) => c.code === currency);
+  const zeroDec = Boolean(meta && 'zeroDecimal' in meta && meta.zeroDecimal);
+  const maxDecimals = zeroDec ? 0 : opts?.compact ? 1 : 2;
+  const minDecimals = zeroDec ? 0 : opts?.compact ? 0 : 2;
+
+  let formatted: string;
+  if (currency === 'USDT') {
+    const num = new Intl.NumberFormat('en-US', {
+      notation: opts?.compact ? 'compact' : 'standard',
+      maximumFractionDigits: maxDecimals,
+      minimumFractionDigits: minDecimals,
+    }).format(Math.abs(safeVal));
+    formatted = `USDT ${num}`;
+  } else {
+    try {
+      formatted = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        notation: opts?.compact ? 'compact' : 'standard',
+        maximumFractionDigits: maxDecimals,
+        minimumFractionDigits: minDecimals,
+      }).format(Math.abs(safeVal));
+    } catch {
+      const num = new Intl.NumberFormat('en-US', {
+        notation: opts?.compact ? 'compact' : 'standard',
+        maximumFractionDigits: maxDecimals,
+        minimumFractionDigits: minDecimals,
+      }).format(Math.abs(safeVal));
+      const sym = meta?.symbol?.trim() || currency;
+      formatted = `${sym} ${num}`;
+    }
+  }
+
+  if (safeVal < 0) return `-${formatted}`;
+  if (opts?.signed && safeVal > 0) return `+${formatted}`;
+  return formatted;
+}
+
+export function formatPercent(value: number, signed = false): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  const prefix = signed && safe > 0 ? '+' : '';
+  return `${prefix}${safe.toFixed(1)}%`;
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getCurrentMonthKey(): string {
+  return getTodayISO().slice(0, 7);
+}
+
+export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const date = new Date(Number(yStr), Number(mStr) - 1 + deltaMonths, 1);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function formatMonthLabel(monthKey: string, short = false): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const date = new Date(Number(yStr), Number(mStr) - 1, 1);
+  return new Intl.DateTimeFormat('en-US', {
+    month: short ? 'short' : 'long',
+    year: short ? '2-digit' : 'numeric',
+  }).format(date);
+}
+
+export function formatShortDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(y, m - 1, d);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+}
+
+export function formatRelativeDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'Today';
+  if (diffDays === -1) return 'Yesterday';
+  if (diffDays === 1) return 'Tomorrow';
+  if (diffDays < 0 && diffDays >= -30) return `${Math.abs(diffDays)}d ago`;
+  if (diffDays > 0 && diffDays <= 30) return `In ${diffDays}d`;
+  return formatShortDate(isoDate);
+}
+
+export function formatDayHeading(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(y, m - 1, d);
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+}
+
+export function formatFullTodayLabel(): string {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date());
+}
+
+export function advanceDateByCadence(isoDate: string, cadence: RecurringCadence): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const base = new Date(y || new Date().getFullYear(), (m || 1) - 1, d || 1);
+  switch (cadence) {
+    case 'daily':
+      base.setDate(base.getDate() + 1);
+      break;
+    case 'weekly':
+      base.setDate(base.getDate() + 7);
+      break;
+    case 'biweekly':
+      base.setDate(base.getDate() + 14);
+      break;
+    case 'twice_monthly':
+      base.setDate(base.getDate() + 15);
+      break;
+    case 'monthly':
+      base.setMonth(base.getMonth() + 1);
+      break;
+    case 'quarterly':
+      base.setMonth(base.getMonth() + 3);
+      break;
+    case 'semiannual':
+      base.setMonth(base.getMonth() + 6);
+      break;
+    case 'yearly':
+      base.setFullYear(base.getFullYear() + 1);
+      break;
+  }
+  const ny = base.getFullYear();
+  const nm = String(base.getMonth() + 1).padStart(2, '0');
+  const nd = String(base.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+export function getInitials(name?: string): string {
+  const clean = (name || 'Y').trim();
+  if (!clean) return 'Y';
+  const parts = clean.split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return clean[0].toUpperCase();
+}
+
+export function getGreeting(now = new Date()): string {
+  const hour = now.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const AVATAR_PALETTE = [
+  'bg-[#5B3FD1] text-white',
+  'bg-[#4A63B8] text-white',
+  'bg-[#B86E2E] text-white',
+  'bg-[#A4486A] text-white',
+  'bg-[#2C7B88] text-white',
+  'bg-[#6D55A8] text-white',
+];
+
+export function getAvatarColorClass(seed?: string): string {
+  const key = (seed || 'member').trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+export function clampString(value: string, maxLength: number): string {
+  return value.trim().slice(0, maxLength);
+}
+
+export function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.round(value * 1000000) / 1000000));
+}
+
+export function makeSafeDocId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : Math.random().toString(36).slice(2, 14);
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'doc';
+  return `${cleanPrefix}_${rand}`.slice(0, LIMITS.ID_MAX);
+}
+
+export function makeInviteCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function triggerDownload(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function escapeCsvCell(val: string | number): string {
+  const raw = String(val ?? '');
+  const safe = typeof val === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+function serializeCsvRows(rows: (string | number)[][]): string {
+  return '\uFEFF' + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
+}
+
+function buildTransactionsCsvRows(
+  transactions: Transaction[],
+  currency: CurrencyCode
+): (string | number)[][] {
+  const header = [
+    'Date',
+    'Scope',
+    'Type',
+    'Merchant',
+    'Category',
+    'Account',
+    'To Account',
+    'Amount',
+    'Currency',
+    'Tags',
+    'Logged By',
+    'Note',
+  ];
+  const rows = transactions.map((t) => [
+    t.date,
+    t.scope === 'together' ? 'Shared Space' : 'Mine',
+    t.type,
+    t.merchant,
+    t.categoryName,
+    t.accountName || '',
+    t.toAccountName || '',
+    t.type === 'expense' ? -t.amount : t.amount,
+    t.currency || currency,
+    (t.tags || []).map((tag) => `#${tag}`).join(' '),
+    t.loggedByName || '',
+    t.note,
+  ]);
+  return [header, ...rows];
+}
+
+function buildPortfolioCsvRows(
+  holdings: Holding[],
+  currency: CurrencyCode
+): (string | number)[][] {
+  const header = [
+    'Asset Class',
+    'Name',
+    'Symbol',
+    'Institution',
+    'Quantity',
+    'Unit Price / Value',
+    'Market Value',
+    'Cost Basis',
+    'APR %',
+    'Currency',
+    'Note',
+  ];
+  const rows = holdings.map((h) => [
+    h.assetClass,
+    h.name,
+    h.symbol,
+    h.institution,
+    h.quantity,
+    h.unitPrice,
+    getHoldingMarketValue(h),
+    h.costBasis,
+    h.apr,
+    currency,
+    h.note,
+  ]);
+  return [header, ...rows];
+}
+
+export interface CsvExportProgress {
+  percent: number;
+  stage: string;
+}
+
+function waitTick(ms = 110): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function serializeCsvRowsChunked(
+  rows: (string | number)[][],
+  onProgress: ((p: CsvExportProgress) => void) | undefined,
+  stage: string,
+  startPercent: number,
+  endPercent: number
+): Promise<string[]> {
+  const CHUNK_SIZE = 250;
+  const total = Math.max(rows.length, 1);
+  const lines: string[] = [];
+
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const end = Math.min(i + CHUNK_SIZE, rows.length);
+    for (let j = i; j < end; j++) {
+      lines.push(rows[j].map(escapeCsvCell).join(','));
+    }
+    const ratio = end / total;
+    const percent = Math.round(startPercent + (endPercent - startPercent) * ratio);
+    onProgress?.({percent, stage});
+    if (end < rows.length) {
+      await waitTick(16);
+    }
+  }
+
+  return lines;
+}
+
+export function exportTransactionsCsv(transactions: Transaction[], currency: CurrencyCode) {
+  const csv = serializeCsvRows(buildTransactionsCsvRows(transactions, currency));
+  triggerDownload(`stakd-transactions-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+}
+
+export function exportPortfolioCsv(holdings: Holding[], currency: CurrencyCode) {
+  const csv = serializeCsvRows(buildPortfolioCsvRows(holdings, currency));
+  triggerDownload(`stakd-portfolio-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+}
+
+export function exportCombinedDataCsv(
+  transactions: Transaction[],
+  holdings: Holding[],
+  currency: CurrencyCode
+) {
+  const rows: (string | number)[][] = [
+    ['TRANSACTIONS'],
+    ...buildTransactionsCsvRows(transactions, currency),
+    [],
+    ['PORTFOLIO HOLDINGS'],
+    ...buildPortfolioCsvRows(holdings, currency),
+  ];
+  const csv = serializeCsvRows(rows);
+  triggerDownload(`stakd-export-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+}
+
+export async function exportTransactionsCsvAsync(
+  transactions: Transaction[],
+  currency: CurrencyCode,
+  onProgress?: (progress: CsvExportProgress) => void
+): Promise<void> {
+  onProgress?.({percent: 15, stage: 'Preparing transactions…'});
+  await waitTick(110);
+
+  const txRows = buildTransactionsCsvRows(transactions, currency);
+  const lines = await serializeCsvRowsChunked(
+    txRows,
+    onProgress,
+    'Formatting transactions…',
+    25,
+    85
+  );
+  await waitTick(120);
+
+  onProgress?.({percent: 95, stage: 'Building CSV file…'});
+  await waitTick(90);
+
+  const csv = '\uFEFF' + lines.join('\r\n');
+  triggerDownload(`stakd-transactions-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+  onProgress?.({percent: 100, stage: 'CSV ready, download started'});
+}
+
+export async function exportPortfolioCsvAsync(
+  holdings: Holding[],
+  currency: CurrencyCode,
+  onProgress?: (progress: CsvExportProgress) => void
+): Promise<void> {
+  onProgress?.({percent: 15, stage: 'Preparing portfolio holdings…'});
+  await waitTick(110);
+
+  const holdingRows = buildPortfolioCsvRows(holdings, currency);
+  const lines = await serializeCsvRowsChunked(
+    holdingRows,
+    onProgress,
+    'Formatting portfolio holdings…',
+    25,
+    85
+  );
+  await waitTick(120);
+
+  onProgress?.({percent: 95, stage: 'Building CSV file…'});
+  await waitTick(90);
+
+  const csv = '\uFEFF' + lines.join('\r\n');
+  triggerDownload(`stakd-portfolio-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+  onProgress?.({percent: 100, stage: 'CSV ready, download started'});
+}
+
+export async function exportCombinedDataCsvAsync(
+  transactions: Transaction[],
+  holdings: Holding[],
+  currency: CurrencyCode,
+  onProgress?: (progress: CsvExportProgress) => void
+): Promise<void> {
+  onProgress?.({percent: 12, stage: 'Preparing workspace data…'});
+  await waitTick(110);
+
+  const txRows: (string | number)[][] = [
+    ['TRANSACTIONS'],
+    ...buildTransactionsCsvRows(transactions, currency),
+  ];
+  const txLines = await serializeCsvRowsChunked(
+    txRows,
+    onProgress,
+    'Formatting transactions…',
+    20,
+    55
+  );
+  await waitTick(120);
+
+  const holdingRows: (string | number)[][] = [
+    [],
+    ['PORTFOLIO HOLDINGS'],
+    ...buildPortfolioCsvRows(holdings, currency),
+  ];
+  const holdingLines = await serializeCsvRowsChunked(
+    holdingRows,
+    onProgress,
+    'Formatting portfolio holdings…',
+    60,
+    88
+  );
+  await waitTick(120);
+
+  onProgress?.({percent: 96, stage: 'Building CSV file…'});
+  await waitTick(90);
+
+  const csv = '\uFEFF' + [...txLines, ...holdingLines].join('\r\n');
+  triggerDownload(`stakd-export-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
+  onProgress?.({percent: 100, stage: 'CSV ready, download started'});
+}
+
+export function exportFullBackupJson(data: {
+  currency: CurrencyCode;
+  accounts?: Account[];
+  pockets?: Pocket[];
+  categories: BudgetCategory[];
+  transactions: Transaction[];
+  recurringItems?: RecurringItem[];
+  goals?: Goal[];
+  holdings: Holding[];
+  creditCards?: CreditCard[];
+  loans?: Loan[];
+  insurancePolicies?: InsurancePolicy[];
+  forexPositions?: ForexPosition[];
+  defaultSavingsTarget?: {mode: SavingsTargetMode; value: number} | null;
+  savingsTargets?: SavingsTarget[];
+}) {
+  const strip = <T extends {createdAt?: unknown; updatedAt?: unknown}>(arr?: T[]) =>
+    (arr ?? []).map(({createdAt: _c, updatedAt: _u, ...rest}) => rest);
+
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: 'stakd',
+    currency: data.currency,
+    defaultSavingsTarget: data.defaultSavingsTarget ?? null,
+    accounts: strip(data.accounts),
+    pockets: strip(data.pockets),
+    budgetCategories: strip(data.categories),
+    savingsTargets: strip(data.savingsTargets),
+    transactions: strip(data.transactions),
+    recurringItems: strip(data.recurringItems),
+    goals: strip(data.goals),
+    holdings: strip(data.holdings),
+    creditCards: strip(data.creditCards),
+    loans: strip(data.loans),
+    insurancePolicies: strip(data.insurancePolicies),
+    forexPositions: strip(data.forexPositions),
+  };
+  triggerDownload(
+    `stakd-backup-${getTodayISO()}.json`,
+    JSON.stringify(payload, null, 2),
+    'application/json'
+  );
+}
