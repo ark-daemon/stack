@@ -1255,7 +1255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {profile?.displayName || user?.displayName || 'Signed in'}
               </p>
               <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
-                {user?.email || 'Google Account'} · Real-time Firestore cloud sync active
+                {user?.email || 'Google Account'} · Real-time Supabase cloud sync active
               </p>
             </div>
             <button

@@ -16,12 +16,11 @@ export type LegalDocTab = 'privacy' | 'terms' | 'cookies' | 'refunds' | 'busines
 
 export const LEGAL_EFFECTIVE_DATE = 'November 24, 2026';
 
-// Update these operator details with your registered legal entity, address, and live support inbox before commercial launch.
 export const BUSINESS_DETAILS = {
   brandName: 'stakd',
-  operatorName: 'stakd Personal Finance (Independent Web Operator)',
+  operatorName: 'stakd Personal Finance',
   jurisdiction: 'Republic of the Philippines',
-  registeredLocation: 'Metro Manila, Philippines (Update with registered business address)',
+  registeredLocation: 'Metro Manila, Philippines',
   supportEmail: 'support@stakd.app',
   privacyEmail: 'privacy@stakd.app',
   dpoTitle: 'Data Protection Contact (stakd)',
@@ -194,7 +193,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                     </h3>
                     <ul className="list-disc pl-5 space-y-1.5">
                       <li>
-                        <strong>Account Identity (via Google Sign-In / Firebase Authentication):</strong>{' '}
+                        <strong>Account Identity (via Google Sign-In / Supabase Auth):</strong>{' '}
                         Your unique user identifier (UID), display name, and verified email address used strictly to authenticate your session and isolate your workspace.
                       </li>
                       <li>
@@ -212,7 +211,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                     </h3>
                     <ul className="list-disc pl-5 space-y-1.5">
                       <li>
-                        <strong>Cloud Sync &amp; Auth:</strong> Processed via Google Firebase Authentication and Cloud Firestore using HTTPS encryption in transit and strict per-user / per-space Firestore Security Rules.
+                        <strong>Cloud Sync &amp; Auth:</strong> Processed via Supabase Auth and PostgreSQL using HTTPS encryption in transit and strict per-user / per-space Row-Level Security (RLS) policies.
                       </li>
                       <li>
                         <strong>Shared &ldquo;Together&rdquo; Spaces:</strong> If you voluntarily create or join a Together Space using an invite code, records you explicitly mark as <em>Together</em> (shared accounts, transactions, recurring items, goals) and your display name are visible to members of that Space. Personal accounts and pockets outside that Space remain private to your UID.
@@ -364,7 +363,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         </thead>
                         <tbody className="divide-y divide-[#E2E0EC]/80 dark:divide-[#262338]">
                           <tr>
-                            <td className="px-3 py-2.5 font-mono text-[11px]">Firebase Auth (IndexedDB)</td>
+                            <td className="px-3 py-2.5 font-mono text-[11px]">Supabase Auth (localStorage)</td>
                             <td className="px-3 py-2.5 font-medium">Strictly Necessary</td>
                             <td className="px-3 py-2.5">Maintains your authenticated Google Sign-In session securely.</td>
                           </tr>
@@ -397,7 +396,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         <strong>Third-Party Embeds (Iframes/Social Widgets):</strong> None. stakd does not embed YouTube players, social buttons, ad frames, or chat widgets.
                       </li>
                       <li>
-                        <strong>Google Firebase (Auth &amp; Firestore):</strong> Required for sign-in and cloud sync once you choose to authenticate.
+                        <strong>Supabase (Auth, Postgres &amp; Realtime):</strong> Required for sign-in and cloud sync once you choose to authenticate.
                       </li>
                       <li>
                         <strong>ExchangeRate-API (<code className="font-mono text-xs">open.er-api.com</code>):</strong> Public rate feed for live FX conversion.{' '}

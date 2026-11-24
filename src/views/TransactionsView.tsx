@@ -90,8 +90,9 @@ const SEARCH_FIELD_OPTIONS: {id: SearchField; label: string; placeholder: string
 
 function getTxTimestampMs(tx: Transaction): number {
   const ts = tx.createdAt;
-  if (ts && typeof ts.toMillis === 'function') {
-    return ts.toMillis();
+  if (typeof ts === 'string') {
+    const ms = Date.parse(ts);
+    return Number.isFinite(ms) ? ms : 0;
   }
   return 0;
 }

@@ -345,7 +345,7 @@ const buildSparklinePaths = (points: number[]) => {
 };
 
 export const SignInView: React.FC = () => {
-  const {signInWithGoogle} = useFinance();
+  const {signInWithGoogle, authError: contextAuthError} = useFinance();
   const {rates: fxRates, isLive: fxIsLive} = useLiveFxRates();
   const prefersReduced = useReducedMotion();
 
@@ -614,13 +614,13 @@ export const SignInView: React.FC = () => {
                 Log spending in plain English, convert across all major and world currencies on the spot, and keep personal accounts strictly separate from shared spaces.
               </p>
 
-              {authError && (
+              {(contextAuthError || authError) && (
                 <p
                   role="alert"
                   className="mx-auto max-w-md flex items-center justify-center gap-2 rounded-xl bg-[#FCEEEF] border border-[#C84050]/25 px-3.5 py-2 text-xs font-medium text-[#A62938]"
                 >
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{authError}</span>
+                  <span>{contextAuthError || authError}</span>
                 </p>
               )}
 

@@ -1,20 +1,31 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {onAuthStateChanged, signInWithPopup, signOut, type User} from 'firebase/auth';
+import {
+  handleCloudError,
+  isSupabaseConfigured,
+  loadAndClearPendingInvite,
+  mapSupabaseUser,
+  OperationType,
+  savePendingInvite,
+  supabase,
+  type AppUser,
+} from '../lib/supabase';
 import {
   collection,
+  db,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  joinTogetherSpaceRpc,
   onSnapshot,
   query,
+  resetStoreCache,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
-} from 'firebase/firestore';
-import {auth, db, googleProvider, handleFirestoreError, OperationType} from '../lib/firebase';
+} from '../lib/supabaseStore';
 import {
   advanceDateByCadence,
   clampNumber,
@@ -232,7 +243,7 @@ export interface PendingInvite {
 }
 
 interface FinanceContextValue {
-  user: User | null;
+  user: AppUser | null;
   authLoading: boolean;
   dataLoading: boolean;
   profile: UserProfile | null;
@@ -403,7 +414,7 @@ function cleanTags(tags?: string[]): string[] {
 }
 
 export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
@@ -582,14 +593,46 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(privacyMode));
   }, [privacyMode]);
 
-  // Listen to Firebase Auth state
+  // Listen to Supabase Auth state
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+    if (!supabase) {
+      setAuthLoading(false);
+      setDataLoading(false);
+      return;
+    }
+
+    let active = true;
+    let lastHandledUid: string | null = null;
+
+    const cleanOAuthParamsIfNeeded = () => {
+      if (typeof window === 'undefined') return;
+      const params = new URLSearchParams(window.location.search);
+      const hasInvite = params.has('space') || params.has('together');
+      const hasOAuthCode = params.has('code') && !hasInvite;
+      const hasError = params.has('error') || params.has('error_description');
+      if (hasOAuthCode || hasError || window.location.hash.includes('access_token=')) {
+        params.delete('code');
+        params.delete('state');
+        params.delete('error');
+        params.delete('error_code');
+        params.delete('error_description');
+        const nextSearch = params.toString();
+        window.history.replaceState(
+          {},
+          '',
+          window.location.pathname + (nextSearch ? `?${nextSearch}` : '')
+        );
+      }
+    };
+
+    const syncUserSession = async (nextUser: AppUser | null) => {
+      if (!active) return;
       setUser(nextUser);
       setAuthLoading(false);
-      setAuthError(null);
 
       if (!nextUser) {
+        lastHandledUid = null;
+        resetStoreCache();
         setProfile(null);
         setProfileReady(false);
         setPersonalAccounts([]);
@@ -616,6 +659,17 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return;
       }
 
+      cleanOAuthParamsIfNeeded();
+      const restoredInvite = loadAndClearPendingInvite();
+      if (restoredInvite) {
+        setPendingInvite(restoredInvite);
+      }
+
+      if (lastHandledUid === nextUser.uid) {
+        return;
+      }
+      lastHandledUid = nextUser.uid;
+      setAuthError(null);
       setDataLoading(true);
       const userPath = `users/${nextUser.uid}`;
       const userRef = doc(db, 'users', nextUser.uid);
@@ -639,16 +693,46 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             updatedAt: serverTimestamp(),
           });
         }
-        setProfileReady(true);
+        if (active) setProfileReady(true);
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, userPath);
+        handleCloudError(error, OperationType.WRITE, userPath);
       }
+    };
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const oauthErr = params.get('error_description') || params.get('error');
+      if (oauthErr) {
+        setAuthError(oauthErr);
+      }
+    }
+
+    supabase.auth
+      .getSession()
+      .then(({data}) => {
+        if (!active) return;
+        void syncUserSession(mapSupabaseUser(data.session?.user));
+      })
+      .catch((err) => {
+        console.error('Supabase session init failed:', err);
+        if (active) {
+          setAuthLoading(false);
+          setDataLoading(false);
+        }
+      });
+
+    const {data: authSub} = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      void syncUserSession(mapSupabaseUser(session?.user));
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      authSub.subscription.unsubscribe();
+    };
   }, []);
 
-  // Attach personal real-time Firestore listeners once authenticated
+  // Attach personal real-time Supabase listeners once authenticated
   useEffect(() => {
     if (!user || !profileReady) return;
 
@@ -685,10 +769,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onSnapshot(
         doc(db, 'users', uid),
         (snap) => {
-          if (snap.exists()) setProfile(snap.data() as UserProfile);
+          if (snap.exists()) setProfile(snap.data() as unknown as UserProfile);
           markLoaded('profile');
         },
-        (err) => handleFirestoreError(err, OperationType.GET, `users/${uid}`)
+        (err) => handleCloudError(err, OperationType.GET, `users/${uid}`)
       )
     );
 
@@ -703,7 +787,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setPersonalAccounts(rows);
           markLoaded('accounts');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, accPath)
+        (err) => handleCloudError(err, OperationType.LIST, accPath)
       )
     );
 
@@ -718,7 +802,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setPockets(rows);
           markLoaded('pockets');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, pktPath)
+        (err) => handleCloudError(err, OperationType.LIST, pktPath)
       )
     );
 
@@ -733,7 +817,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setCategories(rows);
           markLoaded('categories');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, catPath)
+        (err) => handleCloudError(err, OperationType.LIST, catPath)
       )
     );
 
@@ -748,7 +832,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setPersonalTransactions(rows);
           markLoaded('transactions');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, txPath)
+        (err) => handleCloudError(err, OperationType.LIST, txPath)
       )
     );
 
@@ -763,7 +847,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setHoldings(rows);
           markLoaded('holdings');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, holdPath)
+        (err) => handleCloudError(err, OperationType.LIST, holdPath)
       )
     );
 
@@ -778,7 +862,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setSnapshots(rows);
           markLoaded('snapshots');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, snapPath)
+        (err) => handleCloudError(err, OperationType.LIST, snapPath)
       )
     );
 
@@ -793,7 +877,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setSavingsTargets(rows);
           markLoaded('savingsTargets');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, targetsPath)
+        (err) => handleCloudError(err, OperationType.LIST, targetsPath)
       )
     );
 
@@ -808,7 +892,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setCreditCards(rows);
           markLoaded('creditCards');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, ccPath)
+        (err) => handleCloudError(err, OperationType.LIST, ccPath)
       )
     );
 
@@ -823,7 +907,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setLoans(rows);
           markLoaded('loans');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, loanPath)
+        (err) => handleCloudError(err, OperationType.LIST, loanPath)
       )
     );
 
@@ -838,7 +922,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setInsurancePolicies(rows);
           markLoaded('insurance');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, insPath)
+        (err) => handleCloudError(err, OperationType.LIST, insPath)
       )
     );
 
@@ -853,7 +937,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setForexPositions(rows);
           markLoaded('forex');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, fxPath)
+        (err) => handleCloudError(err, OperationType.LIST, fxPath)
       )
     );
 
@@ -868,7 +952,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setCategoryGroups(rows);
           markLoaded('categoryGroups');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, groupPath)
+        (err) => handleCloudError(err, OperationType.LIST, groupPath)
       )
     );
 
@@ -883,7 +967,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setPersonalRecurringItems(rows);
           markLoaded('recurringItems');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, recPath)
+        (err) => handleCloudError(err, OperationType.LIST, recPath)
       )
     );
 
@@ -898,7 +982,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setPersonalGoals(rows);
           markLoaded('goals');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, goalPath)
+        (err) => handleCloudError(err, OperationType.LIST, goalPath)
       )
     );
 
@@ -913,7 +997,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           setSpaces(rows);
           markLoaded('spaces');
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'spaces')
+        (err) => handleCloudError(err, OperationType.LIST, 'spaces')
       )
     );
 
@@ -951,7 +1035,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           .sort((a, b) => a.name.localeCompare(b.name));
         setSharedAccounts(rows);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, sharedAccPath)
+      (err) => handleCloudError(err, OperationType.LIST, sharedAccPath)
     );
 
     const unsubSharedTx = onSnapshot(
@@ -967,7 +1051,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           .sort((a, b) => b.date.localeCompare(a.date));
         setSharedTransactions(rows);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, sharedTxPath)
+      (err) => handleCloudError(err, OperationType.LIST, sharedTxPath)
     );
 
     const unsubSharedRec = onSnapshot(
@@ -983,7 +1067,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
         setSharedRecurringItems(rows);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, sharedRecPath)
+      (err) => handleCloudError(err, OperationType.LIST, sharedRecPath)
     );
 
     const unsubSharedGoal = onSnapshot(
@@ -999,7 +1083,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           .sort((a, b) => a.name.localeCompare(b.name));
         setSharedGoals(rows);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, sharedGoalPath)
+      (err) => handleCloudError(err, OperationType.LIST, sharedGoalPath)
     );
 
     return () => {
@@ -1010,92 +1094,46 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     };
   }, [user, profileReady, activeSpaceId]);
 
-  // Backfill memberIds on owner's shared docs whenever space membership changes
-  useEffect(() => {
-    if (!user || !togetherSpace || togetherSpace.memberIds.length < 2) return;
-    const uid = user.uid;
-    const targetMembers = togetherSpace.memberIds;
-    const targetKey = [...targetMembers].sort().join(',');
-
-    const needsSync = (ids?: string[]) => [...(ids ?? [])].sort().join(',') !== targetKey;
-
-    const accountsToSync = sharedAccounts.filter((a) => a.ownerId === uid && needsSync(a.memberIds));
-    const txToSync = sharedTransactions.filter((t) => t.ownerId === uid && needsSync(t.memberIds));
-    const recToSync = sharedRecurringItems.filter((r) => r.ownerId === uid && needsSync(r.memberIds));
-    const goalsToSync = sharedGoals.filter((g) => g.ownerId === uid && needsSync(g.memberIds));
-
-    if (
-      accountsToSync.length === 0 &&
-      txToSync.length === 0 &&
-      recToSync.length === 0 &&
-      goalsToSync.length === 0
-    ) {
+  const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    if (!supabase || !isSupabaseConfigured) {
+      setAuthError(
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.'
+      );
       return;
     }
 
-    const batch = writeBatch(db);
-    accountsToSync.forEach((a) => {
-      batch.update(doc(db, 'spaces', togetherSpace.id, 'accounts', a.id), {
-        memberIds: targetMembers,
-        updatedAt: serverTimestamp(),
-      });
-    });
-    txToSync.forEach((t) => {
-      batch.update(doc(db, 'spaces', togetherSpace.id, 'transactions', t.id), {
-        memberIds: targetMembers,
-        updatedAt: serverTimestamp(),
-      });
-    });
-    recToSync.forEach((r) => {
-      batch.update(doc(db, 'spaces', togetherSpace.id, 'recurringItems', r.id), {
-        memberIds: targetMembers,
-        updatedAt: serverTimestamp(),
-      });
-    });
-    goalsToSync.forEach((g) => {
-      batch.update(doc(db, 'spaces', togetherSpace.id, 'goals', g.id), {
-        memberIds: targetMembers,
-        updatedAt: serverTimestamp(),
-      });
-    });
+    savePendingInvite(pendingInvite);
 
-    batch.commit().catch((err) => {
-      handleFirestoreError(err, OperationType.UPDATE, `spaces/${togetherSpace.id}/syncMembers`);
-    });
-  }, [user, togetherSpace, sharedAccounts, sharedTransactions, sharedRecurringItems, sharedGoals]);
-
-  const signInWithGoogle = useCallback(async () => {
-    setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined;
+      const {error} = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
+      });
+      if (error) {
+        setAuthError(error.message || 'Unable to sign in with Google right now. Please try again.');
+      }
     } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as {code?: unknown}).code ?? '')
-          : '';
-      if (code === 'auth/cancelled-popup-request') {
-        return;
-      }
-      console.error('Google Sign-In failed:', code || error);
-      let msg = 'Unable to sign in with Google right now. Please try again.';
-      if (code === 'auth/popup-closed-by-user') {
-        msg = 'Sign-in window was closed before completing.';
-      } else if (code === 'auth/popup-blocked') {
-        msg = 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
-      } else if (code === 'auth/unauthorized-domain') {
-        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-        msg = `This domain (${host}) is not authorized in Firebase Authentication. Add it under Firebase Console → Authentication → Settings → Authorized domains.`;
-      } else if (code === 'auth/network-request-failed') {
-        msg = 'Network error while contacting Google Sign-In. Check your connection and try again.';
-      } else if (code) {
-        msg = `Unable to sign in with Google (${code}). Please try again.`;
-      }
-      setAuthError(msg);
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to sign in with Google right now. Please try again.';
+      setAuthError(message);
     }
-  }, []);
+  }, [pendingInvite]);
 
   const signOutUser = useCallback(async () => {
-    await signOut(auth);
+    resetStoreCache();
+    if (!supabase) return;
+    await supabase.auth.signOut();
   }, []);
 
   const updatePreferences = useCallback(
@@ -1130,7 +1168,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+        handleCloudError(error, OperationType.UPDATE, path);
       }
     },
     [user]
@@ -1170,7 +1208,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+        handleCloudError(error, OperationType.UPDATE, path);
       }
     },
     [user]
@@ -1206,7 +1244,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, path);
+        handleCloudError(error, OperationType.WRITE, path);
       }
     },
     [user]
@@ -1220,7 +1258,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'savingsTargets', monthKey));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -1298,7 +1336,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, snapPath);
+        handleCloudError(error, OperationType.WRITE, snapPath);
       }
     },
     [user, accounts, pockets, personalAccounts, currency, forexPositions, creditCards, loans, convertToBase]
@@ -1337,7 +1375,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -1354,7 +1392,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'categoryGroups', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -1396,7 +1434,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -1413,7 +1451,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'budgetCategories', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -1470,7 +1508,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             });
           }
         } catch (error) {
-          handleFirestoreError(
+          handleCloudError(
             error,
             existingId ? OperationType.UPDATE : OperationType.CREATE,
             path
@@ -1510,7 +1548,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -1529,7 +1567,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         try {
           await deleteDoc(doc(db, 'spaces', togetherSpace.id, 'accounts', account.id));
         } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, path);
+          handleCloudError(error, OperationType.DELETE, path);
         }
         return;
       }
@@ -1543,7 +1581,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           .forEach((p) => batch.delete(doc(db, 'users', user.uid, 'pockets', p.id)));
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user, togetherSpace, pockets]
@@ -1582,7 +1620,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -1623,7 +1661,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/pockets/${pocket.id}`);
+        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}/pockets/${pocket.id}`);
       }
     },
     [user, personalAccounts]
@@ -1644,7 +1682,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, `users/${user.uid}/pockets/${pocket.id}`);
+        handleCloudError(error, OperationType.DELETE, `users/${user.uid}/pockets/${pocket.id}`);
       }
     },
     [user, personalAccounts]
@@ -1951,7 +1989,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2073,7 +2111,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user, togetherSpace, accounts, creditCards, currency, fxRates]
@@ -2161,7 +2199,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+        handleCloudError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
       }
     },
     [user, togetherSpace, accounts, creditCards, profile?.displayName]
@@ -2181,7 +2219,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             : doc(db, 'users', user.uid, 'recurringItems', item.id)
         );
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user, togetherSpace]
@@ -2279,7 +2317,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `recurringItems/${item.id}/pay`);
+        handleCloudError(error, OperationType.WRITE, `recurringItems/${item.id}/pay`);
       }
     },
     [user, togetherSpace, accounts, creditCards, profile?.displayName, fxRates]
@@ -2338,7 +2376,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+        handleCloudError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
       }
     },
     [user, togetherSpace, profile?.displayName]
@@ -2358,7 +2396,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             : doc(db, 'users', user.uid, 'goals', goal.id)
         );
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user, togetherSpace]
@@ -2411,7 +2449,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `goals/${goal.id}/contribute`);
+        handleCloudError(error, OperationType.UPDATE, `goals/${goal.id}/contribute`);
       }
     },
     [user, togetherSpace, fxRates]
@@ -2486,7 +2524,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           : [...holdings, simulatedHolding];
         await syncCurrentSnapshot(nextHoldings);
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2505,7 +2543,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const nextHoldings = holdings.filter((h) => h.id !== id);
         await syncCurrentSnapshot(nextHoldings);
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user, holdings, syncCurrentSnapshot]
@@ -2541,7 +2579,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2558,7 +2596,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'creditCards', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -2611,7 +2649,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
       }
     },
     [user, categories, profile?.displayName]
@@ -2703,7 +2741,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/creditCards/${card.id}`);
       }
     },
     [user, fxRates, togetherSpace, profile?.displayName]
@@ -2740,7 +2778,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2757,7 +2795,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'loans', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -2819,7 +2857,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/loans/${loan.id}`);
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/loans/${loan.id}`);
       }
     },
     [user, fxRates, togetherSpace, categories, profile?.displayName]
@@ -2859,7 +2897,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2876,7 +2914,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'insurancePolicies', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -2934,7 +2972,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           OperationType.WRITE,
           `users/${user.uid}/insurancePolicies/${policy.id}`
@@ -2972,7 +3010,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
@@ -2989,7 +3027,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'forexPositions', id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        handleCloudError(error, OperationType.DELETE, path);
       }
     },
     [user]
@@ -3007,7 +3045,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
       }
     },
     [user]
@@ -3070,7 +3108,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           status: 'active',
         };
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `spaces/${newSpaceId}`);
+        handleCloudError(error, OperationType.CREATE, `spaces/${newSpaceId}`);
         return null;
       }
     },
@@ -3089,86 +3127,24 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return {ok: false, error: 'Enter the 6-character invite code.'};
       }
 
-      const existingJoined = Array.from(
-        new Set([
-          ...(profile?.joinedSpaceIds ?? []),
-          ...(profile?.togetherSpaceId ? [profile.togetherSpaceId] : []),
-          ...spaces.map((s) => s.id),
-        ])
-      ).filter(Boolean);
+      const myName =
+        clampString(profile?.displayName || user.displayName || 'Member', LIMITS.DISPLAY_NAME_MAX) ||
+        'Member';
 
-      const spaceRef = doc(db, 'spaces', cleanSpaceId);
       try {
-        const snap = await getDoc(spaceRef);
-        if (!snap.exists()) {
-          return {ok: false, error: 'Invite not found or space was closed.'};
+        const res = await joinTogetherSpaceRpc(cleanSpaceId, cleanCode, myName, user.uid);
+        if (!res.ok) {
+          return {ok: false, error: res.error || 'Could not join this shared space.'};
         }
-        const data = snap.data() as Omit<TogetherSpace, 'id'>;
-        if (data.memberIds.includes(user.uid)) {
-          const nextJoined = Array.from(new Set([...existingJoined, cleanSpaceId])).slice(
-            0,
-            LIMITS.MAX_JOINED_SPACES
-          );
-          await updateDoc(doc(db, 'users', user.uid), {
-            joinedSpaceIds: nextJoined,
-            activeSpaceId: cleanSpaceId,
-            togetherSpaceId: cleanSpaceId,
-            updatedAt: serverTimestamp(),
-          });
-          setLocalActiveSpaceId(cleanSpaceId);
-          dismissPendingInvite();
-          return {ok: true};
-        }
-        if (data.memberIds.length >= LIMITS.MAX_SPACE_MEMBERS) {
-          return {
-            ok: false,
-            error: `This space has reached the ${LIMITS.MAX_SPACE_MEMBERS}-member limit.`,
-          };
-        }
-        if (existingJoined.length >= LIMITS.MAX_JOINED_SPACES) {
-          return {
-            ok: false,
-            error: `You can join up to ${LIMITS.MAX_JOINED_SPACES} shared spaces.`,
-          };
-        }
-        if (data.inviteCode.toUpperCase() !== cleanCode) {
-          return {ok: false, error: 'Invite code does not match. Please double-check it.'};
-        }
-
-        const myName =
-          clampString(profile?.displayName || user.displayName || 'Member', LIMITS.DISPLAY_NAME_MAX) ||
-          'Member';
-        const nextJoined = Array.from(new Set([...existingJoined, cleanSpaceId])).slice(
-          0,
-          LIMITS.MAX_JOINED_SPACES
-        );
-        const batch = writeBatch(db);
-        batch.update(spaceRef, {
-          memberIds: [...data.memberIds, user.uid],
-          memberNames: {...data.memberNames, [user.uid]: myName},
-          memberRoles: {
-            ...(data.memberRoles ?? {[data.createdBy]: 'owner'}),
-            [user.uid]: 'member' as SpaceRole,
-          },
-          status: 'active',
-          updatedAt: serverTimestamp(),
-        });
-        batch.update(doc(db, 'users', user.uid), {
-          joinedSpaceIds: nextJoined,
-          activeSpaceId: cleanSpaceId,
-          togetherSpaceId: cleanSpaceId,
-          updatedAt: serverTimestamp(),
-        });
-        await batch.commit();
         setLocalActiveSpaceId(cleanSpaceId);
         dismissPendingInvite();
         return {ok: true};
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `spaces/${cleanSpaceId}`);
+        handleCloudError(error, OperationType.UPDATE, `spaces/${cleanSpaceId}`);
         return {ok: false, error: 'Could not join this shared space.'};
       }
     },
-    [user, profile?.displayName, profile?.joinedSpaceIds, profile?.togetherSpaceId, spaces, dismissPendingInvite]
+    [user, profile?.displayName, dismissPendingInvite]
   );
 
   const renameTogetherSpace = useCallback(
@@ -3182,7 +3158,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `spaces/${targetSpaceId}`);
+        handleCloudError(error, OperationType.UPDATE, `spaces/${targetSpaceId}`);
       }
     },
     [user]
@@ -3228,7 +3204,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         await batch.commit();
         setLocalActiveSpaceId(nextActive);
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `spaces/${currentSpace.id}/leave`);
+        handleCloudError(error, OperationType.UPDATE, `spaces/${currentSpace.id}/leave`);
       }
     },
     [user, spaces, togetherSpace]
@@ -3497,7 +3473,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     try {
       await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/seed`);
+      handleCloudError(error, OperationType.WRITE, `users/${uid}/seed`);
     }
   }, [user, profile?.displayName]);
 
@@ -3536,7 +3512,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       });
       await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/clearAll`);
+      handleCloudError(error, OperationType.DELETE, `users/${uid}/clearAll`);
     }
   }, [user]);
 

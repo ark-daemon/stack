@@ -1,4 +1,4 @@
-import type {Timestamp} from 'firebase/firestore';
+export type Timestamp = string;
 
 export type CurrencyCode = (typeof CURRENCIES)[number]['code'];
 
@@ -319,7 +319,7 @@ export interface TogetherSpace {
   updatedAt?: Timestamp;
 }
 
-// Validation limits synchronized verbatim with firebase-blueprint.json & firestore.rules
+// Validation limits synchronized with supabase/schema.sql
 export const LIMITS = {
   ID_MAX: 128,
   ID_PATTERN: /^[a-zA-Z0-9_-]+$/,

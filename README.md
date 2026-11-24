@@ -1,20 +1,38 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# stakd
 
-# Run and deploy your AI Studio app
+Personal and shared household finance PWA with 160+ world currencies, live FX conversion, savings pockets, monthly budgets, optional trackers, and Together spaces.
 
-This contains everything you need to run your app locally.
+## Local Development
 
-View your app in AI Studio: https://ai.studio/apps/c73b1f80-c0c5-436f-ac0d-d0af963fa60c
+**Prerequisites:** Node.js `22.12+`
 
-## Run Locally
+```bash
+npm install
+cp .env.example .env.local
+# Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local
+npm run dev
+```
 
-**Prerequisites:**  Node.js
+The app runs on `http://localhost:3000`.
 
+## Scripts
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+- `npm run dev` — Start local Vite dev server
+- `npm run lint` — TypeScript type check (`tsc --noEmit`)
+- `npm test` — Run unit tests (`tsx --test`)
+- `npm run build` — Production build + PWA service worker into `dist/`
+
+## Supabase Setup
+
+1. Create a Supabase project and open **SQL Editor → New query**.
+2. Paste and run everything inside `supabase/schema.sql` (creates `user_profiles`, `user_records`, `spaces`, `space_records`, strict RLS policies, triggers, `join_together_space` RPC, and Realtime).
+3. Under **Authentication → Providers → Google**, enable Google Sign-In.
+4. Under **Authentication → URL Configuration**, set Site URL to `https://stakd.pages.dev` and add `https://stakd.pages.dev/**` and `http://localhost:3000/**` to Redirect URLs.
+
+## Deployment (Cloudflare Pages)
+
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Node version:** pinned via `.node-version` (`22.22.2`)
+- **Environment variables:** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+- SPA routing (`public/_redirects`) and security/PWA cache headers (`public/_headers`) are bundled automatically into `dist/`.
