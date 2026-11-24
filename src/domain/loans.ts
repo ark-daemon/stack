@@ -1,7 +1,7 @@
 import { addDays, addMonths, addWeeks, parseISO } from 'date-fns';
 import { db, type OlaLoan, type OlaPaymentFrequency } from '../db';
-import { recordTransaction } from './ledger';
-import { queuePendingRemoteDelete, scheduleBackgroundAutoSync } from '../services/sync';
+import { resolveActiveActorIdentity } from '../services/household';
+import { writeTransactionInActiveTx } from './ledger';
 
 export interface PresetOlaApp {
   id: string;
@@ -10,19 +10,19 @@ export interface PresetOlaApp {
 }
 
 export const PRESET_OLA_APPS: PresetOlaApp[] = [
-  { id: 'gloan', name: 'GLoan (GCash)', accentColor: '#005CE6' },
-  { id: 'ggives', name: 'GGives (GCash)', accentColor: '#38BDF8' },
-  { id: 'gcredit', name: 'GCredit (GCash)', accentColor: '#0284C7' },
-  { id: 'maya-credit', name: 'Maya Credit / Loan', accentColor: '#00FF77' },
-  { id: 'spaylater', name: 'SPayLater (Shopee)', accentColor: '#EE4D2D' },
-  { id: 'sloan', name: 'SLoan (Shopee)', accentColor: '#F97316' },
-  { id: 'billease', name: 'Billease', accentColor: '#3B82F6' },
-  { id: 'tala', name: 'Tala', accentColor: '#14B8A6' },
-  { id: 'home-credit', name: 'Home Credit', accentColor: '#E11D48' },
-  { id: 'atome', name: 'Atome', accentColor: '#FACC15' },
-  { id: 'juanhand', name: 'JuanHand', accentColor: '#8B5CF6' },
-  { id: 'lazpaylater', name: 'LazPayLater', accentColor: '#EC4899' },
-  { id: 'custom', name: 'Custom OLA', accentColor: '#6366F1' },
+  { id: 'gloan', name: 'GLoan (GCash)', accentColor: '#2F5D8A' },
+  { id: 'ggives', name: 'GGives (GCash)', accentColor: '#3B7EB8' },
+  { id: 'gcredit', name: 'GCredit (GCash)', accentColor: '#3B6FA0' },
+  { id: 'maya-credit', name: 'Maya Credit / Loan', accentColor: '#247A5C' },
+  { id: 'spaylater', name: 'SPayLater (Shopee)', accentColor: '#C4482D' },
+  { id: 'sloan', name: 'SLoan (Shopee)', accentColor: '#B55828' },
+  { id: 'billease', name: 'Billease', accentColor: '#3B6FA0' },
+  { id: 'tala', name: 'Tala', accentColor: '#2C8C74' },
+  { id: 'home-credit', name: 'Home Credit', accentColor: '#B64652' },
+  { id: 'atome', name: 'Atome', accentColor: '#B37E22' },
+  { id: 'juanhand', name: 'JuanHand', accentColor: '#6B5B95' },
+  { id: 'lazpaylater', name: 'LazPayLater', accentColor: '#B85C8A' },
+  { id: 'custom', name: 'Custom OLA', accentColor: '#6B5B95' },
 ];
 
 export const OLA_FREQUENCY_LABELS: Record<OlaPaymentFrequency, string> = {
@@ -172,76 +172,92 @@ export async function createOlaLoan(params: CreateOlaLoanParams): Promise<OlaLoa
     frequency: params.frequency,
     nextDueDate: params.nextDueDate,
     paymentAccountId: params.paymentAccountId,
-    accentColor: params.accentColor || matchedPreset?.accentColor || '#6366F1',
+    accentColor: params.accentColor || matchedPreset?.accentColor || '#6B5B95',
     status: paidInst >= totalInst ? 'paid' : 'active',
     createdAt: new Date().toISOString(),
   };
 
-  await db.loans.put(loan);
-  scheduleBackgroundAutoSync();
+  const actor = await resolveActiveActorIdentity();
 
-  // Optionally deposit borrowed funds into chosen account
-  if (params.creditReceivedToAccountId && loan.principalReceived > 0) {
-    const destAcc = await db.accounts.get(params.creditReceivedToAccountId);
-    if (destAcc) {
-      await recordTransaction({
-        amount: loan.principalReceived,
-        currency: destAcc.currency,
-        type: 'income',
-        category: 'Loan Proceeds',
-        sourceAccountId: destAcc.id,
-        date: new Date().toISOString(),
-        note: `OLA Loan received from ${loan.appName}${
-          loan.loanLabel ? ` (${loan.loanLabel})` : ''
-        }`,
-      });
+  await db.transaction('rw', [db.loans, db.transactions, db.accounts], async () => {
+    await db.loans.put(loan);
+
+    // Optionally deposit borrowed funds into chosen account atomically
+    if (params.creditReceivedToAccountId && loan.principalReceived > 0) {
+      const destAcc = await db.accounts.get(params.creditReceivedToAccountId);
+      if (destAcc) {
+        await writeTransactionInActiveTx(
+          {
+            amount: loan.principalReceived,
+            currency: destAcc.currency,
+            type: 'income',
+            category: 'Loan Proceeds',
+            sourceAccountId: destAcc.id,
+            date: new Date().toISOString(),
+            note: `OLA Loan received from ${loan.appName}${
+              loan.loanLabel ? ` (${loan.loanLabel})` : ''
+            }`,
+          },
+          actor
+        );
+      }
     }
-  }
+  });
 
   return loan;
 }
 
 /**
- * Pays the next installment for an OLA loan, logs the expense in the ledger,
- * increments paid count, and advances the due date.
+ * Pays the next installment for an OLA loan inside one atomic transaction:
+ * logs the expense, debits the account, increments paid count, and advances the due date.
  */
 export async function payOlaInstallment(loanId: string): Promise<OlaLoan | null> {
-  const loan = await db.loans.get(loanId);
-  if (!loan || loan.status === 'paid') return null;
+  const actor = await resolveActiveActorIdentity();
 
-  const account =
-    (await db.accounts.get(loan.paymentAccountId)) ||
-    (await db.accounts.toCollection().first());
+  return db.transaction(
+    'rw',
+    [db.loans, db.transactions, db.accounts],
+    async () => {
+      const loan = await db.loans.get(loanId);
+      if (!loan || loan.status === 'paid') return null;
 
-  const nextPaid = Math.min(loan.totalInstallments, loan.paidInstallments + 1);
+      const account =
+        (await db.accounts.get(loan.paymentAccountId)) ||
+        (await db.accounts.toCollection().first());
 
-  if (account) {
-    await recordTransaction({
-      amount: loan.installmentAmount,
-      currency: account.currency,
-      type: 'expense',
-      category: 'Loan & OLA',
-      sourceAccountId: account.id,
-      date: new Date().toISOString(),
-      note: `OLA Payment (${nextPaid}/${loan.totalInstallments}): ${loan.appName}${
-        loan.loanLabel ? ` - ${loan.loanLabel}` : ''
-      }`,
-    });
-  }
+      const nextPaid = Math.min(loan.totalInstallments, loan.paidInstallments + 1);
 
-  const isCompleted = nextPaid >= loan.totalInstallments;
-  const nextDue = isCompleted
-    ? loan.nextDueDate
-    : advanceDueDate(loan.nextDueDate, loan.frequency);
+      if (account) {
+        await writeTransactionInActiveTx(
+          {
+            amount: loan.installmentAmount,
+            currency: account.currency,
+            type: 'expense',
+            category: 'Loan & OLA',
+            sourceAccountId: account.id,
+            date: new Date().toISOString(),
+            note: `OLA Payment (${nextPaid}/${loan.totalInstallments}): ${loan.appName}${
+              loan.loanLabel ? ` - ${loan.loanLabel}` : ''
+            }`,
+          },
+          actor
+        );
+      }
 
-  await db.loans.update(loan.id, {
-    paidInstallments: nextPaid,
-    nextDueDate: nextDue,
-    status: isCompleted ? 'paid' : 'active',
-  });
-  scheduleBackgroundAutoSync();
+      const isCompleted = nextPaid >= loan.totalInstallments;
+      const nextDue = isCompleted
+        ? loan.nextDueDate
+        : advanceDueDate(loan.nextDueDate, loan.frequency);
 
-  return (await db.loans.get(loan.id)) || null;
+      await db.loans.update(loan.id, {
+        paidInstallments: nextPaid,
+        nextDueDate: nextDue,
+        status: isCompleted ? 'paid' : 'active',
+      });
+
+      return (await db.loans.get(loan.id)) || null;
+    }
+  );
 }
 
 /**
@@ -287,6 +303,4 @@ export function rankOlaLoansForPayoff(loans: OlaLoan[]): OlaPayoffRecommendation
  */
 export async function deleteOlaLoan(loanId: string): Promise<void> {
   await db.loans.delete(loanId);
-  await queuePendingRemoteDelete('loans', loanId);
-  scheduleBackgroundAutoSync();
 }

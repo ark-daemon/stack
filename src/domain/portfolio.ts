@@ -1,9 +1,11 @@
 import {
   type Account,
-  type Transaction,
+  type CreditCard,
   type CurrencyCode,
+  type ForexPosition,
   type OlaLoan,
   type RecurringBill,
+  type Transaction,
 } from '../db';
 import { convertCurrency } from '../services/fx';
 import { computeOlaLoanMetrics } from './loans';
@@ -71,7 +73,11 @@ export interface PortfolioValuation {
   baseCurrency: CurrencyCode;
   usdToPhpRate: number;
   totalNetWorth: number;
+  totalForexValue: number;
+  totalAssets: number;
   totalOlaDebt: number;
+  totalCreditCardDebt: number;
+  totalDebt: number;
   netWorthAfterDebt: number;
   accountsById: Map<string, AccountValuation>;
   monthlyMetrics: MonthlyCashflowMetrics;
@@ -82,8 +88,9 @@ export interface PortfolioValuation {
 /**
  * Deep Portfolio Valuation Module:
  * Evaluates the multi-currency financial state of accounts, nested pockets,
- * cashflow metrics, budgets, and OLA debt into the selected Base Display Currency.
- * 
+ * forex positions, cashflow metrics, budgets, credit card debt, and OLA debt
+ * into the selected Base Display Currency.
+ *
  * Pure, deterministic function — zero side-effects, 100% testable.
  */
 export function evaluatePortfolio(
@@ -91,7 +98,9 @@ export function evaluatePortfolio(
   transactions: Transaction[],
   baseCurrency: CurrencyCode,
   usdToPhpRate: number,
-  loans: OlaLoan[] = []
+  loans: OlaLoan[] = [],
+  creditCards: CreditCard[] = [],
+  forexPositions: ForexPosition[] = []
 ): PortfolioValuation {
   const topAccounts = accounts.filter((a) => !a.isPocket);
   const pockets = accounts.filter((a) => a.isPocket);
@@ -219,12 +228,28 @@ export function evaluatePortfolio(
       return sum + convertCurrency(remainingBalance, 'PHP', baseCurrency, usdToPhpRate);
     }, 0);
 
+  const totalCreditCardDebt = creditCards.reduce((sum, card) => {
+    const owed = Math.max(0, card.statementBalance);
+    return sum + convertCurrency(owed, card.currency, baseCurrency, usdToPhpRate);
+  }, 0);
+
+  const totalForexValue = forexPositions.reduce((sum, pos) => {
+    return sum + convertCurrency(pos.amount, pos.currency, baseCurrency, usdToPhpRate);
+  }, 0);
+
+  const totalAssets = totalNetWorth + totalForexValue;
+  const totalDebt = totalOlaDebt + totalCreditCardDebt;
+
   return {
     baseCurrency,
     usdToPhpRate,
     totalNetWorth,
+    totalForexValue,
+    totalAssets,
     totalOlaDebt,
-    netWorthAfterDebt: totalNetWorth - totalOlaDebt,
+    totalCreditCardDebt,
+    totalDebt,
+    netWorthAfterDebt: totalAssets - totalDebt,
     accountsById,
     monthlyMetrics: {
       income: monthlyIncome,

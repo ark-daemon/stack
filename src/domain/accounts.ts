@@ -1,14 +1,10 @@
 import { db, type Account, type CryptoHolding, type StockHolding } from '../db';
+import { isPartnerOwned } from './ownership';
 import {
   fetchBinancePriceUsd,
   syncCryptoAccountTotal,
   syncStockAccountTotal,
 } from '../services/crypto';
-import {
-  isPartnerOwnedId,
-  queuePendingRemoteDelete,
-  scheduleBackgroundAutoSync,
-} from '../services/sync';
 
 export interface CreatePocketParams {
   name: string;
@@ -55,7 +51,6 @@ export async function updateAccountSpendable(
     balance: rounded,
     ...(isHoldingsAccount ? { autoCalculateFromHoldings: false } : {}),
   });
-  scheduleBackgroundAutoSync();
 }
 
 /**
@@ -65,11 +60,18 @@ export async function toggleAccountShared(
   accountId: string,
   partnerLabel?: string
 ): Promise<boolean> {
-  const account = await db.accounts.get(accountId);
+  const [account, userIdSetting] = await Promise.all([
+    db.accounts.get(accountId),
+    db.settings.get('user_id'),
+  ]);
   if (!account) {
     throw new Error(`Account not found: ${accountId}`);
   }
-  if (isPartnerOwnedId(accountId)) {
+  const myUid =
+    typeof userIdSetting?.value === 'string' && userIdSetting.value
+      ? userIdSetting.value
+      : undefined;
+  if (isPartnerOwned(account, myUid)) {
     return Boolean(account.isShared);
   }
 
@@ -90,7 +92,6 @@ export async function toggleAccountShared(
       });
   });
 
-  scheduleBackgroundAutoSync();
   return nextShared;
 }
 
@@ -129,31 +130,56 @@ export async function createPocket(
     throw new Error('Pocket name cannot be empty');
   }
 
-  const initBal = Math.max(0, params.initialBalance || 0);
+  if (
+    params.initialBalance !== undefined &&
+    (!Number.isFinite(params.initialBalance) || params.initialBalance < 0)
+  ) {
+    throw new Error(`Invalid initial pocket balance: ${params.initialBalance}`);
+  }
+
+  const initBal = Math.round(Math.max(0, params.initialBalance || 0) * 100) / 100;
   const targetVal =
     params.targetAmount && params.targetAmount > 0
       ? params.targetAmount
       : Math.max(initBal * 2, 10000);
 
-  const pocket: Account = {
-    id: `pocket-${parentAccount.id}-${Date.now()}`,
-    name: cleanName,
-    type: parentAccount.type,
-    balance: Math.round(initBal * 100) / 100,
-    targetAmount: Math.round(targetVal * 100) / 100,
-    currency: parentAccount.currency,
-    gradient: parentAccount.gradient,
-    borderColor: parentAccount.borderColor,
-    accentColor: parentAccount.accentColor,
-    isPocket: true,
-    parentAccountId: parentAccount.id,
-    isShared: parentAccount.isShared,
-    sharedWithPartner: parentAccount.sharedWithPartner,
-  };
+  return db.transaction('rw', [db.accounts], async () => {
+    const freshParent = await db.accounts.get(parentAccount.id);
+    if (!freshParent) {
+      throw new Error(`Parent account not found: ${parentAccount.id}`);
+    }
 
-  await db.accounts.put(pocket);
-  scheduleBackgroundAutoSync();
-  return pocket;
+    if (initBal > freshParent.balance + 0.001) {
+      throw new Error(
+        `Insufficient spendable balance in ${freshParent.name} (available: ${freshParent.balance.toFixed(2)})`
+      );
+    }
+
+    if (initBal > 0) {
+      await db.accounts.update(freshParent.id, {
+        balance: Math.round((freshParent.balance - initBal) * 100) / 100,
+      });
+    }
+
+    const pocket: Account = {
+      id: `pocket-${freshParent.id}-${Date.now()}`,
+      name: cleanName,
+      type: freshParent.type,
+      balance: initBal,
+      targetAmount: Math.round(targetVal * 100) / 100,
+      currency: freshParent.currency,
+      gradient: freshParent.gradient,
+      borderColor: freshParent.borderColor,
+      accentColor: freshParent.accentColor,
+      isPocket: true,
+      parentAccountId: freshParent.id,
+      isShared: freshParent.isShared,
+      sharedWithPartner: freshParent.sharedWithPartner,
+    };
+
+    await db.accounts.put(pocket);
+    return pocket;
+  });
 }
 
 /**
@@ -174,8 +200,6 @@ export async function closePocketAndRefund(
     }
     await db.accounts.delete(pocket.id);
   });
-  await queuePendingRemoteDelete('accounts', pocket.id);
-  scheduleBackgroundAutoSync();
 }
 
 /**
@@ -213,9 +237,7 @@ export async function addCryptoHolding(
  */
 export async function removeCryptoHolding(id: string): Promise<void> {
   await db.cryptoHoldings.delete(id);
-  await queuePendingRemoteDelete('crypto_holdings', id);
   await syncCryptoAccountTotal();
-  scheduleBackgroundAutoSync();
 }
 
 /**
@@ -279,7 +301,5 @@ export async function removeStockHolding(
   usdToPhp: number
 ): Promise<void> {
   await db.stockHoldings.delete(id);
-  await queuePendingRemoteDelete('stock_holdings', id);
   await syncStockAccountTotal(usdToPhp);
-  scheduleBackgroundAutoSync();
 }

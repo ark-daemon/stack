@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"surface-bright":"#1e293b","on-secondary-container":"#f1f5f9","on-tertiary":"#ffffff","secondary-container":"#0284c7","tertiary-fixed":"#3b1219","on-secondary":"#041016","inverse-surface":"#f1f5f9","surface-container-lowest":"#080c12","inverse-primary":"#006c4a","secondary":"#38bdf8","surface-variant":"#1a2436","on-tertiary-container":"#ffe4e6","on-error-container":"#ffe4e6","primary-fixed-dim":"#34d399","surface-container-low":"#0e141e","tertiary":"#fb7185","surface-container-high":"#1e2a3c","secondary-fixed-dim":"#7dd3fc","on-tertiary-fixed-variant":"#f43f5e","on-primary-fixed":"#022c1e","on-primary":"#022c1e","error":"#f43f5e","outline-variant":"#334155","on-secondary-fixed":"#082f49","on-surface":"#ffffff","on-error":"#ffffff","error-container":"#881337","on-secondary-fixed-variant":"#0284c7","on-primary-container":"#d1fae5","surface-tint":"#10b981","primary-fixed":"#a7f3d0","on-primary-fixed-variant":"#047857","tertiary-container":"#e11d48","on-background":"#ffffff","secondary-fixed":"#bae6fd","outline":"#64748b","surface":"#0b0f15","on-tertiary-fixed":"#4c0519","primary-container":"#059669","surface-dim":"#070a0f","surface-container-highest":"#253348","tertiary-fixed-dim":"#f43f5e","surface-container":"#131c28","background":"#0b0f15","primary":"#10b981","on-surface-variant":"#94a3b8","inverse-on-surface":"#0f172a"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin-tablet":"1.5rem","margin-desktop":"2.5rem","space-lg":"1.5rem","gutter":"1rem","space-md":"1rem","gutter-desktop":"1.5rem","margin":"1rem","space-xl":"2rem","space-xs":"0.25rem","space-sm":"0.5rem"},"fontFamily":{"body-sm":["Inter"],"body-lg":["Inter"],"currency-display":["Inter"],"headline-xl":["Inter"],"label-md":["Inter"],"headline-lg":["Inter"],"headline-md":["Inter"],"headline-xl-mobile":["Inter"],"body-md":["Inter"],"label-sm":["Inter"]},"fontSize":{"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}]}}}}</script></head><body class="bg-[#0B0F15] font-body-md text-body-md text-[#FFFFFF] antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-[#111822]/90 backdrop-blur-2xl z-50 flex-col justify-between py-space-lg px-space-md border-r border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.5)] overflow-y-auto"><div class="flex flex-col gap-space-md"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-sm"><span class="material-symbols-outlined text-[20px]">layers</span></div><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-white font-bold">Stakd</span><span class="font-label-sm text-label-sm text-emerald-400 font-medium flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981] inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-white/[0.08] border border-white/[0.06] text-slate-300 font-label-sm text-label-sm">Fintech Pro</span></div><div class="px-space-xs"><button class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#161F2E] hover:bg-[#1A2436] text-slate-400 hover:text-slate-200 border border-white/[0.08] transition-all text-left shadow-xs group" type="button"><span class="flex items-center gap-2"><span class="material-symbols-outlined text-[17px] text-slate-500 group-hover:text-slate-300">search</span><span class="font-body-sm text-[13px]">Command or search...</span></span><kbd class="px-1.5 py-0.5 rounded-md bg-[#0B0F15] text-slate-400 font-label-sm text-[11px] font-semibold border border-white/[0.08]">⌘K</kbd></button></div><nav class="flex flex-col gap-1 px-space-xs"><div class="flex flex-col gap-0.5"><span class="px-space-sm pt-2 pb-1 font-label-sm text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Core</span><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="overview" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Overview</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold shadow-sm transition-all font-body-sm text-body-sm" data-path="transactions-and-calendar" href="#"><span class="material-symbols-outlined text-[18px]">receipt_long</span><span>Transactions &amp; Calendar</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[18px]">account_balance</span><span>Accounts &amp; Debts</span></a></div><div class="flex flex-col gap-0.5 mt-2"><span class="px-space-sm pt-2 pb-1 font-label-sm text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Wealth</span><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[18px]">donut_large</span><span>Budgets &amp; Envelopes</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[18px]">savings</span><span>Savings &amp; Goals</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="investments-and-web3" href="#"><span class="material-symbols-outlined text-[18px]">trending_up</span><span>Investments &amp; Web3</span></a></div><div class="flex flex-col gap-0.5 mt-2"><span class="px-space-sm pt-2 pb-1 font-label-sm text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Intelligence</span><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="insights-and-analytics" href="#"><span class="material-symbols-outlined text-[18px]">insights</span><span>Insights &amp; Analytics</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="categories-and-rules" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span>Categories &amp; Rules</span></a><a class="flex items-center gap-2 px-space-sm py-1.5 rounded-xl text-slate-400 hover:bg-white/[0.06] hover:text-white transition-all font-body-sm text-body-sm" data-path="shared-household" href="#"><span class="material-symbols-outlined text-[18px]">group</span><span>Shared Household</span></a></div></nav></div><div class="flex flex-col gap-space-md px-space-xs pt-space-md"><button class="w-full flex items-center justify-center gap-space-xs py-2.5 px-space-md rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-headline-md text-[14px] font-bold shadow-[0_0_20px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Quick Transaction</span></button><div class="flex items-center justify-between px-space-sm text-slate-400 font-label-sm text-[11px]"><span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shadow-[0_0_6px_#10b981]"></span>Encrypted Cloud</span><span class="text-slate-500">v3.0 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-[#161F2E] border border-white/[0.08]"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-white/20" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-white truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-slate-400 truncate">Personal &amp; Web3</span></div><span class="material-symbols-outlined text-slate-400 text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen bg-[#0B0F15]"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-[#0B0F15]/85 backdrop-blur-2xl z-40 border-b border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.4)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-bold"><span class="material-symbols-outlined text-[16px]">layers</span></div><span class="font-headline-md text-[17px] font-bold text-white">Stakd</span></div><div class="hidden md:flex items-center gap-space-xs text-slate-400 font-label-md text-label-md"><span class="font-semibold text-white">Stakd</span><span>/</span><span>Fintech Ecosystem</span><span class="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.06] text-slate-300 font-label-sm text-label-sm">Multi-Currency</span></div></div><div class="flex items-center gap-space-sm"><div class="flex items-center p-0.5 rounded-full bg-[#161F2E] border border-white/[0.08] text-slate-400"><button class="px-2.5 py-1 rounded-full bg-white/10 text-white font-label-sm text-label-sm font-semibold shadow-sm transition-all" type="button">PHP</button><button class="px-2.5 py-1 rounded-full text-slate-400 hover:text-white font-label-sm text-label-sm font-medium transition-all" type="button">USD</button></div><button class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.12] text-slate-200 border border-white/[0.08] font-label-md text-label-md transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">download</span><span>Install PWA</span></button><button aria-label="Toggle Dark Mode" class="w-9 h-9 flex items-center justify-center rounded-full text-amber-300 hover:bg-white/[0.08] transition-colors border border-white/[0.08]" id="darkmode-toggle-btn" title="Apple HIG Dark Mode active"><span class="material-symbols-outlined text-[20px]" id="darkmode-icon">dark_mode</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors relative border border-white/[0.08]" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span></button><div class="flex items-center gap-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-white/20" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-[#0B0F15]"><div class="flex flex-col w-full">
+<!-- Privacy & Context Bar -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mb-space-lg pt-6">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-sm">
+<h1 class="font-headline-xl text-headline-xl text-white font-bold tracking-tight">Transactions</h1>
+<button aria-label="Toggle Amount Privacy" class="w-8 h-8 rounded-full bg-[#161F2E] hover:bg-[#1A2436] text-slate-300 border border-white/[0.08] flex items-center justify-center transition-all" id="privacy-toggle-btn">
+<span class="material-symbols-outlined text-[18px]" id="privacy-icon">visibility</span>
+</button>
+<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-label-sm text-label-sm font-semibold flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Live Sync</span>
+</div>
+<p class="font-body-md text-body-md text-slate-400">Track where your money goes across Philippine banks, e-wallets, and cards.</p>
+</div>
+<!-- Audience Privacy Segmented Switch -->
+<div class="flex items-center p-1 rounded-xl bg-[#161F2E] border border-white/[0.08] shadow-inner">
+<button class="px-3.5 py-1.5 rounded-lg bg-white/10 text-white font-label-md text-label-md font-semibold shadow-sm transition-all" type="button">All Accounts</button>
+<button class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white font-label-md text-label-md font-medium transition-all" type="button">Mine (Personal)</button>
+<button class="px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white font-label-md text-label-md font-medium transition-all" type="button">Shared Household</button>
+</div>
+</div>
+<!-- Interactive Controls & Filters Strip -->
+<div class="flex flex-wrap items-center justify-between gap-space-md p-space-md rounded-2xl bg-[#161F2E]/80 backdrop-blur-xl border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.3)] mb-space-lg">
+<!-- Left Filters -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Timeframe Segment -->
+<div class="flex items-center p-1 rounded-xl bg-[#0B0F15] border border-white/[0.06]">
+<button class="px-3 py-1 rounded-lg bg-white/10 text-white font-label-md text-label-md font-semibold shadow-xs">This month</button>
+<button class="px-3 py-1 rounded-lg text-slate-400 hover:text-white font-label-md text-label-md font-medium">Custom range</button>
+</div>
+<!-- Category Filter Dropdown -->
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0F15] hover:bg-white/[0.06] text-slate-200 border border-white/[0.06] font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px] text-slate-400">category</span>
+<span>All categories</span>
+<span class="material-symbols-outlined text-[16px] text-slate-500">expand_more</span>
+</button>
+<!-- Account Filter Dropdown -->
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0F15] hover:bg-white/[0.06] text-slate-200 border border-white/[0.06] font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[16px] text-slate-400">account_balance</span>
+<span>All accounts (5)</span>
+<span class="material-symbols-outlined text-[16px] text-slate-500">expand_more</span>
+</button>
+</div>
+<!-- Quick Search & Actions -->
+<div class="flex items-center gap-space-sm w-full sm:w-auto">
+<div class="relative flex-1 sm:w-64">
+<span class="material-symbols-outlined text-[18px] text-slate-500 absolute left-3 top-2.5">search</span>
+<input class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[#0B0F15] border border-white/[0.08] text-white placeholder:text-slate-500 text-body-sm font-body-sm focus:outline-none focus:border-emerald-500/60 focus:ring-1 focus:ring-emerald-500/40 transition-all" placeholder="Search payee or note..." type="text"/>
+</div>
+<button class="p-2 rounded-xl bg-[#0B0F15] hover:bg-white/[0.08] text-slate-300 border border-white/[0.08] flex items-center justify-center transition-all" title="Export CSV / JSON">
+<span class="material-symbols-outlined text-[18px]">ios_share</span>
+</button>
+</div>
+</div>
+<!-- Financial Summary Strip (Cash Captain Style Key Metrics) -->
+<div class="rounded-2xl bg-[#161F2E]/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.35)] p-space-md mb-space-lg grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.08]">
+<div class="flex flex-col justify-between p-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Net Cash Flow</span>
+<span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400"><span class="material-symbols-outlined text-[16px]">waterfall_chart</span></span>
+</div>
+<div class="mt-2">
+<div class="font-currency-display text-[30px] font-bold text-emerald-400 tracking-tight confidential-val leading-tight">+₱63,890.00</div>
+<div class="flex items-center gap-1.5 mt-1.5">
+<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
+<span class="font-body-sm text-[12px] text-slate-400">Surplus for November 2026</span>
+</div>
+<!-- Mini Progress Track -->
+<div class="w-full bg-white/[0.08] h-1.5 rounded-full overflow-hidden mt-3">
+<div class="bg-emerald-400 h-full rounded-full shadow-[0_0_8px_#10b981]" style="width: 72%;"></div>
+</div>
+</div>
+</div>
+<div class="flex flex-col justify-between p-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Total Income</span>
+<span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400"><span class="material-symbols-outlined text-[16px]">arrow_downward</span></span>
+</div>
+<div class="mt-2">
+<div class="font-currency-display text-[30px] font-bold text-emerald-400 tracking-tight confidential-val leading-tight">+₱65,000.00</div>
+<div class="flex items-center gap-1.5 text-slate-400 font-body-sm text-[12px] mt-1.5">
+<span class="material-symbols-outlined text-[14px] text-emerald-400">check_circle</span>
+<span class="text-slate-300">UnionBank Client Retainer received</span>
+</div>
+<div class="flex items-center justify-between text-slate-400 font-label-sm text-[12px] mt-2">
+<span>Target: ₱75,000.00</span>
+<span class="font-semibold text-emerald-400">86.6%</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col justify-between p-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Total Expenses</span>
+<span class="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400"><span class="material-symbols-outlined text-[16px]">arrow_upward</span></span>
+</div>
+<div class="mt-2">
+<div class="font-currency-display text-[30px] font-bold text-rose-400 tracking-tight confidential-val leading-tight">-₱1,110.00</div>
+<div class="flex items-center gap-1.5 text-slate-400 font-body-sm text-[12px] mt-1.5">
+<span>Daily burn average: <strong class="text-white font-medium">₱69.37/day</strong></span>
+</div>
+<div class="flex items-center justify-between text-slate-400 font-label-sm text-[12px] mt-2">
+<span>Monthly Cap: ₱45,000.00</span>
+<span class="font-semibold text-emerald-400">2.4% consumed</span>
+</div>
+</div>
+</div>
+</div>
+<!-- UX Reference Context Banner -->
+<div class="flex items-center justify-between p-3.5 px-space-md rounded-2xl bg-[#161F2E]/70 border border-white/[0.08] mb-space-lg">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-emerald-400">
+<span class="material-symbols-outlined text-[20px]">calendar_view_week</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-semibold text-white">UX Reference: Cash Captain Ledger &amp; Heatmap Sync</span>
+<span class="px-2 py-0.5 rounded-full bg-white/[0.08] text-slate-300 font-label-sm text-[10px]">PWA Module</span>
+</div>
+<span class="font-body-sm text-body-sm text-slate-400">Dual-pane responsive architecture linking ledger row selections to daily calendar outflow markers.</span>
+</div>
+</div>
+<div class="hidden sm:flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shadow-[0_0_8px_#10b981]"></span>
+<span class="font-label-sm text-slate-400 text-[12px]">Real-time PH Pesos Live</span>
+</div>
+</div>
+<!-- Main Split Master-Detail Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- LEFT COLUMN: Transaction Feed & Ledger (7 Cols) -->
+<div class="lg:col-span-7 flex flex-col gap-space-lg">
+<!-- Group 1: MON, NOV 16, 2026 -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between px-space-xs">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-bold uppercase tracking-wider text-slate-200">Mon, Nov 16</span>
+<span class="w-1.5 h-1.5 rounded-full bg-white/20"></span>
+<span class="font-label-sm text-label-sm text-slate-400">2 transactions</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-rose-400 confidential-val">-₱1,110.00</span>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Row Item: Flowers -->
+<div class="group flex items-center justify-between p-space-md rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] border border-white/[0.08] hover:border-white/[0.14] shadow-sm transition-all">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 flex-shrink-0 shadow-xs">
+<span class="material-symbols-outlined text-[22px]">local_florist</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-[15px] font-semibold text-white truncate">Flowers &amp; Bouquet</span>
+<span class="px-2 py-0.5 rounded-full bg-white/[0.08] text-slate-300 font-label-sm text-[10px]">Mine</span>
+</div>
+<div class="flex items-center gap-2 font-body-sm text-body-sm text-slate-400 truncate">
+<span>Gifts &amp; Donations</span>
+<span>•</span>
+<span>GCash Express</span>
+<span>•</span>
+<span class="text-slate-500 text-[12px]">3:42 PM</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-md flex-shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-[16px] font-bold text-rose-400 confidential-val">-₱1,000.00</span>
+<span class="font-label-sm text-[11px] text-slate-500">Bal: ₱4,320.50</span>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors" title="Transaction Options">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Row Item: Google AI -->
+<div class="group flex items-center justify-between p-space-md rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] border border-white/[0.08] hover:border-white/[0.14] shadow-sm transition-all">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 flex-shrink-0 shadow-xs">
+<span class="material-symbols-outlined text-[22px]">smart_toy</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-[15px] font-semibold text-white truncate">Google AI Premium</span>
+<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-label-sm text-[10px]">Sub</span>
+</div>
+<div class="flex items-center gap-2 font-body-sm text-body-sm text-slate-400 truncate">
+<span>Subscriptions</span>
+<span>•</span>
+<span>Maya Virtual Visa</span>
+<span>•</span>
+<span class="text-slate-500 text-[12px]">10:15 AM</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-md flex-shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-[16px] font-bold text-rose-400 confidential-val">-₱110.00</span>
+<span class="font-label-sm text-[11px] text-slate-500">Bal: ₱28,940.00</span>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors" title="Transaction Options">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Group 2: FRI, NOV 13, 2026 -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between px-space-xs">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-bold uppercase tracking-wider text-slate-200">Fri, Nov 13</span>
+<span class="w-1.5 h-1.5 rounded-full bg-white/20"></span>
+<span class="font-label-sm text-label-sm text-slate-400">2 transactions</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-rose-400 confidential-val">-₱4,765.00</span>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Row Item: Meralco Electric Bill -->
+<div class="group flex items-center justify-between p-space-md rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] border border-white/[0.08] hover:border-white/[0.14] shadow-sm transition-all">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0 shadow-xs">
+<span class="material-symbols-outlined text-[22px]">bolt</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-[15px] font-semibold text-white truncate">Meralco Electricity</span>
+<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-label-sm text-[10px]">Household</span>
+</div>
+<div class="flex items-center gap-2 font-body-sm text-body-sm text-slate-400 truncate">
+<span>Utilities</span>
+<span>•</span>
+<span>GCash Biller</span>
+<span>•</span>
+<span class="text-slate-500 text-[12px]">8:20 PM</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-md flex-shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-[16px] font-bold text-rose-400 confidential-val">-₱4,280.00</span>
+<span class="font-label-sm text-[11px] text-slate-500">Bal: ₱5,320.50</span>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Row Item: GrabFood Delivery -->
+<div class="group flex items-center justify-between p-space-md rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] border border-white/[0.08] hover:border-white/[0.14] shadow-sm transition-all">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-xs">
+<span class="material-symbols-outlined text-[22px]">delivery_dining</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-[15px] font-semibold text-white truncate">GrabFood: Wildflour Cafe</span>
+<span class="px-2 py-0.5 rounded-full bg-white/[0.08] text-slate-300 font-label-sm text-[10px]">Mine</span>
+</div>
+<div class="flex items-center gap-2 font-body-sm text-body-sm text-slate-400 truncate">
+<span>Dining &amp; Food</span>
+<span>•</span>
+<span>Maya Wallet</span>
+<span>•</span>
+<span class="text-slate-500 text-[12px]">1:15 PM</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-md flex-shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-[16px] font-bold text-rose-400 confidential-val">-₱485.00</span>
+<span class="font-label-sm text-[11px] text-slate-500">Bal: ₱29,050.00</span>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Group 3: TUE, NOV 03, 2026 -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between px-space-xs">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-bold uppercase tracking-wider text-slate-200">Tue, Nov 03</span>
+<span class="w-1.5 h-1.5 rounded-full bg-white/20"></span>
+<span class="font-label-sm text-label-sm text-slate-400">1 transaction</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-emerald-400 confidential-val">+₱65,000.00</span>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Row Item: UnionBank Client Retainer -->
+<div class="group flex items-center justify-between p-space-md rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] border border-white/[0.08] hover:border-white/[0.14] shadow-sm transition-all">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-xs">
+<span class="material-symbols-outlined text-[22px]">payments</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-[15px] font-semibold text-white truncate">Tech Client Monthly Retainer</span>
+<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-label-sm text-[10px]">Income</span>
+</div>
+<div class="flex items-center gap-2 font-body-sm text-body-sm text-slate-400 truncate">
+<span>Professional Services</span>
+<span>•</span>
+<span>UnionBank ••4819</span>
+<span>•</span>
+<span class="text-slate-500 text-[12px]">9:00 AM</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-md flex-shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-[16px] font-bold text-emerald-400 confidential-val">+₱65,000.00</span>
+<span class="font-label-sm text-[11px] text-slate-500">Bal: ₱192,400.00</span>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Load More / End of Page -->
+<button class="w-full py-3 rounded-2xl bg-[#161F2E] hover:bg-[#1A2436] text-slate-300 hover:text-white border border-white/[0.08] font-label-md text-label-md flex items-center justify-center gap-2 transition-all">
+<span class="material-symbols-outlined text-[16px]">sync</span>
+<span>Fetch earlier October transactions</span>
+</button>
+</div>
+<!-- RIGHT COLUMN: Interactive Monthly Calendar Spending Heatmap (5 Cols) -->
+<div class="lg:col-span-5 flex flex-col gap-space-md">
+<!-- Calendar Card -->
+<div class="p-space-lg rounded-2xl bg-[#161F2E]/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.35)] flex flex-col">
+<!-- Month Navigator -->
+<div class="flex items-center justify-between pb-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md font-bold text-white">November 2026</span>
+<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
+</div>
+<div class="flex items-center gap-1">
+<button class="w-8 h-8 rounded-lg bg-[#0B0F15] hover:bg-white/[0.08] border border-white/[0.06] flex items-center justify-center text-slate-300 hover:text-white transition-colors" title="Previous Month">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-[#0B0F15] hover:bg-white/[0.08] border border-white/[0.06] text-slate-300 hover:text-white font-label-sm text-label-sm font-semibold transition-colors">Today</button>
+<button class="w-8 h-8 rounded-lg bg-[#0B0F15] hover:bg-white/[0.08] border border-white/[0.06] flex items-center justify-center text-slate-300 hover:text-white transition-colors" title="Next Month">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Month Subtotal Banner (Apple HIG frosted style) -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-[#0B0F15]/80 border border-white/[0.06] mb-space-md">
+<div class="flex flex-col">
+<span class="font-label-sm text-[11px] text-slate-400 uppercase font-semibold">Net Month Activity</span>
+<span class="font-headline-md text-[16px] font-bold text-emerald-400 confidential-val">+₱63,890.00</span>
+</div>
+<div class="flex items-center gap-2 text-right">
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] text-emerald-400 font-semibold confidential-val">IN: +₱65k</span>
+<span class="font-label-sm text-[10px] text-rose-400 font-semibold confidential-val">OUT: -₱1.11k</span>
+</div>
+</div>
+</div>
+<!-- Calendar Days Header -->
+<div class="grid grid-cols-7 gap-1 text-center font-label-md text-label-md text-slate-500 py-2">
+<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+</div>
+<!-- Calendar Grid (November 2026 starts on Sunday = day 7 in Mon-first) -->
+<div class="grid grid-cols-7 gap-1 text-center font-body-sm text-body-sm">
+<!-- Week 1: Empty placeholders (Oct 26 - Oct 31) -->
+<div class="py-2 text-slate-600/40 rounded-xl">26</div>
+<div class="py-2 text-slate-600/40 rounded-xl">27</div>
+<div class="py-2 text-slate-600/40 rounded-xl">28</div>
+<div class="py-2 text-slate-600/40 rounded-xl">29</div>
+<div class="py-2 text-slate-600/40 rounded-xl">30</div>
+<div class="py-2 text-slate-600/40 rounded-xl">31</div>
+<!-- Nov 1 (Sun) -->
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>1</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Week 2 -->
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>2</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Nov 3 (Income received +65k) -->
+<div class="py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex flex-col items-center justify-center hover:bg-emerald-500/30 cursor-pointer transition-colors shadow-[0_0_12px_rgba(16,185,129,0.15)]">
+<span class="font-bold text-emerald-300">3</span>
+<span class="text-[9px] font-bold text-emerald-400 confidential-val">+65k</span>
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10b981] mt-0.5"></span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>4</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>5</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>6</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>7</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>8</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Week 3 -->
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>9</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>10</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>11</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>12</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Nov 13 (Meralco + GrabFood: -4.7k) -->
+<div class="py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 flex flex-col items-center justify-center hover:bg-rose-500/30 cursor-pointer transition-colors shadow-[0_0_12px_rgba(244,63,94,0.15)]">
+<span class="font-bold text-rose-300">13</span>
+<span class="text-[9px] font-bold text-rose-400 confidential-val">-4.8k</span>
+<span class="w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_6px_#f43f5e] mt-0.5"></span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>14</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>15</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Week 4: Nov 16 Highlighted (Current Selected Day) -->
+<div class="py-2 rounded-xl bg-white/[0.12] ring-2 ring-emerald-400 border border-emerald-400/50 text-white font-semibold flex flex-col items-center justify-center cursor-pointer shadow-[0_0_16px_rgba(16,185,129,0.25)]">
+<span class="text-emerald-300 font-bold">16</span>
+<span class="text-[9px] font-bold text-rose-400 confidential-val">-1.1k</span>
+<span class="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8] mt-0.5"></span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>17</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>18</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>19</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>20</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>21</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>22</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Week 5 -->
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>23</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>24</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>25</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>26</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>27</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>28</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>29</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<!-- Week 6: Nov 30 & Dec -->
+<div class="py-2 rounded-xl text-slate-400 flex flex-col items-center justify-center hover:bg-white/[0.06] cursor-pointer transition-colors">
+<span>30</span>
+<span class="text-[9px] text-slate-500 font-medium">0</span>
+</div>
+<div class="py-2 text-slate-600/40 rounded-xl">1</div>
+<div class="py-2 text-slate-600/40 rounded-xl">2</div>
+<div class="py-2 text-slate-600/40 rounded-xl">3</div>
+<div class="py-2 text-slate-600/40 rounded-xl">4</div>
+<div class="py-2 text-slate-600/40 rounded-xl">5</div>
+<div class="py-2 text-slate-600/40 rounded-xl">6</div>
+</div>
+<!-- Heatmap Legend Underneath -->
+<div class="mt-space-md pt-space-sm flex flex-wrap items-center justify-between text-slate-400 font-label-sm text-label-sm border-t border-white/[0.08]">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shadow-[0_0_6px_#10b981]"></span>
+<span>Under avg (&lt;₱500)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block shadow-[0_0_6px_#38bdf8]"></span>
+<span>Near avg (₱1k)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block shadow-[0_0_6px_#f43f5e]"></span>
+<span>Over avg (&gt;₱3k)</span>
+</div>
+</div>
+</div>
+<!-- Selected Day Amortization & Insight Widget -->
+<div class="p-space-lg rounded-2xl bg-[#161F2E]/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.35)] flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-headline-md text-[16px] font-bold text-white">Selected: Mon, Nov 16</span>
+<span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/30 text-rose-300 font-label-sm text-label-sm font-semibold">2 Outflows</span>
+</div>
+<p class="font-body-sm text-body-sm text-slate-400">Daily burn was ₱1,110.00 across 1 gift donation and 1 recurring software subscription.</p>
+<!-- Category Mini Bar Breakdown -->
+<div class="flex flex-col gap-2 mt-2">
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-slate-200 font-medium">Gifts &amp; Donations</span>
+<span class="text-white font-bold confidential-val">₱1,000.00 (90%)</span>
+</div>
+<div class="w-full bg-[#0B0F15] h-2 rounded-full overflow-hidden border border-white/[0.06]">
+<div class="bg-rose-500 h-full rounded-full shadow-[0_0_8px_#f43f5e]" style="width: 90%;"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm mt-1">
+<span class="text-slate-200 font-medium">Subscriptions (AI)</span>
+<span class="text-white font-bold confidential-val">₱110.00 (10%)</span>
+</div>
+<div class="w-full bg-[#0B0F15] h-2 rounded-full overflow-hidden border border-white/[0.06]">
+<div class="bg-sky-400 h-full rounded-full shadow-[0_0_8px_#38bdf8]" style="width: 10%;"></div>
+</div>
+</div>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between text-slate-400 font-label-sm text-[12px]">
+<span class="flex items-center gap-1 text-emerald-400 font-medium">
+<span class="material-symbols-outlined text-[15px]">verified</span>
+            Audited &amp; Categorized
+          </span>
+<a class="text-emerald-400 hover:text-emerald-300 font-semibold hover:underline" href="#">Edit Allocations</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Privacy Eye Toggle Interaction
+  const privacyBtn = document.getElementById('privacy-toggle-btn');
+  const privacyIcon = document.getElementById('privacy-icon');
+  let isHidden = false;
+
+  privacyBtn.addEventListener('click', () => {
+    isHidden = !isHidden;
+    privacyIcon.textContent = isHidden ? 'visibility_off' : 'visibility';
+    
+    document.querySelectorAll('.confidential-val').forEach(el => {
+      if (isHidden) {
+        el.dataset.original = el.textContent;
+        el.textContent = '••••••';
+      } else {
+        if (el.dataset.original) {
+          el.textContent = el.dataset.original;
+        }
+      }
+    });
+  });
+
+  // Dark/Light Mode Toggle Interaction
+  const darkToggleBtn = document.getElementById('darkmode-toggle-btn');
+  const darkToggleIcon = document.getElementById('darkmode-icon');
+  let isDarkMode = true;
+
+  darkToggleBtn.addEventListener('click', () => {
+    isDarkMode = !isDarkMode;
+    darkToggleIcon.textContent = isDarkMode ? 'dark_mode' : 'light_mode';
+    document.documentElement.classList.toggle('dark', isDarkMode);
+  });
+</script></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#0B0F15]/90 backdrop-blur-2xl border-t border-white/[0.08] z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.5)]"><a class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><a class="flex flex-col items-center gap-0.5 text-emerald-400 font-bold transition-colors" data-path="transactions-and-calendar" href="#"><span class="material-symbols-outlined text-[20px]">calendar_month</span><span class="font-label-sm text-[10px]">Transactions</span></a><a class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[20px]">savings</span><span class="font-label-sm text-[10px]">Savings</span></a><a class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a></nav>
+</body></html>

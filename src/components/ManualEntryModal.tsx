@@ -6,14 +6,13 @@ import {
   ArrowUpRight,
   BookmarkPlus,
   Calendar,
-  Calculator,
   Camera,
   Check,
   ChevronRight,
-  Delete,
   Hash,
   Loader2,
   Repeat,
+  SlidersHorizontal,
   Sparkles,
   Users,
   Wallet,
@@ -21,10 +20,24 @@ import {
   Zap,
 } from 'lucide-react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputGroup,
+} from '@ui-sdk/react/number-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select';
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
-import { db, type Account, type RecurrenceCadence } from '../db';
+import { db, type Account, type CurrencyCode, type RecurrenceCadence } from '../db';
+import { convertCurrency, getCachedFxRateSync } from '../services/fx';
 import { recordTransaction } from '../domain/ledger';
-import { scheduleBackgroundAutoSync } from '../services/sync';
 import {
   advanceRecurringDueDate,
   getCadenceLabel,
@@ -45,7 +58,12 @@ import {
   DialogTitle,
 } from './ui/dialog';
 import { Input } from './ui/input';
-import { cn, formatCurrency } from '../lib/utils';
+import {
+  cn,
+  formatCurrency,
+  getCurrencyMeta,
+  SUPPORTED_CURRENCIES,
+} from '../lib/utils';
 import { triggerHaptic } from '../lib/haptics';
 import { SegmentedControl } from './SegmentedControl';
 import { DatePickerSubSheet } from './entry/DatePickerSubSheet';
@@ -73,8 +91,6 @@ interface ManualEntryModalProps {
   onOpenSettings?: () => void;
 }
 
-const NUMPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
-
 const QUICK_EXAMPLE_ROWS: { phrase: string; tag: string }[] = [
   { phrase: '378 grab', tag: 'Expense' },
   { phrase: '+45,000 salary', tag: 'Income' },
@@ -95,7 +111,132 @@ function formatDateRowLabel(iso: string): string {
   return format(parsed, 'MMM d, yyyy');
 }
 
-export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
+interface InitialDraftState {
+  surfaceMode: 'quick' | 'manual';
+  phrase: string;
+  txType: 'expense' | 'income' | 'transfer';
+  amountValue: number | null;
+  category: string;
+  sourceAccountId: string;
+  targetAccountId: string;
+  note: string;
+  selectedDateIso: string;
+  tags: string[];
+  foreignHint: { currency: string; amount: number } | null;
+}
+
+function buildInitialDraftState(
+  accounts: Account[],
+  initialMode: EntryModalLaunchMode,
+  initialNote: string,
+  initialPrefill: Partial<ParsedQuickEntry> | null,
+  usdToPhpRate?: number
+): InitialDraftState {
+  const defaultSrc =
+    accounts.find((a) => a.id === 'gotyme') ||
+    accounts.find((a) => a.id === 'gcash') ||
+    accounts[0];
+  const defaultDst =
+    accounts.find((a) => a.id !== defaultSrc?.id && !a.isPocket) ||
+    accounts.find((a) => a.id !== defaultSrc?.id) ||
+    defaultSrc;
+
+  if (initialPrefill && initialPrefill.amount) {
+    return {
+      surfaceMode: 'quick',
+      phrase: initialNote || '',
+      txType: initialPrefill.type || 'expense',
+      amountValue: initialPrefill.amount,
+      category: initialPrefill.category || 'Food & Dining',
+      sourceAccountId: initialPrefill.sourceAccountId || defaultSrc?.id || 'gcash',
+      targetAccountId:
+        initialPrefill.targetAccountId || defaultDst?.id || 'gotyme',
+      note: initialPrefill.note || '',
+      selectedDateIso: initialPrefill.dateIso || new Date().toISOString(),
+      tags: initialPrefill.tags || [],
+      foreignHint:
+        initialPrefill.foreignCurrency && initialPrefill.foreignAmount
+          ? {
+              currency: initialPrefill.foreignCurrency,
+              amount: initialPrefill.foreignAmount,
+            }
+          : null,
+    };
+  }
+
+  if (initialMode === 'quick') {
+    const preParsed = initialNote.trim()
+      ? previewQuickEntry(initialNote, accounts, usdToPhpRate)
+      : null;
+    if (preParsed) {
+      return {
+        surfaceMode: 'quick',
+        phrase: initialNote,
+        txType: preParsed.type,
+        amountValue: preParsed.amount,
+        category: preParsed.category,
+        sourceAccountId: preParsed.sourceAccountId,
+        targetAccountId:
+          preParsed.targetAccountId || defaultDst?.id || 'gotyme',
+        note: preParsed.note,
+        selectedDateIso: preParsed.dateIso || new Date().toISOString(),
+        tags: preParsed.tags || [],
+        foreignHint:
+          preParsed.foreignCurrency && preParsed.foreignAmount
+            ? {
+                currency: preParsed.foreignCurrency,
+                amount: preParsed.foreignAmount,
+              }
+            : null,
+      };
+    }
+
+    return {
+      surfaceMode: 'quick',
+      phrase: initialNote,
+      txType: 'expense',
+      amountValue: null,
+      category: 'Food & Dining',
+      sourceAccountId: defaultSrc?.id || 'gcash',
+      targetAccountId: defaultDst?.id || 'gotyme',
+      note: '',
+      selectedDateIso: new Date().toISOString(),
+      tags: [],
+      foreignHint: null,
+    };
+  }
+
+  const nextType =
+    initialMode === 'income' || initialMode === 'transfer'
+      ? initialMode
+      : 'expense';
+
+  return {
+    surfaceMode: initialMode === 'scan' ? 'quick' : 'manual',
+    phrase: '',
+    txType: nextType,
+    amountValue: null,
+    category:
+      nextType === 'income'
+        ? 'Salary'
+        : nextType === 'transfer'
+        ? 'Internal Transfer'
+        : 'Food & Dining',
+    sourceAccountId: defaultSrc?.id || 'gcash',
+    targetAccountId: defaultDst?.id || 'gotyme',
+    note: initialNote,
+    selectedDateIso: new Date().toISOString(),
+    tags: [],
+    foreignHint: null,
+  };
+}
+
+export const ManualEntryModal: React.FC<ManualEntryModalProps> = (props) => {
+  if (!props.isOpen) return null;
+  return <ManualEntryModalInner {...props} />;
+};
+
+const ManualEntryModalInner: React.FC<ManualEntryModalProps> = ({
   isOpen,
   onClose,
   accounts,
@@ -107,27 +248,51 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   usdToPhpRate,
   onOpenSettings,
 }) => {
-  const [surfaceMode, setSurfaceMode] = useState<'quick' | 'numpad'>(
-    initialMode === 'quick' ? 'quick' : 'numpad'
+  const [initialDraft] = useState<InitialDraftState>(() =>
+    buildInitialDraftState(
+      accounts,
+      initialMode,
+      initialNote,
+      initialPrefill,
+      usdToPhpRate
+    )
   );
-  const [phrase, setPhrase] = useState('');
-  const [txType, setTxType] = useState<'expense' | 'income' | 'transfer'>('expense');
-  const [amountStr, setAmountStr] = useState('0');
-  const [category, setCategory] = useState<string>('Food & Dining');
-  const [sourceAccountId, setSourceAccountId] = useState<string>('gcash');
-  const [targetAccountId, setTargetAccountId] = useState<string>('gotyme');
-  const [note, setNote] = useState('');
-  const [selectedDateIso, setSelectedDateIso] = useState<string>(() =>
-    new Date().toISOString()
+  const [surfaceMode, setSurfaceMode] = useState<'quick' | 'manual'>(
+    initialDraft.surfaceMode
   );
-  const [tags, setTags] = useState<string[]>([]);
+  const [phrase, setPhrase] = useState(initialDraft.phrase);
+  const [txType, setTxType] = useState<'expense' | 'income' | 'transfer'>(
+    initialDraft.txType
+  );
+  const [amountValue, setAmountValue] = useState<number | null>(
+    initialDraft.amountValue
+  );
+  const [category, setCategory] = useState<string>(initialDraft.category);
+  const [sourceAccountId, setSourceAccountId] = useState<string>(
+    initialDraft.sourceAccountId
+  );
+  const [targetAccountId, setTargetAccountId] = useState<string>(
+    initialDraft.targetAccountId
+  );
+  const initialSourceCurr =
+    accounts.find((a) => a.id === initialDraft.sourceAccountId)?.currency ||
+    'PHP';
+  const [entryCurrency, setEntryCurrency] = useState<CurrencyCode>(
+    initialSourceCurr
+  );
+  const [currencyCustomized, setCurrencyCustomized] = useState(false);
+  const [note, setNote] = useState(initialDraft.note);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(
+    initialDraft.selectedDateIso
+  );
+  const [tags, setTags] = useState<string[]>(initialDraft.tags);
   const [tagInput, setTagInput] = useState('');
   const [isRecurring, setIsRecurring] = useState(false);
   const [cadence, setCadence] = useState<RecurrenceCadence>('monthly');
   const [foreignHint, setForeignHint] = useState<{
     currency: string;
     amount: number;
-  } | null>(null);
+  } | null>(initialDraft.foreignHint);
 
   const [aiBusy, setAiBusy] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
@@ -141,131 +306,63 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [isCadencePickerOpen, setIsCadencePickerOpen] = useState(false);
 
   const phraseInputRef = useRef<HTMLInputElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
   const receiptFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Exclude `accounts` from deps so background Dexie updates do not wipe active typing
   useEffect(() => {
-    if (!isOpen) return;
-
-    const defaultSrc =
-      accounts.find((a) => a.id === 'gotyme') ||
-      accounts.find((a) => a.id === 'gcash') ||
-      accounts[0];
-    const defaultDst =
-      accounts.find((a) => a.id !== defaultSrc?.id && !a.isPocket) ||
-      accounts.find((a) => a.id !== defaultSrc?.id) ||
-      defaultSrc;
-
-    setReceiptError(null);
-    setTemplateSavedMsg(false);
-    setIsRecurring(false);
-    setCadence('monthly');
-    setTagInput('');
-    setIsDatePickerOpen(false);
-    setIsCategoryPickerOpen(false);
-    setAccountPickerTarget(null);
-    setIsCadencePickerOpen(false);
-
-    if (initialPrefill && initialPrefill.amount) {
-      setSurfaceMode('quick');
-      setPhrase(initialNote || '');
-      setTxType(initialPrefill.type || 'expense');
-      setAmountStr(String(initialPrefill.amount));
-      setCategory(initialPrefill.category || 'Food & Dining');
-      setSourceAccountId(
-        initialPrefill.sourceAccountId || defaultSrc?.id || 'gcash'
+    if (initialMode === 'quick' && !initialNote.trim()) {
+      const timer = window.setTimeout(
+        () => phraseInputRef.current?.focus(),
+        140
       );
-      if (initialPrefill.targetAccountId) {
-        setTargetAccountId(initialPrefill.targetAccountId);
-      } else if (defaultDst) {
-        setTargetAccountId(defaultDst.id);
-      }
-      setNote(initialPrefill.note || '');
-      setSelectedDateIso(initialPrefill.dateIso || new Date().toISOString());
-      setTags(initialPrefill.tags || []);
-      setForeignHint(
-        initialPrefill.foreignCurrency && initialPrefill.foreignAmount
-          ? {
-              currency: initialPrefill.foreignCurrency,
-              amount: initialPrefill.foreignAmount,
-            }
-          : null
+      return () => window.clearTimeout(timer);
+    }
+    if (initialDraft.surfaceMode === 'manual') {
+      const timer = window.setTimeout(
+        () => amountInputRef.current?.focus(),
+        140
       );
-      return;
+      return () => window.clearTimeout(timer);
     }
-
-    if (initialMode === 'quick') {
-      setSurfaceMode('quick');
-      setPhrase(initialNote);
-      if (!initialNote.trim()) {
-        setTxType('expense');
-        setAmountStr('0');
-        setCategory('Food & Dining');
-        setSourceAccountId(defaultSrc?.id || 'gcash');
-        setTargetAccountId(defaultDst?.id || 'gotyme');
-        setNote('');
-        setSelectedDateIso(new Date().toISOString());
-        setTags([]);
-        setForeignHint(null);
-        setTimeout(() => phraseInputRef.current?.focus(), 140);
-      }
-      return;
-    }
-
-    setSurfaceMode(initialMode === 'scan' ? 'quick' : 'numpad');
-    setPhrase('');
-    const nextType =
-      initialMode === 'income' || initialMode === 'transfer'
-        ? initialMode
-        : 'expense';
-    setTxType(nextType);
-    setAmountStr('0');
-    setCategory(
-      nextType === 'income'
-        ? 'Salary'
-        : nextType === 'transfer'
-        ? 'Internal Transfer'
-        : 'Food & Dining'
-    );
-    setSourceAccountId(defaultSrc?.id || 'gcash');
-    setTargetAccountId(defaultDst?.id || 'gotyme');
-    setNote(initialNote);
-    setSelectedDateIso(new Date().toISOString());
-    setTags([]);
-    setForeignHint(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialMode, initialNote, initialPrefill]);
+  }, [initialMode, initialNote, initialDraft.surfaceMode]);
 
   const liveParsed: ParsedQuickEntry | null = useMemo(() => {
     if (surfaceMode !== 'quick' || !phrase.trim()) return null;
     return previewQuickEntry(phrase, accounts, usdToPhpRate);
   }, [surfaceMode, phrase, accounts, usdToPhpRate]);
 
-  useEffect(() => {
-    if (!liveParsed) return;
-    setTxType(liveParsed.type);
-    setAmountStr(String(liveParsed.amount));
-    setCategory(liveParsed.category);
-    setSourceAccountId(liveParsed.sourceAccountId);
-    if (liveParsed.targetAccountId) {
-      setTargetAccountId(liveParsed.targetAccountId);
+  const applyParsedFields = (parsed: ParsedQuickEntry) => {
+    setTxType(parsed.type);
+    setAmountValue(parsed.amount);
+    setCategory(parsed.category);
+    setSourceAccountId(parsed.sourceAccountId);
+    if (parsed.targetAccountId) {
+      setTargetAccountId(parsed.targetAccountId);
     }
-    setNote(liveParsed.note);
-    if (liveParsed.dateIso) {
-      setSelectedDateIso(liveParsed.dateIso);
-    } else {
-      setSelectedDateIso(new Date().toISOString());
-    }
-    setTags(liveParsed.tags || []);
-    if (liveParsed.foreignCurrency && liveParsed.foreignAmount) {
-      setForeignHint({
-        currency: liveParsed.foreignCurrency,
-        amount: liveParsed.foreignAmount,
-      });
-    } else {
+    setNote(parsed.note);
+    setSelectedDateIso(parsed.dateIso || new Date().toISOString());
+    setTags(parsed.tags || []);
+    setForeignHint(
+      parsed.foreignCurrency && parsed.foreignAmount
+        ? {
+            currency: parsed.foreignCurrency,
+            amount: parsed.foreignAmount,
+          }
+        : null
+    );
+  };
+
+  const applyPhraseInput = (nextPhrase: string) => {
+    setPhrase(nextPhrase);
+    const parsed = nextPhrase.trim()
+      ? previewQuickEntry(nextPhrase, accounts, usdToPhpRate)
+      : null;
+    if (parsed) {
+      applyParsedFields(parsed);
+    } else if (!nextPhrase.trim()) {
       setForeignHint(null);
     }
-  }, [liveParsed]);
+  };
 
   const selectedSource =
     accounts.find((a) => a.id === sourceAccountId) || accounts[0];
@@ -273,7 +370,8 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     accounts.find((a) => a.id === targetAccountId) ||
     accounts.find((a) => a.id !== selectedSource?.id) ||
     accounts[0];
-  const numericAmount = parseFloat(amountStr) || 0;
+  const numericAmount =
+    amountValue !== null && Number.isFinite(amountValue) ? amountValue : 0;
 
   const hasParsedPreview =
     surfaceMode === 'quick' && (Boolean(liveParsed) || numericAmount > 0);
@@ -291,30 +389,15 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   };
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      return;
+    }
     if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
       e.preventDefault();
       commitTagToken(tagInput);
     } else if (e.key === 'Backspace' && !tagInput && tags.length > 0) {
       setTags((prev) => prev.slice(0, -1));
     }
-  };
-
-  const handleKeyPress = (key: string) => {
-    if (key === 'DEL') {
-      setAmountStr((prev) => (prev.length <= 1 ? '0' : prev.slice(0, -1)));
-      return;
-    }
-    if (key === '.') {
-      if (amountStr.includes('.')) return;
-      setAmountStr((prev) => `${prev}.`);
-      return;
-    }
-    setAmountStr((prev) => {
-      if (prev === '0') return key;
-      const parts = prev.split('.');
-      if (parts[1] && parts[1].length >= 2) return prev;
-      return prev + key;
-    });
   };
 
   const handleAiPhraseParse = async () => {
@@ -327,14 +410,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         usdToPhpRate,
       });
       if (parsed) {
-        setTxType(parsed.type);
-        setAmountStr(String(parsed.amount));
-        setCategory(parsed.category);
-        setSourceAccountId(parsed.sourceAccountId);
-        if (parsed.targetAccountId) setTargetAccountId(parsed.targetAccountId);
-        setNote(parsed.note);
-        if (parsed.dateIso) setSelectedDateIso(parsed.dateIso);
-        if (parsed.tags) setTags(parsed.tags);
+        applyParsedFields(parsed);
       }
     } finally {
       setAiBusy(false);
@@ -376,7 +452,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       setSurfaceMode('quick');
       setPhrase(`${result.amount} ${result.note}`);
       setTxType(result.type);
-      setAmountStr(String(result.amount));
+      setAmountValue(result.amount);
       setCategory(result.category);
       setSourceAccountId(result.sourceAccountId);
       setNote(result.note);
@@ -409,9 +485,13 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         ? `Transfer to ${selectedTarget?.name || 'Account'}`
         : finalCategory);
 
+    const effectiveCurrency =
+      surfaceMode === 'manual' ? entryCurrency : selectedSource.currency;
+
     await recordTransaction({
       amount: numericAmount,
-      currency: selectedSource.currency,
+      usdToPhpRate,
+      currency: effectiveCurrency,
       type: txType,
       category: finalCategory,
       sourceAccountId: selectedSource.id,
@@ -431,7 +511,6 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         recurrence: cadence,
         nextDueDate: advanceRecurringDueDate(selectedDateIso, cadence),
       });
-      scheduleBackgroundAutoSync();
     }
 
     triggerHaptic('commit');
@@ -463,19 +542,27 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       ? 'New Transfer'
       : 'New Expense';
 
+  const activeEntryCurrency =
+    surfaceMode === 'manual'
+      ? entryCurrency
+      : selectedSource?.currency || 'PHP';
+  const currencySymbol = getCurrencyMeta(activeEntryCurrency).symbol.trim();
+  const entryCurrencyItems = useMemo(
+    () =>
+      SUPPORTED_CURRENCIES.map((c) => ({
+        value: c.code,
+        label: c.code,
+      })),
+    []
+  );
+  const effectiveFxRate =
+    usdToPhpRate && usdToPhpRate > 0
+      ? usdToPhpRate
+      : getCachedFxRateSync().usdToPhp;
+
   const formatHeroCurrency = () => {
-    if (!selectedSource) return `₱${amountStr}`;
-    const num = parseFloat(amountStr);
-    if (surfaceMode === 'quick' && Number.isFinite(num) && num > 0) {
-      return formatCurrency(num, selectedSource.currency);
-    }
-    const sym =
-      selectedSource.currency === 'USD'
-        ? '$'
-        : selectedSource.currency === 'USDT'
-        ? '₮'
-        : '₱';
-    return `${sym}${amountStr}`;
+    const curr = selectedSource?.currency || 'PHP';
+    return formatCurrency(numericAmount, curr);
   };
 
   return (
@@ -488,7 +575,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       >
         <DialogContent
           showCloseButton={true}
-          className="sm:max-w-md max-h-[92dvh] overflow-y-auto p-0 gap-0 rounded-t-[24px] sm:rounded-2xl bg-card border-border"
+          className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 gap-0 rounded-2xl bg-card border-border"
         >
           <DialogHeader className="px-5 pt-4 pb-3 border-b border-border/70">
             <div className="flex items-center justify-between gap-2 pr-8">
@@ -501,21 +588,27 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  const next = surfaceMode === 'quick' ? 'numpad' : 'quick';
+                  const next = surfaceMode === 'quick' ? 'manual' : 'quick';
                   setSurfaceMode(next);
-                  if (next === 'quick') {
-                    setTimeout(() => phraseInputRef.current?.focus(), 100);
-                  }
+                  window.setTimeout(() => {
+                    if (next === 'quick') {
+                      phraseInputRef.current?.focus();
+                    } else {
+                      amountInputRef.current?.focus();
+                    }
+                  }, 100);
                 }}
                 className="rounded-full gap-1.5 text-xs font-semibold"
                 title={
-                  surfaceMode === 'quick' ? 'Open numpad' : 'Quick phrase mode'
+                  surfaceMode === 'quick'
+                    ? 'Switch to manual form'
+                    : 'Switch to quick phrase'
                 }
               >
                 {surfaceMode === 'quick' ? (
                   <>
-                    <Calculator className="size-3.5" />
-                    <span>123</span>
+                    <SlidersHorizontal className="size-3.5" />
+                    <span>Manual</span>
                   </>
                 ) : (
                   <>
@@ -605,9 +698,12 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                     autoCorrect="off"
                     spellCheck={false}
                     value={phrase}
-                    onChange={(e) => setPhrase(e.target.value)}
+                    onChange={(e) => applyPhraseInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                          return;
+                        }
                         e.preventDefault();
                         if (hasParsedPreview) {
                           void handleSave();
@@ -627,7 +723,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       aria-label="Clear quick entry"
                       onClick={() => {
                         setPhrase('');
-                        setAmountStr('0');
+                        setAmountValue(null);
                         setForeignHint(null);
                         phraseInputRef.current?.focus();
                       }}
@@ -666,7 +762,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        setPhrase(ex.phrase);
+                        applyPhraseInput(ex.phrase);
                         triggerHaptic('snap');
                       }}
                       className="h-auto rounded-full px-3 py-1.5 gap-2 text-left"
@@ -683,9 +779,9 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               </div>
             )}
 
-            {(hasParsedPreview || surfaceMode === 'numpad' || initialMode === 'scan') && (
+            {(hasParsedPreview || surfaceMode === 'manual' || initialMode === 'scan') && (
               <div className="px-5 pt-4 space-y-3.5">
-                {surfaceMode === 'numpad' ? (
+                {surfaceMode === 'manual' ? (
                   <SegmentedControl
                     value={txType}
                     onChange={(nextType) => {
@@ -770,37 +866,144 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 )}
 
                 <div className="space-y-1.5">
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSurfaceMode((m) => (m === 'quick' ? 'numpad' : 'quick'))
-                      }
-                      className={cn(
-                        'text-3xl font-extrabold tabular-nums tracking-tight text-left touch-manipulation',
-                        txType === 'expense' &&
-                          'text-rose-600 dark:text-rose-400',
-                        txType === 'income' &&
-                          'text-emerald-600 dark:text-emerald-400',
-                        txType === 'transfer' && 'text-primary'
-                      )}
-                      title="Tap to edit amount with keypad"
-                    >
-                      {txType === 'expense'
-                        ? '-'
-                        : txType === 'income'
-                        ? '+'
-                        : ''}
-                      {formatHeroCurrency()}
-                    </button>
+                  {surfaceMode === 'manual' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-stretch gap-2">
+                        <Field className="flex-1 min-w-0">
+                          <FieldLabel className="sr-only">
+                            Transaction amount
+                          </FieldLabel>
+                          <NumberInput
+                            value={amountValue}
+                            onValueChange={(v) => setAmountValue(v)}
+                            min={0}
+                            step={0.01}
+                          >
+                            <NumberInputGroup className="h-14 px-3.5 rounded-2xl bg-muted/40 border border-border items-center gap-2 focus-within:ring-2 focus-within:ring-ring">
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'text-2xl font-extrabold tabular-nums select-none',
+                                  txType === 'expense' &&
+                                    'text-rose-600 dark:text-rose-400',
+                                  txType === 'income' &&
+                                    'text-emerald-600 dark:text-emerald-400',
+                                  txType === 'transfer' && 'text-primary'
+                                )}
+                              >
+                                {txType === 'expense'
+                                  ? `-${currencySymbol}`
+                                  : txType === 'income'
+                                  ? `+${currencySymbol}`
+                                  : currencySymbol}
+                              </span>
+                              <NumberInputControl
+                                ref={amountInputRef}
+                                inputMode="decimal"
+                                placeholder="0.00"
+                                className={cn(
+                                  'w-full bg-transparent border-0 shadow-none px-0 text-3xl font-extrabold tabular-nums tracking-tight focus:outline-none',
+                                  txType === 'expense' &&
+                                    'text-rose-600 dark:text-rose-400',
+                                  txType === 'income' &&
+                                    'text-emerald-600 dark:text-emerald-400',
+                                  txType === 'transfer' && 'text-primary'
+                                )}
+                              />
+                            </NumberInputGroup>
+                          </NumberInput>
+                        </Field>
 
-                    {foreignHint && (
-                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                        ({foreignHint.amount.toLocaleString()}{' '}
-                        {foreignHint.currency})
-                      </span>
-                    )}
-                  </div>
+                        <Field className="w-28 shrink-0">
+                          <FieldLabel className="sr-only">
+                            Transaction currency
+                          </FieldLabel>
+                          <Select
+                            value={entryCurrency}
+                            onValueChange={(v) => {
+                              if (v) {
+                                setEntryCurrency(v);
+                                setCurrencyCustomized(true);
+                              }
+                            }}
+                            items={entryCurrencyItems}
+                          >
+                            <SelectTrigger className="w-full h-14 px-3 rounded-2xl bg-muted/40 border border-border text-sm font-bold text-foreground">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {entryCurrencyItems.map((c) => (
+                                <SelectItem key={c.value} value={c.value}>
+                                  <SelectItemIndicator />
+                                  {c.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      </div>
+
+                      {selectedSource &&
+                        entryCurrency.toUpperCase() !==
+                          selectedSource.currency.toUpperCase() &&
+                        numericAmount > 0 && (
+                          <div className="px-3 py-1.5 rounded-xl bg-accent/60 border border-border text-xs text-muted-foreground flex items-center justify-between gap-2 tabular-nums">
+                            <span>
+                              {txType === 'income' ? 'Credits' : 'Debits'}{' '}
+                              {selectedSource.name} ({selectedSource.currency})
+                            </span>
+                            <span className="font-semibold text-foreground">
+                              ≈{' '}
+                              {formatCurrency(
+                                convertCurrency(
+                                  numericAmount,
+                                  entryCurrency,
+                                  selectedSource.currency,
+                                  effectiveFxRate
+                                ),
+                                selectedSource.currency
+                              )}
+                            </span>
+                          </div>
+                        )}
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSurfaceMode('manual');
+                          window.setTimeout(
+                            () => amountInputRef.current?.focus(),
+                            80
+                          );
+                        }}
+                        className={cn(
+                          'text-3xl font-extrabold tabular-nums tracking-tight text-left touch-manipulation',
+                          txType === 'expense' &&
+                            'text-rose-600 dark:text-rose-400',
+                          txType === 'income' &&
+                            'text-emerald-600 dark:text-emerald-400',
+                          txType === 'transfer' && 'text-primary'
+                        )}
+                        title="Edit amount with keyboard"
+                      >
+                        {txType === 'expense'
+                          ? '-'
+                          : txType === 'income'
+                          ? '+'
+                          : ''}
+                        {formatHeroCurrency()}
+                      </button>
+
+                      {foreignHint && (
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                          ({foreignHint.amount.toLocaleString()}{' '}
+                          {foreignHint.currency})
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <Input
                     type="text"
@@ -902,29 +1105,55 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </Button>
 
                   {txType === 'transfer' && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setAccountPickerTarget('target')}
-                      className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="size-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center shrink-0">
-                          <ArrowRightLeft className="size-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            To Account
-                          </div>
-                          <div className="text-sm font-semibold text-foreground truncate">
-                            {selectedTarget?.isPocket
-                              ? `↳ ${selectedTarget.name}`
-                              : selectedTarget?.name || 'Choose target'}
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setAccountPickerTarget('target')}
+                        className="w-full h-auto min-h-[52px] px-3.5 py-2 rounded-2xl bg-muted/60 hover:bg-muted border border-border/80 justify-between gap-3 text-left font-normal"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="size-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center shrink-0">
+                            <ArrowRightLeft className="size-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-medium text-muted-foreground">
+                              To Account
+                            </div>
+                            <div className="text-sm font-semibold text-foreground truncate">
+                              {selectedTarget?.isPocket
+                                ? `↳ ${selectedTarget.name}`
+                                : selectedTarget?.name || 'Choose target'}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-                    </Button>
+                        <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                      </Button>
+
+                      {selectedSource &&
+                        selectedTarget &&
+                        selectedSource.id !== selectedTarget.id &&
+                        selectedSource.currency !== selectedTarget.currency &&
+                        numericAmount > 0 && (
+                          <div className="px-3 py-1.5 rounded-xl bg-accent/60 border border-border text-xs text-muted-foreground flex items-center justify-between gap-2 tabular-nums">
+                            <span>FX transfer credit</span>
+                            <span className="font-semibold text-foreground">
+                              ≈{' '}
+                              {formatCurrency(
+                                convertCurrency(
+                                  numericAmount,
+                                  selectedSource.currency,
+                                  selectedTarget.currency,
+                                  usdToPhpRate && usdToPhpRate > 0
+                                    ? usdToPhpRate
+                                    : getCachedFxRateSync().usdToPhp
+                                ),
+                                selectedTarget.currency
+                              )}
+                            </span>
+                          </div>
+                        )}
+                    </>
                   )}
                 </div>
 
@@ -1007,32 +1236,20 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   />
                 </div>
 
-                {surfaceMode === 'numpad' && (
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    {NUMPAD_KEYS.map((key) => (
-                      <Button
-                        key={key}
-                        type="button"
-                        variant="secondary"
-                        aria-label={key === 'DEL' ? 'Delete digit' : undefined}
-                        onClick={() => handleKeyPress(key)}
-                        className="h-11 rounded-xl border border-border text-base font-bold tabular-nums"
-                      >
-                        {key === 'DEL' ? <Delete className="size-5" /> : key}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-
                 <div className="flex justify-end pt-1">
                   <Button
                     type="button"
                     onClick={handleSave}
-                    disabled={numericAmount <= 0}
+                    disabled={
+                      numericAmount <= 0 ||
+                      (txType === 'transfer' &&
+                        (!selectedTarget ||
+                          selectedSource?.id === selectedTarget.id))
+                    }
                     size="lg"
                     className="w-full sm:w-auto px-5 rounded-full font-bold gap-2"
                   >
-                    {numericAmount > 0 && surfaceMode === 'numpad' && (
+                    {numericAmount > 0 && surfaceMode === 'manual' && (
                       <Check className="size-4 stroke-[2.5]" />
                     )}
                     <span>
@@ -1081,6 +1298,10 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             setTargetAccountId(id);
           } else {
             setSourceAccountId(id);
+            if (!currencyCustomized) {
+              const nextSrc = accounts.find((a) => a.id === id);
+              if (nextSrc) setEntryCurrency(nextSrc.currency);
+            }
           }
         }}
         onClose={() => setAccountPickerTarget(null)}

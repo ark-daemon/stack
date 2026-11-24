@@ -53,7 +53,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
   );
 
   return (
-    <div className="apple-glass-card p-4 shadow-sm space-y-3">
+    <div className="apple-glass-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <CalendarClock className="size-4 text-[var(--brand-primary)] shrink-0" />
@@ -70,12 +70,12 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         className={cn(
           'rounded-xl border p-3.5 space-y-1',
           isShort
-            ? 'bg-rose-500/10 border-rose-500/25'
-            : 'bg-emerald-500/10 border-emerald-500/25'
+            ? 'bg-[var(--debt-rose-bg)] border-[var(--debt-rose)]/25'
+            : 'bg-[var(--income-emerald-tint)] border-[var(--income-emerald)]/25'
         )}
       >
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="font-semibold uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap">
+          <span className="font-medium text-[var(--text-muted)] whitespace-nowrap">
             {isShort ? 'Short Before Payday' : 'Left Until Payday'}
           </span>
           <span className="font-medium text-[var(--text-secondary)] whitespace-nowrap truncate">
@@ -87,7 +87,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
           <span
             className={cn(
               'text-xl font-bold tracking-normal whitespace-nowrap',
-              isShort ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
+              isShort ? 'text-[var(--debt-rose)]' : 'text-[var(--income-emerald)]'
             )}
           >
             {isShort ? '-' : ''}
@@ -99,12 +99,12 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
           <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1 whitespace-nowrap">
             {isShort ? (
               <>
-                <AlertTriangle className="size-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                <AlertTriangle className="size-3.5 text-[var(--debt-rose)] shrink-0" />
                 <span>Top up needed</span>
               </>
             ) : (
               <>
-                <ShieldCheck className="size-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <ShieldCheck className="size-3.5 text-[var(--income-emerald)] shrink-0" />
                 <span>
                   ~{formatCurrency(summary.safePerDay, displayCurrency)}/day
                 </span>
@@ -125,7 +125,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         </div>
         <div className="min-w-0">
           <div className="text-xs text-[var(--text-muted)] truncate">This Cutoff</div>
-          <div className="font-semibold text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap truncate mt-0.5">
+          <div className="font-semibold text-[var(--debt-rose)] text-xs whitespace-nowrap truncate mt-0.5">
             -{formatCurrency(summary.dueThisCycleTotal, displayCurrency, {
               compact: true,
             })}
@@ -154,7 +154,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
         />
 
         {visibleItems.length === 0 ? (
-          <div className="py-2.5 text-center text-[11px] text-[var(--text-muted)]">
+          <div className="py-2.5 text-center text-xs text-[var(--text-muted)]">
             No bills or OLA dues scheduled by {cutoffDateFormatted}.
           </div>
         ) : (
@@ -166,15 +166,15 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
               return (
                 <div
                   key={`${item.kind}-${item.id}`}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[11px]"
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
                       className={cn(
-                        'text-[9px] font-bold px-1.5 py-0.2 rounded uppercase shrink-0',
+                        'text-xs font-semibold px-1.5 py-0.5 rounded shrink-0',
                         item.kind === 'ola'
-                          ? 'bg-rose-500/15 text-rose-400'
-                          : 'bg-sky-500/15 text-sky-400'
+                          ? 'bg-[var(--debt-rose-bg)] text-[var(--debt-rose)]'
+                          : 'bg-[var(--accent-blue-tint)] text-[var(--accent-blue)]'
                       )}
                     >
                       {item.kind === 'ola' ? 'OLA' : 'Bill'}
@@ -186,9 +186,9 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
                     <span
                       className={cn(
-                        'text-[10px]',
+                        'text-xs',
                         item.isOverdue
-                          ? 'text-rose-400 font-semibold'
+                          ? 'text-[var(--debt-rose)] font-semibold'
                           : 'text-[var(--text-muted)]'
                       )}
                     >
@@ -202,7 +202,7 @@ export const KinsenasPlannerCard: React.FC<KinsenasPlannerCardProps> = ({
               );
             })}
             {visibleItems.length > 4 && (
-              <div className="text-[10px] text-center text-[var(--text-muted)]">
+              <div className="text-xs text-center text-[var(--text-muted)]">
                 +{visibleItems.length - 4} more due in this window
               </div>
             )}

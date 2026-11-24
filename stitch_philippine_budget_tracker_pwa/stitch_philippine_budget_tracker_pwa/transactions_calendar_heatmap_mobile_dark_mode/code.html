@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+
+<html class="h-full dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-background": "#f8fafc", "on-tertiary-fixed-variant": "#92002a", "surface-container": "#16202f", "secondary": "#4edea3", "primary": "#68dba9", "on-primary-fixed-variant": "#005137", "on-tertiary-container": "#ffdad6", "tertiary-fixed": "#ffdadb", "outline-variant": "rgba(255,255,255,0.08)", "on-secondary-container": "#00311f", "on-secondary-fixed": "#002113", "outline": "#64748b", "surface-container-lowest": "#060a10", "on-tertiary-fixed": "#40000d", "surface-tint": "#68dba9", "background": "#000000", "on-surface": "#ffffff", "inverse-surface": "#d4e4fa", "surface-container-highest": "#212f42", "error": "#ffb4ab", "secondary-container": "#00a572", "on-secondary": "#003824", "error-container": "#93000a", "primary-fixed": "#85f8c4", "surface-variant": "#1c2b3c", "on-primary": "#003825", "tertiary": "#ff516a", "surface-container-high": "#1a2638", "on-primary-fixed": "#002114", "on-secondary-fixed-variant": "#005236", "on-surface-variant": "#94a3b8", "on-error": "#690005", "on-primary-container": "#00311f", "inverse-on-surface": "#233143", "primary-fixed-dim": "#68dba9", "on-error-container": "#ffdad6", "surface-container-low": "#111823", "surface": "#070c13", "surface-dim": "#05090f", "on-tertiary": "#67001b", "inverse-primary": "#006c4a", "tertiary-fixed-dim": "#ffb2b7", "secondary-fixed-dim": "#4edea3", "secondary-fixed": "#6ffbbe", "primary-container": "#25a475", "tertiary-container": "#ff516a", "surface-bright": "#2c3a4c" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "margin-tablet": "1.5rem", "space-xs": "0.25rem", "margin": "1rem", "space-xl": "2rem", "margin-desktop": "2.5rem", "gutter": "1rem", "gutter-desktop": "1.5rem", "space-md": "1rem", "space-lg": "1.5rem", "space-sm": "0.5rem" }, "fontFamily": { "label-md": ["Inter"], "body-sm": ["Inter"], "headline-xl-mobile": ["Inter"], "headline-lg": ["Inter"], "headline-xl": ["Inter"], "body-md": ["Inter"], "currency-display": ["Inter"], "label-sm": ["Inter"], "body-lg": ["Inter"], "headline-md": ["Inter"] }, "fontSize": { "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-xl-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }], "headline-lg": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.012em", "fontWeight": "600" }], "headline-xl": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["15px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "currency-display": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "500" }], "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "25px", "letterSpacing": "-0.01em", "fontWeight": "600" }] } } } }</script><style>@layer base { html, body { margin: 0; padding: 0; min-height: 100%; } body { overscroll-behavior-y: none; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+      background-color: #070c13;
+    }
+  </style>
+</head><body class="bg-[#070c13] text-[#ffffff] font-body-md text-body-md antialiased min-h-full flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0d1520]/80 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_1px_12px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="flex items-center gap-1.5"><span class="font-headline-md text-headline-md text-white font-bold tracking-tight">Stakd</span><span class="w-2 h-2 rounded-full bg-[#10b981] ring-2 ring-[#10b981]/40"></span></div><span class="font-label-sm text-label-sm text-[#94a3b8] px-1.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08]">PWA</span></div><div class="flex items-center gap-space-sm"><button class="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-full bg-white/[0.08] flex items-center justify-center gap-1 text-white border border-white/[0.08] transition-colors hover:bg-white/[0.12]" type="button"><span class="font-label-sm text-label-sm text-[#34d399] font-bold">PHP</span><span class="font-label-sm text-label-sm text-slate-500">|</span><span class="font-label-sm text-label-sm text-[#94a3b8] font-medium">USD</span></button><button class="w-11 h-11 flex items-center justify-center text-[#94a3b8] hover:text-white transition-colors rounded-full" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span></button><div class="w-8 h-8 rounded-full bg-[#10b981]/20 border border-[#10b981]/40 flex items-center justify-center"><span class="material-symbols-outlined text-[#34d399] text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-[#070c13] px-margin"><div class="flex flex-col w-full pb-8">
+<!-- Dynamic Period Subheader & Month Selector -->
+<div class="flex items-center justify-between py-space-sm mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<button aria-label="Previous month" class="w-9 h-9 rounded-full bg-[#131b26] border border-white/[0.08] flex items-center justify-center text-white active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<div class="flex items-center gap-1.5 px-space-xs">
+<span class="font-headline-md text-headline-md text-white font-semibold tracking-tight">November 2026</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-pulse"></span>
+</div>
+<button aria-label="Next month" class="w-9 h-9 rounded-full bg-[#131b26] border border-white/[0.08] flex items-center justify-center text-white active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+<button class="h-8 px-3 rounded-full bg-[#10b981]/20 text-[#34d399] border border-[#10b981]/30 font-label-md text-label-md active:bg-[#10b981]/30 transition-colors flex items-center justify-center shadow-sm" type="button">
+      Today
+    </button>
+</div>
+<!-- iOS-Style Segmented Scope Switcher -->
+<div class="grid grid-cols-3 p-1 rounded-xl bg-[#111823] border border-white/[0.08] mb-space-md shadow-inner">
+<button class="h-8 rounded-lg bg-[#1f2c3f] text-white font-label-md text-label-md shadow-sm flex items-center justify-center transition-all border border-white/[0.08]" type="button">
+      All Cashflow
+    </button>
+<button class="h-8 rounded-lg text-[#94a3b8] font-label-md text-label-md flex items-center justify-center hover:text-white transition-colors" type="button">
+      Personal
+    </button>
+<button class="h-8 rounded-lg text-[#94a3b8] font-label-md text-label-md flex items-center justify-center hover:text-white transition-colors" type="button">
+      Shared Pot
+    </button>
+</div>
+<!-- 3-Stat Monthly Metrics Bar (Scrollable Snap Tiles) -->
+<div class="flex gap-space-sm overflow-x-auto pb-space-xs mb-space-md no-scrollbar -mx-margin px-margin snap-x">
+<!-- Net Cash Flow -->
+<div class="snap-start flex-shrink-0 w-[170px] p-space-md rounded-2xl bg-[#131b26] border border-white/[0.08] shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-label-sm text-[#94a3b8]">Net Cash Flow</span>
+<span class="material-symbols-outlined text-[#34d399] text-[18px]">insights</span>
+</div>
+<div>
+<p class="font-headline-md text-headline-md text-[#34d399] font-bold tracking-tight">+₱63,890</p>
+<div class="flex items-center gap-1 mt-0.5">
+<span class="font-label-sm text-label-sm text-[#34d399] font-semibold">+98.2%</span>
+<span class="font-label-sm text-label-sm text-[#64748b]">retention</span>
+</div>
+</div>
+</div>
+<!-- Income Tile -->
+<div class="snap-start flex-shrink-0 w-[150px] p-space-md rounded-2xl bg-[#131b26] border border-white/[0.08] shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-label-sm text-[#94a3b8]">Income</span>
+<div class="w-5 h-5 rounded-full bg-[#10b981]/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-[#34d399] text-[14px]">arrow_downward</span>
+</div>
+</div>
+<div>
+<p class="font-headline-md text-headline-md text-white font-semibold tracking-tight">₱65,000</p>
+<span class="font-label-sm text-label-sm text-[#34d399]">1 payroll in</span>
+</div>
+</div>
+<!-- Outflow / Burn Tile -->
+<div class="snap-start flex-shrink-0 w-[150px] p-space-md rounded-2xl bg-[#131b26] border border-white/[0.08] shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-label-sm text-[#94a3b8]">Expenses</span>
+<div class="w-5 h-5 rounded-full bg-[#ff516a]/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-[#ff6b81] text-[14px]">arrow_upward</span>
+</div>
+</div>
+<div>
+<p class="font-headline-md text-headline-md text-[#ff6b81] font-semibold tracking-tight">-₱1,110</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">2 outflows</span>
+</div>
+</div>
+</div>
+<!-- Primary Interactive Calendar Heatmap Container -->
+<div class="bg-[#131b26] border border-white/[0.08] rounded-3xl p-space-md shadow-sm mb-space-md">
+<!-- View Switcher & Month Quick Ticker -->
+<div class="flex items-center justify-between mb-space-md pb-space-xs">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-[0_0_8px_#10b981]"></span>
+<span class="font-headline-md text-headline-md text-white">Cash Heatmap</span>
+</div>
+<div class="flex items-center gap-space-xs"><div class="inline-flex p-0.5 rounded-lg bg-[#0d1520] border border-white/[0.08]"><button class="px-2 py-1 rounded-md text-[#94a3b8] font-label-md text-label-md hover:text-white flex items-center transition-colors" type="button">Week</button><button class="px-2 py-1 rounded-md bg-[#1f2c3f] text-[#34d399] font-label-md text-label-md shadow-xs flex items-center font-semibold transition-all border border-white/[0.08]" type="button">Month</button></div><div class="inline-flex p-0.5 rounded-lg bg-[#0d1520] border border-white/[0.08]"><button class="px-2.5 py-1 rounded-md bg-[#1f2c3f] text-[#34d399] font-label-md text-label-md shadow-xs flex items-center gap-1 border border-white/[0.08]" type="button"><span class="material-symbols-outlined text-[15px]">calendar_month</span>Month</button><button class="px-2.5 py-1 rounded-md text-[#94a3b8] font-label-md text-label-md hover:text-white flex items-center gap-1 transition-colors" type="button"><span class="material-symbols-outlined text-[15px]">format_list_bulleted</span>Ledger</button></div></div>
+</div>
+<!-- Day Headers (Mon - Sun) -->
+<div class="grid grid-cols-7 gap-1 text-center mb-1">
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">M</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">T</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">W</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">T</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">F</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">S</span>
+<span class="font-label-sm text-label-sm text-[#64748b] font-semibold">S</span>
+</div>
+<!-- 7-Column Calendar Grid -->
+<div class="grid grid-cols-7 gap-1.5 py-1 text-center">
+<!-- Row 1: Empty Mon-Sat slots for Nov 1 starts on Sunday -->
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">26</span>
+</div>
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">27</span>
+</div>
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">28</span>
+</div>
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">29</span>
+</div>
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">30</span>
+</div>
+<div class="h-12 rounded-xl flex items-center justify-center opacity-25">
+<span class="font-body-sm text-body-sm text-[#64748b]">31</span>
+</div>
+<!-- Nov 1 (Sunday) -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">1</span>
+<span class="w-1 h-1 rounded-full bg-[#64748b] mt-1"></span>
+</button>
+<!-- Row 2: Nov 2 - Nov 8 -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">2</span>
+<span class="w-1 h-1 rounded-full bg-transparent mt-1"></span>
+</button>
+<!-- Nov 3: Payday! Emerald Pill -->
+<button class="h-12 rounded-xl bg-[#10b981]/25 border border-[#10b981]/50 flex flex-col items-center justify-center active:scale-95 transition-transform shadow-xs" type="button">
+<span class="font-body-sm text-body-sm text-[#34d399] font-bold">3</span>
+<span class="font-label-sm text-[9px] text-[#34d399] font-bold leading-none mt-0.5">+65k</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">4</span>
+<span class="w-1 h-1 rounded-full bg-transparent mt-1"></span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">5</span>
+<span class="w-1 h-1 rounded-full bg-transparent mt-1"></span>
+</button>
+<!-- Nov 6: Under avg spend dot -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">6</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#34d399] mt-1"></span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">7</span>
+<span class="w-1 h-1 rounded-full bg-transparent mt-1"></span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">8</span>
+<span class="w-1 h-1 rounded-full bg-transparent mt-1"></span>
+</button>
+<!-- Row 3: Nov 9 - Nov 15 -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">9</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">10</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">11</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">12</span>
+</button>
+<!-- Nov 13: Over average spend (-4.8k) -->
+<button class="h-12 rounded-xl bg-[#ff516a]/20 border border-[#ff516a]/50 flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-[#ff8093] font-semibold">13</span>
+<span class="font-label-sm text-[9px] text-[#ff8093] font-bold leading-none mt-0.5">-4.8k</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">14</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">15</span>
+</button>
+<!-- Row 4: Nov 16 (SELECTED/TODAY) - Nov 22 -->
+<!-- Highlighted Active Cell matching Inspiration Image in Dark Mode -->
+<button class="h-12 rounded-xl bg-[#1e2f42] ring-2 ring-[#34d399] border border-[#34d399]/40 flex flex-col items-center justify-center relative active:scale-95 transition-transform shadow-[0_0_12px_rgba(52,211,153,0.2)]" type="button">
+<span class="font-body-sm text-body-sm text-white font-bold">16</span>
+<span class="font-label-sm text-[9px] text-[#ff8093] font-bold leading-none mt-0.5">-1.1k</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mt-0.5"></span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">17</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">18</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">19</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">20</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">21</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">22</span>
+</button>
+<!-- Row 5: Nov 23 - Nov 29 -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">23</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">24</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">25</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">26</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">27</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">28</span>
+</button>
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">29</span>
+</button>
+<!-- Row 6: Nov 30 -->
+<button class="h-12 rounded-xl bg-[#16202f] border border-white/[0.06] flex flex-col items-center justify-center active:scale-95 transition-transform" type="button">
+<span class="font-body-sm text-body-sm text-white font-medium">30</span>
+</button>
+</div>
+<!-- Apple-style Burn Density Legend -->
+<div class="mt-space-md pt-space-xs flex items-center justify-around bg-[#0d1520] border border-white/[0.08] py-2 rounded-xl">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-[#34d399]"></span>
+<span class="font-label-sm text-label-sm text-[#94a3b8]">&lt;₱500</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-[#38bdf8]"></span>
+<span class="font-label-sm text-label-sm text-[#94a3b8]">~₱1k</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-[#ff516a]"></span>
+<span class="font-label-sm text-label-sm text-[#94a3b8]">&gt;₱3k heavy</span>
+</div>
+</div>
+</div>
+<!-- Selected Day Detail Card (Mon, Nov 16) -->
+<div class="bg-[#131b26] border border-white/[0.08] rounded-3xl p-space-md shadow-sm mb-space-md">
+<!-- Day Header & Total Outflow -->
+<div class="flex items-start justify-between mb-space-sm">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md text-white font-semibold tracking-tight">Mon, Nov 16</span>
+<span class="px-2 py-0.5 rounded-full bg-[#38bdf8]/20 border border-[#38bdf8]/30 text-[#7dd3fc] font-label-sm text-label-sm font-semibold">Today</span>
+</div>
+<p class="font-body-sm text-body-sm text-[#94a3b8] mt-0.5">2 settled cash transactions</p>
+</div>
+<div class="text-right">
+<p class="font-headline-md text-headline-md text-[#ff6b81] font-bold tracking-tight">-₱1,110.00</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">Net Day Burn</span>
+</div>
+</div>
+<!-- Visual Category Distribution Track -->
+<div class="bg-[#0d1520] border border-white/[0.06] p-space-sm rounded-2xl mb-space-md">
+<div class="flex items-center justify-between font-label-sm text-label-sm text-[#94a3b8] mb-1.5">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[#34d399] text-[14px]">donut_small</span>
+          Spend Allocation
+        </span>
+<span class="text-white font-semibold">₱1,000 Gifts • ₱110 Sub</span>
+</div>
+<div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden flex">
+<div class="bg-[#ff516a] h-full rounded-l-full" style="width: 90%" title="Gifts &amp; Donations (90%)"></div>
+<div class="bg-[#38bdf8] h-full rounded-r-full" style="width: 10%" title="Subscriptions (10%)"></div>
+</div>
+</div>
+<!-- Transactions Group for Selected Day -->
+<div class="flex flex-col gap-space-sm">
+<!-- Item 1: Flowers & Bouquet -->
+<div class="flex items-center justify-between p-space-sm rounded-2xl bg-[#16202f] border border-white/[0.06] active:bg-[#1c283a] transition-colors">
+<div class="flex items-center gap-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-[#ff516a]/15 border border-[#ff516a]/30 flex items-center justify-center flex-shrink-0 text-[#ff8093] shadow-xs">
+<span class="material-symbols-outlined text-[22px]">local_florist</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-md text-body-md font-semibold text-white truncate">Flowers &amp; Bouquet</p>
+<div class="flex items-center gap-1.5 font-label-sm text-label-sm text-[#94a3b8]">
+<span class="text-[#ff8093] font-medium">Gifts &amp; Donations</span>
+<span>•</span>
+<span>GCash</span>
+</div>
+</div>
+</div>
+<div class="text-right flex-shrink-0">
+<p class="font-body-lg text-body-lg font-bold text-[#ff6b81] tracking-tight">-₱1,000.00</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">2:45 PM</span>
+</div>
+</div>
+<!-- Item 2: Google AI Premium -->
+<div class="flex items-center justify-between p-space-sm rounded-2xl bg-[#16202f] border border-white/[0.06] active:bg-[#1c283a] transition-colors">
+<div class="flex items-center gap-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-[#38bdf8]/15 border border-[#38bdf8]/30 flex items-center justify-center flex-shrink-0 text-[#38bdf8] shadow-xs">
+<span class="material-symbols-outlined text-[22px]">smart_toy</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-md text-body-md font-semibold text-white truncate">Google AI Premium</p>
+<div class="flex items-center gap-1.5 font-label-sm text-label-sm text-[#94a3b8]">
+<span class="text-[#38bdf8] font-medium">Subscriptions</span>
+<span>•</span>
+<span>Maya Visa</span>
+</div>
+</div>
+</div>
+<div class="text-right flex-shrink-0">
+<p class="font-body-lg text-body-lg font-bold text-[#ff6b81] tracking-tight">-₱110.00</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">10:12 AM</span>
+</div>
+</div>
+</div>
+<!-- Quick Status Action Bar -->
+<div class="mt-space-md pt-space-xs flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-[#34d399]">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span class="font-label-sm text-label-sm font-semibold">Audited &amp; Reconciled</span>
+</div>
+<button class="h-9 px-3 rounded-xl bg-[#1a2638] border border-white/[0.08] text-white font-label-md text-label-md flex items-center gap-1 active:bg-[#223249] transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+        Quick Split
+      </button>
+</div>
+</div>
+<!-- Prior Expense Group: Fri, Nov 13 (Collapsible Card) -->
+<div class="bg-[#131b26] border border-white/[0.08] rounded-3xl p-space-md shadow-sm mb-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#ff516a] shadow-[0_0_6px_#ff516a]"></span>
+<span class="font-body-lg text-body-lg font-semibold text-white">Fri, Nov 13</span>
+<span class="px-2 py-0.5 rounded-full bg-[#ff516a]/20 border border-[#ff516a]/30 text-[#ff8093] font-label-sm text-label-sm">High Burn</span>
+</div>
+<span class="font-body-lg text-body-lg text-[#ff6b81] font-bold tracking-tight">-₱4,765.00</span>
+</div>
+<div class="flex flex-col gap-space-sm">
+<!-- Meralco Electricity Bill -->
+<div class="flex items-center justify-between p-space-sm rounded-2xl bg-[#16202f] border border-white/[0.06]">
+<div class="flex items-center gap-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-[#1e2a3c] flex items-center justify-center flex-shrink-0 text-[#e2e8f0] border border-white/[0.06]">
+<span class="material-symbols-outlined text-[22px]">bolt</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-md text-body-md font-semibold text-white truncate">Meralco Electricity</p>
+<p class="font-label-sm text-label-sm text-[#94a3b8]">Household Utilities • BPI Auto</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-body-md text-body-md font-bold text-[#ff6b81]">-₱4,280.00</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">Auto-Debit</span>
+</div>
+</div>
+<!-- GrabFood Delivery -->
+<div class="flex items-center justify-between p-space-sm rounded-2xl bg-[#16202f] border border-white/[0.06]">
+<div class="flex items-center gap-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-[#1e2a3c] flex items-center justify-center flex-shrink-0 text-[#e2e8f0] border border-white/[0.06]">
+<span class="material-symbols-outlined text-[22px]">restaurant</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-md text-body-md font-semibold text-white truncate">GrabFood Philippines</p>
+<p class="font-label-sm text-label-sm text-[#94a3b8]">Dining &amp; Drinks • Maya</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-body-md text-body-md font-bold text-[#ff6b81]">-₱485.00</p>
+<span class="font-label-sm text-label-sm text-[#64748b]">Dinner</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Smart Budget Pace Pill -->
+<div class="rounded-2xl p-space-md bg-[#10b981]/15 border border-[#10b981]/30 flex items-center gap-space-sm mb-space-sm">
+<div class="w-9 h-9 rounded-full bg-[#10b981] flex items-center justify-center text-[#003825] flex-shrink-0">
+<span class="material-symbols-outlined text-[20px] font-bold">thumb_up</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-[#34d399] font-bold">On track for November</p>
+<p class="font-body-sm text-body-sm text-[#94a3b8] truncate">Daily average burn of ₱78.50 is 42% below target pace.</p>
+</div>
+</div>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0d1520]/80 backdrop-blur-xl border-t border-white/[0.08] shadow-[0_-2px_16px_rgba(0,0,0,0.6)]" data-active-classes="text-primary"><div class="h-16 px-space-xs flex items-center justify-around"><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-[#94a3b8] hover:text-white transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[24px]">dashboard</span><span class="font-label-sm text-label-sm mt-0.5">Overview</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-[#94a3b8] hover:text-white transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[24px]">account_balance_wallet</span><span class="font-label-sm text-label-sm mt-0.5">Accounts</span></a><div class="flex items-center justify-center -mt-5"><a class="w-13 h-13 min-w-[52px] min-h-[52px] rounded-full bg-[#10b981] text-[#003825] shadow-lg shadow-[#10b981]/30 border-2 border-[#070c13] flex items-center justify-center transform active:scale-95 transition-transform" data-path="add-transaction" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-[#94a3b8] hover:text-white transition-colors" data-path="investments" href="#"><span class="material-symbols-outlined text-[24px]">trending_up</span><span class="font-label-sm text-label-sm mt-0.5">Invest</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-[#94a3b8] hover:text-white transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[24px]">savings</span><span class="font-label-sm text-label-sm mt-0.5">Goals</span></a></div></nav>
+</body></html>

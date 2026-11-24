@@ -19,7 +19,7 @@ export interface QuickEntryExecutionResult {
 
 /**
  * Deep Quick-Entry Intake Module:
- * Unifies instant 0ms offline regex parsing with optional Tier 2 Gemini 1.5 Flash AI fallback.
+ * Unifies instant 0ms offline regex parsing with optional Tier 2 Gemini 2.5 Flash AI fallback.
  * Encapsulates the entire ingestion cascade and ledger recording behind a clean, deterministic seam.
  */
 
@@ -77,6 +77,7 @@ export async function executeQuickEntry(
 
   const transaction = await recordTransaction({
     amount: entry.amount,
+    usdToPhpRate: options?.usdToPhpRate,
     currency,
     type: entry.type,
     category: entry.category,

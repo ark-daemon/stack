@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowRightLeft,
@@ -70,61 +64,8 @@ export const MobileFloatingDock: React.FC<MobileFloatingDockProps> = ({
 }) => {
   const activeKey: MobileTab = isSettingsOpen ? 'settings' : activeTab;
 
-  const dockRef = useRef<HTMLElement | null>(null);
-  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [templates, setTemplates] = useState<QuickTemplate[]>([]);
-
-  const [pill, setPill] = useState<{
-    left: number;
-    width: number;
-    ready: boolean;
-    animate: boolean;
-  }>({
-    left: 0,
-    width: 0,
-    ready: false,
-    animate: false,
-  });
-
-  const measureActive = useCallback(() => {
-    const dock = dockRef.current;
-    const activeBtn = btnRefs.current[activeKey];
-    if (!dock || !activeBtn) return;
-
-    const nextLeft = activeBtn.offsetLeft;
-    const nextWidth = activeBtn.offsetWidth;
-    setPill((prev) => {
-      if (prev.left === nextLeft && prev.width === nextWidth && prev.ready) {
-        return prev;
-      }
-      return {
-        left: nextLeft,
-        width: nextWidth,
-        ready: true,
-        animate: prev.ready,
-      };
-    });
-  }, [activeKey]);
-
-  useLayoutEffect(() => {
-    measureActive();
-  }, [measureActive]);
-
-  useLayoutEffect(() => {
-    const dock = dockRef.current;
-    if (!dock || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => measureActive());
-    observer.observe(dock);
-    return () => observer.disconnect();
-  }, [measureActive]);
-
-  useEffect(() => {
-    if (isMenuOpen) {
-      setTemplates(loadQuickTemplates());
-    }
-  }, [isMenuOpen]);
 
   const launchAction = (
     mode: EntryModalLaunchMode,
@@ -138,33 +79,15 @@ export const MobileFloatingDock: React.FC<MobileFloatingDockProps> = ({
     <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 pointer-events-none pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]">
       <div className="max-w-md mx-auto flex items-center gap-2 min-[375px]:gap-3">
         <nav
-          ref={dockRef}
           aria-label="Mobile Navigation"
-          className="apple-glass-dock pointer-events-auto relative flex-1 min-w-0 h-[54px] min-[375px]:h-[56px] rounded-full p-1 flex items-center"
+          className="apple-glass-dock pointer-events-auto relative flex-1 min-w-0 h-[54px] min-[375px]:h-[56px] rounded-full p-1 grid grid-cols-4 items-center gap-0.5"
         >
-          {pill.ready && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                'apple-dock-active-pill pointer-events-none absolute top-1 bottom-1 left-0 rounded-full border border-[var(--brand-primary)]/25',
-                pill.animate && 'transition-[transform,width] duration-200 ease-out'
-              )}
-              style={{
-                width: `${pill.width}px`,
-                transform: `translateX(${pill.left}px)`,
-              }}
-            />
-          )}
-
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeKey === item.id;
             return (
               <Button
                 key={item.id}
-                ref={(el) => {
-                  btnRefs.current[item.id] = el;
-                }}
                 type="button"
                 variant="ghost"
                 aria-current={isActive ? 'page' : undefined}
@@ -177,10 +100,10 @@ export const MobileFloatingDock: React.FC<MobileFloatingDockProps> = ({
                   }
                 }}
                 className={cn(
-                  'relative z-10 flex-1 min-w-0 h-full px-1 rounded-full flex flex-col items-center justify-center gap-0.5 hover:bg-transparent',
+                  'relative z-10 w-full min-w-0 h-full px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors duration-150',
                   isActive
-                    ? 'text-[var(--brand-primary)] font-semibold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'
+                    ? 'apple-dock-active-pill border border-[var(--brand-primary)]/20 text-[var(--brand-primary)] font-semibold hover:bg-[var(--brand-tint)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-transparent font-medium'
                 )}
               >
                 <Icon
@@ -198,7 +121,10 @@ export const MobileFloatingDock: React.FC<MobileFloatingDockProps> = ({
         <DropdownMenu
           open={isMenuOpen}
           onOpenChange={(open) => {
-            if (open) triggerHaptic('snap');
+            if (open) {
+              triggerHaptic('snap');
+              setTemplates(loadQuickTemplates());
+            }
             setIsMenuOpen(open);
           }}
         >

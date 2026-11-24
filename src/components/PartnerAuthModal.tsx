@@ -34,20 +34,29 @@ import {
 } from '@ui-sdk/react/password-input';
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
 import { db, type Account, type CurrencyCode } from '../db';
+import { buildPartnerInviteUrl } from '../domain/authUrl';
+import { isPartnerOwned } from '../domain/ownership';
 import { toggleAccountShared } from '../domain/accounts';
 import { convertCurrency } from '../services/fx';
 import {
+  hasCloudCreds,
+  resolveSupabaseCreds,
+} from '../services/cloudPort';
+import {
   getPartnerProfile,
   savePartnerProfile,
+  acceptPartnerInvite,
+  type PartnerProfile,
+} from '../services/household';
+import {
   signInWithSupabaseEmail,
   signUpWithSupabaseEmail,
   signInWithGoogle,
-  acceptPartnerInvite,
   signOutSupabase,
+} from '../services/auth';
+import {
+  scheduleBackgroundAutoSync,
   syncWithSupabase,
-  resolveSupabaseCreds,
-  isPartnerOwnedId,
-  type PartnerProfile,
 } from '../services/sync';
 import { cn, formatCurrency } from '../lib/utils';
 import { SegmentedControl } from './SegmentedControl';
@@ -105,10 +114,10 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
 
   const topAccounts = accounts.filter((a) => !a.isPocket);
 
-  const loadState = async () => {
-    const [p, creds, lastSyncSet] = await Promise.all([
-      getPartnerProfile(),
-      resolveSupabaseCreds(supabaseUrl, supabaseAnonKey),
+  const loadState = React.useCallback(async () => {
+    const [p, credsAvailable, lastSyncSet] = await Promise.all([
+      getPartnerProfile(supabaseUrl, supabaseAnonKey),
+      hasCloudCreds(supabaseUrl, supabaseAnonKey),
       db.settings.get('last_supabase_sync'),
     ]);
     setProfile(p);
@@ -116,16 +125,21 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
     setUserNameInput(p.userName || 'You');
     setPartnerNameInput(p.partnerName || 'Partner');
     setPartnerEmailInput(p.partnerEmail || '');
-    setHasCreds(Boolean(creds.url && creds.anonKey));
+    setHasCreds(credsAvailable);
     setLastSyncIso((lastSyncSet?.value as string) || null);
-  };
+  }, [supabaseUrl, supabaseAnonKey]);
 
   useEffect(() => {
-    if (isOpen) {
-      setFeedback(null);
-      void loadState();
-    }
-  }, [isOpen, supabaseUrl, supabaseAnonKey]);
+    if (!isOpen) return;
+    let active = true;
+    void (async () => {
+      await loadState();
+      if (active) setFeedback(null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, loadState]);
 
   const showNotice = (type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
@@ -208,9 +222,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
       typeof window !== 'undefined'
         ? `${window.location.origin}${window.location.pathname}`
         : 'https://stakd.pages.dev/';
-    const inviteUrl = emailForInvite
-      ? `${originUrl}?partner=${encodeURIComponent(emailForInvite)}`
-      : originUrl;
+    const inviteUrl = buildPartnerInviteUrl(originUrl, emailForInvite);
 
     try {
       await navigator.clipboard.writeText(inviteUrl);
@@ -252,8 +264,15 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
   };
 
   const handleToggleAutoSync = async (nextVal: boolean) => {
-    const updated = await savePartnerProfile({ autoSyncEnabled: nextVal });
+    const updated = await savePartnerProfile(
+      { autoSyncEnabled: nextVal },
+      supabaseUrl,
+      supabaseAnonKey
+    );
     setProfile(updated);
+    if (nextVal) {
+      scheduleBackgroundAutoSync();
+    }
     showNotice(
       'success',
       nextVal
@@ -271,7 +290,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
   };
 
   const handleToggleAccountShare = async (acc: Account) => {
-    if (isPartnerOwnedId(acc.id, profile.userId)) return;
+    if (isPartnerOwned(acc, profile.userId)) return;
     const nextShared = await toggleAccountShared(acc.id, partnerNameInput);
     showNotice(
       'success',
@@ -282,7 +301,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
   };
 
   const sharedCount = topAccounts.filter(
-    (a) => a.isShared || isPartnerOwnedId(a.id, profile.userId)
+    (a) => a.isShared || isPartnerOwned(a, profile.userId)
   ).length;
 
   return (
@@ -645,7 +664,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
                 displayCurrency,
                 usdToPhp
               );
-              const isPartnerAcc = isPartnerOwnedId(acc.id, profile.userId);
+              const isPartnerAcc = isPartnerOwned(acc, profile.userId);
               const ownerLabel =
                 profile.partnerName && profile.partnerName !== 'Partner'
                   ? profile.partnerName

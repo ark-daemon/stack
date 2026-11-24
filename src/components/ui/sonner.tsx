@@ -1,11 +1,29 @@
+import { useEffect, useState } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const isDark =
+interface AppToasterProps extends ToasterProps {
+  isDarkMode?: boolean
+}
+
+const Toaster = ({ isDarkMode, ...props }: AppToasterProps) => {
+  const [domDark, setDomDark] = useState(() =>
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("dark")
-  const theme = props.theme ?? (isDark ? "dark" : "light")
+  )
+
+  useEffect(() => {
+    if (isDarkMode !== undefined || typeof document === "undefined") return
+    const root = document.documentElement
+    const observer = new MutationObserver(() => {
+      setDomDark(root.classList.contains("dark"))
+    })
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
+  }, [isDarkMode])
+
+  const resolvedDark = isDarkMode ?? domDark
+  const theme = props.theme ?? (resolvedDark ? "dark" : "light")
 
   return (
     <Sonner

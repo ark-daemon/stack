@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -7,9 +7,12 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Account } from '../../db';
-import { isPartnerOwnedId } from '../../services/sync';
+import { type Account } from '../../db';
+import {
+  isAccountOwnedByPartner,
+  resolvePartnerAccountOwnerLabel,
+  useHousehold,
+} from '../../hooks/useHousehold';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -31,7 +34,14 @@ interface AccountPickerSubSheetProps {
   onClose: () => void;
 }
 
-export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
+export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = (
+  props
+) => {
+  if (!props.isOpen) return null;
+  return <AccountPickerSubSheetInner {...props} />;
+};
+
+const AccountPickerSubSheetInner: React.FC<AccountPickerSubSheetProps> = ({
   isOpen,
   title = 'Accounts',
   accounts,
@@ -42,14 +52,7 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const partnerNameSetting = useLiveQuery(() => db.settings.get('partner_name'))
-    ?.value as string | undefined;
-
-  useEffect(() => {
-    if (isOpen) {
-      setSearch('');
-    }
-  }, [isOpen]);
+  const household = useHousehold();
 
   const { sharedAccounts, personalAccounts } = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -61,23 +64,19 @@ export const AccountPickerSubSheet: React.FC<AccountPickerSubSheetProps> = ({
 
     return {
       sharedAccounts: visible.filter(
-        (a) => Boolean(a.isShared) || isPartnerOwnedId(a.id)
+        (a) => Boolean(a.isShared) || isAccountOwnedByPartner(a, household)
       ),
       personalAccounts: visible.filter(
-        (a) => !a.isShared && !isPartnerOwnedId(a.id)
+        (a) => !a.isShared && !isAccountOwnedByPartner(a, household)
       ),
     };
-  }, [accounts, excludeAccountId, search]);
+  }, [accounts, excludeAccountId, search, household]);
 
   const renderAccountRow = (acc: Account) => {
     const active = acc.id === selectedAccountId;
-    const isPartnerAcc = isPartnerOwnedId(acc.id);
+    const isPartnerAcc = isAccountOwnedByPartner(acc, household);
     const ownerLabel = isPartnerAcc
-      ? (partnerNameSetting && partnerNameSetting !== 'Partner'
-          ? partnerNameSetting
-          : undefined) ||
-        acc.ownerEmail?.split('@')[0] ||
-        'Partner'
+      ? resolvePartnerAccountOwnerLabel(acc, household.partnerName)
       : null;
     return (
       <Button

@@ -58,7 +58,9 @@ export function useSheetDragDismiss({
   const backdropRef = useRef<HTMLDivElement | null>(null);
 
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const pointerIdRef = useRef<number | null>(null);
   const pointerStartYRef = useRef(0);

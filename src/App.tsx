@@ -2,26 +2,32 @@ import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
 import {
-  Home,
-  TrendingUp,
-  Wallet,
+  LayoutGrid,
+  ReceiptText,
+  Landmark,
   PieChart,
   Target,
-  ArrowRightLeft,
+  TrendingUp,
+  BarChart3,
+  SlidersHorizontal,
   Repeat,
+  Users,
   Settings as SettingsIcon,
   Plus,
-  Moon,
-  Sun,
   Eye,
   EyeOff,
   ChevronRight,
-  Sparkles,
+  Search,
+  Shield,
+  CreditCard as CreditCardIcon,
+  Globe,
   ArrowUpRight,
   ArrowDownLeft,
-  Users,
+  ArrowRightLeft,
+  Percent,
   X,
 } from 'lucide-react';
+import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
 import {
   Tabs,
   TabsList,
@@ -40,8 +46,22 @@ import {
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { db, type Account, type CurrencyCode } from './db';
 import { ensureSeedData } from './db/seed';
+import { getBaseAccountId, isPartnerOwned } from './domain/ownership';
 import { createPocket } from './domain/accounts';
+import {
+  MODULES,
+  getActiveModuleViews,
+  getActiveModules,
+  getModule,
+  getModuleViewLabel,
+  nextDateForDay,
+  type ModuleId,
+  type ModuleItemCounts,
+  type ModuleView,
+} from './domain/modules';
+import { loadHiddenModules, setModuleHidden } from './domain/moduleStore';
 import { evaluatePortfolio } from './domain/portfolio';
+import { useHousehold } from './hooks/useHousehold';
 import {
   fetchUsdPhpRate,
   convertCurrency,
@@ -49,11 +69,8 @@ import {
   type FxRateSnapshot,
 } from './services/fx';
 import { refreshCryptoPortfolioPrices } from './services/crypto';
-import {
-  initSupabaseAuthAndInviteSync,
-  isPartnerOwnedId,
-  scheduleBackgroundAutoSync,
-} from './services/sync';
+import { initSupabaseAuthAndInviteSync } from './services/auth';
+import { scheduleBackgroundAutoSync } from './services/sync';
 import { AccountCard } from './components/AccountCard';
 import { QuickEntryBar } from './components/QuickEntryBar';
 import { LedgerFeed } from './components/LedgerFeed';
@@ -62,11 +79,21 @@ import { OlaLoansCard } from './components/OlaLoansCard';
 import { KinsenasPlannerCard } from './components/KinsenasPlannerCard';
 import { SegmentedControl } from './components/SegmentedControl';
 import { MobileFloatingDock } from './components/MobileFloatingDock';
+import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { TransactionsHeatmapPanel } from './components/TransactionsHeatmapPanel';
+import { InsightsAnalyticsView } from './components/InsightsAnalyticsView';
+import { InvestmentsHubView } from './components/InvestmentsHubView';
+import { CategoriesRulesView } from './components/CategoriesRulesView';
+import { GoalsView } from './components/GoalsView';
+import { SettingsPanel } from './components/SettingsPanel';
+import { TrackMoreDialog } from './components/TrackMoreDialog';
+import { CreditCardsView } from './components/CreditCardsView';
+import { InsuranceView } from './components/InsuranceView';
+import { ForexView } from './components/ForexView';
 import { type EntryModalLaunchMode } from './components/ManualEntryModal';
 import { type ParsedQuickEntry } from './services/parser';
 import { Button } from './components/ui/button';
 import { Badge } from './components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -76,26 +103,12 @@ import {
   DialogTitle,
 } from './components/ui/dialog';
 import { Input } from './components/ui/input';
-import { Separator } from './components/ui/separator';
 import { Toaster } from './components/ui/sonner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './components/ui/table';
-import { cn, formatCurrency } from './lib/utils';
+import { cn, formatCurrency, getCurrencyMeta } from './lib/utils';
 
 const ManualEntryModal = lazy(() =>
   import('./components/ManualEntryModal').then((m) => ({
     default: m.ManualEntryModal,
-  }))
-);
-const SettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((m) => ({
-    default: m.SettingsModal,
   }))
 );
 const PartnerAuthModal = lazy(() =>
@@ -104,28 +117,52 @@ const PartnerAuthModal = lazy(() =>
   }))
 );
 
-export type DesktopNavView =
+export type CoreNavView =
   | 'home'
-  | 'networth'
-  | 'accounts'
-  | 'budget'
-  | 'goals'
   | 'transactions'
-  | 'recurring';
+  | 'budget'
+  | 'accounts'
+  | 'bills'
+  | 'insights'
+  | 'categories';
 
-const DESKTOP_NAV_ITEMS: {
-  id: DesktopNavView;
+export type DesktopNavView = CoreNavView | ModuleView | 'settings';
+
+const CORE_NAV_ITEMS: {
+  id: CoreNavView;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'networth', label: 'Net Worth', icon: TrendingUp },
-  { id: 'accounts', label: 'Accounts', icon: Wallet },
+  { id: 'home', label: 'Home', icon: LayoutGrid },
+  { id: 'transactions', label: 'Transactions', icon: ReceiptText },
   { id: 'budget', label: 'Budget', icon: PieChart },
-  { id: 'goals', label: 'Goals', icon: Target },
-  { id: 'transactions', label: 'Transactions', icon: ArrowRightLeft },
-  { id: 'recurring', label: 'Recurring & Loans', icon: Repeat },
+  { id: 'accounts', label: 'Accounts', icon: Landmark },
+  { id: 'bills', label: 'Bills', icon: Repeat },
+  { id: 'insights', label: 'Insights', icon: BarChart3 },
+  { id: 'categories', label: 'Categories', icon: SlidersHorizontal },
 ];
+
+const MODULE_VIEW_ICONS: Record<
+  ModuleView,
+  React.ComponentType<{ className?: string }>
+> = {
+  cards: CreditCardIcon,
+  loans: Landmark,
+  insurance: Shield,
+  investments: TrendingUp,
+  forex: Globe,
+  goals: Target,
+  shared: Users,
+};
+
+function formatCompactMoney(amount: number, currency: CurrencyCode): string {
+  const meta = getCurrencyMeta(currency);
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}${meta.symbol}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${meta.symbol}${(abs / 1_000).toFixed(1)}k`;
+  return `${sign}${meta.symbol}${Math.round(abs)}`;
+}
 
 export function App() {
   const [activeDesktopView, setActiveDesktopView] =
@@ -140,23 +177,20 @@ export function App() {
     useState<EntryModalLaunchMode>('quick');
   const [entryPrefill, setEntryPrefill] =
     useState<Partial<ParsedQuickEntry> | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isTrackMoreOpen, setIsTrackMoreOpen] = useState(false);
+  const [hiddenModules, setHiddenModules] = useState<ModuleId[]>([]);
+  const [previewView, setPreviewView] = useState<ModuleView | null>(null);
+  const [pendingAutoAdd, setPendingAutoAdd] = useState<ModuleId | null>(null);
   const [accountScopeFilter, setAccountScopeFilter] = useState<
     'all' | 'shared' | 'personal'
   >('all');
-  const [goalFilter, setGoalFilter] = useState<'all' | 'active' | 'reached'>(
-    'all'
-  );
-  const [netWorthRange, setNetWorthRange] = useState<
-    '1M' | '3M' | 'YTD' | '1Y' | '5Y'
-  >('1Y');
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     null
   );
-  const [isScrolled, setIsScrolled] = useState(false);
 
-  // Create Goal / Pocket Dialog state
+  // Create Savings Pocket Dialog state
   const [isGoalDialogOpen, setIsGoalDialogOpen] = useState(false);
   const [goalName, setGoalName] = useState('');
   const [goalTarget, setGoalTarget] = useState('50000');
@@ -175,10 +209,14 @@ export function App() {
   };
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 4);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const [fxSnapshot, setFxSnapshot] = useState<FxRateSnapshot>(
@@ -215,6 +253,9 @@ export function App() {
     fetchUsdPhpRate().then(setFxSnapshot);
     refreshCryptoPortfolioPrices(false);
 
+    loadHiddenModules().then((mods) => {
+      if (!cancelled) setHiddenModules(mods);
+    });
     db.settings.get('display_currency').then((s) => {
       if (s?.value) setDisplayCurrency(s.value);
     });
@@ -250,39 +291,64 @@ export function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
-    const themeColor = isDarkMode ? '#0D1117' : '#F6F8FA';
+    const themeColor = isDarkMode ? '#121315' : '#f3f4f1';
     document
       .querySelectorAll('meta[name="theme-color"]')
       .forEach((meta) => meta.setAttribute('content', themeColor));
   }, [isDarkMode]);
 
   const accountsRaw = useLiveQuery(() => db.accounts.toArray());
-  const accounts = accountsRaw ?? [];
+  const accounts = useMemo(() => accountsRaw ?? [], [accountsRaw]);
   const isHydrating = isInitializingDb || accountsRaw === undefined;
-  const transactions =
-    useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray()) ??
-    [];
-  const budgets = useLiveQuery(() => db.budgets.toArray()) ?? [];
-  const recurringBills =
-    useLiveQuery(() => db.recurring.orderBy('nextDueDate').toArray()) ?? [];
-  const cryptoHoldings = useLiveQuery(() => db.cryptoHoldings.toArray()) ?? [];
-  const stockHoldings = useLiveQuery(() => db.stockHoldings.toArray()) ?? [];
-  const olaLoans =
-    useLiveQuery(() => db.loans.orderBy('nextDueDate').toArray()) ?? [];
+  const transactionsRaw = useLiveQuery(() =>
+    db.transactions.orderBy('date').reverse().toArray()
+  );
+  const transactions = useMemo(
+    () => transactionsRaw ?? [],
+    [transactionsRaw]
+  );
+  const budgetsRaw = useLiveQuery(() => db.budgets.toArray());
+  const budgets = useMemo(() => budgetsRaw ?? [], [budgetsRaw]);
+  const recurringRaw = useLiveQuery(() =>
+    db.recurring.orderBy('nextDueDate').toArray()
+  );
+  const recurringBills = useMemo(() => recurringRaw ?? [], [recurringRaw]);
+  const cryptoHoldingsRaw = useLiveQuery(() => db.cryptoHoldings.toArray());
+  const cryptoHoldings = useMemo(
+    () => cryptoHoldingsRaw ?? [],
+    [cryptoHoldingsRaw]
+  );
+  const stockHoldingsRaw = useLiveQuery(() => db.stockHoldings.toArray());
+  const stockHoldings = useMemo(
+    () => stockHoldingsRaw ?? [],
+    [stockHoldingsRaw]
+  );
+  const olaLoansRaw = useLiveQuery(() =>
+    db.loans.orderBy('nextDueDate').toArray()
+  );
+  const olaLoans = useMemo(() => olaLoansRaw ?? [], [olaLoansRaw]);
+  const goalsRaw = useLiveQuery(() => db.goals.toArray());
+  const goals = useMemo(() => goalsRaw ?? [], [goalsRaw]);
+  const creditCardsRaw = useLiveQuery(() => db.creditCards.toArray());
+  const creditCards = useMemo(() => creditCardsRaw ?? [], [creditCardsRaw]);
+  const insurancePoliciesRaw = useLiveQuery(() =>
+    db.insurancePolicies.orderBy('nextDueDate').toArray()
+  );
+  const insurancePolicies = useMemo(
+    () => insurancePoliciesRaw ?? [],
+    [insurancePoliciesRaw]
+  );
+  const forexPositionsRaw = useLiveQuery(() => db.forexPositions.toArray());
+  const forexPositions = useMemo(
+    () => forexPositionsRaw ?? [],
+    [forexPositionsRaw]
+  );
   const isDemoData =
     useLiveQuery(() => db.settings.get('is_demo_data'))?.value ?? false;
-  const userEmailSetting = useLiveQuery(() => db.settings.get('user_email'))
-    ?.value as string | undefined;
-  const partnerNameSetting = useLiveQuery(() => db.settings.get('partner_name'))
-    ?.value as string | undefined;
-
-  const userName = useMemo(() => {
-    if (userEmailSetting) {
-      const prefix = userEmailSetting.split('@')[0];
-      return prefix.charAt(0).toUpperCase() + prefix.slice(1);
-    }
-    return 'Captain';
-  }, [userEmailSetting]);
+  const household = useHousehold();
+  const userName = household.userName;
+  const partnerNameSetting =
+    household.partnerName !== 'Partner' ? household.partnerName : undefined;
 
   const topAccounts = useMemo(() => {
     const presetOrder = [
@@ -299,53 +365,108 @@ export function App() {
     return accounts
       .filter((a) => !a.isPocket)
       .sort((a, b) => {
-        const baseA = a.id.includes('::') ? a.id.split('::').pop()! : a.id;
-        const baseB = b.id.includes('::') ? b.id.split('::').pop()! : b.id;
+        const baseA = getBaseAccountId(a.id);
+        const baseB = getBaseAccountId(b.id);
         const idxA = presetOrder.indexOf(baseA);
         const idxB = presetOrder.indexOf(baseB);
         const orderA = idxA === -1 ? 99 : idxA;
         const orderB = idxB === -1 ? 99 : idxB;
         if (orderA !== orderB) return orderA - orderB;
-        const partnerA = isPartnerOwnedId(a.id) ? 1 : 0;
-        const partnerB = isPartnerOwnedId(b.id) ? 1 : 0;
+        const partnerA = isPartnerOwned(a, household.userId) ? 1 : 0;
+        const partnerB = isPartnerOwned(b, household.userId) ? 1 : 0;
         return partnerA - partnerB;
       });
-  }, [accounts]);
+  }, [accounts, household.userId]);
+
+  const sharedAccounts = useMemo(
+    () => topAccounts.filter((a) => a.isShared),
+    [topAccounts]
+  );
+  const sharedAccountsCount = sharedAccounts.length;
+  const personalAccountsCount = topAccounts.length - sharedAccountsCount;
+
+  // Module counts & active wings
+  const moduleCounts: ModuleItemCounts = useMemo(
+    () => ({
+      creditCards: creditCards.length,
+      loans: olaLoans.length,
+      insurance: insurancePolicies.length,
+      stocks: stockHoldings.length,
+      crypto: cryptoHoldings.length,
+      forex: forexPositions.length,
+      goals: goals.length,
+      shared: sharedAccountsCount + (partnerNameSetting ? 1 : 0),
+    }),
+    [
+      creditCards.length,
+      olaLoans.length,
+      insurancePolicies.length,
+      stockHoldings.length,
+      cryptoHoldings.length,
+      forexPositions.length,
+      goals.length,
+      sharedAccountsCount,
+      partnerNameSetting,
+    ]
+  );
+
+  const activeModuleIds = useMemo(
+    () => getActiveModules(moduleCounts, hiddenModules),
+    [moduleCounts, hiddenModules]
+  );
+
+  const activeModuleViews = useMemo(
+    () => getActiveModuleViews(activeModuleIds),
+    [activeModuleIds]
+  );
+
+  const isStocksVisible = activeModuleIds.includes('stocks');
+  const isCryptoVisible = activeModuleIds.includes('crypto');
+  const isCardsVisible = activeModuleIds.includes('creditCards');
+  const isLoansVisible = activeModuleIds.includes('loans');
+  const isInsuranceVisible = activeModuleIds.includes('insurance');
+  const isForexVisible = activeModuleIds.includes('forex');
+
+  // Filter accounts so dormant Stocks / Crypto accounts stay hidden until active
+  const visibleTopAccounts = useMemo(
+    () =>
+      topAccounts.filter((a) => {
+        if (a.type === 'stocks') return isStocksVisible;
+        if (a.type === 'crypto') return isCryptoVisible;
+        return true;
+      }),
+    [topAccounts, isStocksVisible, isCryptoVisible]
+  );
+
+  const liquidAccounts = useMemo(
+    () =>
+      visibleTopAccounts.filter(
+        (a) => a.type === 'bank' || a.type === 'wallet' || a.type === 'cash'
+      ),
+    [visibleTopAccounts]
+  );
 
   const pocketParents = useMemo(
     () =>
-      topAccounts.filter(
-        (a) => (a.type === 'bank' || a.type === 'wallet') && !isPartnerOwnedId(a.id)
+      visibleTopAccounts.filter(
+        (a) =>
+          (a.type === 'bank' || a.type === 'wallet') &&
+          !isPartnerOwned(a, household.userId)
       ),
-    [topAccounts]
+    [visibleTopAccounts, household.userId]
   );
 
   const pockets = useMemo(() => accounts.filter((a) => a.isPocket), [accounts]);
 
-  const filteredGoals = useMemo(() => {
-    if (goalFilter === 'all') return pockets;
-    return pockets.filter((pkt) => {
-      const target = pkt.targetAmount || 100000;
-      const reached = pkt.balance >= target;
-      return goalFilter === 'reached' ? reached : !reached;
-    });
-  }, [pockets, goalFilter]);
-
-  const sharedAccountsCount = useMemo(
-    () => topAccounts.filter((a) => a.isShared || isPartnerOwnedId(a.id)).length,
-    [topAccounts]
-  );
-  const personalAccountsCount = topAccounts.length - sharedAccountsCount;
-
   const filteredTopAccounts = useMemo(() => {
     if (accountScopeFilter === 'shared') {
-      return topAccounts.filter((a) => a.isShared || isPartnerOwnedId(a.id));
+      return visibleTopAccounts.filter((a) => a.isShared);
     }
     if (accountScopeFilter === 'personal') {
-      return topAccounts.filter((a) => !a.isShared && !isPartnerOwnedId(a.id));
+      return visibleTopAccounts.filter((a) => !a.isShared);
     }
-    return topAccounts;
-  }, [topAccounts, accountScopeFilter]);
+    return visibleTopAccounts;
+  }, [visibleTopAccounts, accountScopeFilter]);
 
   const pocketsByParent = useMemo(() => {
     const map = new Map<string, Account[]>();
@@ -365,15 +486,27 @@ export function App() {
       transactions,
       displayCurrency,
       fxSnapshot.usdToPhp,
-      olaLoans
+      olaLoans,
+      creditCards,
+      forexPositions
     );
-  }, [accounts, transactions, displayCurrency, fxSnapshot.usdToPhp, olaLoans]);
+  }, [
+    accounts,
+    transactions,
+    displayCurrency,
+    fxSnapshot.usdToPhp,
+    olaLoans,
+    creditCards,
+    forexPositions,
+  ]);
 
-  const totalNetWorth = portfolio.totalNetWorth;
+  const totalNetWorth = portfolio.netWorthAfterDebt;
   const monthlyMetrics = portfolio.monthlyMetrics;
 
-  const scopedAssetsTotal = useMemo(() => {
-    return filteredTopAccounts.reduce((sum, acc) => {
+  const { liquidTotal, investedTotal } = useMemo(() => {
+    let liquid = 0;
+    let invested = portfolio.totalForexValue;
+    topAccounts.forEach((acc) => {
       const val = portfolio.accountsById.get(acc.id);
       const disp =
         val?.displayedTotal ??
@@ -383,16 +516,301 @@ export function App() {
           displayCurrency,
           fxSnapshot.usdToPhp
         );
-      return sum + disp;
-    }, 0);
-  }, [filteredTopAccounts, portfolio.accountsById, displayCurrency, fxSnapshot.usdToPhp]);
+      if (acc.type === 'crypto' || acc.type === 'stocks') {
+        invested += disp;
+      } else {
+        liquid += disp;
+      }
+    });
+    return { liquidTotal: liquid, investedTotal: invested };
+  }, [
+    topAccounts,
+    portfolio.accountsById,
+    portfolio.totalForexValue,
+    displayCurrency,
+    fxSnapshot.usdToPhp,
+  ]);
 
-  const scopedNetWorth =
-    accountScopeFilter === 'all'
-      ? totalNetWorth
-      : accountScopeFilter === 'personal'
-      ? scopedAssetsTotal - portfolio.totalOlaDebt
-      : scopedAssetsTotal;
+  const netWorthSparkline = useMemo(() => {
+    const today = new Date();
+    const dailyNet = new Map<string, number>();
+    transactions.forEach((tx) => {
+      if (tx.type === 'transfer') return;
+      const d = parseISO(tx.date);
+      if (Number.isNaN(d.getTime())) return;
+      const key = format(d, 'yyyy-MM-dd');
+      const val = convertCurrency(
+        tx.amount,
+        tx.currency,
+        displayCurrency,
+        fxSnapshot.usdToPhp
+      );
+      dailyNet.set(key, (dailyNet.get(key) || 0) + (tx.type === 'income' ? val : -val));
+    });
+
+    const values = new Array<number>(14);
+    let running = totalNetWorth;
+    for (let idx = 13; idx >= 0; idx--) {
+      values[idx] = running;
+      const key = format(subDays(today, 13 - idx), 'yyyy-MM-dd');
+      running -= dailyNet.get(key) || 0;
+    }
+
+    const minV = Math.min(...values);
+    const maxV = Math.max(...values);
+    const span = Math.max(1, maxV - minV);
+    const coords = values.map((v, idx) => {
+      const x = (idx / 13) * 280 + 10;
+      const y = span < 0.01 ? 30 : 48 - ((v - minV) / span) * 38;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const polyline = coords.join(' ');
+    const area = `10,56 ${polyline} 290,56`;
+    return { polyline, area };
+  }, [totalNetWorth, transactions, displayCurrency, fxSnapshot.usdToPhp]);
+
+  // Wing badge figures for directory bar
+  const wingEntries = useMemo(() => {
+    const viewsToRender = [...activeModuleViews];
+    if (previewView && !viewsToRender.includes(previewView)) {
+      viewsToRender.push(previewView);
+    }
+
+    return viewsToRender.map((view) => {
+      const isPreview = !activeModuleViews.includes(view);
+      const label = isPreview
+        ? getModuleViewLabel(
+            view,
+            MODULES.filter((m) => m.view === view).map((m) => m.id)
+          )
+        : getModuleViewLabel(view, activeModuleIds);
+
+      let figure = '';
+      if (!isPreview) {
+        if (view === 'cards') {
+          figure =
+            portfolio.totalCreditCardDebt > 0
+              ? formatCompactMoney(portfolio.totalCreditCardDebt, displayCurrency)
+              : 'Clear';
+        } else if (view === 'loans') {
+          figure = formatCompactMoney(portfolio.totalOlaDebt, displayCurrency);
+        } else if (view === 'investments') {
+          const invSum = topAccounts
+            .filter(
+              (a) =>
+                (a.type === 'stocks' && isStocksVisible) ||
+                (a.type === 'crypto' && isCryptoVisible)
+            )
+            .reduce(
+              (s, a) =>
+                s +
+                (portfolio.accountsById.get(a.id)?.displayedTotal ??
+                  convertCurrency(a.balance, a.currency, displayCurrency, fxSnapshot.usdToPhp)),
+              0
+            );
+          figure = formatCompactMoney(invSum, displayCurrency);
+        } else if (view === 'forex') {
+          figure = formatCompactMoney(portfolio.totalForexValue, displayCurrency);
+        } else if (view === 'insurance') {
+          figure = `${insurancePolicies.length}`;
+        } else if (view === 'goals') {
+          figure = `${goals.filter((g) => g.status === 'active').length}`;
+        } else if (view === 'shared') {
+          figure = `${sharedAccountsCount}`;
+        }
+      }
+
+      return {
+        view,
+        label,
+        figure: isHideBalances && figure ? '•••' : figure,
+        isPreview,
+        icon: MODULE_VIEW_ICONS[view],
+      };
+    });
+  }, [
+    activeModuleViews,
+    activeModuleIds,
+    previewView,
+    portfolio.totalCreditCardDebt,
+    portfolio.totalOlaDebt,
+    portfolio.totalForexValue,
+    portfolio.accountsById,
+    displayCurrency,
+    topAccounts,
+    isStocksVisible,
+    isCryptoVisible,
+    fxSnapshot.usdToPhp,
+    insurancePolicies.length,
+    goals,
+    sharedAccountsCount,
+    isHideBalances,
+  ]);
+
+  const dormantCount = useMemo(
+    () =>
+      MODULES.filter((m) => !activeModuleIds.includes(m.id)).length,
+    [activeModuleIds]
+  );
+
+  // Upcoming priority dues across bills, active loans, credit cards, and insurance
+  const urgentDues = useMemo(() => {
+    const items: {
+      id: string;
+      title: string;
+      subtitle: string;
+      amount: number;
+      dueDateIso: string;
+      targetView: DesktopNavView;
+    }[] = [];
+
+    if (isCardsVisible) {
+      creditCards
+        .filter((c) => c.statementBalance > 0)
+        .forEach((c) => {
+          const d = nextDateForDay(c.dueDay);
+          items.push({
+            id: c.id,
+            title: c.name,
+            subtitle: 'Credit card statement',
+            amount: convertCurrency(
+              c.statementBalance,
+              c.currency,
+              displayCurrency,
+              fxSnapshot.usdToPhp
+            ),
+            dueDateIso: d.toISOString(),
+            targetView: 'cards',
+          });
+        });
+    }
+
+    if (isLoansVisible) {
+      olaLoans
+        .filter((l) => l.status === 'active')
+        .forEach((l) => {
+          items.push({
+            id: l.id,
+            title: l.appName,
+            subtitle: `Installment ${l.paidInstallments + 1} of ${l.totalInstallments}`,
+            amount: convertCurrency(
+              l.installmentAmount,
+              'PHP',
+              displayCurrency,
+              fxSnapshot.usdToPhp
+            ),
+            dueDateIso: l.nextDueDate,
+            targetView: 'loans',
+          });
+        });
+    }
+
+    if (isInsuranceVisible) {
+      insurancePolicies.forEach((p) => {
+        const d = parseISO(p.nextDueDate);
+        if (!Number.isNaN(d.getTime()) && differenceInCalendarDays(d, new Date()) <= 45) {
+          items.push({
+            id: p.id,
+            title: p.name,
+            subtitle: `${p.provider} renewal`,
+            amount: convertCurrency(
+              p.premiumAmount,
+              p.currency,
+              displayCurrency,
+              fxSnapshot.usdToPhp
+            ),
+            dueDateIso: p.nextDueDate,
+            targetView: 'insurance',
+          });
+        }
+      });
+    }
+
+    recurringBills.forEach((b) => {
+      const acc = accounts.find((a) => a.id === b.accountId);
+      items.push({
+        id: b.id,
+        title: b.name,
+        subtitle: `${b.category} · ${acc?.name || 'Wallet'}`,
+        amount: convertCurrency(
+          b.amount,
+          acc?.currency || 'PHP',
+          displayCurrency,
+          fxSnapshot.usdToPhp
+        ),
+        dueDateIso: b.nextDueDate,
+        targetView: 'bills',
+      });
+    });
+
+    return items
+      .sort(
+        (a, b) =>
+          parseISO(a.dueDateIso).getTime() - parseISO(b.dueDateIso).getTime()
+      )
+      .slice(0, 4);
+  }, [
+    isCardsVisible,
+    creditCards,
+    isLoansVisible,
+    olaLoans,
+    isInsuranceVisible,
+    insurancePolicies,
+    recurringBills,
+    accounts,
+    displayCurrency,
+    fxSnapshot.usdToPhp,
+  ]);
+
+  const budgetSummary = useMemo(() => {
+    const totalLimit = budgets.reduce(
+      (sum, b) =>
+        sum +
+        convertCurrency(b.limitAmount, 'PHP', displayCurrency, fxSnapshot.usdToPhp),
+      0
+    );
+    const totalSpent = portfolio.totalMonthSpent;
+    const pctUsed =
+      totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+    const recurringMonthlyTotal = recurringBills.reduce((sum, b) => {
+      const acc = accounts.find((a) => a.id === b.accountId);
+      return (
+        sum +
+        convertCurrency(
+          b.amount,
+          acc?.currency || 'PHP',
+          displayCurrency,
+          fxSnapshot.usdToPhp
+        )
+      );
+    }, 0);
+
+    return {
+      totalLimit,
+      totalSpent,
+      pctUsed,
+      recurringMonthlyTotal,
+    };
+  }, [
+    budgets,
+    portfolio.totalMonthSpent,
+    recurringBills,
+    accounts,
+    displayCurrency,
+    fxSnapshot.usdToPhp,
+  ]);
+
+  const sharedTransactions = useMemo(() => {
+    const sharedIds = new Set(sharedAccounts.map((a) => a.id));
+    pockets
+      .filter((p) => p.isShared || (p.parentAccountId && sharedIds.has(p.parentAccountId)))
+      .forEach((p) => sharedIds.add(p.id));
+    return transactions.filter(
+      (tx) =>
+        sharedIds.has(tx.sourceAccountId) ||
+        (tx.targetAccountId ? sharedIds.has(tx.targetAccountId) : false)
+    );
+  }, [transactions, sharedAccounts, pockets]);
 
   const selectedAccountObj = useMemo(
     () => accounts.find((a) => a.id === selectedAccountId) ?? null,
@@ -439,6 +857,38 @@ export function App() {
     await db.settings.put({ key: 'supabase_anon_key', value: key });
   };
 
+  const handleToggleModuleHidden = async (id: ModuleId, hidden: boolean) => {
+    const next = await setModuleHidden(id, hidden);
+    setHiddenModules(next);
+    const mod = getModule(id);
+    if (hidden && activeDesktopView === mod.view) {
+      const stillActiveInView = getActiveModules(moduleCounts, next).some(
+        (m) => getModule(m).view === mod.view
+      );
+      if (!stillActiveInView) setActiveDesktopView('home');
+    }
+  };
+
+  const handleOpenModuleFromDirectory = async (id: ModuleId, startAdd: boolean) => {
+    const mod = getModule(id);
+    if (hiddenModules.includes(id)) {
+      const next = await setModuleHidden(id, false);
+      setHiddenModules(next);
+    }
+    if (!activeModuleViews.includes(mod.view)) {
+      setPreviewView(mod.view);
+    }
+    setPendingAutoAdd(startAdd ? id : null);
+    setActiveDesktopView(mod.view);
+  };
+
+  const handleNavigate = (view: DesktopNavView) => {
+    if (previewView && view !== previewView) {
+      setPreviewView(null);
+    }
+    setActiveDesktopView(view);
+  };
+
   const handleOpenGoalDialog = () => {
     setGoalName('');
     setGoalTarget('50000');
@@ -460,732 +910,1207 @@ export function App() {
         targetAmount: Math.max(100, parseFloat(goalTarget) || 50000),
       });
       setIsGoalDialogOpen(false);
-      toast.success(`Created savings goal "${created.name}" under ${parent.name}`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not create savings goal');
+      toast.success(`Created savings pocket "${created.name}" under ${parent.name}`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Could not create savings pocket'
+      );
     }
   };
 
-  const todayFormatted = useMemo(() => {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    }).format(new Date());
-  }, []);
-
-  const timeGreeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  }, []);
+  const todayGreeting = useMemo(() => {
+    const now = new Date();
+    const hour = now.getHours();
+    const period =
+      hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+    return {
+      heading: `${period}, ${userName}`,
+      dateLabel: format(now, 'EEEE, MMMM d'),
+    };
+  }, [userName]);
 
   const maskedValue = (val: string) => (isHideBalances ? '••••••' : val);
+
+  const savingsRatePct =
+    monthlyMetrics.income > 0
+      ? Math.max(
+          0,
+          Math.round(
+            ((monthlyMetrics.income - monthlyMetrics.expense) /
+              monthlyMetrics.income) *
+              100
+          )
+        )
+      : 0;
+
+  const commandNavItems = useMemo(
+    () => [
+      ...CORE_NAV_ITEMS.map((c) => ({ id: c.id, label: c.label })),
+      ...MODULES.map((m) => ({
+        id: m.view,
+        label:
+          m.view === 'investments'
+            ? 'Stocks & Crypto (Investments)'
+            : m.label,
+      })).filter(
+        (item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx
+      ),
+      { id: 'settings', label: 'Settings' },
+    ],
+    []
+  );
 
   return (
     <Tabs
       value={activeDesktopView}
       onValueChange={(val) => {
-        if (val) setActiveDesktopView(val as DesktopNavView);
+        if (val) handleNavigate(val as DesktopNavView);
       }}
-      orientation="vertical"
-      className="cash-sidebar-tabs min-h-dvh flex flex-row bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200"
+      className="wayfinding-tabs min-h-dvh flex flex-col bg-[var(--bg-base)] text-[var(--text-primary)] transition-colors duration-200"
     >
       {/* =========================================================================
-          CASH CAPTAIN DESKTOP LEFT SIDEBAR (lg: 1024px+)
+          MUSEUM WAYFINDING TOP SHELL (Identity + Directory Bar)
          ========================================================================= */}
-      <aside className="hidden lg:flex w-64 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shrink-0 h-screen sticky top-0 justify-between select-none">
-        <div className="space-y-5">
-          <div className="flex items-center gap-3 px-2 pt-1">
-            <div className="size-10 rounded-2xl bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-xs">
-              <div className="size-full bg-black rounded-[14px] flex items-center justify-center text-white font-black text-xs tracking-tighter">
-                sd
-              </div>
+      <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] pt-[env(safe-area-inset-top,0px)]">
+        {/* Row 1: Brand + Live FX + Global Actions */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-7 rounded-md bg-[var(--text-primary)] text-[var(--bg-surface)] flex items-center justify-center font-bold text-xs tracking-tight shrink-0">
+              S
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-headline tracking-tight text-[var(--text-primary)]">
-                  stakd
-                </span>
-              </div>
-              <span className="text-[11px] text-[var(--text-muted)] font-mono">
-                local-first wealth
-              </span>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            onClick={() => openTransactionModal('quick')}
-            size="lg"
-            className="w-full rounded-full font-semibold gap-2 shadow-xs"
-          >
-            <Plus className="size-4 stroke-[2.5]" />
-            <span>New Transaction</span>
-          </Button>
-
-          <TabsList
-            aria-label="Workspace navigation"
-            className="flex flex-col border-0 gap-1"
-          >
-            {DESKTOP_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <TabsTab key={item.id} value={item.id}>
-                  <TabsTabIcon>
-                    <Icon className="size-4 shrink-0" />
-                  </TabsTabIcon>
-                  <span>{item.label}</span>
-                </TabsTab>
-              );
-            })}
-          </TabsList>
-        </div>
-
-        <div className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
-          <div className="px-1">
-            <SegmentedControl
-              value={displayCurrency}
-              onChange={handleCurrencyChange}
-              ariaLabel="Desktop base display currency"
-              itemClassName="tabular-nums text-xs font-semibold py-1!"
-              options={[
-                { value: 'PHP', label: '₱ PHP' },
-                { value: 'USD', label: '$ USD' },
-                { value: 'USDT', label: '₮ USDT' },
-              ]}
-            />
-          </div>
-
-          <div className="flex items-center justify-between px-1 gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Open partner sharing and login"
-              onClick={() => setIsPartnerModalOpen(true)}
-              className="flex-1 justify-start gap-2 min-w-0 px-2 h-auto py-1.5"
-            >
-              <div className="size-8 rounded-full bg-[var(--brand-primary)] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                {userName.charAt(0)}
-              </div>
-              <div className="min-w-0 text-left">
-                <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                  {userName}
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)] truncate">
-                  {partnerNameSetting ||
-                    (sharedAccountsCount > 0
-                      ? `${sharedAccountsCount} shared`
-                      : 'Personal')}
-                </div>
-              </div>
-            </Button>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Toggle theme appearance"
-                onClick={handleToggleTheme}
-              >
-                {isDarkMode ? (
-                  <Sun className="size-4 text-amber-400" />
-                ) : (
-                  <Moon className="size-4 text-[var(--brand-primary)]" />
-                )}
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Open settings"
-                onClick={() => setIsSettingsOpen(true)}
-              >
-                <SettingsIcon className="size-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* =========================================================================
-          MAIN WORKSPACE SHELL
-         ========================================================================= */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Header (< lg) */}
-        <header
-          data-scrolled={isScrolled}
-          className="lg:hidden sticky top-0 z-40 apple-glass-nav py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] px-4 flex items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="size-8 rounded-xl bg-gradient-to-tr from-[#007AFF] to-[#5856D6] dark:from-[#0A84FF] dark:to-[#5E5CE6] flex items-center justify-center p-0.5 shadow-xs shrink-0">
-              <div className="size-full bg-black rounded-[9px] flex items-center justify-center text-white font-black text-[11px] tracking-tighter">
-                sd
-              </div>
-            </div>
-            <span className="font-headline tracking-tight text-[var(--text-primary)] truncate">
+            <span className="font-bold text-base tracking-tight text-[var(--text-primary)]">
               stakd
+            </span>
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] figure-mono">
+              USD/PHP {fxSnapshot.usdToPhp.toFixed(2)}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <SegmentedControl
-              value={displayCurrency}
-              onChange={handleCurrencyChange}
-              ariaLabel="Base display currency"
-              itemClassName="tabular-nums px-2! py-1! text-xs font-semibold"
-              options={[
-                { value: 'PHP', label: '₱' },
-                { value: 'USD', label: '$' },
-                { value: 'USDT', label: '₮' },
-              ]}
-            />
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Open partner sharing and login"
-              onClick={() => setIsPartnerModalOpen(true)}
+              aria-label="Quick jump search"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              title="Quick jump (⌘K)"
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
-              <Users className="size-4 text-[var(--brand-primary)]" />
+              <Search className="size-4" aria-hidden="true" />
             </Button>
+
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Toggle theme appearance"
-              onClick={handleToggleTheme}
+              aria-label={isHideBalances ? 'Show balances' : 'Hide balances'}
+              onClick={() => setIsHideBalances((h) => !h)}
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
-              {isDarkMode ? (
-                <Sun className="size-4 text-amber-400" />
+              {isHideBalances ? (
+                <EyeOff className="size-4" aria-hidden="true" />
               ) : (
-                <Moon className="size-4 text-[var(--brand-primary)]" />
+                <Eye className="size-4" aria-hidden="true" />
               )}
             </Button>
-          </div>
-        </header>
 
-        {/* Mobile Quick View Strip (< lg) so all Cash Captain sections remain reachable */}
-        <div className="lg:hidden border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5">
-            {DESKTOP_NAV_ITEMS.map((item) => {
-              const isActive = activeDesktopView === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  type="button"
-                  size="xs"
-                  variant={isActive ? 'default' : 'secondary'}
-                  onClick={() => setActiveDesktopView(item.id)}
-                  className="rounded-full shrink-0"
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Partner login and joint accounts"
+              onClick={() => setIsPartnerModalOpen(true)}
+              className="h-7 px-2 gap-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <span className="size-5 rounded-full bg-[var(--brand-tint)] border border-[var(--brand-soft)]/40 text-[var(--brand-text)] text-[10px] font-bold flex items-center justify-center shrink-0">
+                {userName.charAt(0).toUpperCase()}
+              </span>
+              <span className="text-xs font-medium max-w-[96px] truncate">
+                {userName}
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open settings"
+              onClick={() => handleNavigate('settings')}
+              className={cn(
+                activeDesktopView === 'settings'
+                  ? 'text-[var(--text-primary)] bg-[var(--surface-container)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              <SettingsIcon className="size-4" aria-hidden="true" />
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => openTransactionModal('quick')}
+              size="sm"
+              className="hidden sm:inline-flex rounded-lg font-semibold gap-1.5 px-3 ml-1"
+            >
+              <Plus className="size-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span>New Transaction</span>
+            </Button>
           </div>
         </div>
 
-        {/* Demo Data Banner */}
-        {isDemoData && (
-          <div className="bg-[var(--brand-primary)] text-white text-xs px-4 sm:px-6 py-2 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0 truncate">
-              <Sparkles className="size-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">
-                Exploring sample Philippine bank accounts &amp; cashflow data.
-              </span>
-            </div>
+        {/* Row 2: Directory Bar (Core rooms | Active wings with live figures | + Track more) */}
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+            <TabsList
+              aria-label="Workspace navigation"
+              className="wayfinding-scroll flex-1 min-w-0 flex items-center overflow-x-auto no-scrollbar py-1.5"
+            >
+              {CORE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <TabsTab key={item.id} value={item.id}>
+                    <TabsTabIcon>
+                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                    </TabsTabIcon>
+                    <span>{item.label}</span>
+                  </TabsTab>
+                );
+              })}
+
+              {wingEntries.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-px bg-[var(--border-strong)] mx-1.5 shrink-0"
+                />
+              )}
+
+              {wingEntries.map((wing) => {
+                const Icon = wing.icon;
+                return (
+                  <TabsTab
+                    key={wing.view}
+                    value={wing.view}
+                    data-wing={wing.isPreview ? 'preview' : 'active'}
+                  >
+                    <TabsTabIcon>
+                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                    </TabsTabIcon>
+                    <span>{wing.label}</span>
+                    {wing.figure ? (
+                      <>
+                        {' '}
+                        <span className="wing-figure">{wing.figure}</span>
+                      </>
+                    ) : null}
+                  </TabsTab>
+                );
+              })}
+
+              {/* Keep settings tab registered for agent navigation */}
+              <TabsTab value="settings" className="sr-only">
+                Settings
+              </TabsTab>
+            </TabsList>
+
             <Button
               type="button"
-              variant="link"
-              size="xs"
-              onClick={() => setIsSettingsOpen(true)}
-              className="text-white underline font-bold shrink-0 px-1"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsTrackMoreOpen(true)}
+              className="shrink-0 h-8 rounded-lg border-dashed border-[var(--brand-soft)] bg-[var(--brand-tint)] text-[var(--brand-text)] hover:bg-[var(--primary-fixed)] font-semibold text-xs px-2.5 gap-1"
             >
-              Reset to ₱0.00
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>
+                Track more{dormantCount > 0 ? ` (${dormantCount})` : ''}
+              </span>
             </Button>
           </div>
-        )}
+        </div>
+      </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 xl:p-10 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
-          {/* =================================================================
-              PANEL: HOME
-             ================================================================= */}
-          <TabsPanel value="home" className="space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-                  {timeGreeting}, {userName}
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  {todayFormatted}
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={isHideBalances ? 'Show balances' : 'Hide balances'}
-                onClick={() => setIsHideBalances((h) => !h)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                {isHideBalances ? (
-                  <EyeOff className="size-4.5" />
-                ) : (
-                  <Eye className="size-4.5" />
-                )}
-              </Button>
+      {/* =========================================================================
+          MAIN WORKSPACE
+         ========================================================================= */}
+      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
+        {/* ===================================================================
+            PANEL: HOME (Calm Overview)
+           =================================================================== */}
+        <TabsPanel value="home" className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+                {todayGreeting.heading}
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                {todayGreeting.dateLabel}
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                      Net Worth · 1Y
-                    </span>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="xs"
-                      onClick={() => setActiveDesktopView('networth')}
-                      className="text-xs font-semibold text-[var(--brand-primary)] px-0 gap-1"
-                    >
-                      <span>View net worth</span>
-                      <ChevronRight className="size-3" />
-                    </Button>
+            <div className="flex items-center gap-2">
+              {isDemoData && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => handleNavigate('settings')}
+                  className="rounded-md bg-[var(--brand-tint)] text-[var(--brand-text)] font-semibold px-2.5"
+                >
+                  Sample Data
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openTransactionModal('quick')}
+                className="sm:hidden rounded-lg text-xs font-semibold gap-1"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>New Entry</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Top 2-Plate Row: Net Worth + This Month */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Plate 1: Net Worth + 14-day history */}
+            <div className="plate lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="data-label">
+                  Net Worth · {displayCurrency}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('accounts')}
+                  className="text-xs font-semibold text-[var(--brand-text)] hover:underline"
+                >
+                  View accounts →
+                </button>
+              </div>
+
+              {isHydrating ? (
+                <div className="h-9 w-48 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+              ) : (
+                <div>
+                  <div className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                    {maskedValue(
+                      formatCurrency(totalNetWorth, displayCurrency)
+                    )}
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {isHydrating ? (
-                    <div className="h-9 w-44 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
-                  ) : (
-                    <div className="text-3xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
-                      {maskedValue(
-                        formatCurrency(totalNetWorth, displayCurrency)
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
-                    <span>
-                      +{formatCurrency(monthlyMetrics.income, displayCurrency)}
-                    </span>
-                    <span className="text-[var(--text-muted)] font-normal">
-                      income this month
-                    </span>
-                  </div>
-
-                  <div className="pt-2 h-16 w-full flex items-end">
-                    <svg
-                      className="w-full h-full text-emerald-500/20 dark:text-emerald-400/20 overflow-visible"
-                      viewBox="0 0 300 60"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop
-                            offset="0%"
-                            stopColor="currentColor"
-                            stopOpacity="0.35"
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor="currentColor"
-                            stopOpacity="0.0"
-                          />
-                        </linearGradient>
-                      </defs>
-                      <path
-                        d="M 0 50 Q 50 48, 100 45 T 200 40 T 260 30 L 290 10 L 300 8"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M 0 50 Q 50 48, 100 45 T 200 40 T 260 30 L 290 10 L 300 8 L 300 60 L 0 60 Z"
-                        fill="url(#nwGrad)"
-                      />
-                    </svg>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                    This Month
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowDownLeft className="size-4 text-emerald-500" />
-                      <span>Income</span>
-                    </div>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {maskedValue(
-                        `+${formatCurrency(monthlyMetrics.income, displayCurrency)}`
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowUpRight className="size-4 text-rose-500" />
-                      <span>Expenses</span>
-                    </div>
-                    <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
-                      {maskedValue(
-                        `-${formatCurrency(monthlyMetrics.expense, displayCurrency)}`
-                      )}
-                    </span>
-                  </div>
-
-                  <Separator className="bg-[var(--border-subtle)]" />
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <ArrowRightLeft className="size-4 text-[var(--brand-primary)]" />
-                      <span>Net cash flow</span>
-                    </div>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap text-xs">
                     <span
                       className={cn(
                         'font-semibold tabular-nums',
-                        monthlyMetrics.income >= monthlyMetrics.expense
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                        monthlyMetrics.income - monthlyMetrics.expense >= 0
+                          ? 'text-[var(--income-emerald)]'
+                          : 'text-[var(--debt-rose)]'
                       )}
                     >
                       {maskedValue(
                         formatCurrency(
                           monthlyMetrics.income - monthlyMetrics.expense,
-                          displayCurrency
+                          displayCurrency,
+                          { showSign: true }
                         )
                       )}
                     </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                      <PieChart className="size-4 text-[var(--text-muted)]" />
-                      <span>Savings rate</span>
-                    </div>
-                    <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                      {monthlyMetrics.income > 0
-                        ? `${Math.max(
-                            0,
-                            Math.round(
-                              ((monthlyMetrics.income -
-                                monthlyMetrics.expense) /
-                                monthlyMetrics.income) *
-                                100
-                            )
-                          )}%`
-                        : '—'}
+                    <span className="text-[var(--text-muted)]">
+                      net cash flow this month
                     </span>
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Mobile-only horizontal Account Cards carousel inside Home */}
-            <div className="lg:hidden space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                  Accounts ({topAccounts.length})
-                </h2>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  onClick={() => setActiveDesktopView('accounts')}
-                  className="text-xs font-semibold text-[var(--brand-primary)] px-0"
-                >
-                  All accounts
-                </Button>
-              </div>
-              <div className="apple-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
-                {topAccounts.map((acc) => (
-                  <AccountCard
-                    key={acc.id}
-                    account={acc}
-                    pockets={pocketsByParent.get(acc.id) || []}
-                    valuation={portfolio.accountsById.get(acc.id)}
-                    cryptoHoldings={cryptoHoldings}
-                    stockHoldings={stockHoldings}
-                    displayCurrency={displayCurrency}
-                    usdToPhp={fxSnapshot.usdToPhp}
-                    compact
-                    isSelected={selectedAccountId === acc.id}
-                    onSelectAccount={handleToggleAccountSelection}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                    Recent Transactions
-                  </CardTitle>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="xs"
-                    onClick={() => setActiveDesktopView('transactions')}
-                    className="text-xs font-semibold text-[var(--brand-primary)] px-0 gap-1"
-                  >
-                    <span>View all</span>
-                    <ChevronRight className="size-3" />
-                  </Button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <QuickEntryBar
-                  accounts={accounts}
-                  aiParsingEnabled={aiParsingEnabled}
-                  geminiApiKey={geminiApiKey}
-                  usdToPhpRate={fxSnapshot.usdToPhp}
-                  onOpenManualModal={(initialText) =>
-                    openTransactionModal(
-                      initialText?.trim() ? 'quick' : 'expense',
-                      initialText || ''
-                    )
-                  }
-                />
+              )}
 
+              <div className="h-14 w-full">
+                <svg
+                  viewBox="0 0 300 60"
+                  className="w-full h-full overflow-visible"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="stakdNwArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--brand-primary)" stopOpacity="0.16" />
+                      <stop offset="100%" stopColor="var(--brand-primary)" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
+                  <polygon
+                    points={netWorthSparkline.area}
+                    fill="url(#stakdNwArea)"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="var(--brand-primary)"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={netWorthSparkline.polyline}
+                  />
+                </svg>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-3 border-t border-[var(--border-subtle)] text-xs">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    Liquid Cash
+                  </div>
+                  <div className="font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
+                    {maskedValue(formatCurrency(liquidTotal, displayCurrency))}
+                  </div>
+                </div>
+
+                {(isStocksVisible || isCryptoVisible || isForexVisible) && (
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      Active Portfolio
+                    </div>
+                    <div className="font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
+                      {maskedValue(
+                        formatCurrency(investedTotal, displayCurrency)
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {(isCardsVisible || isLoansVisible || portfolio.totalDebt > 0) && (
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      Card &amp; Loan Debt
+                    </div>
+                    <div className="font-semibold tabular-nums text-[var(--debt-rose)] mt-0.5">
+                      {maskedValue(
+                        formatCurrency(portfolio.totalDebt, displayCurrency)
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Plate 2: Monthly Budget Pace */}
+            <div className="plate lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="data-label">This Month</span>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('budget')}
+                  className="text-xs font-semibold text-[var(--brand-text)] hover:underline"
+                >
+                  Budgets →
+                </button>
+              </div>
+
+              {budgetSummary.totalLimit > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                    <span className="text-xl font-bold text-[var(--text-primary)]">
+                      {maskedValue(
+                        formatCurrency(budgetSummary.totalSpent, displayCurrency)
+                      )}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      of {maskedValue(formatCurrency(budgetSummary.totalLimit, displayCurrency))} limit ({budgetSummary.pctUsed}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--surface-container)] overflow-hidden">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-all',
+                        budgetSummary.pctUsed > 95
+                          ? 'bg-[var(--debt-rose)]'
+                          : 'bg-[var(--text-primary)]'
+                      )}
+                      style={{ width: `${Math.min(100, budgetSummary.pctUsed)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-7 rounded-md bg-[var(--income-emerald-tint)] text-[var(--income-emerald)] flex items-center justify-center shrink-0">
+                      <ArrowDownLeft className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">
+                      Income
+                    </span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[var(--income-emerald)]">
+                    {maskedValue(
+                      formatCurrency(monthlyMetrics.income, displayCurrency)
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-7 rounded-md bg-[var(--debt-rose-bg)] text-[var(--debt-rose)] flex items-center justify-center shrink-0">
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">
+                      Expenses
+                    </span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[var(--debt-rose)]">
+                    {maskedValue(
+                      formatCurrency(monthlyMetrics.expense, displayCurrency)
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-7 rounded-md bg-[var(--bg-elevated)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
+                      <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">
+                      Net cash flow
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      'text-sm font-semibold tabular-nums',
+                      monthlyMetrics.income - monthlyMetrics.expense >= 0
+                        ? 'text-[var(--income-emerald)]'
+                        : 'text-[var(--debt-rose)]'
+                    )}
+                  >
+                    {maskedValue(
+                      formatCurrency(
+                        monthlyMetrics.income - monthlyMetrics.expense,
+                        displayCurrency,
+                        { showSign: true }
+                      )
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-7 rounded-md bg-[var(--brand-tint)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
+                      <Percent className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">
+                      Savings rate
+                    </span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                    {savingsRatePct}%
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Full-width Quick Entry Bar */}
+          <div className="plate p-4">
+            <QuickEntryBar
+              accounts={accounts}
+              aiParsingEnabled={aiParsingEnabled}
+              geminiApiKey={geminiApiKey}
+              usdToPhpRate={fxSnapshot.usdToPhp}
+              embedded
+              onOpenManualModal={(initialText) =>
+                openTransactionModal(
+                  initialText?.trim() ? 'quick' : 'expense',
+                  initialText || ''
+                )
+              }
+            />
+          </div>
+
+          {/* Main Split Grid: Recent Transactions & Cash Accounts | Priority Dues & Track More */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 space-y-5">
+              <div className="plate p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Recent Transactions
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('transactions')}
+                    className="text-xs font-semibold text-[var(--brand-text)] hover:underline"
+                  >
+                    View all →
+                  </button>
+                </div>
                 <LedgerFeed
-                  transactions={transactions.slice(0, 8)}
+                  transactions={transactions.slice(0, 6)}
                   accounts={accounts}
                   displayCurrency={displayCurrency}
                   usdToPhp={fxSnapshot.usdToPhp}
                   selectedAccountId={selectedAccountId}
                   onSelectAccount={setSelectedAccountId}
+                  compact
                   onOpenManualModal={() => openTransactionModal('quick')}
                 />
-              </CardContent>
-            </Card>
-          </TabsPanel>
+              </div>
 
-          {/* =================================================================
-              PANEL: NET WORTH
-             ================================================================= */}
-          <TabsPanel value="networth" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Net Worth
-              </h1>
+              <div className="plate p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Cash &amp; Bank Balances
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Select any account to filter transactions
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('accounts')}
+                    className="text-xs font-semibold text-[var(--brand-text)] hover:underline inline-flex items-center gap-0.5"
+                  >
+                    <span>Manage ({liquidAccounts.length})</span>
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
 
-              <SegmentedControl
-                value={accountScopeFilter}
-                onChange={setAccountScopeFilter}
-                ariaLabel="Net worth ownership scope"
-                itemClassName="text-xs py-1! px-2.5! font-semibold"
-                options={[
-                  { value: 'all', label: 'Combined' },
-                  { value: 'personal', label: 'Mine' },
-                  { value: 'shared', label: 'Shared' },
-                ]}
-              />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {liquidAccounts.slice(0, 6).map((acc) => {
+                    const val = portfolio.accountsById.get(acc.id);
+                    const dispTotal =
+                      val?.displayedTotal ??
+                      convertCurrency(
+                        acc.balance,
+                        acc.currency,
+                        displayCurrency,
+                        fxSnapshot.usdToPhp
+                      );
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedAccountId(acc.id);
+                          handleNavigate('transactions');
+                        }}
+                        className="p-3 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--surface-container)] border border-[var(--border-subtle)] text-left transition-colors flex items-center justify-between gap-2.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="size-7 rounded-md flex items-center justify-center text-white text-[10px] font-bold shrink-0"
+                            style={{
+                              backgroundColor: acc.accentColor || '#17191C',
+                            }}
+                          >
+                            {acc.name.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                              {acc.name}
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] capitalize">
+                              {acc.type} · {acc.currency}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-sm font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                          {maskedValue(
+                            formatCurrency(dispTotal, displayCurrency)
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0 py-8 px-6 text-center">
-              <CardContent className="space-y-2 p-0">
-                <div className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                  Total Valuation
-                </div>
-                <div className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] tabular-nums">
-                  {maskedValue(formatCurrency(scopedNetWorth, displayCurrency))}
-                </div>
-                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  +{formatCurrency(monthlyMetrics.income, displayCurrency)} this
-                  month
-                </div>
+            <div className="lg:col-span-5 space-y-5">
+              {urgentDues.length > 0 && (
+                <div className="plate p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Priority Dues &amp; Cutoffs
+                    </h2>
+                    <span className="data-label">Next up</span>
+                  </div>
 
-                <div className="pt-4 flex justify-center">
-                  <div className="inline-flex rounded-full bg-[var(--bg-elevated)] p-1 border border-[var(--border-subtle)] gap-1">
-                    {(['1M', '3M', 'YTD', '1Y', '5Y'] as const).map((r) => (
-                      <Button
-                        key={r}
-                        type="button"
-                        size="xs"
-                        variant={netWorthRange === r ? 'default' : 'ghost'}
-                        onClick={() => setNetWorthRange(r)}
-                        className="rounded-full px-3 text-xs font-semibold"
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    {urgentDues.map((due, index) => (
+                      <div
+                        key={due.id}
+                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                       >
-                        {r}
-                      </Button>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="figure-mono size-6 rounded bg-[var(--brand-tint)] border border-[var(--brand-soft)]/40 text-[var(--brand-text)] text-[11px] font-semibold flex items-center justify-center shrink-0">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                              {due.title}
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">
+                              {format(parseISO(due.dueDateIso), 'MMM d')} · {due.subtitle}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-semibold tabular-nums text-[var(--text-primary)]">
+                            {maskedValue(
+                              formatCurrency(due.amount, displayCurrency)
+                            )}
+                          </span>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => handleNavigate(due.targetView)}
+                            className="rounded-md font-semibold"
+                          >
+                            Open
+                          </Button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              )}
 
-            <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs uppercase tracking-wider font-bold text-[var(--text-muted)]">
-                  Breakdown
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-[var(--border-subtle)] hover:bg-transparent">
-                      <TableHead className="px-6 text-xs text-[var(--text-muted)]">
-                        Assets ({filteredTopAccounts.length})
-                      </TableHead>
-                      <TableHead className="px-6 text-right text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                        {maskedValue(
-                          formatCurrency(scopedAssetsTotal, displayCurrency)
-                        )}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredTopAccounts.map((acc) => {
-                      const valuation = portfolio.accountsById.get(acc.id);
-                      const dispTotal =
-                        valuation?.displayedTotal ??
-                        convertCurrency(
-                          acc.balance,
-                          acc.currency,
-                          displayCurrency,
-                          fxSnapshot.usdToPhp
-                        );
-                      return (
-                        <TableRow
-                          key={acc.id}
-                          className="border-[var(--border-subtle)]"
-                        >
-                          <TableCell className="px-6 py-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className="size-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0"
-                                style={{
-                                  background:
-                                    acc.accentColor ||
-                                    (acc.isShared ? '#0284C7' : '#234E68'),
-                                }}
-                              >
-                                {acc.name.slice(0, 2).toUpperCase()}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                                  {acc.name}
-                                </div>
-                                <div className="text-[11px] text-[var(--text-muted)]">
-                                  {acc.currency} · {acc.type}
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="px-6 py-3 text-right font-semibold tabular-nums text-[var(--text-primary)]">
-                            {maskedValue(
-                              formatCurrency(dispTotal, displayCurrency)
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-
-                    <TableRow className="border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40">
-                      <TableCell className="px-6 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-                        Liabilities &amp; OLA Loans ({olaLoans.length})
-                      </TableCell>
-                      <TableCell className="px-6 py-3 text-right font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                        {maskedValue(
-                          `-${formatCurrency(portfolio.totalOlaDebt, displayCurrency)}`
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: ACCOUNTS
-             ================================================================= */}
-          <TabsPanel value="accounts" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Accounts
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  See every account at a glance before drilling into
-                  transactions.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handleOpenGoalDialog}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Savings Pocket</span>
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <SegmentedControl
-                value={accountScopeFilter}
-                onChange={setAccountScopeFilter}
-                ariaLabel="Account list scope"
-                itemClassName="text-xs py-1! px-3! font-semibold"
-                options={[
-                  { value: 'all', label: `All (${topAccounts.length})` },
-                  {
-                    value: 'shared',
-                    label: `Shared (${sharedAccountsCount})`,
-                  },
-                  {
-                    value: 'personal',
-                    label: `Personal (${personalAccountsCount})`,
-                  },
-                ]}
-              />
-
-              {selectedAccountObj && (
-                <div className="flex items-center gap-2 rounded-full bg-[var(--brand-tint)] border border-[var(--brand-primary)]/30 px-3 py-1.5 text-xs">
-                  <span className="font-semibold text-[var(--brand-primary)]">
-                    Selected: {selectedAccountObj.name}
-                  </span>
+              {/* Quiet Optional Modules Plate */}
+              <div className="plate p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Optional Modules
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Only what you enable appears in your top bar
+                    </p>
+                  </div>
                   <Button
                     type="button"
-                    variant="link"
                     size="xs"
-                    onClick={() => setActiveDesktopView('transactions')}
-                    className="text-xs font-semibold px-1"
+                    variant="outline"
+                    onClick={() => setIsTrackMoreOpen(true)}
+                    className="rounded-md font-semibold"
                   >
-                    View transactions
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Clear account selection"
-                    onClick={() => setSelectedAccountId(null)}
-                    className="rounded-full"
-                  >
-                    <X className="size-3" />
+                    Manage
                   </Button>
                 </div>
-              )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  {MODULES.map((mod) => {
+                    const isActive = activeModuleIds.includes(mod.id);
+                    const count = moduleCounts[mod.id] ?? 0;
+                    return (
+                      <button
+                        key={mod.id}
+                        type="button"
+                        onClick={() =>
+                          void handleOpenModuleFromDirectory(mod.id, !isActive)
+                        }
+                        className={cn(
+                          'px-3 py-2 rounded-lg border text-left transition-colors flex items-center justify-between gap-2',
+                          isActive
+                            ? 'border-[var(--brand-soft)] bg-[var(--brand-tint)]/60 text-[var(--text-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                        )}
+                      >
+                        <span className="text-xs font-medium truncate">
+                          {mod.label}
+                        </span>
+                        <span className="figure-mono text-[10px] font-semibold shrink-0 text-[var(--brand-text)]">
+                          {isActive ? `${count} on` : '+ Add'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </TabsPanel>
+
+        {/* ===================================================================
+            PANEL: TRANSACTIONS & HEATMAP
+           =================================================================== */}
+        <TabsPanel value="transactions" className="space-y-6">
+          <div className="plate p-4">
+            <QuickEntryBar
+              accounts={accounts}
+              aiParsingEnabled={aiParsingEnabled}
+              geminiApiKey={geminiApiKey}
+              usdToPhpRate={fxSnapshot.usdToPhp}
+              embedded
+              onOpenManualModal={(initialText) =>
+                openTransactionModal(
+                  initialText?.trim() ? 'quick' : 'expense',
+                  initialText || ''
+                )
+              }
+            />
+          </div>
+          <TransactionsHeatmapPanel
+            transactions={transactions}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={setSelectedAccountId}
+            onOpenManualModal={() => openTransactionModal('quick')}
+          />
+        </TabsPanel>
+
+        {/* ===================================================================
+            PANEL: ACCOUNTS (Cash, Banks, Wallets + Active Investment Accounts)
+           =================================================================== */}
+        <TabsPanel value="accounts" className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+                Accounts
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                Select any account to inspect savings pockets, reconcile balances, or filter transactions.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {filteredTopAccounts.map((acc) => (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleOpenGoalDialog}
+                className="rounded-lg text-xs font-semibold gap-1.5"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Add Savings Pocket</span>
+              </Button>
+              <Button
+                type="button"
+                onClick={() => openTransactionModal('quick')}
+                className="rounded-lg text-xs font-semibold gap-1.5"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Record Entry</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="plate grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
+            <div className="p-5 space-y-1">
+              <div className="data-label">Liquid Cash &amp; Banks</div>
+              <div className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                {maskedValue(formatCurrency(liquidTotal, displayCurrency))}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                {liquidAccounts.length} cash &amp; bank accounts
+              </div>
+            </div>
+
+            <div className="p-5 space-y-1">
+              <div className="data-label">Active Debt (Cards + Loans)</div>
+              <div className="text-2xl font-bold text-[var(--debt-rose)] tabular-nums">
+                {maskedValue(
+                  formatCurrency(portfolio.totalDebt, displayCurrency)
+                )}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                {isCardsVisible || isLoansVisible
+                  ? 'Across enabled card & loan modules'
+                  : 'No debt modules enabled'}
+              </div>
+            </div>
+
+            <div className="p-5 space-y-1">
+              <div className="data-label">Consolidated Net Worth</div>
+              <div className="text-2xl font-bold text-[var(--brand-text)] tabular-nums">
+                {maskedValue(formatCurrency(totalNetWorth, displayCurrency))}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                Real-time local valuation
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SegmentedControl
+              value={accountScopeFilter}
+              onChange={setAccountScopeFilter}
+              ariaLabel="Account list scope"
+              itemClassName="text-xs py-1! px-3! font-semibold"
+              options={[
+                { value: 'all', label: `All (${visibleTopAccounts.length})` },
+                {
+                  value: 'shared',
+                  label: `Shared (${sharedAccountsCount})`,
+                },
+                {
+                  value: 'personal',
+                  label: `Personal (${personalAccountsCount})`,
+                },
+              ]}
+            />
+
+            {selectedAccountObj && (
+              <div className="flex items-center gap-2 rounded-lg bg-[var(--brand-tint)] border border-[var(--brand-soft)]/40 px-3 py-1.5 text-xs">
+                <span className="font-semibold text-[var(--brand-text)]">
+                  Selected: {selectedAccountObj.name}
+                </span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  onClick={() => handleNavigate('transactions')}
+                  className="text-xs font-semibold px-1"
+                >
+                  View transactions
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Clear account selection"
+                  onClick={() => setSelectedAccountId(null)}
+                  className="rounded-md"
+                >
+                  <X className="size-3" />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+            {filteredTopAccounts.map((acc) => (
+              <AccountCard
+                key={acc.id}
+                account={acc}
+                pockets={pocketsByParent.get(acc.id) || []}
+                valuation={portfolio.accountsById.get(acc.id)}
+                cryptoHoldings={cryptoHoldings}
+                stockHoldings={stockHoldings}
+                displayCurrency={displayCurrency}
+                usdToPhp={fxSnapshot.usdToPhp}
+                isSelected={selectedAccountId === acc.id}
+                onSelectAccount={handleToggleAccountSelection}
+              />
+            ))}
+          </div>
+        </TabsPanel>
+
+        {/* ===================================================================
+            PANEL: BUDGET
+           =================================================================== */}
+        <TabsPanel value="budget" className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Budget
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Monthly category ceilings and payday cutoff pacing.
+            </p>
+          </div>
+
+          <div className="plate p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="size-9 rounded-lg bg-[var(--brand-tint)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
+                <PieChart className="size-4" aria-hidden="true" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-sm text-[var(--text-primary)]">
+                    {budgetSummary.pctUsed <= 85
+                      ? 'Pacing on track'
+                      : 'Approaching monthly limit'}
+                  </span>
+                  <Badge variant="secondary" className="text-[11px] tabular-nums">
+                    {budgetSummary.pctUsed}% used
+                  </Badge>
+                </div>
+                <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {maskedValue(
+                    formatCurrency(budgetSummary.totalSpent, displayCurrency)
+                  )}{' '}
+                  spent of{' '}
+                  {maskedValue(
+                    formatCurrency(budgetSummary.totalLimit, displayCurrency)
+                  )}{' '}
+                  total budget.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <div className="xl:col-span-7">
+              <BudgetPanel
+                budgets={budgets}
+                recurringBills={recurringBills}
+                transactions={transactions}
+                accounts={accounts}
+                loans={olaLoans}
+                displayCurrency={displayCurrency}
+                usdToPhp={fxSnapshot.usdToPhp}
+                categorySpending={portfolio.categorySpending}
+                totalMonthSpent={portfolio.totalMonthSpent}
+                mode="budgets"
+              />
+            </div>
+
+            <div className="xl:col-span-5">
+              <KinsenasPlannerCard
+                accounts={accounts}
+                recurringBills={recurringBills}
+                loans={isLoansVisible ? olaLoans : []}
+                displayCurrency={displayCurrency}
+                usdToPhp={fxSnapshot.usdToPhp}
+              />
+            </div>
+          </div>
+        </TabsPanel>
+
+        {/* ===================================================================
+            PANEL: BILLS (Recurring & Payday Cutoffs)
+           =================================================================== */}
+        <TabsPanel value="bills" className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Bills &amp; Subscriptions
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Track monthly utilities, subscriptions, and Kinsenas cashflow readiness.
+            </p>
+          </div>
+
+          <div className="plate grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+            <div className="p-5 space-y-1">
+              <div className="data-label">Monthly Recurring</div>
+              <div className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                {maskedValue(
+                  formatCurrency(
+                    budgetSummary.recurringMonthlyTotal,
+                    displayCurrency
+                  )
+                )}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                {recurringBills.length} active commitments
+              </div>
+            </div>
+
+            <div className="p-5 space-y-1">
+              <div className="data-label">Annual Run Rate</div>
+              <div className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                {maskedValue(
+                  formatCurrency(
+                    budgetSummary.recurringMonthlyTotal * 12,
+                    displayCurrency
+                  )
+                )}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                12-month projection
+              </div>
+            </div>
+
+            <div className="p-5 space-y-1">
+              <div className="data-label">Optional Debt Modules</div>
+              <div className="text-sm font-semibold text-[var(--text-primary)] pt-1">
+                {isLoansVisible || isCardsVisible
+                  ? 'Active in directory'
+                  : 'Enable Cards or Loans anytime'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTrackMoreOpen(true)}
+                className="text-xs font-semibold text-[var(--brand-text)] hover:underline"
+              >
+                Open Track more →
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+            <BudgetPanel
+              budgets={budgets}
+              recurringBills={recurringBills}
+              transactions={transactions}
+              accounts={accounts}
+              loans={isLoansVisible ? olaLoans : []}
+              displayCurrency={displayCurrency}
+              usdToPhp={fxSnapshot.usdToPhp}
+              categorySpending={portfolio.categorySpending}
+              totalMonthSpent={portfolio.totalMonthSpent}
+              mode="bills"
+            />
+
+            <KinsenasPlannerCard
+              accounts={accounts}
+              recurringBills={recurringBills}
+              loans={isLoansVisible ? olaLoans : []}
+              displayCurrency={displayCurrency}
+              usdToPhp={fxSnapshot.usdToPhp}
+            />
+          </div>
+        </TabsPanel>
+
+        {/* ===================================================================
+            CORE PANELS: INSIGHTS & CATEGORIES
+           =================================================================== */}
+        <TabsPanel value="insights">
+          <InsightsAnalyticsView
+            transactions={transactions}
+            accounts={accounts}
+            recurring={recurringBills}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="categories">
+          <CategoriesRulesView
+            accounts={accounts}
+            categorySpending={portfolio.categorySpending}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+          />
+        </TabsPanel>
+
+        {/* ===================================================================
+            OPTIONAL MODULE WINGS
+           =================================================================== */}
+        <TabsPanel value="cards">
+          <CreditCardsView
+            cards={creditCards}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            autoOpenAdd={pendingAutoAdd === 'creditCards'}
+            onConsumedAutoOpen={() => setPendingAutoAdd(null)}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="loans" className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Loans &amp; Installments
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Track OLA and installment loans, upcoming payments, and payoff priority.
+            </p>
+          </div>
+          <OlaLoansCard
+            loans={olaLoans}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="insurance">
+          <InsuranceView
+            policies={insurancePolicies}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            autoOpenAdd={pendingAutoAdd === 'insurance'}
+            onConsumedAutoOpen={() => setPendingAutoAdd(null)}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="investments">
+          <InvestmentsHubView
+            accounts={accounts}
+            pocketsByParent={pocketsByParent}
+            accountsById={portfolio.accountsById}
+            cryptoHoldings={cryptoHoldings}
+            stockHoldings={stockHoldings}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={handleToggleAccountSelection}
+            showStocksSection={isStocksVisible || pendingAutoAdd === 'stocks'}
+            showCryptoSection={isCryptoVisible || pendingAutoAdd === 'crypto'}
+            autoOpenKind={
+              pendingAutoAdd === 'stocks' || pendingAutoAdd === 'crypto'
+                ? pendingAutoAdd
+                : null
+            }
+            onConsumedAutoOpen={() => setPendingAutoAdd(null)}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="forex">
+          <ForexView
+            positions={forexPositions}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            onRefreshFx={handleRefreshFx}
+            autoOpenAdd={pendingAutoAdd === 'forex'}
+            onConsumedAutoOpen={() => setPendingAutoAdd(null)}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="goals">
+          <GoalsView
+            goals={goals}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            hasPartner={Boolean(partnerNameSetting || sharedAccountsCount > 0)}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="shared" className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+                Shared Household
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                Personal accounts stay private. Only accounts marked Shared sync with your partner.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => setIsPartnerModalOpen(true)}
+              className="rounded-lg text-xs font-semibold gap-1.5"
+            >
+              <Users className="size-4" aria-hidden="true" />
+              <span>Manage Partner Sync</span>
+            </Button>
+          </div>
+
+          <div className="plate p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="data-label">Joint Pool Summary</div>
+              <div className="text-3xl font-bold text-[var(--text-primary)] tabular-nums">
+                {maskedValue(
+                  formatCurrency(
+                    sharedAccounts.reduce((sum, a) => {
+                      const v = portfolio.accountsById.get(a.id);
+                      return (
+                        sum +
+                        (v?.displayedTotal ??
+                          convertCurrency(
+                            a.balance,
+                            a.currency,
+                            displayCurrency,
+                            fxSnapshot.usdToPhp
+                          ))
+                      );
+                    }, 0),
+                    displayCurrency
+                  )
+                )}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                {sharedAccountsCount} shared account(s) · {personalAccountsCount} private accounts hidden
+              </div>
+            </div>
+
+            <Badge variant="secondary" className="text-xs px-3 py-1">
+              Privacy Isolation Active
+            </Badge>
+          </div>
+
+          {sharedAccounts.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+              {sharedAccounts.map((acc) => (
                 <AccountCard
                   key={acc.id}
                   account={acc}
@@ -1200,289 +2125,110 @@ export function App() {
                 />
               ))}
             </div>
-          </TabsPanel>
+          )}
 
-          {/* =================================================================
-              PANEL: BUDGET
-             ================================================================= */}
-          <TabsPanel value="budget" className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Budget
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Plan category ceilings and monitor cutoff cashflow.
-              </p>
-            </div>
+          <LedgerFeed
+            transactions={sharedTransactions}
+            accounts={accounts}
+            displayCurrency={displayCurrency}
+            usdToPhp={fxSnapshot.usdToPhp}
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={setSelectedAccountId}
+            onOpenManualModal={() => openTransactionModal('quick')}
+          />
+        </TabsPanel>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              <div className="xl:col-span-8">
-                <BudgetPanel
-                  budgets={budgets}
-                  recurringBills={recurringBills}
-                  transactions={transactions}
-                  accounts={accounts}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  categorySpending={portfolio.categorySpending}
-                  totalMonthSpent={portfolio.totalMonthSpent}
-                  mode="budgets"
-                />
-              </div>
+        {/* ===================================================================
+            PANEL: SETTINGS & PREFERENCES
+           =================================================================== */}
+        <TabsPanel value="settings" className="space-y-6 max-w-3xl">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Settings &amp; Preferences
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+              Primary currency, theme mode, optional modules, FX rates, AI parsing, cloud sync, and local backups.
+            </p>
+          </div>
 
-              <div className="xl:col-span-4">
-                <KinsenasPlannerCard
-                  accounts={accounts}
-                  recurringBills={recurringBills}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
-              </div>
-            </div>
-          </TabsPanel>
+          <SettingsPanel
+            displayCurrency={displayCurrency}
+            onCurrencyChange={handleCurrencyChange}
+            isDarkMode={isDarkMode}
+            onToggleTheme={handleToggleTheme}
+            fxSnapshot={fxSnapshot}
+            onRefreshFx={handleRefreshFx}
+            aiParsingEnabled={aiParsingEnabled}
+            onToggleAiParsing={handleToggleAiParsing}
+            geminiApiKey={geminiApiKey}
+            onSaveGeminiApiKey={handleSaveGeminiApiKey}
+            supabaseUrl={supabaseUrl}
+            supabaseAnonKey={supabaseAnonKey}
+            onSaveSupabaseCreds={handleSaveSupabaseCreds}
+            activeModuleLabels={activeModuleIds.map((id) => getModule(id).label)}
+            onOpenTrackMore={() => setIsTrackMoreOpen(true)}
+          />
+        </TabsPanel>
+      </main>
 
-          {/* =================================================================
-              PANEL: GOALS
-             ================================================================= */}
-          <TabsPanel value="goals" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Goals &amp; Savings Pockets
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  Emergency funds, trips, and major milestones tracked locally.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={handleOpenGoalDialog}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Goal</span>
-              </Button>
-            </div>
-
-            <SegmentedControl
-              value={goalFilter}
-              onChange={setGoalFilter}
-              ariaLabel="Filter goals by status"
-              itemClassName="text-xs py-1! px-3! font-semibold"
-              options={[
-                { value: 'all', label: `All (${pockets.length})` },
-                { value: 'active', label: 'In Progress' },
-                { value: 'reached', label: 'Completed' },
-              ]}
-            />
-
-            {filteredGoals.length === 0 ? (
-              <Card className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 px-6 text-center max-w-lg mx-auto shadow-2xs ring-0">
-                <CardContent className="space-y-4 p-0">
-                  <div className="text-5xl">⛵</div>
-                  <h2 className="text-xl font-bold text-[var(--text-primary)]">
-                    Every goal starts somewhere.
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                    An emergency fund, a trip, something you&apos;ve been
-                    eyeing. Set a target and stakd will track it for you.
-                  </p>
-                  <Button
-                    type="button"
-                    onClick={handleOpenGoalDialog}
-                    className="rounded-full px-5 font-semibold"
-                  >
-                    Create a goal
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredGoals.map((pkt) => {
-                  const goal = pkt.targetAmount || 100000;
-                  const pct = Math.min(
-                    100,
-                    Math.round((pkt.balance / goal) * 100)
-                  );
-                  const parentAcc = accounts.find(
-                    (a) => a.id === pkt.parentAccountId
-                  );
-                  return (
-                    <Card
-                      key={pkt.id}
-                      className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs ring-0"
-                    >
-                      <CardContent className="p-5 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <Badge variant="secondary" className="text-xs">
-                            {parentAcc?.name || 'Savings Pocket'}
-                          </Badge>
-                          <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
-                            {pct}%
-                          </span>
-                        </div>
-
-                        <div>
-                          <div className="text-base font-bold text-[var(--text-primary)]">
-                            {pkt.name}
-                          </div>
-                          <div className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                            Target: {formatCurrency(goal, pkt.currency)}
-                          </div>
-                        </div>
-
-                        <div className="h-2 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-500 rounded-full transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-[var(--text-muted)]">Saved:</span>
-                          <span className="font-bold text-[var(--text-primary)] tabular-nums">
-                            {formatCurrency(pkt.balance, pkt.currency)}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: TRANSACTIONS
-             ================================================================= */}
-          <TabsPanel value="transactions" className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Transactions Ledger
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                  Chronological history with search, category tags, and account
-                  drills.
-                </p>
-              </div>
-
-              <Button
-                type="button"
-                onClick={() => openTransactionModal('quick')}
-                className="rounded-full text-xs font-semibold gap-1.5"
-              >
-                <Plus className="size-3.5 stroke-[2.5]" />
-                <span>Add Entry</span>
-              </Button>
-            </div>
-
-            <QuickEntryBar
-              accounts={accounts}
-              aiParsingEnabled={aiParsingEnabled}
-              geminiApiKey={geminiApiKey}
-              usdToPhpRate={fxSnapshot.usdToPhp}
-              onOpenManualModal={(initialText) =>
-                openTransactionModal(
-                  initialText?.trim() ? 'quick' : 'expense',
-                  initialText || ''
-                )
-              }
-            />
-
-            <LedgerFeed
-              transactions={transactions}
-              accounts={accounts}
-              displayCurrency={displayCurrency}
-              usdToPhp={fxSnapshot.usdToPhp}
-              selectedAccountId={selectedAccountId}
-              onSelectAccount={setSelectedAccountId}
-              onOpenManualModal={() => openTransactionModal('quick')}
-            />
-          </TabsPanel>
-
-          {/* =================================================================
-              PANEL: RECURRING & LOANS
-             ================================================================= */}
-          <TabsPanel value="recurring" className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Recurring &amp; Loans
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-                Keep subscriptions, paydays, and OLA payoff schedules in one
-                place.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-              <div className="space-y-6">
-                <KinsenasPlannerCard
-                  accounts={accounts}
-                  recurringBills={recurringBills}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
-
-                <BudgetPanel
-                  budgets={budgets}
-                  recurringBills={recurringBills}
-                  transactions={transactions}
-                  accounts={accounts}
-                  loans={olaLoans}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                  categorySpending={portfolio.categorySpending}
-                  totalMonthSpent={portfolio.totalMonthSpent}
-                  mode="bills"
-                />
-              </div>
-
-              <div>
-                <OlaLoansCard
-                  loans={olaLoans}
-                  accounts={accounts}
-                  displayCurrency={displayCurrency}
-                  usdToPhp={fxSnapshot.usdToPhp}
-                />
-              </div>
-            </div>
-          </TabsPanel>
-        </main>
-      </div>
-
-      {/* =========================================================================
-          MOBILE FLOATING DOCK (< lg)
-         ========================================================================= */}
+      {/* Mobile Floating Dock */}
       <MobileFloatingDock
         activeTab={
           activeDesktopView === 'transactions'
             ? 'ledger'
             : activeDesktopView === 'budget'
-            ? 'budgets'
-            : 'dashboard'
+              ? 'budgets'
+              : 'dashboard'
         }
-        isSettingsOpen={isSettingsOpen}
+        isSettingsOpen={activeDesktopView === 'settings'}
         onSelectTab={(tab) => {
-          if (tab === 'dashboard') setActiveDesktopView('home');
-          else if (tab === 'ledger') setActiveDesktopView('transactions');
-          else if (tab === 'budgets') setActiveDesktopView('budget');
+          if (tab === 'dashboard') handleNavigate('home');
+          else if (tab === 'ledger') handleNavigate('transactions');
+          else if (tab === 'budgets') handleNavigate('budget');
         }}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => handleNavigate('settings')}
         onLaunchEntry={(mode, prefill) =>
           openTransactionModal(mode, '', prefill)
         }
       />
 
-      {/* Create Goal / Savings Pocket Dialog */}
+      {/* Track More Modules Directory Dialog */}
+      <TrackMoreDialog
+        open={isTrackMoreOpen}
+        onOpenChange={setIsTrackMoreOpen}
+        counts={moduleCounts}
+        hiddenModules={hiddenModules}
+        onToggleHidden={(id, hidden) => {
+          void handleToggleModuleHidden(id, hidden);
+        }}
+        onOpenModule={(id, startAdd) => {
+          void handleOpenModuleFromDirectory(id, startAdd);
+        }}
+      />
+
+      {/* Command Palette (⌘K) */}
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        transactions={transactions}
+        accounts={accounts}
+        loans={olaLoans}
+        displayCurrency={displayCurrency}
+        usdToPhp={fxSnapshot.usdToPhp}
+        isDarkMode={isDarkMode}
+        navItems={commandNavItems}
+        onNavigate={(id) => handleNavigate(id as DesktopNavView)}
+        onNewTransaction={(mode) => openTransactionModal(mode)}
+        onSelectAccount={(accId) => setSelectedAccountId(accId)}
+        onToggleTheme={handleToggleTheme}
+        onSwitchCurrency={handleCurrencyChange}
+      />
+
+      {/* Create Savings Pocket Dialog */}
       <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl bg-card border-border">
+        <DialogContent className="sm:max-w-md rounded-xl bg-card border-border">
           <DialogHeader>
-            <DialogTitle>Create Savings Goal</DialogTitle>
+            <DialogTitle>Create Savings Pocket</DialogTitle>
             <DialogDescription>
               Create a dedicated savings pocket under one of your bank or
               wallet accounts.
@@ -1495,7 +2241,7 @@ export function App() {
                 htmlFor="goal-name-input"
                 className="text-xs font-semibold text-foreground"
               >
-                Goal Name
+                Pocket Name
               </label>
               <Input
                 id="goal-name-input"
@@ -1514,7 +2260,7 @@ export function App() {
                   if (v) setGoalParentId(v);
                 }}
               >
-                <SelectTrigger className="w-full rounded-xl bg-muted/50 border-border text-sm">
+                <SelectTrigger className="w-full rounded-lg bg-muted/50 border-border text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1551,7 +2297,7 @@ export function App() {
                   htmlFor="goal-target-input"
                   className="text-xs font-semibold text-foreground"
                 >
-                  Target Goal
+                  Target Amount
                 </label>
                 <Input
                   id="goal-target-input"
@@ -1574,7 +2320,7 @@ export function App() {
                 Cancel
               </Button>
               <Button type="submit" disabled={!goalName.trim()}>
-                Save Goal
+                Save Pocket
               </Button>
             </DialogFooter>
           </form>
@@ -1594,27 +2340,10 @@ export function App() {
             aiParsingEnabled={aiParsingEnabled}
             geminiApiKey={geminiApiKey}
             usdToPhpRate={fxSnapshot.usdToPhp}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-          />
-        )}
-
-        {isSettingsOpen && (
-          <SettingsModal
-            isOpen={isSettingsOpen}
-            onClose={() => setIsSettingsOpen(false)}
-            displayCurrency={displayCurrency}
-            onCurrencyChange={handleCurrencyChange}
-            isDarkMode={isDarkMode}
-            onToggleTheme={handleToggleTheme}
-            fxSnapshot={fxSnapshot}
-            onRefreshFx={handleRefreshFx}
-            aiParsingEnabled={aiParsingEnabled}
-            onToggleAiParsing={handleToggleAiParsing}
-            geminiApiKey={geminiApiKey}
-            onSaveGeminiApiKey={handleSaveGeminiApiKey}
-            supabaseUrl={supabaseUrl}
-            supabaseAnonKey={supabaseAnonKey}
-            onSaveSupabaseCreds={handleSaveSupabaseCreds}
+            onOpenSettings={() => {
+              setIsManualModalOpen(false);
+              handleNavigate('settings');
+            }}
           />
         )}
 
@@ -1622,7 +2351,10 @@ export function App() {
           <PartnerAuthModal
             isOpen={isPartnerModalOpen}
             onClose={() => setIsPartnerModalOpen(false)}
-            onOpenSettings={() => setIsSettingsOpen(true)}
+            onOpenSettings={() => {
+              setIsPartnerModalOpen(false);
+              handleNavigate('settings');
+            }}
             accounts={accounts}
             displayCurrency={displayCurrency}
             usdToPhp={fxSnapshot.usdToPhp}

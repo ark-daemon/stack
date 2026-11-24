@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-background": "#131b2e", "on-tertiary-fixed-variant": "#930013", "surface-container": "#eaedff", "secondary": "#0058bc", "primary": "#006948", "on-primary-fixed-variant": "#005137", "on-tertiary-container": "#fffbff", "tertiary-fixed": "#ffdad7", "outline-variant": "#bccac0", "on-secondary-container": "#fefcff", "on-secondary-fixed": "#001a41", "outline": "#6d7a72", "surface-container-lowest": "#ffffff", "on-tertiary-fixed": "#410004", "surface-tint": "#006c4a", "background": "#faf8ff", "on-surface": "#131b2e", "inverse-surface": "#283044", "surface-container-highest": "#dae2fd", "error": "#ba1a1a", "secondary-container": "#0070eb", "on-secondary": "#ffffff", "error-container": "#ffdad6", "primary-fixed": "#85f8c4", "surface-variant": "#dae2fd", "on-primary": "#ffffff", "tertiary": "#b61722", "surface-container-high": "#e2e7ff", "on-primary-fixed": "#002114", "on-secondary-fixed-variant": "#004493", "on-surface-variant": "#3d4a42", "on-error": "#ffffff", "on-primary-container": "#f5fff7", "inverse-on-surface": "#eef0ff", "primary-fixed-dim": "#68dba9", "on-error-container": "#93000a", "surface-container-low": "#f2f3ff", "surface": "#faf8ff", "surface-dim": "#d2d9f4", "on-tertiary": "#ffffff", "inverse-primary": "#68dba9", "tertiary-fixed-dim": "#ffb3ad", "secondary-fixed-dim": "#adc6ff", "secondary-fixed": "#d8e2ff", "primary-container": "#00855d", "tertiary-container": "#da3437", "surface-bright": "#faf8ff" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "margin-tablet": "1.5rem", "space-xs": "0.25rem", "margin": "1rem", "space-xl": "2rem", "margin-desktop": "2.5rem", "gutter": "1rem", "gutter-desktop": "1.5rem", "space-md": "1rem", "space-lg": "1.5rem", "space-sm": "0.5rem" }, "fontFamily": { "label-md": ["Inter"], "body-sm": ["Inter"], "headline-xl-mobile": ["Inter"], "headline-lg": ["Inter"], "headline-xl": ["Inter"], "body-md": ["Inter"], "currency-display": ["Inter"], "label-sm": ["Inter"], "body-lg": ["Inter"], "headline-md": ["Inter"] }, "fontSize": { "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-xl-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }], "headline-lg": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.012em", "fontWeight": "600" }], "headline-xl": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["15px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "currency-display": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "500" }], "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "25px", "letterSpacing": "-0.01em", "fontWeight": "600" }] } } } }</script><style>@layer base { html, body { margin: 0; padding: 0; min-height: 100%; } body { overscroll-behavior-y: none; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-full flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-xs"><button class="w-11 h-11 flex items-center justify-center text-on-surface hover:text-primary transition-colors rounded-full -ml-2" onclick="history.back()" type="button"><span class="material-symbols-outlined text-[24px]">arrow_back_ios_new</span></button><h1 class="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight truncate">Add Transaction</h1></div><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-safe bg-surface px-margin"><div class="flex flex-col w-full pb-8">
+<!-- iOS Modal Container -->
+<div class="w-full bg-surface-container-lowest rounded-t-[28px] shadow-2xl overflow-hidden flex flex-col">
+<!-- Grabber Header -->
+<div class="w-full flex flex-col items-center pt-3 pb-2 px-margin relative">
+<div class="w-10 h-1 bg-outline-variant/60 rounded-full mb-3"></div>
+<div class="w-full flex items-center justify-between">
+<div class="w-8 h-8"></div>
+<div class="text-center">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface">Record Entry</span>
+<p class="font-label-sm text-label-sm text-outline tracking-wider uppercase">Cash Flow & Balances</p>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:bg-surface-variant transition-transform active:scale-95" onclick="history.back()" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+<!-- Segmented Control (iOS Style) -->
+<div class="px-margin pt-2 pb-3">
+<div class="bg-surface-container-low p-1 rounded-xl flex items-center gap-1 shadow-inner" id="type-segmented">
+<button class="flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all text-on-surface-variant text-center" onclick="switchType('expense', this)" type="button">Expense</button>
+<button class="flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all text-on-surface-variant text-center" onclick="switchType('income', this)" type="button">Income</button>
+<button class="flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all text-on-surface-variant text-center" onclick="switchType('transfer', this)" type="button">Transfer</button>
+<button class="flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all bg-surface-container-lowest shadow-sm text-tertiary font-bold text-center flex items-center justify-center gap-1" onclick="switchType('debt', this)" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+          Debt / OLA
+        </button>
+</div>
+</div>
+<div class="px-margin flex flex-col gap-4">
+<!-- Huge Amount Display Hero Card -->
+<div class="bg-surface-container-low rounded-2xl p-4 flex flex-col items-center justify-center text-center relative overflow-hidden">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/5 rounded-full blur-xl pointer-events-none"></div>
+<span class="font-label-sm text-label-sm text-outline tracking-wide uppercase mb-1">Total Payment Due</span>
+<div class="flex items-baseline justify-center gap-1">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">₱</span>
+<span class="font-currency-display text-currency-display font-bold tracking-tight text-on-surface" id="amount-display">2,890.00</span>
+</div>
+<!-- Quick increment micro-chips -->
+<div class="flex items-center gap-1.5 mt-3 overflow-x-auto max-w-full py-1">
+<button class="px-2.5 py-1 rounded-full bg-surface-container-lowest shadow-sm font-label-sm text-label-sm font-medium text-on-surface-variant active:scale-95 transition-transform" onclick="addAmount(100)" type="button">+₱100</button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-lowest shadow-sm font-label-sm text-label-sm font-medium text-on-surface-variant active:scale-95 transition-transform" onclick="addAmount(500)" type="button">+₱500</button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-lowest shadow-sm font-label-sm text-label-sm font-medium text-on-surface-variant active:scale-95 transition-transform" onclick="addAmount(1000)" type="button">+₱1,000</button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-lowest shadow-sm font-label-sm text-label-sm font-medium text-on-surface-variant active:scale-95 transition-transform" onclick="addAmount(5000)" type="button">+₱5,000</button>
+<button class="px-2 py-1 rounded-full bg-surface-container-high font-label-sm text-label-sm font-semibold text-outline active:scale-95 transition-transform flex items-center" onclick="resetAmount()" type="button">
+<span class="material-symbols-outlined text-[14px]">backspace</span>
+</button>
+</div>
+</div>
+<!-- Debt & OLA Routing Banner (Highlighted Active State) -->
+<div class="bg-error-container/40 rounded-2xl p-3.5 flex flex-col gap-2.5" id="debt-routing-card">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-tertiary text-on-tertiary flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[18px]">credit_card_clock</span>
+</div>
+<div>
+<p class="font-label-md text-label-md font-bold text-on-surface">Shopee SPayLater</p>
+<p class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">schedule</span> Due tomorrow (Oct 15)
+              </p>
+</div>
+</div>
+<span class="bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm px-2 py-0.5 rounded-full font-semibold">Priority</span>
+</div>
+<div class="bg-surface-container-lowest/80 rounded-xl p-2.5 flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Principal Breakdown</span>
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">₱2,640.00</span>
+</div>
+<div class="h-6 w-px bg-outline-variant/30"></div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Fee & Interest</span>
+<span class="font-body-sm text-body-sm font-semibold text-tertiary">+₱250.00</span>
+</div>
+<div class="h-6 w-px bg-outline-variant/30"></div>
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-outline">Rail</span>
+<span class="font-label-sm text-label-sm text-secondary font-medium flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[13px]">qr_code_2</span> QR Ph
+            </span>
+</div>
+</div>
+</div>
+<!-- Funding Source (Wallets & Banks) -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold text-outline uppercase tracking-wider">Debit From</span>
+<span class="font-label-sm text-label-sm text-primary font-medium">Link New Account</span>
+</div>
+<div class="flex items-center gap-2 overflow-x-auto pb-1 -mx-margin px-margin no-scrollbar">
+<!-- Maya Wallet (Selected) -->
+<button class="flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-primary text-on-primary shadow-sm active:scale-95 transition-all" type="button">
+<div class="w-6 h-6 rounded-full bg-on-primary/20 flex items-center justify-center font-bold text-label-sm">M</div>
+<div class="text-left">
+<p class="font-label-md text-label-md font-semibold leading-tight">Maya Wallet</p>
+<p class="font-label-sm text-label-sm opacity-80">₱42,350.00</p>
+</div>
+<span class="material-symbols-outlined text-[16px] ml-0.5">check_circle</span>
+</button>
+<!-- BPI Online -->
+<button class="flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface active:scale-95 transition-all" type="button">
+<div class="w-6 h-6 rounded-full bg-error text-on-error flex items-center justify-center font-bold text-label-sm">B</div>
+<div class="text-left">
+<p class="font-label-md text-label-md font-semibold leading-tight">BPI Online</p>
+<p class="font-label-sm text-label-sm text-outline">₱184,200.00</p>
+</div>
+</button>
+<!-- GCash -->
+<button class="flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface active:scale-95 transition-all" type="button">
+<div class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary flex items-center justify-center font-bold text-label-sm">G</div>
+<div class="text-left">
+<p class="font-label-md text-label-md font-semibold leading-tight">GCash</p>
+<p class="font-label-sm text-label-sm text-outline">₱14,810.00</p>
+</div>
+</button>
+<!-- GoTyme -->
+<button class="flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface active:scale-95 transition-all" type="button">
+<div class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-bold text-label-sm">T</div>
+<div class="text-left">
+<p class="font-label-md text-label-md font-semibold leading-tight">GoTyme</p>
+<p class="font-label-sm text-label-sm text-outline">₱85,400.00</p>
+</div>
+</button>
+</div>
+</div>
+<!-- Category Badges / Pills -->
+<div class="flex flex-col gap-1.5">
+<span class="font-label-sm text-label-sm font-semibold text-outline uppercase tracking-wider">Classification</span>
+<div class="flex flex-wrap gap-2">
+<span class="px-2.5 py-1.5 rounded-lg bg-surface-container-lowest shadow-sm font-body-sm text-body-sm text-on-surface flex items-center gap-1.5">
+<span class="text-base">🍜</span> Food & Dining
+          </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-surface-container-lowest shadow-sm font-body-sm text-body-sm text-on-surface flex items-center gap-1.5">
+<span class="text-base">🛵</span> Angkas / Grab
+          </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-surface-container-lowest shadow-sm font-body-sm text-body-sm text-on-surface flex items-center gap-1.5">
+<span class="text-base">💡</span> Meralco & Bills
+          </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-body-sm text-body-sm font-semibold flex items-center gap-1.5 shadow-sm">
+<span class="text-base">🛍️</span> Shopee / Lazada
+            <span class="material-symbols-outlined text-[14px]">check</span>
+</span>
+<span class="px-2.5 py-1.5 rounded-lg bg-surface-container-lowest shadow-sm font-body-sm text-body-sm text-on-surface flex items-center gap-1.5">
+<span class="text-base">💊</span> Mercury Drug
+          </span>
+<span class="px-2.5 py-1.5 rounded-lg bg-surface-container-lowest shadow-sm font-body-sm text-body-sm text-on-surface flex items-center gap-1.5">
+<span class="text-base">💼</span> Side Hustle
+          </span>
+</div>
+</div>
+<!-- Household Split Component (Santos-Reyes Pot) -->
+<div class="bg-surface-container-low rounded-2xl p-3.5 flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-full bg-secondary/10 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[18px]">group</span>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface">Household Ledger</p>
+<p class="font-label-sm text-label-sm text-outline">Santos-Reyes Shared Pot</p>
+</div>
+</div>
+<!-- iOS Switch Styled Toggle -->
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" id="household-toggle" onchange="toggleSplitBreakdown(this)" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary shadow-inner"></div>
+</label>
+</div>
+<div class="bg-surface-container-lowest rounded-xl p-3 flex flex-col gap-2 mt-1" id="split-details">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">Split Ratio</span>
+<span class="font-label-sm text-label-sm font-semibold text-secondary">Custom Pro-Rata (54.5 / 45.5)</span>
+</div>
+<!-- Split Progress Bar -->
+<div class="w-full h-2 rounded-full bg-surface-container flex overflow-hidden">
+<div class="bg-primary h-full" style="width: 54.5%;"></div>
+<div class="bg-secondary-container h-full" style="width: 45.5%;"></div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-bold text-[10px]">B</div>
+<div>
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Bea (You)</span>
+<span class="font-label-sm text-label-sm text-outline block">54.5% share</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-primary">₱1,575.05</span>
+</div>
+<div class="flex items-center justify-between border-t border-surface-container-high/40 pt-1.5">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-bold text-[10px]">M</div>
+<div>
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Marco</span>
+<span class="font-label-sm text-label-sm text-outline block">45.5% share</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">₱1,314.95</span>
+</div>
+</div>
+</div>
+<!-- Note and Timestamp Form Fields -->
+<div class="grid grid-cols-1 gap-2.5">
+<div class="bg-surface-container-low rounded-xl px-3 py-2 flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">edit_note</span>
+<input class="bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface w-full placeholder:text-outline/70" placeholder="Add a note or tag..." type="text" value="Shopee SPayLater Oct 15 Installment"/>
+</div>
+<div class="bg-surface-container-low rounded-xl px-3 py-2 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">calendar_today</span>
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Today, Oct 14 • 8:45 PM</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-semibold">Change</span>
+</div>
+</div>
+<!-- Primary Action CTA -->
+<div class="pt-2">
+<button class="w-full py-3.5 px-4 rounded-xl bg-primary text-on-primary font-headline-md text-body-lg font-bold flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all" onclick="triggerSave(this)" type="button">
+<span class="material-symbols-outlined text-[22px]">lock_reset</span>
+<span id="cta-label">Save Transaction & Settle</span>
+</button>
+<p class="font-label-sm text-label-sm text-center text-outline mt-2 flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-primary">verified_user</span> Encrypted local sync & InstaPay routing
+        </p>
+</div>
+</div>
+</div>
+</div>
+<script>
+  let currentVal = 2890.00;
+
+  function formatCurrency(val) {
+    return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function addAmount(delta) {
+    currentVal += delta;
+    updateDisplays();
+  }
+
+  function resetAmount() {
+    currentVal = 0.00;
+    updateDisplays();
+  }
+
+  function updateDisplays() {
+    const el = document.getElementById('amount-display');
+    if (el) el.textContent = formatCurrency(currentVal);
+  }
+
+  function toggleSplitBreakdown(checkbox) {
+    const splitSection = document.getElementById('split-details');
+    if (splitSection) {
+      if (checkbox.checked) {
+        splitSection.classList.remove('hidden');
+      } else {
+        splitSection.classList.add('hidden');
+      }
+    }
+  }
+
+  function switchType(type, button) {
+    const buttons = document.querySelectorAll('#type-segmented button');
+    buttons.forEach(btn => {
+      btn.className = "flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all text-on-surface-variant text-center";
+    });
+    
+    if (type === 'debt') {
+      button.className = "flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all bg-surface-container-lowest shadow-sm text-tertiary font-bold text-center flex items-center justify-center gap-1";
+      document.getElementById('debt-routing-card')?.classList.remove('hidden');
+      document.getElementById('cta-label').textContent = 'Save Transaction & Settle';
+    } else {
+      button.className = "flex-1 py-1.5 px-2 rounded-lg font-label-md text-label-md transition-all bg-surface-container-lowest shadow-sm text-on-surface font-semibold text-center";
+      document.getElementById('debt-routing-card')?.classList.add('hidden');
+      document.getElementById('cta-label').textContent = 'Record ' + type.charAt(0).toUpperCase() + type.slice(1);
+    }
+  }
+
+  function triggerSave(btn) {
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<span class="material-symbols-outlined text-[20px] animate-spin">refresh</span> Processing...';
+    btn.disabled = true;
+    setTimeout(() => {
+      btn.innerHTML = '<span class="material-symbols-outlined text-[20px]">check</span> Settled & Saved!';
+      btn.classList.remove('bg-primary');
+      btn.classList.add('bg-primary-container');
+      setTimeout(() => {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+        btn.classList.remove('bg-primary-container');
+        btn.classList.add('bg-primary');
+      }, 1500);
+    }, 800);
+  }
+</script></main></body></html>

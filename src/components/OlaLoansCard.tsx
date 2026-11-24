@@ -355,8 +355,10 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
       resetForm();
       setFeedback(`Added ${resolvedAppName} loan tracker`);
       setTimeout(() => setFeedback(null), 3000);
-    } catch (err: any) {
-      setFormError(err?.message || 'Could not save OLA loan.');
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof Error ? err.message : 'Could not save OLA loan.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -376,17 +378,17 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
   };
 
   return (
-    <div className="apple-glass-card p-4 shadow-sm space-y-3">
+    <div className="apple-glass-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Landmark className="size-4 text-rose-500 dark:text-rose-400 shrink-0" />
+          <Landmark className="size-4 text-[var(--debt-rose)] shrink-0" />
           <h3 className="font-semibold text-sm text-[var(--text-primary)] whitespace-nowrap">
             OLA Loans
           </h3>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {totalRemainingPhp > 0 && (
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 tabular-nums">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--debt-rose-bg)] text-[var(--debt-rose)] border border-[var(--debt-rose)]/25 tabular-nums">
               {formatCurrency(totalRemainingDisplayed, displayCurrency)} left
             </span>
           )}
@@ -402,7 +404,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
       </div>
 
       {feedback && (
-        <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-1.5">
+        <div className="p-2.5 rounded-xl bg-[var(--income-emerald-tint)] border border-[var(--income-emerald)]/25 text-[var(--income-emerald)] text-xs flex items-center gap-1.5">
           <CheckCircle2 className="size-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -676,8 +678,8 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
           </div>
 
           {(previewPrincipal > 0 || previewInstallment > 0) && (
-            <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2.5 space-y-1 text-xs tabular-nums">
-              <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+            <div className="rounded-lg bg-[var(--debt-rose-bg)] border border-[var(--debt-rose)]/25 p-2.5 space-y-1 text-xs tabular-nums">
+              <div className="flex items-center gap-1 font-semibold text-[var(--debt-rose)]">
                 <Sparkles className="size-3.5 shrink-0" />
                 <span>Loan Summary Preview</span>
               </div>
@@ -720,8 +722,8 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   <strong
                     className={
                       livePreview.interestAndFees > 0
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
+                        ? 'text-[var(--debt-rose)]'
+                        : 'text-[var(--income-emerald)]'
                     }
                   >
                     {livePreview.interestAndFees >= 0 ? '+' : ''}
@@ -756,7 +758,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
           )}
 
           {formError && (
-            <div className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+            <div className="text-xs text-[var(--debt-rose)] font-medium">
               {formError}
             </div>
           )}
@@ -831,7 +833,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                     : 'Slide to simulate extra monthly payoff'}
                 </span>
                 {extraMonthlyPhp > 0 && (
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <span className="font-semibold text-[var(--income-emerald)] shrink-0">
                     {acceleratorStats.installmentsSaved} fewer payments
                   </span>
                 )}
@@ -840,9 +842,9 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
           )}
 
           {activeLoans.length > 0 && topPriority && topPriority.metrics.interestAndFees > 0 && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs space-y-1.5">
+            <div className="rounded-xl bg-[var(--warning-amber-tint)] border border-[var(--warning-amber)]/25 p-3 text-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--warning-amber)] whitespace-nowrap">
                   <Flame className="size-3.5 shrink-0" />
                   <span>Payoff Priority</span>
                 </div>
@@ -852,9 +854,9 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                     onClick={() =>
                       setSortBy((prev) => (prev === 'due' ? 'fee' : 'due'))
                     }
-                    className="btn-auto h-auto px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1 hover:border-amber-400/50 whitespace-nowrap shrink-0"
+                    className="btn-auto h-auto px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1 hover:border-[var(--warning-amber)]/50 whitespace-nowrap shrink-0"
                   >
-                    <ArrowUpDown className="size-3 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    <ArrowUpDown className="size-3 text-[var(--warning-amber)] shrink-0" aria-hidden="true" />
                     <span>{sortBy === 'due' ? 'Sort: Due' : 'Sort: Fee'}</span>
                   </Button>
                 )}
@@ -862,7 +864,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
               <div className="text-xs text-[var(--text-primary)] tabular-nums leading-snug">
                 <span className="font-semibold">#1 Pay First:</span>{' '}
                 <span>{topPriority.loan.appName}</span>{' '}
-                <span className="text-rose-600 dark:text-rose-400 font-semibold whitespace-nowrap">
+                <span className="text-[var(--debt-rose)] font-semibold whitespace-nowrap">
                   ({topPriority.metrics.interestPercentage}% • +
                   {formatCurrency(
                     convertCurrency(
@@ -931,7 +933,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       <span
                         className="size-2.5 rounded-full shrink-0"
                         style={{
-                          backgroundColor: loan.accentColor || '#234E68',
+                          backgroundColor: loan.accentColor || '#6B5B95',
                         }}
                       />
                       <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
@@ -943,7 +945,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       {activeLoans.length > 1 &&
                         rankByLoanId.get(loan.id) === 1 &&
                         metrics.interestAndFees > 0 && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 font-semibold">
+                          <span className="text-xs px-2 py-0.5 rounded bg-[var(--warning-amber-tint)] text-[var(--warning-amber)] border border-[var(--warning-amber)]/25 font-semibold">
                             Highest Fee
                           </span>
                         )}
@@ -960,9 +962,9 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       className={cn(
                         'text-xs font-medium flex items-center gap-1 px-2 py-0.5 rounded-full',
                         daysLeft < 0
-                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          ? 'bg-[var(--debt-rose-bg)] text-[var(--debt-rose)]'
                           : daysLeft <= 4
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                          ? 'bg-[var(--warning-amber-tint)] text-[var(--warning-amber)]'
                           : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                       )}
                     >
@@ -977,7 +979,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                     <AlertDialog>
                       <AlertDialogTrigger
                         aria-label={deleteLabel}
-                        className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md border-0 bg-transparent"
+                        className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md border-0 bg-transparent"
                         title="Delete loan"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
@@ -996,7 +998,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                             value="confirm"
                             data-agent-confirm={`Deletes the ${loan.appName} loan schedule`}
                             action={() => deleteOlaLoan(loan.id)}
-                            className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                            className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                           >
                             Confirm loan removal
                           </AlertDialogClose>
@@ -1023,7 +1025,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   </div>
                   <div className="min-w-0 text-right">
                     <div className="text-xs text-[var(--text-muted)] truncate">Left</div>
-                    <div className="font-bold text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap truncate mt-0.5">
+                    <div className="font-bold text-[var(--debt-rose)] text-xs whitespace-nowrap truncate mt-0.5">
                       {formatCurrency(dispRemaining, displayCurrency)}
                     </div>
                   </div>
@@ -1051,8 +1053,8 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                       <span
                         className={
                           metrics.interestAndFees > 0
-                            ? 'text-rose-600 dark:text-rose-400 font-medium'
-                            : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                            ? 'text-[var(--debt-rose)] font-medium'
+                            : 'text-[var(--income-emerald)] font-medium'
                         }
                       >
                         {metrics.interestAndFees > 0
@@ -1070,7 +1072,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                     <Button
                       type="button"
                       onClick={() => handlePayInstallment(loan)}
-                      className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 shrink-0"
+                      className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--income-emerald-tint)] hover:opacity-90 border border-[var(--income-emerald)]/30 text-xs font-semibold text-[var(--income-emerald)] flex items-center gap-1 shrink-0"
                       title={`Log installment via ${acc?.name || 'account'} and move due date`}
                     >
                       <Check className="size-3.5" aria-hidden="true" />
@@ -1086,7 +1088,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
 
           {paidLoans.length > 0 && (
             <div className="pt-1 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="text-xs font-medium text-[var(--text-muted)]">
                 Paid Off ({paidLoans.length})
               </div>
               {paidLoans.map((loan) => (
@@ -1095,7 +1097,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   className="rounded-xl bg-[var(--bg-base)]/70 border border-[var(--border-subtle)] p-2.5 text-xs flex items-center justify-between gap-2 opacity-80"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="size-4 text-[var(--income-emerald)] shrink-0" />
                     <span className="font-medium text-[var(--text-primary)] truncate line-through">
                       {loan.appName}
                     </span>
@@ -1106,7 +1108,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                   <AlertDialog>
                     <AlertDialogTrigger
                       aria-label={`Remove paid ${loan.appName} record`}
-                      className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 shrink-0 border-0 bg-transparent"
+                      className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 shrink-0 border-0 bg-transparent"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                     </AlertDialogTrigger>
@@ -1124,7 +1126,7 @@ export const OlaLoansCard: React.FC<OlaLoansCardProps> = ({
                           value="confirm"
                           data-agent-confirm={`Deletes paid ${loan.appName} loan record`}
                           action={() => deleteOlaLoan(loan.id)}
-                          className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                          className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                         >
                           Confirm loan removal
                         </AlertDialogClose>

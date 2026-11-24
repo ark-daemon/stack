@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Plus, Search } from 'lucide-react';
 import {
-  type CategoryGroup,
-  type CustomCategoryEntry,
-  EXPENSE_CATEGORY_GROUPS,
-  INCOME_CATEGORY_GROUPS,
-  loadCustomCategories,
+  type CategoryGroupConfig,
+  loadCategoryGroups,
   saveCustomCategory,
 } from '../../domain/entryConfig';
 import { Button } from '../ui/button';
@@ -27,7 +24,14 @@ interface CategoryPickerSubSheetProps {
   onClose: () => void;
 }
 
-export const CategoryPickerSubSheet: React.FC<CategoryPickerSubSheetProps> = ({
+export const CategoryPickerSubSheet: React.FC<CategoryPickerSubSheetProps> = (
+  props
+) => {
+  if (!props.isOpen) return null;
+  return <CategoryPickerSubSheetInner {...props} />;
+};
+
+const CategoryPickerSubSheetInner: React.FC<CategoryPickerSubSheetProps> = ({
   isOpen,
   txType,
   selectedCategory,
@@ -35,58 +39,44 @@ export const CategoryPickerSubSheet: React.FC<CategoryPickerSubSheetProps> = ({
   onClose,
 }) => {
   const [search, setSearch] = useState('');
-  const [customCategories, setCustomCategories] = useState<CustomCategoryEntry[]>([]);
+  const [allGroups, setAllGroups] = useState<CategoryGroupConfig[]>([]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [isAddingCustom, setIsAddingCustom] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
 
   useEffect(() => {
-    if (isOpen) {
-      setSearch('');
-      setIsAddingCustom(false);
-      setNewCategoryName('');
-      void loadCustomCategories().then(setCustomCategories);
-    }
-  }, [isOpen]);
+    let active = true;
+    void loadCategoryGroups().then((loaded) => {
+      if (active) setAllGroups(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const effectiveType: 'expense' | 'income' =
     txType === 'income' ? 'income' : 'expense';
 
-  const groups: CategoryGroup[] = useMemo(() => {
-    const base =
-      effectiveType === 'income'
-        ? INCOME_CATEGORY_GROUPS
-        : EXPENSE_CATEGORY_GROUPS;
-
-    const customForType = customCategories
-      .filter((c) => c.type === effectiveType)
-      .map((c) => ({ name: c.name, emoji: '🏷️' }));
-
-    const allGroups =
-      customForType.length > 0
-        ? [
-            ...base,
-            { id: 'custom', title: 'CUSTOM', emoji: '✨', items: customForType },
-          ]
-        : base;
-
+  const groups: CategoryGroupConfig[] = useMemo(() => {
+    const typedGroups = allGroups.filter((g) => g.type === effectiveType);
     const q = search.trim().toLowerCase();
-    if (!q) return allGroups;
+    if (!q) return typedGroups;
 
-    return allGroups
+    return typedGroups
       .map((g) => ({
         ...g,
         items: g.items.filter((item) => item.name.toLowerCase().includes(q)),
       }))
       .filter((g) => g.items.length > 0);
-  }, [effectiveType, customCategories, search]);
+  }, [allGroups, effectiveType, search]);
 
   const handleCreateCustom = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newCategoryName.trim();
     if (!clean) return;
-    const updated = await saveCustomCategory(clean, effectiveType);
-    setCustomCategories(updated);
+    await saveCustomCategory(clean, effectiveType);
+    const updatedGroups = await loadCategoryGroups();
+    setAllGroups(updatedGroups);
     onSelect(clean);
     onClose();
   };

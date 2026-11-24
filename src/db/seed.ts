@@ -1,6 +1,7 @@
 import { subDays, addDays, formatISO } from 'date-fns';
 import {
   db,
+  withoutSyncOutbox,
   type Account,
   type Transaction,
   type Budget,
@@ -8,7 +9,22 @@ import {
   type CryptoHolding,
   type StockHolding,
   type OlaLoan,
+  type CreditCard,
 } from './index';
+
+export const DEFAULT_CREDIT_CARDS: CreditCard[] = [
+  {
+    id: 'cc-bpi-amore',
+    name: 'BPI Amore Visa',
+    issuer: 'BPI',
+    creditLimit: 50000,
+    statementBalance: 14200,
+    currency: 'PHP',
+    statementDay: 2,
+    dueDay: 22,
+    createdAt: '2026-01-05T00:00:00.000Z',
+  },
+];
 
 export interface PresetBrandConfig {
   id: string;
@@ -34,8 +50,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'bank',
     currency: 'PHP',
     gradient: 'from-[#002B30] to-[#004D54]',
-    borderColor: '#00D09C',
-    accentColor: '#00D09C',
+    borderColor: '#2C8C74',
+    accentColor: '#2C8C74',
     logoUrl: '/logos/gotyme.png',
     defaultSpendableBalance: 24500,
     isShared: true,
@@ -48,8 +64,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'wallet',
     currency: 'PHP',
     gradient: 'from-[#0B1015] to-[#15202B]',
-    borderColor: '#00FF77',
-    accentColor: '#00FF77',
+    borderColor: '#247A5C',
+    accentColor: '#247A5C',
     logoUrl: '/logos/maya.png',
     defaultSpendableBalance: 12850,
   },
@@ -60,8 +76,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'wallet',
     currency: 'PHP',
     gradient: 'from-[#003EA8] to-[#005CE6]',
-    borderColor: '#38BDF8',
-    accentColor: '#38BDF8',
+    borderColor: '#3B7EB8',
+    accentColor: '#3B7EB8',
     logoUrl: '/logos/gcash.png',
     defaultSpendableBalance: 6420,
   },
@@ -72,8 +88,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'bank',
     currency: 'PHP',
     gradient: 'from-[#3D1400] to-[#6E2600]',
-    borderColor: '#FF5B00',
-    accentColor: '#FF5B00',
+    borderColor: '#C45A28',
+    accentColor: '#C45A28',
     logoUrl: '/logos/seabank.png',
     defaultSpendableBalance: 45000,
   },
@@ -84,8 +100,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'bank',
     currency: 'PHP',
     gradient: 'from-[#2A0808] to-[#4D0D0D]',
-    borderColor: '#DC2626',
-    accentColor: '#EF4444',
+    borderColor: '#B64652',
+    accentColor: '#B64652',
     logoUrl: '/logos/bpi.png',
     defaultSpendableBalance: 68200,
   },
@@ -96,8 +112,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'bank',
     currency: 'PHP',
     gradient: 'from-[#1F1610] to-[#3B2516]',
-    borderColor: '#F97316',
-    accentColor: '#F97316',
+    borderColor: '#B55828',
+    accentColor: '#B55828',
     logoUrl: '/logos/unionbank.png',
     defaultSpendableBalance: 19400,
   },
@@ -109,7 +125,7 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     currency: 'PHP',
     gradient: 'from-[#1E293B] to-[#334155]',
     borderColor: '#64748B',
-    accentColor: '#94A3B8',
+    accentColor: '#7B859A',
     defaultSpendableBalance: 3500,
   },
   {
@@ -119,8 +135,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'crypto',
     currency: 'USDT',
     gradient: 'from-[#261E05] to-[#42340A]',
-    borderColor: '#F59E0B',
-    accentColor: '#FBBF24',
+    borderColor: '#B37E22',
+    accentColor: '#B37E22',
     defaultSpendableBalance: 2745.5,
     autoCalculateFromHoldings: true,
   },
@@ -131,8 +147,8 @@ export const PRESET_ACCOUNTS: PresetBrandConfig[] = [
     type: 'stocks',
     currency: 'PHP',
     gradient: 'from-[#062419] to-[#0D3D2B]',
-    borderColor: '#10B981',
-    accentColor: '#34D399',
+    borderColor: '#1F7A4D',
+    accentColor: '#1F7A4D',
     defaultSpendableBalance: 84650,
     autoCalculateFromHoldings: true,
   },
@@ -147,8 +163,8 @@ export const DEFAULT_POCKETS: Account[] = [
     targetAmount: 100000,
     currency: 'PHP',
     gradient: 'from-[#002B30] to-[#004D54]',
-    borderColor: '#00D09C',
-    accentColor: '#00D09C',
+    borderColor: '#2C8C74',
+    accentColor: '#2C8C74',
     isPocket: true,
     parentAccountId: 'gotyme',
   },
@@ -160,8 +176,8 @@ export const DEFAULT_POCKETS: Account[] = [
     targetAmount: 45000,
     currency: 'PHP',
     gradient: 'from-[#002B30] to-[#004D54]',
-    borderColor: '#00D09C',
-    accentColor: '#00D09C',
+    borderColor: '#2C8C74',
+    accentColor: '#2C8C74',
     isPocket: true,
     parentAccountId: 'gotyme',
   },
@@ -173,8 +189,8 @@ export const DEFAULT_POCKETS: Account[] = [
     targetAmount: 30000,
     currency: 'PHP',
     gradient: 'from-[#0B1015] to-[#15202B]',
-    borderColor: '#00FF77',
-    accentColor: '#00FF77',
+    borderColor: '#247A5C',
+    accentColor: '#247A5C',
     isPocket: true,
     parentAccountId: 'maya',
   },
@@ -404,7 +420,7 @@ export function buildSampleLoans(now = new Date()): OlaLoan[] {
       frequency: 'monthly',
       nextDueDate: formatISO(addDays(now, 4)),
       paymentAccountId: 'seabank',
-      accentColor: '#EE4D2D',
+      accentColor: '#C4482D',
       status: 'active',
       createdAt: formatISO(subDays(now, 60)),
     },
@@ -419,7 +435,7 @@ export function buildSampleLoans(now = new Date()): OlaLoan[] {
       frequency: 'bimonthly',
       nextDueDate: formatISO(addDays(now, 8)),
       paymentAccountId: 'gcash',
-      accentColor: '#005CE6',
+      accentColor: '#2F5D8A',
       status: 'active',
       createdAt: formatISO(subDays(now, 65)),
     },
@@ -451,8 +467,7 @@ export async function restoreSampleData(): Promise<void> {
     sharedWithPartner: preset.sharedWithPartner,
   }));
 
-  await db.transaction(
-    'rw',
+  await withoutSyncOutbox(
     [
       db.accounts,
       db.transactions,
@@ -461,7 +476,12 @@ export async function restoreSampleData(): Promise<void> {
       db.cryptoHoldings,
       db.stockHoldings,
       db.loans,
+      db.goals,
+      db.creditCards,
+      db.insurancePolicies,
+      db.forexPositions,
       db.settings,
+      db.syncOutbox,
     ],
     async () => {
       await db.accounts.clear();
@@ -471,8 +491,14 @@ export async function restoreSampleData(): Promise<void> {
       await db.cryptoHoldings.clear();
       await db.stockHoldings.clear();
       await db.loans.clear();
+      await db.goals.clear();
+      await db.creditCards.clear();
+      await db.insurancePolicies.clear();
+      await db.forexPositions.clear();
+      await db.syncOutbox.clear();
 
       await db.accounts.bulkPut([...baseAccounts, ...DEFAULT_POCKETS]);
+      await db.creditCards.bulkPut(DEFAULT_CREDIT_CARDS);
       await db.cryptoHoldings.bulkPut(DEFAULT_CRYPTO_HOLDINGS);
       await db.stockHoldings.bulkPut(DEFAULT_STOCK_HOLDINGS);
       await db.budgets.bulkPut(DEFAULT_BUDGETS);
@@ -503,8 +529,7 @@ export async function resetToZero(): Promise<void> {
     sharedWithPartner: undefined,
   }));
 
-  await db.transaction(
-    'rw',
+  await withoutSyncOutbox(
     [
       db.accounts,
       db.transactions,
@@ -513,7 +538,12 @@ export async function resetToZero(): Promise<void> {
       db.cryptoHoldings,
       db.stockHoldings,
       db.loans,
+      db.goals,
+      db.creditCards,
+      db.insurancePolicies,
+      db.forexPositions,
       db.settings,
+      db.syncOutbox,
     ],
     async () => {
       await db.accounts.clear();
@@ -522,6 +552,11 @@ export async function resetToZero(): Promise<void> {
       await db.stockHoldings.clear();
       await db.recurring.clear();
       await db.loans.clear();
+      await db.goals.clear();
+      await db.creditCards.clear();
+      await db.insurancePolicies.clear();
+      await db.forexPositions.clear();
+      await db.syncOutbox.clear();
 
       await db.accounts.bulkPut(zeroAccounts);
       await db.budgets.bulkPut(DEFAULT_BUDGETS);

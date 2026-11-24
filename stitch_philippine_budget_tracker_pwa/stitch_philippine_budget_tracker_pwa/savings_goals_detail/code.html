@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"secondary":"#0058bc","on-tertiary-fixed-variant":"#930013","inverse-surface":"#283044","outline":"#6d7a72","surface-container-high":"#e2e7ff","outline-variant":"#bccac0","surface-variant":"#dae2fd","secondary-fixed-dim":"#adc6ff","primary":"#006948","on-error-container":"#93000a","surface-container-highest":"#dae2fd","on-secondary-fixed-variant":"#004493","inverse-on-surface":"#eef0ff","on-surface":"#131b2e","on-secondary":"#ffffff","surface-dim":"#d2d9f4","surface-container-lowest":"#ffffff","on-primary-fixed":"#002114","primary-container":"#00855d","on-tertiary":"#ffffff","secondary-container":"#0070eb","surface":"#faf8ff","tertiary-fixed":"#ffdad7","inverse-primary":"#68dba9","on-error":"#ffffff","on-tertiary-fixed":"#410004","primary-fixed-dim":"#68dba9","surface-bright":"#faf8ff","on-primary-fixed-variant":"#005137","on-background":"#131b2e","tertiary-container":"#da3437","on-tertiary-container":"#fffbff","tertiary":"#b61722","surface-container-low":"#f2f3ff","primary-fixed":"#85f8c4","background":"#faf8ff","on-secondary-container":"#fefcff","tertiary-fixed-dim":"#ffb3ad","surface-container":"#eaedff","on-surface-variant":"#3d4a42","on-secondary-fixed":"#001a41","error-container":"#ffdad6","secondary-fixed":"#d8e2ff","surface-tint":"#006c4a","on-primary":"#ffffff","error":"#ba1a1a","on-primary-container":"#f5fff7"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin-tablet":"1.5rem","space-sm":"0.5rem","gutter":"1rem","margin":"1rem","space-xs":"0.25rem","space-lg":"1.5rem","space-md":"1rem","space-xl":"2rem","gutter-desktop":"1.5rem","margin-desktop":"2.5rem"},"fontFamily":{"label-sm":["Inter"],"headline-xl":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"body-md":["Inter"],"headline-xl-mobile":["Inter"],"label-md":["Inter"],"currency-display":["Inter"],"headline-md":["Inter"],"headline-lg":["Inter"]},"fontSize":{"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-surface/85 backdrop-blur-2xl z-50 flex-col justify-between py-space-lg px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col gap-space-md"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[20px]">layers</span></div><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-on-surface">Stakd</span><span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Fintech Pro</span></div><div class="px-space-xs"><button class="w-full flex items-center justify-between px-space-sm py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant transition-all text-left" data-command-palette-trigger="true" type="button"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">search</span><span class="font-body-sm text-body-sm">Search &amp; Commands...</span></div><kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">⌘K</kbd></button></div><nav class="flex flex-col gap-1 px-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-semibold shadow-sm"><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="overview" href="#">Overview</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="accounts-and-debts" href="#">Accounts &amp; Debts</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="debt-and-payoff-planner" href="#">Debt &amp; Payoff Planner</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="budgets-and-envelopes" href="#">Budgets &amp; Envelopes</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="savings-and-goals" href="#">Savings &amp; Goals</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="shared-household" href="#">Shared Household</a></nav></div><div class="flex flex-col gap-space-md px-space-xs"><button class="w-full flex items-center justify-center gap-space-xs py-2.5 px-space-md rounded-xl bg-primary text-on-primary font-headline-md text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Quick Transaction</span></button><div class="flex items-center justify-between px-space-xs py-1 text-on-surface-variant"><span class="font-label-sm text-label-sm flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Encrypted Cloud</span><span class="font-label-sm text-label-sm text-outline">v3.0 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-on-surface truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Personal &amp; Web3</span></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface/85 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[16px]">layers</span></div><span class="font-headline-md text-[17px] font-bold text-on-surface">Stakd</span></div><div class="hidden md:flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md"><span class="font-medium text-on-surface">Stakd</span><span>/</span><span>Fintech Ecosystem</span><span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">Multi-Currency</span></div></div><div class="flex items-center gap-space-sm"><div class="flex items-center bg-surface-container-low p-0.5 rounded-full shadow-inner"><button class="px-2.5 py-1 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold shadow-sm transition-all" type="button">PHP</button><button class="px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all" type="button">USD</button></div><button aria-label="Global Search" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-command-palette-trigger="true" type="button"><span class="material-symbols-outlined text-[20px]">search</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tertiary"></span></button><div class="flex items-center gap-space-xs pl-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-surface-container-high" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-surface"><div class="flex flex-col w-full">
+<!-- Subtle ambient decorative glow behind canvas -->
+<div class="relative w-full overflow-hidden">
+<div class="pointer-events-none absolute -top-24 right-10 w-96 h-96 rounded-full bg-primary-fixed/30 blur-3xl -z-10"></div>
+<div class="pointer-events-none absolute top-72 -left-20 w-80 h-80 rounded-full bg-secondary-fixed/40 blur-3xl -z-10"></div>
+<!-- Header & Action Ribbon -->
+<section class="flex flex-col gap-space-lg mb-space-xl">
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-space-xs text-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">stars</span>
+<span class="tracking-wide uppercase">Multi-Vault Strategy • High Yield PHP</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Savings &amp; Milestones</h1>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-2xl">
+            Automated goal-based vaults with high-yield digital bank interest projections, smart roundups, and milestone countdowns.
+          </p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="px-space-md py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+<span>Vault Rules</span>
+</button>
+<button class="px-space-lg py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-headline-md text-body-md flex items-center gap-2 shadow-sm transition-all active:scale-[0.98]" id="createGoalBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">add_circle</span>
+<span>New Goal Vault</span>
+</button>
+</div>
+</div>
+<!-- Quick Metrics Strip -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-space-md">
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-1">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Total Saved in Goals</span>
+<span class="material-symbols-outlined text-primary text-[20px]">account_balance</span>
+</div>
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">₱265,400.00</span>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-primary">
+<span class="material-symbols-outlined text-[14px]">arrow_upward</span>
+<span>+14.2% from last month</span>
+</div>
+</div>
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-1">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Active Milestones</span>
+<span class="material-symbols-outlined text-secondary text-[20px]">flag_circle</span>
+</div>
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">4 Vaults</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">1 nearing final tier</span>
+</div>
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-1">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Projected Annual Yield</span>
+<span class="material-symbols-outlined text-primary text-[20px]">trending_up</span>
+</div>
+<span class="font-headline-lg text-headline-lg text-primary tracking-tight">+₱12,850.00<span class="font-label-md text-label-md text-on-surface-variant">/yr</span></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Maya • GoTyme • SeaBank</span>
+</div>
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-1">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Monthly Velocity</span>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">speed</span>
+</div>
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">₱22,500.00<span class="font-label-md text-label-md text-on-surface-variant">/mo</span></span>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Payday split on 15th &amp; 30th</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Featured Master Milestone Hero Card -->
+<section class="mb-space-xl">
+<div class="p-space-lg lg:p-space-xl rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col lg:flex-row gap-space-lg lg:gap-space-xl items-stretch relative overflow-hidden">
+<!-- Radial accent corner -->
+<div class="pointer-events-none absolute -bottom-16 -right-16 w-64 h-64 bg-primary-fixed/20 rounded-full blur-2xl"></div>
+<!-- Left Column: Gauge & Headline -->
+<div class="flex-1 flex flex-col justify-between gap-space-lg">
+<div class="flex flex-col gap-space-sm">
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm uppercase tracking-wider font-semibold">Priority 1 • Safety Shield</span>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">account_balance</span>
+<span>GoTyme Bank Stash (4.5% p.a.)</span>
+</span>
+</div>
+<div class="flex flex-col">
+<h2 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Emergency Fund — 6 Mo. Survival Buffer</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                Guaranteed peace-of-mind liquid runway covering Manila rent, essential groceries, utilities, and insurances.
+              </p>
+</div>
+</div>
+<!-- Circular Metric Progress Row -->
+<div class="flex flex-col sm:flex-row items-start sm:items-center gap-space-lg py-2">
+<!-- Gauge Graphic (SVG) -->
+<div class="relative w-36 h-36 shrink-0 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 120 120">
+<circle class="text-surface-container" cx="60" cy="60" fill="transparent" r="50" stroke="currentColor" stroke-width="10"></circle>
+<circle class="text-primary transition-all duration-1000 ease-out" cx="60" cy="60" fill="transparent" id="featuredGaugeCircle" r="50" stroke="currentColor" stroke-dasharray="314.159" stroke-dashoffset="78.539" stroke-linecap="round" stroke-width="10"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="font-headline-lg text-headline-lg text-on-surface font-bold" id="featuredPercentText">75%</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Funded</span>
+</div>
+</div>
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-baseline gap-2">
+<span class="font-currency-display text-currency-display text-on-surface tracking-tight" id="featuredCurrentDisplay">₱180,000.00</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">of <strong class="text-on-surface font-semibold">₱240,000.00</strong> target buffer</span>
+<div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed/40 text-on-primary-fixed font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]">schedule</span>
+<span>Target: March 2027 • <strong>Ahead by 42 days</strong></span>
+</div>
+</div>
+</div>
+<!-- Quick Action Buttons -->
+<div class="flex flex-wrap items-center gap-space-sm pt-2">
+<button class="px-space-md py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md flex items-center gap-2 shadow-sm transition-all active:scale-[0.98]" id="boostBtn" type="button">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+<span>One-Time Boost (+₱5,000)</span>
+</button>
+<button class="px-space-md py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-2 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">event_repeat</span>
+<span>Edit Auto-Deposit (₱10k on 15th/30th)</span>
+</button>
+</div>
+</div>
+<!-- Right Column: Checkpoints & Amortization Path -->
+<div class="w-full lg:w-96 flex flex-col justify-between p-space-md rounded-xl bg-surface-container-low">
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface font-semibold uppercase tracking-wider">Milestone Roadmap</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">2 of 3 Cleared</span>
+</div>
+<!-- Vertical Timeline Track -->
+<div class="flex flex-col gap-space-md relative pl-2">
+<div class="absolute left-[19px] top-3 bottom-5 w-0.5 bg-surface-container-high"></div>
+<!-- Milestone 1 -->
+<div class="flex items-start gap-space-sm relative z-10">
+<div class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</div>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md font-semibold text-on-surface">1 Month Runway</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">₱40,000</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Completed Aug 2026 • Baseline Secured</span>
+</div>
+</div>
+<!-- Milestone 2 -->
+<div class="flex items-start gap-space-sm relative z-10">
+<div class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</div>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md font-semibold text-on-surface">3 Months Buffer</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">₱120,000</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Completed Dec 2026 • Critical Shield</span>
+</div>
+</div>
+<!-- Milestone 3 (Current) -->
+<div class="flex items-start gap-space-sm relative z-10">
+<div class="w-6 h-6 rounded-full bg-surface-container-lowest ring-2 ring-primary text-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+</div>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md font-semibold text-on-surface">6 Months Full Shield</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">₱240,000</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">In Progress • <strong class="text-on-surface">₱60,000</strong> remaining</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Micro Yield Projection Box -->
+<div class="mt-space-md p-space-sm rounded-lg bg-surface-container-lowest flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed/50 text-on-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">savings</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Compound Interest Credit</span>
+<span class="font-body-sm text-body-sm text-on-surface font-semibold">+₱675.00 credited this month</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Active Goals Mosaic Grid -->
+<section class="mb-space-xl">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex flex-col">
+<h2 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Active Target Vaults</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Tailored interest tiers, lock-in terms, and dedicated allocations</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Sort by:</span>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold" type="button">Progress %</button>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
+<!-- Goal Card 1: Japan Trip -->
+<div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between gap-space-md hover:shadow-md transition-shadow group">
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-[20px]">
+                🍁
+              </div>
+<span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">Maya 6.0% p.a.</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors">Japan Autumn 2027 Trip</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Kyoto foliage • Tokyo dining buffer • JR Pass</p>
+</div>
+<div class="flex flex-col gap-1.5 pt-2">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface">₱48,500</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">of ₱100,000</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all duration-700" style="width: 48.5%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>48.5% Complete</span>
+<span>₱51,500 Left</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Monthly Allocation</span>
+<span class="font-semibold text-on-surface">₱4,500/mo</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Target Completion</span>
+<span class="text-primary font-semibold">October 2027</span>
+</div>
+</div>
+</div>
+<!-- Goal Card 2: MacBook Pro Workstation -->
+<div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between gap-space-md hover:shadow-md transition-shadow group">
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-[22px]">laptop_mac</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">SeaBank 4.5% p.a.</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors">MacBook Pro M-Series</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Productivity workstation upgrade • 36GB unified RAM</p>
+</div>
+<div class="flex flex-col gap-1.5 pt-2">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface">₱36,900</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">of ₱85,000</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-secondary rounded-full transition-all duration-700" style="width: 43.4%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>43.4% Complete</span>
+<span>₱48,100 Left</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Monthly Allocation</span>
+<span class="font-semibold text-on-surface">₱5,000/mo</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Target Completion</span>
+<span class="text-secondary font-semibold">May 2027</span>
+</div>
+</div>
+</div>
+<!-- Goal Card 3: First Condo Downpayment MP2 Tracker -->
+<div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between gap-space-md hover:shadow-md transition-shadow group">
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">apartment</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm font-semibold">Pag-IBIG MP2 ~7.0% Div</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-md text-headline-md text-on-surface group-hover:text-primary transition-colors">Condo Downpayment Fund</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">BGC / Mandaluyong equity • 5-Year Lock-in compounding</p>
+</div>
+<div class="flex flex-col gap-1.5 pt-2">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface">₱120,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">of ₱500,000</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-700" style="width: 24%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>24.0% Complete</span>
+<span>₱380,000 Left</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-on-surface-variant">Monthly Allocation</span>
+<span class="font-semibold text-on-surface">₱10,000/mo</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Dividend Reinvestment</span>
+<span class="text-primary font-semibold">Tax-Free Annual</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Visual Milestone Velocity & Compounding Simulator -->
+<section class="mb-space-xl">
+<div class="p-space-lg lg:p-space-xl rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-lg">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5 text-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px]">auto_graph</span>
+<span>Interactive Simulator</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Milestone Acceleration Engine</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Simulate how adjusting your monthly vault contributions and digital bank interest truncates your countdown.</p>
+</div>
+<div class="flex items-center gap-2 p-1 bg-surface-container-low rounded-xl">
+<span class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md font-semibold shadow-sm">Monthly Boost</span>
+<span class="px-3 py-1 text-on-surface-variant font-label-md text-label-md">Windfall Lump Sum</span>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-center">
+<!-- Slider & Controls (7 cols) -->
+<div class="lg:col-span-7 flex flex-col gap-space-md">
+<div class="flex flex-col gap-space-sm p-space-md rounded-xl bg-surface-container-low">
+<div class="flex items-center justify-between">
+<label class="font-body-md text-body-md font-semibold text-on-surface" for="boostRange">Extra Monthly Savings Contribution</label>
+<span class="font-headline-md text-headline-md text-primary font-bold" id="boostDisplayValue">+₱2,000 / mo</span>
+</div>
+<input class="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary" id="boostRange" max="15000" min="0" step="500" type="range" value="2000"/>
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>+₱0</span>
+<span>+₱5,000</span>
+<span>+₱10,000</span>
+<span>+₱15,000</span>
+</div>
+</div>
+<!-- Digital Bank Yield Toggle -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md font-semibold text-on-surface">Digital High-Yield Optimization</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Factor in 4.5% - 6.0% digital vault compounding</span>
+</div>
+<button class="w-12 h-7 rounded-full bg-primary flex items-center p-1 transition-colors" id="toggleYieldBtn" type="button">
+<div class="w-5 h-5 rounded-full bg-on-primary shadow-sm transform translate-x-5 transition-transform" id="toggleYieldPill"></div>
+</button>
+</div>
+</div>
+<!-- Simulation Visual Output (5 cols) -->
+<div class="lg:col-span-5 flex flex-col gap-space-md p-space-md rounded-xl bg-surface-container">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Projected Portfolio Impact</span>
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-primary font-bold" id="timeSavedDisplay">5 Months Saved</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Across all active milestone vaults</span>
+</div>
+<div class="h-0.5 bg-surface-container-highest"></div>
+<div class="flex flex-col gap-2 font-body-sm text-body-sm">
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">Emergency Fund Completion:</span>
+<span class="font-semibold text-on-surface" id="efDateSim">Jan 2027 <span class="text-primary font-normal text-label-sm">(-2 mos)</span></span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">Japan Trip Fund Completion:</span>
+<span class="font-semibold text-on-surface" id="japanDateSim">Aug 2027 <span class="text-primary font-normal text-label-sm">(-2 mos)</span></span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">MacBook Workstation:</span>
+<span class="font-semibold text-on-surface" id="macDateSim">Apr 2027 <span class="text-primary font-normal text-label-sm">(-1 mo)</span></span>
+</div>
+</div>
+<button class="w-full py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold transition-all" type="button">
+              Apply Allocation to Payday Split
+            </button>
+</div>
+</div>
+</div>
+</section>
+<!-- Visual Inspiration & Reward Milestone Mosaic -->
+<section class="mb-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex flex-col">
+<h2 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Milestone Visual Anchors</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Visualizing target outcomes reinforces psychological commitment</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<div class="relative h-48 rounded-2xl overflow-hidden group">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Vibrant autumn colors with scarlet Japanese maple leaves framing a peaceful stone lantern and pagoda pathway in Kyoto, warm golden sunset lighting with emerald moss details, clean editorial aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAuDk_z6c5_AjdJuut_XRe8YPDiU2Kbfp9ywy8xER7NTcFTFwfVV82lb0yesbU4Kc9KZTYJBv47fweOtc0ETCdbiv7g_wjv2cI5OzP3jqZ4mutQIRjKXEpw9uRrif5DUY14Jzfy-GErgkbKXlARQg9JIQb3YPhStKuVaYKKZG1EzmAVvAbKeC8L86nyPn0QfyoqI9ABWQX5LUnwO9SLbORLEKD95ruDu1egociuQPg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-on-surface/80 via-on-surface/20 to-transparent flex flex-col justify-end p-space-md">
+<span class="text-on-primary font-headline-md text-headline-md font-bold">Japan Autumn Foliage</span>
+<span class="text-on-primary/80 font-label-sm text-label-sm">Target: Oct 2027 • Kyoto &amp; Tokyo</span>
+</div>
+</div>
+<div class="relative h-48 rounded-2xl overflow-hidden group">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Minimalist modern creative workspace in Bonifacio Global City Manila with aluminum laptop, clean desk mat, warm ambient backlighting, architectural coffee table books, and lush indoor monstera plant." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD2RuiTn-mntJ5SNGBeG_AchiSuwT6kYMe-698MI9F_xe6gLc6Z7bKwK6Kksvdbo9QSO-tnVTVgZtxtMsfi4zPS1Ry3URw8gwHj_LnwasxJOIyLN1qRiBypdt88dls-KZOV5MOS93kE19G6MqYIb3AO-Ixv3ZSreM2K6a-VhFZdMnwcRbnzkJ2LKyXV-IgNLRq4DmP4IR0apMPuy_J6vbxETZ06ZKS3p6np60ve0JI"/>
+<div class="absolute inset-0 bg-gradient-to-t from-on-surface/80 via-on-surface/20 to-transparent flex flex-col justify-end p-space-md">
+<span class="text-on-primary font-headline-md text-headline-md font-bold">Pro Workstation Setup</span>
+<span class="text-on-primary/80 font-label-sm text-label-sm">Target: May 2027 • Studio Productivity</span>
+</div>
+</div>
+<div class="relative h-48 rounded-2xl overflow-hidden group">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Bright modern high-rise condominium interior with floor-to-ceiling windows overlooking Manila skyline at dusk, Scandinavian warm wood furnishings, neutral tones, and elegant pendant lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC1aij31aoY7DRrtSab1J9BaGJnnVMpAP5ZwCqEGL0jSJJoBh60c8nLIy7SjKSIB1cs8EAalcGN2eo-EJFNJit8lU19TvuqC9MdGiiqxhdS5K6vkvYkxusKZyfL5WxKELwBg8GRxqRjTPS_AoxKGEv3EmvGXvS2h7_acd7OPI8nvUZaBjAbyxHwTEpBOl9z2rIk12fAla4mMjkgh5RFuQwccYhlBbrtJIq_zISDFSc"/>
+<div class="absolute inset-0 bg-gradient-to-t from-on-surface/80 via-on-surface/20 to-transparent flex flex-col justify-end p-space-md">
+<span class="text-on-primary font-headline-md text-headline-md font-bold">First Property Equity</span>
+<span class="text-on-primary/80 font-label-sm text-label-sm">Target: Pag-IBIG MP2 Maturity</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Modal Form (Hidden by default, triggered by "New Goal Vault") -->
+<div class="fixed inset-0 bg-inverse-surface/40 backdrop-blur-sm z-50 hidden items-center justify-center p-space-md" id="newGoalModal">
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg max-w-lg w-full shadow-2xl flex flex-col gap-space-md animate-in fade-in zoom-in-95">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<div class="w-8 h-8 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">add_task</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface">Create Goal Vault</h3>
+</div>
+<button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant" id="closeModalBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<form class="flex flex-col gap-space-sm" id="goalForm" onsubmit="event.preventDefault();">
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant">Vault Name</label>
+<input class="px-space-md py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary" placeholder="e.g. Siargao Surf Trip, Wedding Buffer" required="" type="text"/>
+</div>
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant">Target Amount (PHP)</label>
+<input class="px-space-md py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary" placeholder="50,000" required="" type="number"/>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant">Target Month/Year</label>
+<input class="px-space-md py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary" required="" type="month" value="2027-12"/>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant">Connected High-Yield Account</label>
+<select class="px-space-md py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary">
+<option>GoTyme Bank Personal Stash (4.5% p.a.)</option>
+<option>Maya Savings Goal Vault (6.0% p.a.)</option>
+<option>SeaBank Savings Stash (4.5% p.a.)</option>
+<option>Pag-IBIG MP2 Government Vault (~7.0% p.a.)</option>
+<option>CIMB GSave Deposit (5.0% p.a.)</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant">Automatic Deposit Schedule</label>
+<div class="flex items-center gap-space-sm">
+<input class="flex-1 px-space-md py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary" placeholder="2,500" type="number"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">every 15th &amp; 30th</span>
+</div>
+</div>
+<div class="pt-space-sm flex items-center justify-end gap-space-sm">
+<button class="px-space-md py-2 rounded-xl text-on-surface-variant hover:bg-surface-container font-label-md text-label-md" id="cancelModalBtn" type="button">Cancel</button>
+<button class="px-space-lg py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md font-semibold" id="saveGoalBtn" type="button">Create Vault</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function initGoalsInteractivity() {
+    // Simulator Interactive Elements
+    const boostRange = document.getElementById('boostRange');
+    const boostDisplayValue = document.getElementById('boostDisplayValue');
+    const timeSavedDisplay = document.getElementById('timeSavedDisplay');
+    const efDateSim = document.getElementById('efDateSim');
+    const japanDateSim = document.getElementById('japanDateSim');
+    const macDateSim = document.getElementById('macDateSim');
+    const toggleYieldBtn = document.getElementById('toggleYieldBtn');
+    const toggleYieldPill = document.getElementById('toggleYieldPill');
+
+    let yieldEnabled = true;
+
+    function updateSimulator() {
+      const val = parseInt(boostRange.value, 10);
+      boostDisplayValue.textContent = '+₱' + val.toLocaleString('en-US') + ' / mo';
+
+      let monthsSaved = Math.round((val / 2000) * 5);
+      if (yieldEnabled) monthsSaved += 1;
+
+      timeSavedDisplay.textContent = monthsSaved + ' Months Saved';
+
+      if (val === 0) {
+        efDateSim.innerHTML = 'March 2027 <span class="text-on-surface-variant font-normal text-label-sm">(Baseline)</span>';
+        japanDateSim.innerHTML = 'October 2027 <span class="text-on-surface-variant font-normal text-label-sm">(Baseline)</span>';
+        macDateSim.innerHTML = 'May 2027 <span class="text-on-surface-variant font-normal text-label-sm">(Baseline)</span>';
+      } else {
+        const efCut = Math.min(6, Math.max(1, Math.round(monthsSaved * 0.4)));
+        const jpCut = Math.min(8, Math.max(1, Math.round(monthsSaved * 0.4)));
+        const mcCut = Math.min(4, Math.max(1, Math.round(monthsSaved * 0.2)));
+
+        efDateSim.innerHTML = 'Jan 2027 <span class="text-primary font-normal text-label-sm">(-' + efCut + ' mos)</span>';
+        japanDateSim.innerHTML = 'Aug 2027 <span class="text-primary font-normal text-label-sm">(-' + jpCut + ' mos)</span>';
+        macDateSim.innerHTML = 'Apr 2027 <span class="text-primary font-normal text-label-sm">(-' + mcCut + ' mos)</span>';
+      }
+    }
+
+    if (boostRange) {
+      boostRange.addEventListener('input', updateSimulator);
+    }
+
+    if (toggleYieldBtn) {
+      toggleYieldBtn.addEventListener('click', function() {
+        yieldEnabled = !yieldEnabled;
+        if (yieldEnabled) {
+          toggleYieldBtn.classList.add('bg-primary');
+          toggleYieldBtn.classList.remove('bg-surface-container-high');
+          toggleYieldPill.classList.add('translate-x-5');
+          toggleYieldPill.classList.remove('translate-x-0');
+        } else {
+          toggleYieldBtn.classList.remove('bg-primary');
+          toggleYieldBtn.classList.add('bg-surface-container-high');
+          toggleYieldPill.classList.remove('translate-x-5');
+          toggleYieldPill.classList.add('translate-x-0');
+        }
+        updateSimulator();
+      });
+    }
+
+    // Interactive Boost Button (+₱5,000 to Emergency Fund)
+    const boostBtn = document.getElementById('boostBtn');
+    let currentEF = 180000;
+    const targetEF = 240000;
+    const gaugeCircle = document.getElementById('featuredGaugeCircle');
+    const percentText = document.getElementById('featuredPercentText');
+    const currentDisplay = document.getElementById('featuredCurrentDisplay');
+
+    if (boostBtn) {
+      boostBtn.addEventListener('click', function() {
+        if (currentEF < targetEF) {
+          currentEF = Math.min(targetEF, currentEF + 5000);
+          currentDisplay.textContent = '₱' + currentEF.toLocaleString('en-US', { minimumFractionDigits: 2 });
+          const newPct = Math.round((currentEF / targetEF) * 100);
+          percentText.textContent = newPct + '%';
+
+          // 2 * pi * 50 = 314.159
+          const totalCircumference = 314.159;
+          const newOffset = totalCircumference - (totalCircumference * (newPct / 100));
+          gaugeCircle.style.strokeDashoffset = newOffset;
+
+          // Haptic-style subtle bounce feedback
+          boostBtn.classList.add('scale-95');
+          setTimeout(() => boostBtn.classList.remove('scale-95'), 150);
+
+          if (currentEF >= targetEF) {
+            boostBtn.disabled = true;
+            boostBtn.textContent = 'Milestone 100% Achieved! 🎉';
+            boostBtn.classList.remove('bg-primary', 'hover:bg-primary-container');
+            boostBtn.classList.add('bg-surface-container', 'text-on-surface');
+          }
+        }
+      });
+    }
+
+    // Modal Handlers
+    const createGoalBtn = document.getElementById('createGoalBtn');
+    const newGoalModal = document.getElementById('newGoalModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const cancelModalBtn = document.getElementById('cancelModalBtn');
+    const saveGoalBtn = document.getElementById('saveGoalBtn');
+
+    function openModal() {
+      newGoalModal.classList.remove('hidden');
+      newGoalModal.classList.add('flex');
+    }
+
+    function closeModal() {
+      newGoalModal.classList.add('hidden');
+      newGoalModal.classList.remove('flex');
+    }
+
+    if (createGoalBtn) createGoalBtn.addEventListener('click', openModal);
+    if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+    if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeModal);
+    if (saveGoalBtn) {
+      saveGoalBtn.addEventListener('click', function() {
+        closeModal();
+      });
+    }
+
+    // Close on backdrop tap
+    if (newGoalModal) {
+      newGoalModal.addEventListener('click', function(e) {
+        if (e.target === newGoalModal) closeModal();
+      });
+    }
+  })();
+</script></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-t border-outline-variant/30 z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)]" data-active-classes="text-primary font-bold"><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="debt-and-payoff-planner" href="#"><span class="material-symbols-outlined text-[20px]">trending_down</span><span class="font-label-sm text-[10px]">Payoff</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[20px]">savings</span><span class="font-label-sm text-[10px]">Savings</span></a></nav></body></html>

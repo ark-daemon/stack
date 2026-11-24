@@ -3,7 +3,7 @@ import {
   Zap,
   Sparkles,
   ArrowRight,
-  Calculator,
+  SlidersHorizontal,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -25,6 +25,7 @@ interface QuickEntryBarProps {
   aiParsingEnabled: boolean;
   geminiApiKey: string;
   usdToPhpRate?: number;
+  embedded?: boolean;
   onOpenManualModal: (initialText?: string) => void;
 }
 
@@ -41,6 +42,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   aiParsingEnabled,
   geminiApiKey,
   usdToPhpRate,
+  embedded = false,
   onOpenManualModal,
 }) => {
   const [input, setInput] = useState('');
@@ -106,22 +108,32 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         setFeedback({
           type: 'error',
           message:
-            'Could not parse phrase automatically. Try "150 lunch gcash" or use the numpad.',
+            'Could not parse phrase automatically. Try "150 lunch gcash" or open the manual form.',
         });
         setTimeout(() => setFeedback(null), 3500);
       }
+    } catch (err: unknown) {
+      triggerHaptic('error');
+      setFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Could not log transaction. Please check inputs.',
+      });
+      setTimeout(() => setFeedback(null), 3500);
     } finally {
       setAiLoading(false);
     }
   };
 
   return (
-    <div className="apple-glass-card p-3.5 shadow-sm">
-      <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
-        <Field className="flex-1 min-w-0">
+    <div className={embedded ? '' : 'apple-glass-card p-3.5 shadow-sm'}>
+      <form onSubmit={handleSubmit} className="relative flex flex-wrap items-center gap-2">
+        <Field className="flex-1 min-w-[200px]">
           <FieldLabel className="sr-only">Quick transaction phrase</FieldLabel>
           <div className="relative flex-1 min-w-0 flex items-center bg-[var(--bg-elevated)] rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[var(--brand-primary)] transition-colors">
-            <div className="pl-3.5 pr-2 text-[var(--brand-primary)] flex items-center pointer-events-none">
+            <div className="pl-3 pr-2 text-[var(--brand-primary)] flex items-center pointer-events-none">
               {aiLoading ? (
                 <Loader2 className="size-4.5 animate-spin" />
               ) : (
@@ -142,38 +154,42 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               placeholder='Quick entry: 150 lunch'
               className="h-auto w-full min-w-0 py-2.5 pr-2 sm:pr-3 bg-transparent border-0 shadow-none text-[16px] sm:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
-            <kbd
-              className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-caption-2 font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] mr-2 pointer-events-none"
-              title="Press / anywhere to focus"
-            >
-              /
-            </kbd>
+            {!embedded && (
+              <kbd
+                className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-caption-2 font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] mr-2 pointer-events-none"
+                title="Press / anywhere to focus"
+              >
+                /
+              </kbd>
+            )}
           </div>
         </Field>
 
-        <Button
-          type="button"
-          onClick={() => onOpenManualModal(input)}
-          className="btn-auto h-auto px-3 py-2.5 rounded-[12px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 shrink-0"
-          title="Open tactile numpad modal"
-        >
-          <Calculator className="size-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Numpad</span>
-        </Button>
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <Button
+            type="button"
+            onClick={() => onOpenManualModal(input)}
+            className="btn-auto h-auto px-3 py-2.5 rounded-[12px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 shrink-0"
+            title="Open manual entry form"
+          >
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Manual</span>
+          </Button>
 
-        <Button
-          type="submit"
-          disabled={!input.trim() || aiLoading}
-          className={cn(
-            'btn-auto h-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 shrink-0',
-            input.trim()
-              ? 'bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] hover:opacity-90 cursor-pointer shadow-xs border-0'
-              : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
-          )}
-        >
-          <span>Log</span>
-          <ArrowRight className="size-3.5" aria-hidden="true" />
-        </Button>
+          <Button
+            type="submit"
+            disabled={!input.trim() || aiLoading}
+            className={cn(
+              'btn-auto h-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 shrink-0',
+              input.trim()
+                ? 'bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] hover:opacity-90 cursor-pointer shadow-xs border-0'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
+            )}
+          >
+            <span>Log</span>
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
       </form>
 
       {livePreview && (
@@ -246,7 +262,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           <div className="flex items-center gap-1.5">
             <Sparkles className="size-3.5 text-[var(--brand-primary)]" />
             {aiParsingEnabled && geminiApiKey.trim() ? (
-              <span>Press Enter to parse with Gemini 1.5 Flash AI</span>
+              <span>Press Enter to parse with Gemini 2.5 Flash AI</span>
             ) : (
               <span>
                 Tip: Include amount + item + bank (e.g.{' '}
@@ -259,7 +275,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             onClick={() => onOpenManualModal(input)}
             className="btn-auto h-auto px-2 py-1 text-[var(--brand-primary)] font-medium hover:underline bg-transparent border-0"
           >
-            Use Numpad →
+            Manual form →
           </Button>
         </div>
       )}

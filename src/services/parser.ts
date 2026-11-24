@@ -78,10 +78,12 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     'bubble',
     'milktea',
     'tea',
+    'subway',
   ],
   Transportation: [
     'grab',
     'grabcar',
+    'car',
     'angkas',
     'joyride',
     'moveit',
@@ -447,33 +449,99 @@ function extractTagsToken(text: string): {
   return { cleaned, tags };
 }
 
+const GENERIC_ACCOUNT_WORDS = new Set([
+  'bank',
+  'fund',
+  'wallet',
+  'account',
+  'portfolio',
+  'equities',
+  'physical',
+  'savings',
+  'digital',
+  'storage',
+]);
+
 function findMatchingAccount(
   token: string,
-  accounts: Account[]
+  accounts: Account[],
+  allowMultiWordSubMatch = false
 ): Account | undefined {
   const clean = token.trim().toLowerCase();
   if (!clean) return undefined;
 
-  // 1. Direct match on live DB accounts (including user-created Pockets!)
+  // 1. Exact ID or name match on live DB accounts (including user-created Pockets)
   for (const acc of accounts) {
     const accName = acc.name.toLowerCase();
     const accId = acc.id.toLowerCase();
-    if (accId === clean || accName === clean || accName.includes(clean)) {
+    if (accId === clean || accName === clean) {
       return acc;
     }
   }
 
-  // 2. Match via preset aliases
+  // 2. Exact match via preset id or alias
   for (const preset of PRESET_ACCOUNTS) {
-    if (
-      preset.id === clean ||
-      preset.aliases.some((a) => a === clean || clean.includes(a))
-    ) {
-      return accounts.find((a) => a.id === preset.id);
+    if (preset.id === clean || preset.aliases.includes(clean)) {
+      const matched = accounts.find((a) => a.id === preset.id);
+      if (matched) return matched;
+    }
+  }
+
+  // 3. Distinctive single-word match (prevents short words like "me" matching "GoTyme")
+  if (!clean.includes(' ') && clean.length >= 3 && !GENERIC_ACCOUNT_WORDS.has(clean)) {
+    for (const acc of accounts) {
+      const words = acc.name.toLowerCase().split(/\s+/);
+      if (words.includes(clean)) {
+        return acc;
+      }
+    }
+  }
+
+  // 4. Multi-word phrase tail matching (used strictly for transfer endpoints like "my bpi")
+  if (allowMultiWordSubMatch && clean.includes(' ')) {
+    const parts = clean.split(/\s+/).filter(Boolean);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const candidate = findMatchingAccount(parts[i], accounts, false);
+      if (candidate) return candidate;
     }
   }
 
   return undefined;
+}
+
+function matchesCategoryKeyword(text: string, kw: string): boolean {
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|\\W)${escaped}(?:$|\\W)`, 'i').test(text);
+}
+
+async function callGeminiFlash(
+  apiKey: string,
+  parts: Array<Record<string, unknown>>
+): Promise<string | null> {
+  const key = apiKey.trim();
+  if (!key) return null;
+
+  const res = await fetch(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key,
+      },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+        },
+      }),
+    }
+  );
+
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
 }
 
 function parseAmountValue(rawNum: string, kSuffix?: string): number {
@@ -545,28 +613,39 @@ export function parseWithRegex(
     };
   };
 
-  // Step 2: Explicit transfer with "to" ("transfer 1000 bpi to gotyme" or "bpi to gcash 500")
-  const transferPattern1 =
-    /^(?:transfer|move|send|instapay|pesonet)?\s*[+]?(?:₱|\$|₮)?([\d,]+(?:\.\d{1,2})?)(k)?\s+(?:from\s+)?([a-zA-Z0-9\s]+?)\s+to\s+([a-zA-Z0-9\s]+)$/i;
-  const transferPattern2 =
-    /^(?:transfer|move|send)?\s*(?:from\s+)?([a-zA-Z0-9\s]+?)\s+to\s+([a-zA-Z0-9\s]+?)\s+[+]?(?:₱|\$|₮)?([\d,]+(?:\.\d{1,2})?)(k)?$/i;
+  // Step 2: Explicit transfer with "to" ("transfer 1000 bpi to gotyme", "transfer $100 bpi to gotyme", or "bpi to gcash 500")
+  const transferPattern1 = new RegExp(
+    `^(?:transfer|move|send|instapay|pesonet)?\\s*[+]?(S\\$|US\\$|₱|\\$|₮|€|£|¥|₩|฿|₫|${KNOWN_ISO_CODES})?\\s*([\\d,]+(?:\\.\\d{1,2})?)(k)?(?:\\s*(${KNOWN_ISO_CODES}))?\\s+(?:from\\s+)?([a-zA-Z0-9\\s]+?)\\s+to\\s+([a-zA-Z0-9\\s]+)$`,
+    'i'
+  );
+  const transferPattern2 = new RegExp(
+    `^(?:transfer|move|send)?\\s*(?:from\\s+)?([a-zA-Z0-9\\s]+?)\\s+to\\s+([a-zA-Z0-9\\s]+?)\\s+[+]?(S\\$|US\\$|₱|\\$|₮|€|£|¥|₩|฿|₫|${KNOWN_ISO_CODES})?\\s*([\\d,]+(?:\\.\\d{1,2})?)(k)?(?:\\s*(${KNOWN_ISO_CODES}))?$`,
+    'i'
+  );
 
   const tm1 = input.match(transferPattern1);
   const tm2 = !tm1 ? input.match(transferPattern2) : null;
 
   if (tm1 || tm2) {
-    const rawAmt = tm1 ? tm1[1] : tm2![3];
-    const kSuffix = tm1 ? tm1[2] : tm2![4];
-    const rawSrc = tm1 ? tm1[3] : tm2![1];
-    const rawDst = tm1 ? tm1[4] : tm2![2];
-    const amount = parseAmountValue(rawAmt, kSuffix);
+    const prefixCurr = tm1 ? tm1[1] : tm2![3];
+    const rawAmt = tm1 ? tm1[2] : tm2![4];
+    const kSuffix = tm1 ? tm1[3] : tm2![5];
+    const suffixCurr = tm1 ? tm1[4] : tm2![6];
+    const rawSrc = tm1 ? tm1[5] : tm2![1];
+    const rawDst = tm1 ? tm1[6] : tm2![2];
+    const rawTransferAmt = parseAmountValue(rawAmt, kSuffix);
 
-    if (amount > 0) {
-      const srcAcc = findMatchingAccount(rawSrc, accounts);
-      const dstAcc = findMatchingAccount(rawDst, accounts);
+    if (rawTransferAmt > 0) {
+      const srcAcc = findMatchingAccount(rawSrc, accounts, true);
+      const dstAcc = findMatchingAccount(rawDst, accounts, true);
       if (srcAcc && dstAcc && srcAcc.id !== dstAcc.id) {
+        const fxRes = resolveForeignConversion(
+          rawTransferAmt,
+          suffixCurr || prefixCurr,
+          srcAcc
+        );
         return {
-          amount,
+          amount: fxRes.amount,
           type: 'transfer',
           category: 'Internal Transfer',
           sourceAccountId: srcAcc.id,
@@ -577,6 +656,8 @@ export function parseWithRegex(
           dateIso,
           dateLabel,
           tags: tags.length ? tags : undefined,
+          foreignCurrency: fxRes.foreignCurrency,
+          foreignAmount: fxRes.foreignAmount,
           confidence: 'high',
           parsedBy: 'regex',
         };
@@ -671,6 +752,14 @@ export function parseWithRegex(
     if (accLastOne) {
       matchedAccount = accLastOne;
       remainingWords = words.slice(0, -1);
+      if (
+        remainingWords.length >= 2 &&
+        /^(sa|at|in|on|via|from|to|with|using)$/i.test(
+          remainingWords[remainingWords.length - 1]
+        )
+      ) {
+        remainingWords = remainingWords.slice(0, -1);
+      }
     }
   }
 
@@ -736,14 +825,7 @@ export function parseWithRegex(
   let foundCategoryKeyword = false;
 
   for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    if (
-      keywords.some(
-        (kw) =>
-          descLower === kw ||
-          descLower.split(/\s+/).includes(kw) ||
-          descLower.includes(kw)
-      )
-    ) {
+    if (keywords.some((kw) => matchesCategoryKeyword(descLower, kw))) {
       detectedCategory = category;
       foundCategoryKeyword = true;
       break;
@@ -807,26 +889,7 @@ Parse the user input into strict JSON with this exact shape:
 User input: "${rawInput}"`;
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey.trim()
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-          },
-        }),
-      }
-    );
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const text = await callGeminiFlash(apiKey, [{ text: prompt }]);
     if (!text) return null;
 
     const parsed = JSON.parse(text) as {
@@ -916,33 +979,10 @@ Extract the transaction into strict JSON:
 }`;
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey.trim()
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: imageBase64 } },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-          },
-        }),
-      }
-    );
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const text = await callGeminiFlash(apiKey, [
+      { text: prompt },
+      { inlineData: { mimeType, data: imageBase64 } },
+    ]);
     if (!text) return null;
 
     const parsed = JSON.parse(text) as {

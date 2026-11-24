@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"on-secondary":"#ffffff","primary-container":"#00855d","on-surface-variant":"#3d4a42","on-primary":"#ffffff","outline-variant":"#bccac0","secondary":"#0058bc","surface":"#faf8ff","surface-bright":"#faf8ff","surface-tint":"#006c4a","inverse-on-surface":"#eef0ff","secondary-container":"#0070eb","surface-container-highest":"#dae2fd","background":"#faf8ff","on-surface":"#131b2e","tertiary-fixed-dim":"#ffb3ad","surface-variant":"#dae2fd","primary-fixed-dim":"#68dba9","on-error-container":"#93000a","error-container":"#ffdad6","on-secondary-fixed-variant":"#004493","inverse-surface":"#283044","tertiary-container":"#da3437","surface-container-low":"#f2f3ff","on-tertiary-fixed-variant":"#930013","surface-dim":"#d2d9f4","on-tertiary":"#ffffff","tertiary":"#b61722","on-tertiary-container":"#fffbff","secondary-fixed-dim":"#adc6ff","on-error":"#ffffff","on-primary-container":"#f5fff7","surface-container-high":"#e2e7ff","on-secondary-fixed":"#001a41","on-primary-fixed":"#002114","on-tertiary-fixed":"#410004","on-background":"#131b2e","on-primary-fixed-variant":"#005137","primary":"#006948","secondary-fixed":"#d8e2ff","error":"#ba1a1a","on-secondary-container":"#fefcff","surface-container-lowest":"#ffffff","primary-fixed":"#85f8c4","outline":"#6d7a72","inverse-primary":"#68dba9","surface-container":"#eaedff","tertiary-fixed":"#ffdad7"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2rem","margin-desktop":"2.5rem","space-md":"1rem","margin":"1rem","space-lg":"1.5rem","space-sm":"0.5rem","gutter-desktop":"1.5rem","margin-tablet":"1.5rem","gutter":"1rem","space-xs":"0.25rem"},"fontFamily":{"headline-xl-mobile":["Inter"],"body-sm":["Inter"],"label-md":["Inter"],"currency-display":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"label-sm":["Inter"],"body-lg":["Inter"],"headline-xl":["Inter"],"headline-lg":["Inter"]},"fontSize":{"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-surface/80 backdrop-blur-xl z-50 flex-col justify-between py-space-lg px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col gap-space-lg"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><img alt="Salapi PH App Icon" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrA_NlqjZeQjNc2FJlPwujVDMW7-jjGtwgItzMyLyTZJhxCx-A9I7w9GFKSyldiI1sUHF5Jjjq5gu80rPKyb6-0nYVK0QJDokJKdFtsYxtBq_Y2buOQrnd8Tkw9AqfNiQkPnuhC_9dR11qo0AAIw9ZpGhFZ0tQSeV1-Qqf4LpJTX84qDXSNzk08EZlFAzuz1SY8-ogMh2DNysz3bd1bOQszw7F_Ok-nIGMtE5brDhxjO"/><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-on-surface">Salapi PH</span><span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">₱ PHP</span></div><div class="px-space-xs"><div class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl bg-surface-container-low text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">search</span><span class="font-body-sm text-body-sm flex-1">Quick lookup...</span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">⌘K</kbd></div></div><nav class="flex flex-col gap-1 px-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-semibold shadow-sm"><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-body-md text-body-md">Overview</span></a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-body-md text-body-md">Accounts &amp; Debts</span></a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-body-md text-body-md">Budgets &amp; Envelopes</span></a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="recurring-and-subscriptions" href="#"><span class="material-symbols-outlined text-[20px]">event_repeat</span><span class="font-body-md text-body-md">Recurring &amp; Subscriptions</span></a><a aria-current="page" class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-xl transition-all bg-primary-container text-on-primary-container font-semibold shadow-sm" data-path="shared-household" href="#"><span class="material-symbols-outlined text-[20px]">group</span><span class="font-body-md text-body-md">Shared Household</span></a></nav></div><div class="flex flex-col gap-space-md px-space-xs"><button class="w-full flex items-center justify-center gap-space-xs py-3 px-space-md rounded-xl bg-primary text-on-primary font-headline-md text-[15px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[20px]">add_circle</span><span>+ Quick Record</span></button><div class="flex items-center justify-between px-space-xs py-1 text-on-surface-variant"><span class="font-label-sm text-label-sm flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Sync: Online</span><span class="font-label-sm text-label-sm text-outline">v2.4 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-on-surface truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Personal &amp; Shared</span></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface/85 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><img alt="Salapi PH App Icon" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrA_NlqjZeQjNc2FJlPwujVDMW7-jjGtwgItzMyLyTZJhxCx-A9I7w9GFKSyldiI1sUHF5Jjjq5gu80rPKyb6-0nYVK0QJDokJKdFtsYxtBq_Y2buOQrnd8Tkw9AqfNiQkPnuhC_9dR11qo0AAIw9ZpGhFZ0tQSeV1-Qqf4LpJTX84qDXSNzk08EZlFAzuz1SY8-ogMh2DNysz3bd1bOQszw7F_Ok-nIGMtE5brDhxjO"/><span class="font-headline-md text-[17px] font-bold text-on-surface">Salapi</span></div><div class="hidden md:flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md"><span class="font-medium text-on-surface">Dashboard</span><span>/</span><span>Personal Finance</span><span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">October 2025</span></div></div><div class="flex items-center gap-space-sm"><button class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">download</span><span>Install PWA</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tertiary"></span></button><div class="flex items-center gap-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-surface"><div class="flex flex-col w-full">
+<!-- Privacy Isolation Pill Banner (Apple HIG System Notice) -->
+<section class="mb-space-lg">
+<div class="flex items-center justify-between gap-space-sm p-space-sm sm:px-space-md rounded-2xl bg-surface-container-low text-on-surface shadow-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded-full bg-primary-container/15 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate sm:overflow-visible sm:whitespace-normal">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Strict Account Isolation:</span> 
+          Personal accounts (BDO Visa, SPayLater, Maya Savings) remain private. Only shared transactions appear in this Household Pot.
+        </p>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span> Safe Mode
+        </span>
+<button aria-label="Privacy settings" class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-outline transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Bento Grid Hero: Household Pot Master Deck -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-space-md lg:gap-space-lg mb-space-xl">
+<!-- Left Column (8 cols): Household Identity & Pot Pool Progress -->
+<div class="lg:col-span-8 flex flex-col justify-between p-space-lg sm:p-space-xl rounded-3xl bg-surface-container-lowest shadow-sm relative overflow-hidden">
+<!-- Ambient Decorative Radial Mesh -->
+<div class="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-primary-fixed/30 blur-3xl pointer-events-none"></div>
+<div class="absolute -bottom-20 -left-12 w-64 h-64 rounded-full bg-secondary-fixed/30 blur-3xl pointer-events-none"></div>
+<!-- Top Row: Space Details & Quick Controls -->
+<div class="relative z-10 flex flex-wrap items-start justify-between gap-space-md">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm uppercase tracking-wider">Shared Living</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Metro Manila • Pasig City</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight">Santos-Reyes Home Pot</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Shared living, condo overhead &amp; daily allowance ledger</p>
+</div>
+<!-- Household Members Chips -->
+<div class="flex items-center gap-space-xs p-1.5 rounded-2xl bg-surface-container-low shadow-sm">
+<!-- Bea Santos (Admin) -->
+<div class="group relative flex items-center">
+<img alt="Bea Santos Profile" class="w-10 h-10 rounded-full object-cover shadow-sm ring-2 ring-surface-container-lowest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center text-[10px]" title="Admin / Owner">
+<span class="material-symbols-outlined text-[10px]">shield_person</span>
+</span>
+</div>
+<!-- Marco Reyes (Co-manager) -->
+<div class="group relative flex items-center">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-label-md text-label-md font-bold shadow-sm ring-2 ring-surface-container-lowest">
+              MR
+            </div>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-secondary text-on-secondary flex items-center justify-center text-[10px]" title="Co-Manager">
+<span class="material-symbols-outlined text-[10px]">edit</span>
+</span>
+</div>
+<!-- Ate Gina (Staff) -->
+<div class="group relative flex items-center">
+<div class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-label-md text-label-md font-semibold ring-2 ring-surface-container-lowest">
+              AG
+            </div>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-outline text-surface-container-lowest flex items-center justify-center text-[10px]" title="Staff / Grocery View Only">
+<span class="material-symbols-outlined text-[10px]">visibility</span>
+</span>
+</div>
+<!-- Add Member Button -->
+<button aria-label="Invite Member" class="w-10 h-10 rounded-full bg-surface-container-highest hover:bg-surface-container text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+</button>
+</div>
+</div>
+<!-- Center Financial Metric: Contributed Pool -->
+<div class="relative z-10 my-space-lg flex flex-col gap-space-xs">
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">October 2025 Pool Target</span>
+<div class="flex items-baseline gap-space-xs flex-wrap">
+<span class="font-currency-display text-currency-display font-bold text-on-surface">₱55,000.00</span>
+<span class="font-label-md text-label-md text-primary font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[16px]">check_circle</span> 100% Funded
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Allocated to 5 active envelopes for monthly rent, utilities &amp; household upkeep</p>
+</div>
+<!-- Segmented Contribution Breakdown Bar -->
+<div class="relative z-10 flex flex-col gap-space-sm pt-space-md bg-surface-container-low/70 p-space-md rounded-2xl backdrop-blur-md">
+<div class="flex items-center justify-between text-on-surface">
+<span class="font-label-md text-label-md font-semibold">Shared Equity Split</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Agreed Pro-rata Basis</span>
+</div>
+<!-- Dual Tone Visual Segment Bar -->
+<div class="w-full h-3 rounded-full bg-surface-container-highest flex overflow-hidden p-0.5">
+<div class="h-full bg-primary rounded-l-full transition-all duration-500" style="width: 54.55%" title="Bea's Contribution"></div>
+<div class="h-full bg-secondary-container rounded-r-full transition-all duration-500" style="width: 45.45%" title="Marco's Contribution"></div>
+</div>
+<!-- Legend Details -->
+<div class="grid grid-cols-2 sm:grid-cols-2 gap-space-sm pt-1">
+<div class="flex items-center justify-between pr-space-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-none">Bea Santos</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">54.5% Share</span>
+</div>
+</div>
+<span class="font-headline-md text-[15px] font-bold text-on-surface">₱30,000.00</span>
+</div>
+<div class="flex items-center justify-between pl-space-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-none">Marco Reyes</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">45.5% Share</span>
+</div>
+</div>
+<span class="font-headline-md text-[15px] font-bold text-on-surface">₱25,000.00</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column (4 cols): Settle Up Card & Fast Direct Rails -->
+<div class="lg:col-span-4 flex flex-col justify-between p-space-lg rounded-3xl bg-surface-container-lowest shadow-sm">
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">Net Household Settlement</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">QR Ph Ready</span>
+</div>
+<!-- Net Settlement Callout -->
+<div class="p-space-md rounded-2xl bg-secondary-fixed/20 flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Current Difference</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">Real-time Auto-Split</span>
+</div>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-xl text-headline-xl font-bold text-on-surface">₱815.00</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">
+<strong class="text-on-surface">Marco Reyes</strong> owes <strong class="text-on-surface">Bea Santos</strong> after tallying Puregold &amp; Landers groceries.
+          </p>
+</div>
+<!-- Quick Rail Payment Details -->
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Instant Settlement Rails</span>
+<div class="grid grid-cols-2 gap-space-xs">
+<button class="flex items-center justify-center gap-1.5 py-2.5 px-space-sm rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span> GCash Express
+            </button>
+<button class="flex items-center justify-center gap-1.5 py-2.5 px-space-sm rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span> Maya Pay
+            </button>
+</div>
+</div>
+</div>
+<!-- Action Suite -->
+<div class="flex flex-col gap-2 pt-space-md">
+<button class="w-full flex items-center justify-center gap-2 py-3 px-space-md rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+<span>Generate QR Ph to Settle ₱815</span>
+</button>
+<button class="w-full flex items-center justify-center gap-1.5 py-2.5 px-space-md rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add_card</span>
+<span>Record Offline / Cash Reimbursement</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Shared Envelope Tracker Header with Actions -->
+<section class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-sm mb-space-md">
+<div>
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Shared Budget Envelopes</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">5 Active Envelopes</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Pre-funded pools with instant allowance sync for house staff</p>
+</div>
+<!-- Envelope Action Controls -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="flex items-center gap-1.5 py-2 px-space-md rounded-xl bg-surface-container-lowest hover:bg-surface-container shadow-sm text-on-surface font-label-md text-label-md font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>New Envelope</span>
+</button>
+<button class="flex items-center gap-1.5 py-2 px-space-md rounded-xl bg-surface-container-lowest hover:bg-surface-container shadow-sm text-on-surface font-label-md text-label-md font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">rule</span>
+<span>Reallocate</span>
+</button>
+</div>
+</section>
+<!-- Envelopes List: Apple HIG Cards with Inline Progress & Metrics -->
+<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md mb-space-xl">
+<!-- Envelope 1: Groceries (Amber Warning) -->
+<div class="flex flex-col justify-between p-space-md sm:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[24px]">local_grocery_store</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span> 83% Used
+          </span>
+<span class="px-1.5 py-0.5 rounded-md bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]" title="Ate Gina has card access">Staff Shared</span>
+</div>
+</div>
+<div class="flex flex-col gap-1 mb-space-md">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface truncate">Groceries</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">SM Supermarket, Puregold &amp; Landers wholesale</p>
+</div>
+<!-- Financial Metrics & Progress Bar -->
+<div class="flex flex-col gap-space-xs mt-auto">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-[18px] font-bold text-on-surface">₱18,400.00</span>
+<span class="font-body-sm text-body-sm text-outline">of ₱22,000.00</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-tertiary-container rounded-full transition-all duration-300" style="width: 83%"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="text-tertiary font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">warning</span> ₱3,600.00 remaining
+          </span>
+<span>11 days left</span>
+</div>
+</div>
+</div>
+<!-- Envelope 2: Condo Rent & Utilities (High Utilization) -->
+<div class="flex flex-col justify-between p-space-md sm:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[24px]">apartment</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span> 98% Used
+        </span>
+</div>
+<div class="flex flex-col gap-1 mb-space-md">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface truncate">Condo Rent &amp; Utilities</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">Meralco, Manila Water, Converge Fiber &amp; HOA</p>
+</div>
+<!-- Financial Metrics & Progress Bar -->
+<div class="flex flex-col gap-space-xs mt-auto">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-[18px] font-bold text-on-surface">₱24,500.00</span>
+<span class="font-body-sm text-body-sm text-outline">of ₱25,000.00</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-tertiary rounded-full transition-all duration-300" style="width: 98%"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="text-on-surface-variant font-medium">₱500.00 reserve buffer</span>
+<span>Settled for Oct</span>
+</div>
+</div>
+</div>
+<!-- Envelope 3: Dining Out & Weekend GrabFood -->
+<div class="flex flex-col justify-between p-space-md sm:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[24px]">restaurant</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">
+          77% Used
+        </span>
+</div>
+<div class="flex flex-col gap-1 mb-space-md">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface truncate">Dining Out &amp; GrabFood</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">Weekend dates, food delivery &amp; coffee runs</p>
+</div>
+<!-- Financial Metrics & Progress Bar -->
+<div class="flex flex-col gap-space-xs mt-auto">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-[18px] font-bold text-on-surface">₱6,200.00</span>
+<span class="font-body-sm text-body-sm text-outline">of ₱8,000.00</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-secondary-container rounded-full transition-all duration-300" style="width: 77%"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="text-primary font-medium">₱1,800.00 available</span>
+<span>Avg ₱600 / wknd</span>
+</div>
+</div>
+</div>
+<!-- Envelope 4: Household Supplies & Laundry (Healthy) -->
+<div class="flex flex-col justify-between p-space-md sm:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[24px]">cleaning_services</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span> 52% Healthy
+        </span>
+</div>
+<div class="flex flex-col gap-1 mb-space-md">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface truncate">Supplies &amp; Laundry</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">Drinking water refilling, Ariel pods &amp; cleaners</p>
+</div>
+<!-- Financial Metrics & Progress Bar -->
+<div class="flex flex-col gap-space-xs mt-auto">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-[18px] font-bold text-on-surface">₱2,100.00</span>
+<span class="font-body-sm text-body-sm text-outline">of ₱4,000.00</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all duration-300" style="width: 52%"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="text-primary font-medium">₱1,900.00 remaining</span>
+<span>Under budget</span>
+</div>
+</div>
+</div>
+<!-- Envelope 5: Pet Care (Shih Tzus) -->
+<div class="flex flex-col justify-between p-space-md sm:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[24px]">pets</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">
+          62% Used
+        </span>
+</div>
+<div class="flex flex-col gap-1 mb-space-md">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface truncate">Pet Care (2 Shih Tzus)</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">Vet vitamins, grooming &amp; Royal Canin kibble</p>
+</div>
+<!-- Financial Metrics & Progress Bar -->
+<div class="flex flex-col gap-space-xs mt-auto">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-[18px] font-bold text-on-surface">₱3,100.00</span>
+<span class="font-body-sm text-body-sm text-outline">of ₱5,000.00</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-300" style="width: 62%"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="text-primary font-medium">₱1,900.00 remaining</span>
+<span>Next vet: Oct 28</span>
+</div>
+</div>
+</div>
+<!-- Add Envelope Quick Action Tile -->
+<div class="flex flex-col items-center justify-center p-space-lg rounded-2xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer transition-all duration-200">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center mb-space-xs text-on-surface">
+<span class="material-symbols-outlined text-[24px]">add</span>
+</div>
+<span class="font-headline-md text-[16px] font-semibold text-on-surface">Create New Envelope</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-center max-w-[200px]">e.g. Sinking fund, emergency repair, holiday feast</span>
+</div>
+</section>
+<!-- Expense Split & Settlement Ledger -->
+<section class="flex flex-col gap-space-md">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
+<div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Shared Expense Split &amp; Activity</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Live tallies of personal cash cards used for household bills</p>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">Filter:</span>
+<button class="px-3 py-1 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold" type="button">All Items</button>
+<button class="px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-container" type="button">Unsettled Only</button>
+</div>
+</div>
+<!-- Grouped iOS Style Table Container -->
+<div class="rounded-3xl bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col">
+<!-- Row 1: Puregold Restock (Paid by Marco) -->
+<div class="p-space-md sm:p-space-lg flex flex-col sm:flex-row sm:items-center justify-between gap-space-md hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-2xl bg-secondary-container/10 text-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[24px]">shopping_bag</span>
+</div>
+<div class="flex flex-col gap-0.5 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-md text-[17px] font-bold text-on-surface">Puregold Weekly Restock</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Groceries Envelope</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">Paid by Marco</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Canned goods, cooking oil, rice (25kg Dinorado) &amp; dishwashing liquid</p>
+<span class="font-label-sm text-label-sm text-outline">Yesterday at 5:24 PM • Puregold Shaw Blvd</span>
+</div>
+</div>
+<div class="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 shrink-0 pt-2 sm:pt-0">
+<div class="flex flex-col sm:items-end">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">₱4,820.00</span>
+<span class="font-label-sm text-label-sm text-tertiary font-semibold">Bea owes ₱2,410.00 (50%)</span>
+</div>
+<button class="flex items-center gap-1 py-1.5 px-3 rounded-full bg-secondary-fixed/50 hover:bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px]">send_to_mobile</span>
+<span>Settle via GCash</span>
+</button>
+</div>
+</div>
+<!-- Hairline Visual Separator -->
+<div class="h-[1px] bg-surface-container-high ml-20 mr-space-md"></div>
+<!-- Row 2: Landers Pantry Run (Paid by Bea) -->
+<div class="p-space-md sm:p-space-lg flex flex-col sm:flex-row sm:items-center justify-between gap-space-md hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-2xl bg-primary-container/10 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[24px]">storefront</span>
+</div>
+<div class="flex flex-col gap-0.5 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-md text-[17px] font-bold text-on-surface">Landers Meat &amp; Pantry Run</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Groceries Envelope</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">Paid by Bea</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">US beef strips, cheeses, milk cartons, dishwasher tabs &amp; Olive oil</p>
+<span class="font-label-sm text-label-sm text-outline">Oct 14 at 2:10 PM • Landers Arcovia City</span>
+</div>
+</div>
+<div class="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 shrink-0 pt-2 sm:pt-0">
+<div class="flex flex-col sm:items-end">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">₱6,450.00</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">Marco owes ₱3,225.00 (50%)</span>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Offset in Net Balance</span>
+</div>
+</div>
+<!-- Hairline Visual Separator -->
+<div class="h-[1px] bg-surface-container-high ml-20 mr-space-md"></div>
+<!-- Row 3: Meralco Electric Bill (Direct Envelope Auto-Debit) -->
+<div class="p-space-md sm:p-space-lg flex flex-col sm:flex-row sm:items-center justify-between gap-space-md hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-2xl bg-surface-container text-on-surface flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[24px]">electric_bolt</span>
+</div>
+<div class="flex flex-col gap-0.5 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-md text-[17px] font-bold text-on-surface">Meralco Electricity (Condo Unit 18B)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Condo &amp; Utilities</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm">Direct Auto-Debit</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Period: Sep 12 - Oct 11 • 2.0HP Inverter AC &amp; Appliances</p>
+<span class="font-label-sm text-label-sm text-outline">Oct 10 at 9:00 AM • Paid from Pooled Funds</span>
+</div>
+</div>
+<div class="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 shrink-0 pt-2 sm:pt-0">
+<div class="flex flex-col sm:items-end">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">₱7,450.00</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">done_all</span> Settled (Pot Funded)
+            </span>
+</div>
+<span class="text-outline font-label-sm text-[11px]">No user owes</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom Floating / Mobile Quick Dock Bar (Apple HIG Sheet Style) -->
+<div class="lg:hidden sticky bottom-2 left-0 right-0 z-30 mt-space-lg">
+<div class="p-space-sm rounded-2xl bg-surface-container-lowest/90 backdrop-blur-xl shadow-lg flex items-center justify-between gap-space-xs">
+<div class="flex flex-col pl-space-xs">
+<span class="font-label-sm text-[11px] text-on-surface-variant leading-tight">Net Household Split</span>
+<span class="font-headline-md text-[15px] font-bold text-primary">Marco owes ₱815.00</span>
+</div>
+<div class="flex items-center gap-1">
+<button class="py-2 px-space-md rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold active:scale-95 transition-transform flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[16px]">payments</span>
+<span>Settle Up</span>
+</button>
+</div>
+</div>
+</div>
+</div></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-t border-outline-variant/30 z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)]" data-active-classes="text-primary font-bold"><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[22px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[22px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><button class="w-11 h-11 -mt-4 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg active:scale-95 transition-transform" type="button"><span class="material-symbols-outlined text-[24px]">add</span></button><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[22px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a><a aria-current="page" class="flex flex-col items-center gap-0.5 transition-colors text-primary font-bold" data-path="shared-household" href="#"><span class="material-symbols-outlined text-[22px]">group</span><span class="font-label-sm text-[10px]">Shared</span></a></nav></body></html>

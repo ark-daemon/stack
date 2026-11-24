@@ -1,6 +1,6 @@
-# Stack
+# stakd
 
-Stack is a personal finance and net worth tracker built for Philippine bank accounts, digital wallets, cash, crypto, and stock portfolios.
+stakd is a local-first personal finance and net worth tracker built for Philippine bank accounts, digital wallets, cash, crypto, and stock portfolios.
 
 ## Language
 
@@ -51,3 +51,19 @@ _Avoid_: Subscription, auto-debit
 **Holding**:
 An individual crypto token (such as BTC, ETH, or SOL) or stock position (shares and market price) whose live value automatically rolls up into its parent Crypto or Stock Account total.
 _Avoid_: Coin, ticker, asset item
+
+**Household**:
+A pair of mutually confirmed user profiles that share designated joint Accounts while keeping personal Accounts, Category Budgets, Recurring Bills, Holdings, and Loans private.
+_Avoid_: Group, family, workspace
+
+**Partner**:
+The second person linked to your Household whose confirmed shared Accounts appear read-only for sharing switches while allowing joint Ledger spending.
+_Avoid_: Co-owner, member, spouse
+
+**Sync Outbox**:
+The durable local queue of deleted rows and changed data staged on-device until optional cloud synchronization runs.
+_Avoid_: Cache queue, sync buffer, log
+
+**Backup Snapshot**:
+A portable JSON or CSV snapshot of local Accounts, Transactions, Category Budgets, Recurring Bills, Holdings, and Loans exported or restored on demand.
+_Avoid_: Dump, archive, export file

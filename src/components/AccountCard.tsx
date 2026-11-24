@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   Banknote,
   Coins,
@@ -15,8 +16,8 @@ import {
   Target,
   ArrowRightLeft,
   Users,
+  Scale,
 } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -37,9 +38,7 @@ import { Input } from '@ui-sdk/react/input';
 import {
   NumberInput,
   NumberInputControl,
-  NumberInputDecrement,
   NumberInputGroup,
-  NumberInputIncrement,
 } from '@ui-sdk/react/number-input';
 import {
   Progress,
@@ -56,13 +55,13 @@ import {
   SelectValue,
 } from '@ui-sdk/react/select';
 import {
-  db,
   type Account,
   type CryptoHolding,
   type StockHolding,
   type CurrencyCode,
 } from '../db';
-import { movePocketFunds } from '../domain/ledger';
+import { getBaseAccountId } from '../domain/ownership';
+import { movePocketFunds, reconcileAccountBalance } from '../domain/ledger';
 import { type AccountValuation } from '../domain/portfolio';
 import {
   updateAccountSpendable,
@@ -76,10 +75,22 @@ import {
   updateStockHoldingPrice,
   removeStockHolding,
 } from '../domain/accounts';
+import {
+  isAccountOwnedByPartner,
+  resolvePartnerAccountOwnerLabel,
+  useHousehold,
+} from '../hooks/useHousehold';
 import { convertCurrency } from '../services/fx';
 import { refreshCryptoPortfolioPrices } from '../services/crypto';
-import { isPartnerOwnedId } from '../services/sync';
 import { cn, formatCurrency } from '../lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
 
 interface AccountCardProps {
   account: Account;
@@ -166,6 +177,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const [expanded, setExpanded] = useState(!compact && pockets.length > 0);
   const [editingBalance, setEditingBalance] = useState(false);
   const [balanceInput, setBalanceInput] = useState<number | null>(account.balance);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [reconcileTargetInput, setReconcileTargetInput] = useState<number | null>(
+    account.balance
+  );
+  const [reconcileNote, setReconcileNote] = useState('Balance Reconciliation');
 
   const [addingPocket, setAddingPocket] = useState(false);
   const [pocketName, setPocketName] = useState('');
@@ -188,18 +204,13 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const [stockPrice, setStockPrice] = useState<number | null>(null);
   const [stockPriceEdits, setStockPriceEdits] = useState<Record<string, number | null>>({});
 
-  const partnerNameSetting = useLiveQuery(() => db.settings.get('partner_name'))
-    ?.value as string | undefined;
-  const isPartnerAccount = isPartnerOwnedId(account.id);
-  const ownerLabel =
-    (partnerNameSetting && partnerNameSetting !== 'Partner'
-      ? partnerNameSetting
-      : undefined) ||
-    account.ownerEmail?.split('@')[0] ||
-    'Partner';
-  const baseAccountId = account.id.includes('::')
-    ? account.id.split('::').pop()!
-    : account.id;
+  const household = useHousehold();
+  const isPartnerAccount = isAccountOwnedByPartner(account, household);
+  const ownerLabel = resolvePartnerAccountOwnerLabel(
+    account,
+    household.partnerName
+  );
+  const baseAccountId = getBaseAccountId(account.id);
   const brand = BRAND_STYLE_MAP[baseAccountId] || BRAND_STYLE_MAP.cash;
 
   const pocketsSumNative = valuation
@@ -248,6 +259,35 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     setEditingBalance(false);
   };
 
+  const handleConfirmReconcile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reconcileTargetInput === null || !Number.isFinite(reconcileTargetInput)) {
+      return;
+    }
+    try {
+      const tx = await reconcileAccountBalance({
+        accountId: account.id,
+        actualBalance: reconcileTargetInput,
+        note: reconcileNote,
+      });
+      setReconcileOpen(false);
+      if (!tx) {
+        toast.info(`${account.name} already matches that balance.`);
+      } else {
+        const diff = tx.type === 'income' ? tx.amount : -tx.amount;
+        toast.success(
+          `Reconciled ${account.name} (${formatCurrency(diff, account.currency, {
+            showSign: true,
+          })})`
+        );
+      }
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Could not reconcile account'
+      );
+    }
+  };
+
   const handleToggleAutoHoldings = async (e: React.MouseEvent) => {
     e.stopPropagation();
     await toggleAccountAutoHoldings(account, usdToPhp);
@@ -266,17 +306,23 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     const initBal = pocketBalance ?? 0;
     const targetVal = pocketTarget && pocketTarget > 0 ? pocketTarget : undefined;
 
-    await createPocket(account, {
-      name: pocketName,
-      initialBalance: initBal,
-      targetAmount: targetVal,
-    });
+    try {
+      await createPocket(account, {
+        name: pocketName,
+        initialBalance: initBal,
+        targetAmount: targetVal,
+      });
 
-    setPocketName('');
-    setPocketBalance(0);
-    setPocketTarget(null);
-    setAddingPocket(false);
-    setExpanded(true);
+      setPocketName('');
+      setPocketBalance(0);
+      setPocketTarget(null);
+      setAddingPocket(false);
+      setExpanded(true);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Could not create savings pocket'
+      );
+    }
   };
 
   const handleMoveToPocket = async (e: React.FormEvent, pocket: Account) => {
@@ -285,15 +331,21 @@ export const AccountCard: React.FC<AccountCardProps> = ({
     const amt = fundAmount;
     if (amt === null || !Number.isFinite(amt) || amt <= 0) return;
 
-    await movePocketFunds({
-      parentAccountId: account.id,
-      pocketId: pocket.id,
-      amount: amt,
-      direction: 'to_pocket',
-    });
+    try {
+      await movePocketFunds({
+        parentAccountId: account.id,
+        pocketId: pocket.id,
+        amount: amt,
+        direction: 'to_pocket',
+      });
 
-    setFundAmount(null);
-    setFundingPocketId(null);
+      setFundAmount(null);
+      setFundingPocketId(null);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Could not transfer to pocket'
+      );
+    }
   };
 
   const handleAddCryptoHolding = async (e: React.FormEvent) => {
@@ -471,6 +523,23 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             </Button>
           )}
 
+          {!isPartnerAccount && (
+            <Button
+              type="button"
+              aria-label={`Reconcile ${account.name} balance`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setReconcileTargetInput(account.balance);
+                setReconcileNote('Balance Reconciliation');
+                setReconcileOpen(true);
+              }}
+              className="size-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--brand-primary-hover)]"
+              title="Reconcile balance to match statement"
+            >
+              <Scale className="size-4" aria-hidden="true" />
+            </Button>
+          )}
+
           <Button
             type="button"
             aria-label={`Edit ${account.name} balance`}
@@ -529,7 +598,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
             <Button
               type="submit"
               aria-label={`Save ${account.name} balance`}
-              className="size-8 rounded-lg bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-700 dark:text-emerald-400"
+              className="size-8 rounded-lg bg-[var(--income-emerald-tint)] border border-[var(--income-emerald)]/35 flex items-center justify-center text-[var(--income-emerald)]"
             >
               <Check className="size-4" aria-hidden="true" />
             </Button>
@@ -653,7 +722,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                         <AlertDialog>
                           <AlertDialogTrigger
                             aria-label={`Close ${pocket.name} pocket`}
-                            className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md bg-transparent border-0"
+                            className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md bg-transparent border-0"
                             title="Remove pocket and return balance to spendable"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
@@ -672,7 +741,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                                 value="confirm"
                                 data-agent-confirm={`Closes ${pocket.name} pocket and returns balance to ${account.name}`}
                                 action={() => closePocketAndRefund(account.id, pocket)}
-                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                               >
                                 Confirm pocket closure
                               </AlertDialogClose>
@@ -830,7 +899,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 <Button
                   type="button"
                   onClick={handleToggleAutoHoldings}
-                  className="btn-auto h-auto text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-amber-700 dark:text-amber-300 flex items-center gap-1"
+                  className="btn-auto h-auto text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--warning-amber)] flex items-center gap-1"
                 >
                   <Sparkles className="size-3" aria-hidden="true" />
                   <span>
@@ -878,13 +947,13 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                        <span className="font-semibold text-[var(--warning-amber)] tabular-nums">
                           {formatCurrency(valDisp, displayCurrency)}
                         </span>
                         <AlertDialog>
                           <AlertDialogTrigger
                             aria-label={`Remove ${h.symbol} token`}
-                            className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md bg-transparent border-0"
+                            className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md bg-transparent border-0"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
                           </AlertDialogTrigger>
@@ -902,7 +971,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                                 value="confirm"
                                 data-agent-confirm={`Deletes ${h.symbol} crypto holding`}
                                 action={() => removeCryptoHolding(h.id)}
-                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                               >
                                 Confirm token removal
                               </AlertDialogClose>
@@ -988,7 +1057,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                 <Button
                   type="button"
                   onClick={handleToggleAutoHoldings}
-                  className="btn-auto h-auto text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-emerald-700 dark:text-emerald-300 flex items-center gap-1"
+                  className="btn-auto h-auto text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--income-emerald)] flex items-center gap-1"
                 >
                   <Sparkles className="size-3" aria-hidden="true" />
                   <span>
@@ -1016,7 +1085,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                       <div className="min-w-0 space-y-1">
                         <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                           <span>{s.symbol}</span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-emerald-700 dark:text-emerald-300">
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--income-emerald-tint)] text-[var(--income-emerald)]">
                             {s.market}
                           </span>
                           <span className="text-xs font-normal text-[var(--text-muted)] tabular-nums">
@@ -1055,13 +1124,13 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                         </Field>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                        <span className="font-semibold text-[var(--income-emerald)] tabular-nums">
                           {formatCurrency(dispVal, displayCurrency)}
                         </span>
                         <AlertDialog>
                           <AlertDialogTrigger
                             aria-label={`Remove ${s.symbol} stock`}
-                            className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md bg-transparent border-0"
+                            className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md bg-transparent border-0"
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
                           </AlertDialogTrigger>
@@ -1079,7 +1148,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
                                 value="confirm"
                                 data-agent-confirm={`Deletes ${s.symbol} equity holding`}
                                 action={() => removeStockHolding(s.id, usdToPhp)}
-                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                                className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                               >
                                 Confirm equity removal
                               </AlertDialogClose>
@@ -1219,28 +1288,136 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   );
 
   const rootClasses = cn(
-    'relative rounded-2xl bg-[var(--bg-surface)] p-4.5 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all duration-150 select-none shadow-xs',
+    'relative rounded-2xl bg-[var(--bg-surface)] p-4.5 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors duration-150 select-none',
     onSelectAccount && 'cursor-pointer hover:border-[var(--brand-primary)]/50',
     isSelected && 'ring-2 ring-[var(--brand-primary)] border-[var(--brand-primary)]',
     compact ? 'snap-start min-w-[260px] sm:min-w-[290px]' : 'w-full'
   );
 
+  const reconcileDialog = (
+    <Dialog open={reconcileOpen} onOpenChange={setReconcileOpen}>
+      <DialogContent className="sm:max-w-sm rounded-2xl bg-card border-border">
+        <DialogHeader>
+          <DialogTitle>Reconcile {account.name}</DialogTitle>
+          <DialogDescription>
+            Enter the exact current balance from your {account.name} app or
+            statement to record a balancing adjustment.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleConfirmReconcile} className="space-y-4">
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--bg-elevated)] text-xs">
+            <span className="text-[var(--text-muted)]">Current stakd balance</span>
+            <span className="font-bold tabular-nums text-[var(--text-primary)]">
+              {formatCurrency(account.balance, account.currency)}
+            </span>
+          </div>
+
+          <Field>
+            <FieldLabel className="text-xs font-semibold text-[var(--text-primary)]">
+              Actual statement balance for {account.name}
+            </FieldLabel>
+            <NumberInput
+              value={reconcileTargetInput}
+              onValueChange={(v) => setReconcileTargetInput(v)}
+              step={0.01}
+            >
+              <NumberInputGroup className="h-11 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] items-center gap-2">
+                <NumberInputControl
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="w-full text-base font-bold tabular-nums bg-transparent border-0"
+                />
+              </NumberInputGroup>
+            </NumberInput>
+          </Field>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`reconcile-note-${account.id}`}
+              className="text-xs font-semibold text-[var(--text-primary)] block"
+            >
+              Adjustment note
+            </label>
+            <Input
+              id={`reconcile-note-${account.id}`}
+              type="text"
+              value={reconcileNote}
+              onValueChange={setReconcileNote}
+              placeholder="Balance Reconciliation"
+              className="w-full h-9 px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs"
+            />
+          </div>
+
+          {reconcileTargetInput !== null &&
+            Number.isFinite(reconcileTargetInput) && (
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--brand-tint)] border border-[var(--brand-primary)]/20 text-xs">
+                <span className="text-[var(--text-muted)]">Adjustment entry</span>
+                <span
+                  className={cn(
+                    'font-bold tabular-nums',
+                    reconcileTargetInput - account.balance > 0
+                      ? 'text-[var(--income-emerald)]'
+                      : reconcileTargetInput - account.balance < 0
+                        ? 'text-[var(--debt-rose)]'
+                        : 'text-[var(--text-muted)]'
+                  )}
+                >
+                  {formatCurrency(
+                    reconcileTargetInput - account.balance,
+                    account.currency,
+                    { showSign: true }
+                  )}
+                </span>
+              </div>
+            )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              onClick={() => setReconcileOpen(false)}
+              className="btn-auto h-9 px-4 rounded-xl bg-transparent border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                reconcileTargetInput === null ||
+                !Number.isFinite(reconcileTargetInput)
+              }
+              className="btn-auto h-9 px-4 rounded-xl bg-[var(--brand-primary)] text-[var(--ui-primary-foreground)] text-xs font-semibold border-0"
+            >
+              Apply Reconciliation
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (canHavePockets || hasHoldingsDrawer) {
     return (
-      <Collapsible
-        open={expanded}
-        onOpenChange={(next) => setExpanded(next)}
-        onClick={() => onSelectAccount?.(account.id)}
-        className={rootClasses}
-      >
-        {cardInner}
-      </Collapsible>
+      <>
+        <Collapsible
+          open={expanded}
+          onOpenChange={(next) => setExpanded(next)}
+          onClick={() => onSelectAccount?.(account.id)}
+          className={rootClasses}
+        >
+          {cardInner}
+        </Collapsible>
+        {reconcileDialog}
+      </>
     );
   }
 
   return (
-    <div onClick={() => onSelectAccount?.(account.id)} className={rootClasses}>
-      {cardInner}
-    </div>
+    <>
+      <div onClick={() => onSelectAccount?.(account.id)} className={rootClasses}>
+        {cardInner}
+      </div>
+      {reconcileDialog}
+    </>
   );
 };

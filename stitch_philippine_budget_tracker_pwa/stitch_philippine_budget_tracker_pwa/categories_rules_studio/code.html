@@ -1,0 +1,670 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"surface-bright":"#faf8ff","on-secondary-container":"#fefcff","on-tertiary":"#ffffff","secondary-container":"#0070eb","tertiary-fixed":"#ffdad7","on-secondary":"#ffffff","inverse-surface":"#283044","surface-container-lowest":"#ffffff","inverse-primary":"#68dba9","secondary":"#0058bc","surface-variant":"#dae2fd","on-tertiary-container":"#fffbff","on-error-container":"#93000a","primary-fixed-dim":"#68dba9","surface-container-low":"#f2f3ff","tertiary":"#b61722","surface-container-high":"#e2e7ff","secondary-fixed-dim":"#adc6ff","on-tertiary-fixed-variant":"#930013","on-primary-fixed":"#002114","on-primary":"#ffffff","error":"#ba1a1a","outline-variant":"#bccac0","on-secondary-fixed":"#001a41","on-surface":"#131b2e","on-error":"#ffffff","error-container":"#ffdad6","on-secondary-fixed-variant":"#004493","on-primary-container":"#f5fff7","surface-tint":"#006c4a","primary-fixed":"#85f8c4","on-primary-fixed-variant":"#005137","tertiary-container":"#da3437","on-background":"#131b2e","secondary-fixed":"#d8e2ff","outline":"#6d7a72","surface":"#faf8ff","on-tertiary-fixed":"#410004","primary-container":"#00855d","surface-dim":"#d2d9f4","surface-container-highest":"#dae2fd","tertiary-fixed-dim":"#ffb3ad","surface-container":"#eaedff","background":"#faf8ff","primary":"#006948","on-surface-variant":"#3d4a42","inverse-on-surface":"#eef0ff"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin-tablet":"1.5rem","margin-desktop":"2.5rem","space-lg":"1.5rem","gutter":"1rem","space-md":"1rem","gutter-desktop":"1.5rem","margin":"1rem","space-xl":"2rem","space-xs":"0.25rem","space-sm":"0.5rem"},"fontFamily":{"body-sm":["Inter"],"body-lg":["Inter"],"currency-display":["Inter"],"headline-xl":["Inter"],"label-md":["Inter"],"headline-lg":["Inter"],"headline-md":["Inter"],"headline-xl-mobile":["Inter"],"body-md":["Inter"],"label-sm":["Inter"]},"fontSize":{"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-surface/80 backdrop-blur-xl z-50 flex-col justify-between py-space-lg px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] overflow-y-auto"><div class="flex flex-col gap-space-md"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[20px]">layers</span></div><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-on-surface">Stakd</span><span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Fintech Pro</span></div><div class="px-space-xs"><div class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl bg-surface-container-low text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">search</span><span class="font-body-sm text-body-sm flex-1">Command or search...</span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">⌘K</kbd></div></div><nav class="flex flex-col gap-1 px-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-semibold shadow-sm"><div class="flex flex-col gap-1"><span class="px-space-sm pt-2 pb-1 text-[11px] font-semibold text-outline uppercase tracking-wider">Core</span><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="overview" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">dashboard</span>Overview</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="transactions-and-calendar" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">receipt_long</span>Transactions &amp; Calendar</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">account_balance</span>Accounts &amp; Debts</a></div><div class="flex flex-col gap-1 mt-1"><span class="px-space-sm pt-2 pb-1 text-[11px] font-semibold text-outline uppercase tracking-wider">Wealth</span><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">savings</span>Savings &amp; Goals</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="investments-and-web3" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">trending_up</span>Investments &amp; Web3</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">account_tree</span>Budgets &amp; Envelopes</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="recurring-and-subscriptions" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">sync</span>Recurring &amp; Subscriptions</a></div><div class="flex flex-col gap-1 mt-1"><span class="px-space-sm pt-2 pb-1 text-[11px] font-semibold text-outline uppercase tracking-wider">Studio</span><a class="flex items-center px-space-sm py-2 rounded-xl bg-primary text-on-primary font-semibold shadow-sm transition-all font-body-md text-body-md" data-path="categories-and-rules" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-on-primary">category</span>Categories &amp; Rules</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="insights-and-analytics" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">query_stats</span>Insights &amp; Analytics</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="shared-household" href="#"><span class="material-symbols-outlined text-[18px] mr-2 text-outline">group</span>Shared Household</a></div></nav></div><div class="flex flex-col gap-space-md px-space-xs pt-space-md"><button class="w-full flex items-center justify-center gap-space-xs py-2.5 px-space-md rounded-xl bg-primary text-on-primary font-headline-md text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Quick Transaction</span></button><div class="flex items-center justify-between px-space-xs py-1 text-on-surface-variant"><span class="font-label-sm text-label-sm flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Encrypted Cloud</span><span class="font-label-sm text-label-sm text-outline">v3.0 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-on-surface truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Personal &amp; Web3</span></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface/85 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[16px]">layers</span></div><span class="font-headline-md text-[17px] font-bold text-on-surface">Stakd</span></div><div class="hidden md:flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md"><span class="font-medium text-on-surface">Stakd</span><span>/</span><span>Fintech Ecosystem</span><span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">Multi-Currency</span></div></div><div class="flex items-center gap-space-sm"><div class="flex items-center p-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant"><button class="px-2.5 py-1 rounded-full bg-surface text-on-surface font-label-sm text-label-sm font-semibold shadow-sm transition-all" type="button">PHP</button><button class="px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-all" type="button">USD</button></div><button class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">download</span><span>Install PWA</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tertiary"></span></button><div class="flex items-center gap-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-surface"><div class="flex flex-col w-full gap-space-lg">
+<!-- Top Header Banner & Studio Metadata -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md pb-space-xs">
+<div class="flex flex-col gap-1 max-w-2xl">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm uppercase tracking-wider font-semibold">Hierarchy Engine v2.4</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="text-on-surface-variant font-label-sm text-label-sm">5 Groups • 16 Active Leaves</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Categories &amp; Rules</h1>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+        Organize income and expense categories, set automated tagging rules, and allocate budget weights with continuous iOS-grade responsiveness.
+      </p>
+</div>
+<!-- Top Action Buttons -->
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="flex items-center gap-1.5 px-space-md py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-all shadow-sm active:scale-[0.98]" id="btn-add-group" type="button">
+<span class="material-symbols-outlined text-[18px]">folder_copy</span>
+<span>+ Add Group</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-2.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold transition-all shadow-sm hover:opacity-95 active:scale-[0.98]" id="btn-add-category-master" type="button">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+<span>+ Add Category</span>
+</button>
+</div>
+</div>
+<!-- Studio Main Split Grid -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column: Category Accordion Studio (8 cols on XL) -->
+<div class="xl:col-span-8 flex flex-col gap-space-md">
+<!-- Studio Control Bar & Filter Pills -->
+<div class="flex items-center justify-between gap-space-sm p-space-sm bg-surface-container-lowest rounded-xl shadow-sm">
+<div class="flex items-center gap-1 overflow-x-auto py-0.5">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold shadow-sm" type="button">All Categories (16)</button>
+<button class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-md text-label-md transition-colors" type="button">Expenses (15)</button>
+<button class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-md text-label-md transition-colors" type="button">Income (1)</button>
+<button class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label-md text-label-md transition-colors" type="button">Shared Pot (6)</button>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant shrink-0">
+<button class="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" id="expand-all-btn" title="Expand All" type="button">
+<span class="material-symbols-outlined text-[18px]">unfold_more</span>
+</button>
+<button class="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" id="collapse-all-btn" title="Collapse All" type="button">
+<span class="material-symbols-outlined text-[18px]">unfold_less</span>
+</button>
+</div>
+</div>
+<!-- Accordion Container -->
+<div class="flex flex-col gap-space-md" id="accordion-root">
+<!-- GROUP 1: Income (1 Category) -->
+<div class="group-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-200" data-group="income">
+<!-- Group Header -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest hover:bg-surface-container-low transition-colors cursor-pointer select-none group-header">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[20px] cursor-grab active:cursor-grabbing hover:text-on-surface">drag_indicator</span>
+<div class="w-10 h-10 rounded-xl bg-primary-container/20 text-primary flex items-center justify-center text-[22px] shrink-0">
+                💰
+              </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface tracking-tight truncate">Income</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/15 text-primary font-label-sm text-label-sm font-semibold">1 category</span>
+<span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Monthly Inflow</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Direct deposits, freelancing, and yield dividends</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0 ml-2">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" title="Edit Group" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-transform duration-200 chevron-icon" title="Toggle Accordion" type="button">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Group Body -->
+<div class="group-content flex flex-col px-space-md pb-space-md pt-0 gap-2">
+<div class="flex flex-col gap-1.5 pt-2">
+<!-- Item 1.1 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">
+                    💰
+                  </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Salary</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">UnionBank • Direct Deposit</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">Tagged: "Employer Inc Payroll", "UBP DIRECT-DEP"</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="text-right">
+<span class="font-label-md text-label-md font-semibold text-primary block">+₱65,000.00</span>
+<span class="font-label-sm text-label-sm text-outline">Monthly avg</span>
+</div>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Group Foot Action -->
+<button class="flex items-center justify-center gap-1.5 py-2.5 mt-1 rounded-xl bg-surface-container/60 hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Add category to Income</span>
+</button>
+</div>
+</div>
+<!-- GROUP 2: Essentials (3 Categories) -->
+<div class="group-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-200" data-group="essentials">
+<!-- Group Header -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest hover:bg-surface-container-low transition-colors cursor-pointer select-none group-header">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[20px] cursor-grab active:cursor-grabbing hover:text-on-surface">drag_indicator</span>
+<div class="w-10 h-10 rounded-xl bg-secondary-container/10 text-secondary flex items-center justify-center text-[22px] shrink-0">
+                🏠
+              </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface tracking-tight truncate">Essentials</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">3 categories</span>
+<span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Fixed Recurring</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Vital non-negotiables, utility envelopes, and family safety net</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0 ml-2">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" title="Edit Group" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-tertiary transition-colors" title="Delete Group" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-transform duration-200 chevron-icon" title="Toggle Accordion" type="button">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Group Body -->
+<div class="group-content flex flex-col px-space-md pb-space-md pt-0 gap-2">
+<div class="flex flex-col gap-1.5 pt-2">
+<!-- Item 2.1 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">
+                    💡
+                  </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Bills &amp; Utilities</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[10px]">3 Rules Active</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline truncate">Meralco, Maynilad, Converge auto-assign</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="text-right">
+<span class="font-label-md text-label-md font-semibold text-on-surface block">₱8,420.00</span>
+<span class="font-label-sm text-label-sm text-outline">Target budget</span>
+</div>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 2.2 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">
+                    🏠
+                  </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Rent / Mortgage</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed-dim/40 text-on-secondary-fixed font-label-sm text-[10px]">Condo Envelope Linked</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline truncate">BGC Tower A • Due 5th monthly</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="text-right">
+<span class="font-label-md text-label-md font-semibold text-on-surface block">₱26,000.00</span>
+<span class="font-label-sm text-label-sm text-outline">Fixed debit</span>
+</div>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 2.3 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">
+                    🛡️
+                  </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Insurance</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">Sun Life VUL • St. Peter</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline truncate">Protection and health coverage</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="text-right">
+<span class="font-label-md text-label-md font-semibold text-on-surface block">₱4,150.00</span>
+<span class="font-label-sm text-label-sm text-outline">Monthly auto</span>
+</div>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Group Foot Action -->
+<button class="flex items-center justify-center gap-1.5 py-2.5 mt-1 rounded-xl bg-surface-container/60 hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Add category to Essentials</span>
+</button>
+</div>
+</div>
+<!-- GROUP 3: Food & Drinks (5 Categories) -->
+<div class="group-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-200" data-group="food-and-drinks">
+<!-- Group Header -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest hover:bg-surface-container-low transition-colors cursor-pointer select-none group-header">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[20px] cursor-grab active:cursor-grabbing hover:text-on-surface">drag_indicator</span>
+<div class="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center text-[22px] shrink-0">
+                🍽️
+              </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface tracking-tight truncate">Food &amp; Drinks</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">5 categories</span>
+<span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-primary-fixed/40 text-on-primary-fixed font-label-sm text-[10px]">Household Shared</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Daily sustenance, social dining, coffee runs, and delivery</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0 ml-2">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" title="Edit Group" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-tertiary transition-colors" title="Delete Group" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-transform duration-200 chevron-icon" title="Toggle Accordion" type="button">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Group Body -->
+<div class="group-content flex flex-col px-space-md pb-space-md pt-0 gap-2">
+<div class="flex flex-col gap-1.5 pt-2">
+<!-- Item 3.1 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🛒</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Groceries</span>
+<span class="font-label-sm text-label-sm text-outline truncate">SM Supermarket, Landmark, Landers</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱14,200.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 3.2 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🍴</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Restaurants</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Weekend dine-out, dates, bistro billing</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱6,500.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 3.3 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">☕</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Coffee &amp; Drinks</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Starbucks, % Arabica, Yardstick</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱3,200.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 3.4 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🛵</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Food Delivery</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[10px]">Grab • FoodPanda</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline truncate">Auto-assigned when merchant contains GrabFood</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱5,800.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Item 3.5 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🍪</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Snacks</span>
+<span class="font-label-sm text-label-sm text-outline truncate">7-Eleven, Lawson, convenience kiosks</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱1,200.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Group Foot Action -->
+<button class="flex items-center justify-center gap-1.5 py-2.5 mt-1 rounded-xl bg-surface-container/60 hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Add category to Food &amp; Drinks</span>
+</button>
+</div>
+</div>
+<!-- GROUP 4: Transportation & Commute (3 Categories) -->
+<div class="group-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-200" data-group="transport">
+<!-- Group Header -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest hover:bg-surface-container-low transition-colors cursor-pointer select-none group-header">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[20px] cursor-grab active:cursor-grabbing hover:text-on-surface">drag_indicator</span>
+<div class="w-10 h-10 rounded-xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-[22px] shrink-0">
+                🚗
+              </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface tracking-tight truncate">Transportation &amp; Commute</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">3 categories</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Metro mobility, ride-hailing apps, tollways, and fuel</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0 ml-2">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" title="Edit Group" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-tertiary transition-colors" title="Delete Group" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-transform duration-200 chevron-icon" title="Toggle Accordion" type="button">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Group Body -->
+<div class="group-content flex flex-col px-space-md pb-space-md pt-0 gap-2">
+<div class="flex flex-col gap-1.5 pt-2">
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🏍️</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Grab &amp; Angkas</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Active booking auto-sync via Maya Virtual</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱4,300.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">⛽</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Gas &amp; Tolls (RFID)</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Autosweep, Easytrip, Petron, Shell</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱6,000.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🔧</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Car Maintenance</span>
+<span class="font-label-sm text-label-sm text-outline truncate">PMS, tire pressure, car wash &amp; detailing</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱2,500.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<button class="flex items-center justify-center gap-1.5 py-2.5 mt-1 rounded-xl bg-surface-container/60 hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Add category to Transportation</span>
+</button>
+</div>
+</div>
+<!-- GROUP 5: Shopping & Leisure (4 Categories) -->
+<div class="group-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-200" data-group="shopping">
+<!-- Group Header -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest hover:bg-surface-container-low transition-colors cursor-pointer select-none group-header">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[20px] cursor-grab active:cursor-grabbing hover:text-on-surface">drag_indicator</span>
+<div class="w-10 h-10 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center text-[22px] shrink-0">
+                🛍️
+              </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-semibold text-on-surface tracking-tight truncate">Shopping &amp; Leisure</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">4 categories</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">E-commerce, digital entertainment, hardware, and wellness</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0 ml-2">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" title="Edit Group" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-tertiary transition-colors" title="Delete Group" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-transform duration-200 chevron-icon" title="Toggle Accordion" type="button">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Group Body -->
+<div class="group-content flex flex-col px-space-md pb-space-md pt-0 gap-2">
+<div class="flex flex-col gap-1.5 pt-2">
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">📦</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Shopee &amp; Lazada</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Online purchases and express COD</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱7,500.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">📱</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Digital Subscriptions</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Netflix, Spotify, iCloud, ChatGPT Plus</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱2,890.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">💻</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Gadgets &amp; Tech</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Keyboards, cables, Mac accessories</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱4,000.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container transition-all group/item">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-outline-variant text-[18px] opacity-40 group-hover/item:opacity-100 cursor-grab active:cursor-grabbing transition-opacity">drag_indicator</span>
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-[16px] shadow-sm shrink-0">🧴</div>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Personal Care</span>
+<span class="font-label-sm text-label-sm text-outline truncate">Hair salon, skincare, dental checkup</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface">₱2,100.00</span>
+<button class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<button class="flex items-center justify-center gap-1.5 py-2.5 mt-1 rounded-xl bg-surface-container/60 hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>+ Add category to Shopping &amp; Leisure</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column: Automation Engine & Privacy Scope Panel (4 cols on XL) -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- UX Architecture Reference Card (Image Integration) -->
+
+<!-- Quick Rule Automation Builder -->
+<div class="p-space-md bg-surface-container-lowest rounded-xl shadow-sm flex flex-col gap-space-md"><div class="flex items-center justify-between"><div class="flex items-center gap-2"><div class="w-9 h-9 rounded-xl bg-primary-container/20 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">bolt</span></div><div class="flex flex-col"><h3 class="font-headline-md text-[16px] font-semibold text-on-surface">Automation &amp; Tag Rules</h3><span class="font-label-sm text-label-sm text-on-surface-variant">Instant neural matcher &amp; pattern sync</span></div></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary inline-block"></span><span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[11px] font-semibold">Engine Live</span></div></div><div class="grid grid-cols-2 gap-2"><div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col"><span class="font-label-sm text-[11px] text-outline font-medium">Auto-Tagged Today</span><span class="font-headline-md text-[18px] font-bold text-on-surface mt-0.5">38 Trans</span></div><div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col"><span class="font-label-sm text-[11px] text-outline font-medium">Match Accuracy</span><span class="font-headline-md text-[18px] font-bold text-primary mt-0.5">99.8%</span></div></div><div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col gap-2.5"><div class="flex items-center justify-between"><span class="font-label-sm text-label-sm font-semibold text-outline uppercase tracking-wider">Active Match Formula</span><span class="px-2 py-0.5 rounded bg-surface-container-highest text-primary font-mono text-[10px] font-semibold">RULE #084</span></div><div class="flex flex-col gap-1.5 text-on-surface font-body-sm text-body-sm"><div class="flex items-center gap-1.5 flex-wrap"><span class="text-on-surface-variant font-medium">IF merchant contains:</span><span class="px-2 py-0.5 rounded-md bg-surface-container-highest font-mono text-label-md font-semibold text-primary">"GrabFood"</span></div><div class="flex items-center gap-1.5 flex-wrap"><span class="text-on-surface-variant font-medium">THEN auto-assign to:</span><span class="px-2 py-0.5 rounded-md bg-surface-container-highest font-semibold text-on-surface text-label-md flex items-center gap-1"><span>🍽️ Food &amp; Drinks</span><span class="text-outline">›</span><span>🛵 Food Delivery</span></span></div></div><div class="pt-1 flex items-center justify-between text-outline font-label-sm text-[11px]"><span>142 matches in last 90 days</span><span class="text-primary font-medium flex items-center gap-0.5"><span class="material-symbols-outlined text-[14px]">check_circle</span> 100% accuracy</span></div></div><div class="flex flex-col gap-2"><div class="flex items-center justify-between"><span class="font-label-sm text-label-sm font-semibold text-on-surface">Active Live Tag Filters</span><span class="font-label-sm text-[11px] text-primary font-medium cursor-pointer hover:underline">View All (18)</span></div><div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span><span class="font-body-sm text-body-sm text-on-surface truncate">Meralco Bayad Center</span></div><span class="font-label-sm text-label-sm text-outline truncate">→ Essentials / Bills</span></div><div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span><span class="font-body-sm text-body-sm text-on-surface truncate">Starbucks Mobile App</span></div><span class="font-label-sm text-label-sm text-outline truncate">→ Food / Coffee</span></div><div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span><span class="font-body-sm text-body-sm text-on-surface truncate">Netflix Tokyo Ref#</span></div><span class="font-label-sm text-label-sm text-outline truncate">→ Leisure / Subscriptions</span></div><div class="flex items-center justify-between py-1.5 px-2 rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span><span class="font-body-sm text-body-sm text-on-surface truncate">Shell RFID Autosweep</span></div><span class="font-label-sm text-label-sm text-outline truncate">→ Transport / Gas</span></div></div><button class="w-full flex items-center justify-center gap-1.5 py-2.5 px-space-md rounded-xl bg-primary-container/15 hover:bg-primary-container/20 text-primary font-label-md text-label-md font-semibold transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">add_box</span><span>Create Advanced Tagging Rule</span></button></div>
+<!-- Privacy & Household Scope Assignment -->
+<div class="p-space-md bg-surface-container-lowest rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-surface-container text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">lock</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-md text-[16px] font-semibold text-on-surface">Category Privacy Scope</h3>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Household Pot vs Private</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-2.5">
+<!-- Scope Toggle Item 1 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low">
+<div class="flex flex-col min-w-0">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Food &amp; Dining Categories</span>
+<span class="font-label-sm text-label-sm text-outline">Shared with Household Pot</span>
+</div>
+<span class="px-2 py-1 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-semibold">Shared</span>
+</div>
+<!-- Scope Toggle Item 2 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low">
+<div class="flex flex-col min-w-0">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Gadgets &amp; Personal Tech</span>
+<span class="font-label-sm text-label-sm text-outline">Visible to Bea only</span>
+</div>
+<span class="px-2 py-1 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-[10px] font-semibold">Personal</span>
+</div>
+<!-- Scope Toggle Item 3 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low">
+<div class="flex flex-col min-w-0">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Salary &amp; Yield Inflows</span>
+<span class="font-label-sm text-label-sm text-outline">Private ledger with zk-proof</span>
+</div>
+<span class="px-2 py-1 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-[10px] font-semibold">Private</span>
+</div>
+</div>
+</div>
+<!-- Quick Metrics Summary -->
+<div class="p-space-md rounded-xl bg-gradient-to-br from-primary-container/10 via-surface-container-low to-surface-container-lowest flex flex-col gap-2">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">Budget Weight Distribution</span>
+<div class="w-full bg-surface-container-highest h-2.5 rounded-full overflow-hidden flex">
+<div class="bg-primary h-full" style="width: 42%;" title="Essentials (42%)"></div>
+<div class="bg-secondary-container h-full" style="width: 28%;" title="Food &amp; Drinks (28%)"></div>
+<div class="bg-secondary-fixed h-full" style="width: 18%;" title="Transport (18%)"></div>
+<div class="bg-tertiary-fixed-dim h-full" style="width: 12%;" title="Leisure (12%)"></div>
+</div>
+<div class="flex items-center justify-between text-outline font-label-sm text-label-sm pt-1">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary inline-block"></span> 42% Fixed</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-container inline-block"></span> 28% Food</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-fixed inline-block"></span> 18% Transp</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-tertiary-fixed-dim inline-block"></span> 12% Leisure</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Interactive Client-side Script for Accordion Toggles -->
+<script>
+    (function initCategoryStudio() {
+      const groupCards = document.querySelectorAll('.group-card');
+      
+      groupCards.forEach(card => {
+        const header = card.querySelector('.group-header');
+        const content = card.querySelector('.group-content');
+        const chevron = card.querySelector('.chevron-icon');
+
+        if (!header || !content) return;
+
+        header.addEventListener('click', (e) => {
+          // If click was on edit or delete action buttons, ignore accordion toggle
+          if (e.target.closest('button:not(.chevron-icon)')) return;
+
+          const isCollapsed = content.classList.contains('hidden');
+          if (isCollapsed) {
+            content.classList.remove('hidden');
+            if (chevron) chevron.style.transform = 'rotate(0deg)';
+          } else {
+            content.classList.add('hidden');
+            if (chevron) chevron.style.transform = 'rotate(-9deg)';
+          }
+        });
+      });
+
+      const expandAllBtn = document.getElementById('expand-all-btn');
+      const collapseAllBtn = document.getElementById('collapse-all-btn');
+
+      if (expandAllBtn) {
+        expandAllBtn.addEventListener('click', () => {
+          groupCards.forEach(card => {
+            const content = card.querySelector('.group-content');
+            const chevron = card.querySelector('.chevron-icon');
+            if (content) content.classList.remove('hidden');
+            if (chevron) chevron.style.transform = 'rotate(0deg)';
+          });
+        });
+      }
+
+      if (collapseAllBtn) {
+        collapseAllBtn.addEventListener('click', () => {
+          groupCards.forEach(card => {
+            const content = card.querySelector('.group-content');
+            const chevron = card.querySelector('.chevron-icon');
+            if (content) content.classList.add('hidden');
+            if (chevron) chevron.style.transform = 'rotate(-90deg)';
+          });
+        });
+      }
+    })();
+  </script>
+</div></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-t border-outline-variant/30 z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)]" data-active-classes="text-primary font-bold"><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="transactions-and-calendar" href="#"><span class="material-symbols-outlined text-[20px]">calendar_month</span><span class="font-label-sm text-[10px]">Transactions</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[20px]">savings</span><span class="font-label-sm text-[10px]">Savings</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a></nav>
+
+</body></html>

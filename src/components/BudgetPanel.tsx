@@ -61,15 +61,8 @@ import {
   type CurrencyCode,
   type OlaLoan,
 } from '../db';
-import { recordTransaction } from '../domain/ledger';
-import {
-  queuePendingRemoteDelete,
-  scheduleBackgroundAutoSync,
-} from '../services/sync';
-import {
-  advanceRecurringDueDate,
-  getCadenceLabel,
-} from '../domain/entryConfig';
+import { markRecurringBillPaid } from '../domain/ledger';
+import { getCadenceLabel } from '../domain/entryConfig';
 import { convertCurrency } from '../services/fx';
 import { EXPENSE_CATEGORIES } from '../services/parser';
 import { OlaLoansCard } from './OlaLoansCard';
@@ -91,15 +84,15 @@ interface BudgetPanelProps {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  'Food & Dining': '#F59E0B',
-  Transportation: '#0284C7',
-  Utilities: '#EC4899',
-  Subscriptions: '#8B5CF6',
-  'Loan & OLA': '#F43F5E',
-  Shopping: '#10B981',
-  Health: '#EF4444',
-  Investments: '#06B6D4',
-  General: '#64748B',
+  'Food & Dining': '#C48A2C',
+  Transportation: '#3B6FA0',
+  Utilities: '#B85C8A',
+  Subscriptions: '#6B5B95',
+  'Loan & OLA': '#B64652',
+  Shopping: '#1F7A4D',
+  Health: '#B64652',
+  Investments: '#2C8C74',
+  General: '#68617C',
 };
 
 export const BudgetPanel: React.FC<BudgetPanelProps> = ({
@@ -187,34 +180,42 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
         category: cat,
         amount: amt,
         percentage: Math.round((amt / totalMonthSpent) * 100),
-        color: CATEGORY_COLORS[cat] || '#234E68',
+        color: CATEGORY_COLORS[cat] || '#6B5B95',
       });
     });
     return items.sort((a, b) => b.amount - a.amount);
   }, [categorySpending, totalMonthSpent]);
 
   const donutPaths = useMemo(() => {
-    let cumulative = 0;
     const radius = 38;
     const circumference = 2 * Math.PI * radius;
 
-    return donutData.map((item) => {
+    return donutData.reduce<
+      Array<
+        (typeof donutData)[number] & {
+          strokeDasharray: string;
+          strokeDashoffset: number;
+          cumulativeEnd: number;
+        }
+      >
+    >((acc, item) => {
+      const startPct = acc.length > 0 ? acc[acc.length - 1].cumulativeEnd : 0;
       const strokeDasharray = `${(item.percentage / 100) * circumference} ${circumference}`;
-      const strokeDashoffset = -((cumulative / 100) * circumference);
-      cumulative += item.percentage;
-      return {
+      const strokeDashoffset = -((startPct / 100) * circumference);
+      acc.push({
         ...item,
         strokeDasharray,
         strokeDashoffset,
-      };
-    });
+        cumulativeEnd: startPct + item.percentage,
+      });
+      return acc;
+    }, []);
   }, [donutData]);
 
   const handleSaveBudgetLimit = async (b: Budget) => {
     const parsed = budgetLimitInput;
     if (parsed !== null && Number.isFinite(parsed) && parsed > 0) {
       await db.budgets.update(b.id, { limitAmount: parsed });
-      scheduleBackgroundAutoSync();
     }
     setEditingBudgetId(null);
   };
@@ -230,40 +231,16 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       limitAmount: limit,
       period: 'monthly',
     });
-    scheduleBackgroundAutoSync();
     setNewBudgetLimit(5000);
     setAddingBudget(false);
   };
 
   const handleDeleteBudget = async (id: string) => {
     await db.budgets.delete(id);
-    await queuePendingRemoteDelete('budgets', id);
-    scheduleBackgroundAutoSync();
   };
 
   const handleMarkBillPaid = async (bill: RecurringBill) => {
-    const acc = accountMap.get(bill.accountId) || accounts[0];
-    const currency = acc?.currency || 'PHP';
-
-    await recordTransaction({
-      amount: bill.amount,
-      currency,
-      type: 'expense',
-      category: bill.category,
-      sourceAccountId: bill.accountId,
-      date: new Date().toISOString(),
-      note: `Paid recurring bill: ${bill.name}`,
-    });
-
-    const nextDueIso = advanceRecurringDueDate(
-      bill.nextDueDate,
-      bill.recurrence
-    );
-
-    await db.recurring.update(bill.id, {
-      nextDueDate: nextDueIso,
-    });
-    scheduleBackgroundAutoSync();
+    await markRecurringBillPaid(bill.id);
 
     triggerHaptic('commit');
     setPaidFeedback(`Logged payment for "${bill.name}"`);
@@ -292,7 +269,6 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       recurrence: 'monthly',
       nextDueDate: new Date(recDueDate).toISOString(),
     });
-    scheduleBackgroundAutoSync();
 
     setRecName('');
     setRecAmount(null);
@@ -302,8 +278,6 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
 
   const handleDeleteRecurring = async (id: string) => {
     await db.recurring.delete(id);
-    await queuePendingRemoteDelete('recurring', id);
-    scheduleBackgroundAutoSync();
   };
 
   const showBudgets = mode === 'all' || mode === 'budgets';
@@ -325,7 +299,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       )}
 
       {showBudgets && (
-        <div className="apple-glass-card p-5 shadow-sm overflow-hidden">
+        <div className="apple-glass-card p-5 overflow-hidden">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <PieChart className="size-4 text-[var(--brand-primary)] shrink-0" />
@@ -372,7 +346,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                   ))}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                  <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">
                     Total
                   </span>
                   <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums truncate max-w-[88px]">
@@ -415,10 +389,10 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       )}
 
       {showBudgets && (
-        <div className="apple-glass-card p-5 shadow-sm space-y-3.5">
+        <div className="apple-glass-card p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <TrendingDown className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <TrendingDown className="size-4 text-[var(--income-emerald)]" />
               <h3 className="font-semibold text-sm text-[var(--text-primary)]">
                 Category Budgets
               </h3>
@@ -567,7 +541,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                         className="size-2.5 rounded-full shrink-0"
                         style={{
                           backgroundColor:
-                            CATEGORY_COLORS[b.category] || '#234E68',
+                            CATEGORY_COLORS[b.category] || '#6B5B95',
                         }}
                       />
                       <span className="font-semibold text-[var(--text-primary)] text-sm">
@@ -597,7 +571,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                             type="button"
                             aria-label={`Apply ${b.category} limit`}
                             onClick={() => handleSaveBudgetLimit(b)}
-                            className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-0"
+                            className="p-1.5 rounded-lg bg-[var(--income-emerald-tint)] text-[var(--income-emerald)] border-0"
                           >
                             <Check className="size-3.5" aria-hidden="true" />
                           </Button>
@@ -621,7 +595,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                       <AlertDialog>
                         <AlertDialogTrigger
                           aria-label={`Delete ${b.category} budget`}
-                          className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md bg-transparent border-0"
+                          className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md bg-transparent border-0"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
                         </AlertDialogTrigger>
@@ -641,7 +615,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                               value="confirm"
                               data-agent-confirm={`Deletes the ${b.category} monthly budget`}
                               action={() => handleDeleteBudget(b.id)}
-                              className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                              className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                             >
                               Confirm budget removal
                             </AlertDialogClose>
@@ -661,8 +635,8 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                     <span
                       className={cn(
                         'text-xs font-medium',
-                        isExceeded && 'text-rose-600 dark:text-rose-400 font-semibold',
-                        isWarning && !isExceeded && 'text-amber-600 dark:text-amber-400',
+                        isExceeded && 'text-[var(--debt-rose)] font-semibold',
+                        isWarning && !isExceeded && 'text-[var(--warning-amber)]',
                         !isWarning && !isExceeded && 'text-[var(--text-muted)]'
                       )}
                     >
@@ -681,9 +655,9 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                         <ProgressIndicator
                           className={cn(
                             'rounded-full',
-                            pct < 75 && 'bg-emerald-500',
-                            pct >= 75 && pct < 90 && 'bg-amber-400',
-                            pct >= 90 && 'bg-rose-500'
+                            pct < 75 && 'bg-[var(--income-emerald)]',
+                            pct >= 75 && pct < 90 && 'bg-[var(--warning-amber)]',
+                            pct >= 90 && 'bg-[var(--debt-rose)]'
                           )}
                         />
                       </ProgressTrack>
@@ -710,7 +684,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
       )}
 
       {showRecurringBills && (
-        <div className="apple-glass-card p-5 shadow-sm space-y-3.5">
+        <div className="apple-glass-card p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Calendar className="size-4 text-[var(--brand-primary)]" />
@@ -729,7 +703,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
           </div>
 
           {paidFeedback && (
-            <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-1.5">
+            <div className="p-2.5 rounded-xl bg-[var(--income-emerald-tint)] border border-[var(--income-emerald)]/25 text-[var(--income-emerald)] text-xs flex items-center gap-1.5">
               <CheckCircle2 className="size-4 shrink-0" />
               <span>{paidFeedback}</span>
             </div>
@@ -878,7 +852,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                       <span
                         className={cn(
                           daysLeft <= 3
-                            ? 'text-amber-600 dark:text-amber-400 font-medium'
+                            ? 'text-[var(--warning-amber)] font-medium'
                             : ''
                         )}
                       >
@@ -898,7 +872,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                     <Button
                       type="button"
                       onClick={() => handleMarkBillPaid(bill)}
-                      className="btn-auto h-auto px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1"
+                      className="btn-auto h-auto px-2.5 py-1 rounded-lg bg-[var(--income-emerald-tint)] hover:opacity-90 border border-[var(--income-emerald)]/30 text-xs font-semibold text-[var(--income-emerald)] flex items-center gap-1"
                       title="Log payment to ledger and roll to next cycle"
                     >
                       <Check className="size-3.5" aria-hidden="true" />
@@ -908,7 +882,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                     <AlertDialog>
                       <AlertDialogTrigger
                         aria-label={`Delete ${bill.name} recurring bill`}
-                        className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-md bg-transparent border-0"
+                        className="text-[var(--text-muted)] hover:text-[var(--debt-rose)] p-1 rounded-md bg-transparent border-0"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
                       </AlertDialogTrigger>
@@ -926,7 +900,7 @@ export const BudgetPanel: React.FC<BudgetPanelProps> = ({
                             value="confirm"
                             data-agent-confirm={`Deletes the ${bill.name} recurring bill`}
                             action={() => handleDeleteRecurring(bill.id)}
-                            className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold border-0"
+                            className="btn-auto h-auto px-3 py-1.5 rounded-lg bg-[var(--debt-rose)] text-white text-xs font-semibold border-0"
                           >
                             Confirm bill removal
                           </AlertDialogClose>

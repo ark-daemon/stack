@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"secondary":"#0058bc","on-tertiary-fixed-variant":"#930013","inverse-surface":"#283044","outline":"#6d7a72","surface-container-high":"#e2e7ff","outline-variant":"#bccac0","surface-variant":"#dae2fd","secondary-fixed-dim":"#adc6ff","primary":"#006948","on-error-container":"#93000a","surface-container-highest":"#dae2fd","on-secondary-fixed-variant":"#004493","inverse-on-surface":"#eef0ff","on-surface":"#131b2e","on-secondary":"#ffffff","surface-dim":"#d2d9f4","surface-container-lowest":"#ffffff","on-primary-fixed":"#002114","primary-container":"#00855d","on-tertiary":"#ffffff","secondary-container":"#0070eb","surface":"#faf8ff","tertiary-fixed":"#ffdad7","inverse-primary":"#68dba9","on-error":"#ffffff","on-tertiary-fixed":"#410004","primary-fixed-dim":"#68dba9","surface-bright":"#faf8ff","on-primary-fixed-variant":"#005137","on-background":"#131b2e","tertiary-container":"#da3437","on-tertiary-container":"#fffbff","tertiary":"#b61722","surface-container-low":"#f2f3ff","primary-fixed":"#85f8c4","background":"#faf8ff","on-secondary-container":"#fefcff","tertiary-fixed-dim":"#ffb3ad","surface-container":"#eaedff","on-surface-variant":"#3d4a42","on-secondary-fixed":"#001a41","error-container":"#ffdad6","secondary-fixed":"#d8e2ff","surface-tint":"#006c4a","on-primary":"#ffffff","error":"#ba1a1a","on-primary-container":"#f5fff7"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin-tablet":"1.5rem","space-sm":"0.5rem","gutter":"1rem","margin":"1rem","space-xs":"0.25rem","space-lg":"1.5rem","space-md":"1rem","space-xl":"2rem","gutter-desktop":"1.5rem","margin-desktop":"2.5rem"},"fontFamily":{"label-sm":["Inter"],"headline-xl":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"body-md":["Inter"],"headline-xl-mobile":["Inter"],"label-md":["Inter"],"currency-display":["Inter"],"headline-md":["Inter"],"headline-lg":["Inter"]},"fontSize":{"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-surface/85 backdrop-blur-2xl z-50 flex-col justify-between py-space-lg px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col gap-space-md"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[20px]">layers</span></div><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-on-surface">Stakd</span><span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Fintech Pro</span></div><div class="px-space-xs"><button class="w-full flex items-center justify-between px-space-sm py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant transition-all text-left" data-command-palette-trigger="true" type="button"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">search</span><span class="font-body-sm text-body-sm">Search &amp; Commands...</span></div><kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">⌘K</kbd></button></div><nav class="flex flex-col gap-1 px-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-semibold shadow-sm"><a aria-current="page" class="flex items-center px-space-sm py-2 rounded-xl transition-all bg-primary-container text-on-primary-container font-semibold shadow-sm" data-path="overview" href="#">Overview</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="accounts-and-debts" href="#">Accounts &amp; Debts</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="debt-and-payoff-planner" href="#">Debt &amp; Payoff Planner</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="budgets-and-envelopes" href="#">Budgets &amp; Envelopes</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="savings-and-goals" href="#">Savings &amp; Goals</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="shared-household" href="#">Shared Household</a></nav></div><div class="flex flex-col gap-space-md px-space-xs"><button class="w-full flex items-center justify-center gap-space-xs py-2.5 px-space-md rounded-xl bg-primary text-on-primary font-headline-md text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Quick Transaction</span></button><div class="flex items-center justify-between px-space-xs py-1 text-on-surface-variant"><span class="font-label-sm text-label-sm flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Encrypted Cloud</span><span class="font-label-sm text-label-sm text-outline">v3.0 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-on-surface truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Personal &amp; Web3</span></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface/85 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[16px]">layers</span></div><span class="font-headline-md text-[17px] font-bold text-on-surface">Stakd</span></div><div class="hidden md:flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md"><span class="font-medium text-on-surface">Stakd</span><span>/</span><span>Fintech Ecosystem</span><span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">Multi-Currency</span></div></div><div class="flex items-center gap-space-sm"><div class="flex items-center bg-surface-container-low p-0.5 rounded-full shadow-inner"><button class="px-2.5 py-1 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold shadow-sm transition-all" type="button">PHP</button><button class="px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all" type="button">USD</button></div><button aria-label="Global Search" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-command-palette-trigger="true" type="button"><span class="material-symbols-outlined text-[20px]">search</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tertiary"></span></button><div class="flex items-center gap-space-xs pl-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-surface-container-high" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-surface"><div class="flex flex-col w-full relative">
+<!-- Softly Blurred Stakd Dashboard Underlay (Simulated Active State) -->
+<div class="w-full flex flex-col gap-space-lg opacity-40 blur-[6px] pointer-events-none select-none transition-all duration-300">
+<!-- Top Summary Bento Cards -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-space-md">
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total Net Worth</span>
+<div class="flex items-baseline gap-1 mt-space-xs">
+<span class="font-currency-display text-currency-display text-on-surface">₱1,489,200</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">+4.2%</span>
+</div>
+<span class="font-body-sm text-body-sm text-outline mt-1">Consolidated 8 accounts</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">November Cashflow</span>
+<div class="flex items-baseline gap-1 mt-space-xs">
+<span class="font-currency-display text-currency-display text-primary">+₱48,320</span>
+</div>
+<span class="font-body-sm text-body-sm text-outline mt-1">Inflow vs Outflow surplus</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Active Liabilities</span>
+<div class="flex items-baseline gap-1 mt-space-xs">
+<span class="font-currency-display text-currency-display text-tertiary">₱68,400</span>
+</div>
+<span class="font-body-sm text-body-sm text-tertiary font-medium mt-1">3 items due in 12 days</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Emergency Buffer</span>
+<div class="flex items-baseline gap-1 mt-space-xs">
+<span class="font-currency-display text-currency-display text-on-surface">₱320,000</span>
+</div>
+<span class="font-body-sm text-body-sm text-primary font-medium mt-1">6.2 months secured</span>
+</div>
+</div>
+<!-- Chart & Account Breakdown Mock -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-space-md">
+<div class="lg:col-span-2 bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">Liquid Capital Trajectory</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Real-time balances across digital banks and local wallets</p>
+</div>
+<span class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container text-on-surface">30 Days</span>
+</div>
+<div class="h-44 w-full bg-surface-container-low rounded-xl flex items-center justify-center">
+<svg class="w-full h-32 text-primary" fill="none" preserveaspectratio="none" viewbox="0 0 400 100">
+<path d="M0,80 Q50,60 100,70 T200,40 T300,45 T400,10" stroke="currentColor" stroke-linecap="round" stroke-width="3"></path>
+</svg>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-sm">
+<h3 class="font-headline-md text-headline-md text-on-surface">High-Interest Debts</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Payoff snowball schedule</p>
+<div class="flex flex-col gap-space-xs mt-2">
+<div class="p-space-sm rounded-lg bg-surface-container-low flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface">BDO Gold Visa</span>
+<span class="font-label-md text-label-md text-tertiary">₱42,100</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-low flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface">Shopee SPayLater</span>
+<span class="font-label-md text-label-md text-tertiary">₱3,200</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- HIG Spotlight Overlay Modal Backdrop (Centered Glass Pane) -->
+<div class="fixed inset-0 z-50 flex items-start justify-center pt-8 md:pt-16 px-space-sm sm:px-space-md bg-inverse-surface/25 backdrop-blur-md">
+<!-- Modal Window Container -->
+<div class="w-full max-w-2xl bg-surface-container-lowest/95 backdrop-blur-2xl rounded-2xl shadow-[0_20px_60px_-15px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden animate-[fadeIn_0.15s_ease-out]" id="spotlightModal">
+<!-- Top Search Input Header -->
+<div class="relative flex items-center px-space-md py-3.5 bg-surface-container-lowest">
+<span class="material-symbols-outlined text-outline text-[22px] mr-3 shrink-0">search</span>
+<input autofocus="" class="w-full bg-transparent font-body-lg text-body-lg text-on-surface placeholder:text-outline/70 focus:outline-none" id="spotlightInput" placeholder="Search transactions, Philippine banks, payees, tags, or actions... (Esc to close)" type="text" value="Flo"/>
+<div class="flex items-center gap-space-xs shrink-0 ml-2">
+<button aria-label="Clear query" class="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" id="clearInputBtn" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+<span class="hidden sm:inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold tracking-wide">
+            ⌘K
+          </span>
+</div>
+</div>
+<!-- Quick Action Pills Row -->
+<div class="px-space-md py-2.5 bg-surface-container-low flex items-center gap-space-xs overflow-x-auto scrollbar-none">
+<button class="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-sm hover:opacity-95 active:scale-95 transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Record Transaction</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-secondary text-[16px]">swap_horiz</span>
+<span>Transfer (GoTyme / Maya)</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-primary text-[16px]">calculate</span>
+<span>Snowball Calculator</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-outline text-[16px]">currency_exchange</span>
+<span>Switch to USD ($)</span>
+</button>
+</div>
+<!-- Search Results Area -->
+<div class="max-h-[614px] overflow-y-auto px-space-sm py-space-sm flex flex-col gap-space-md">
+<!-- Category: Matching Transactions -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-space-sm py-1">
+<span class="font-label-sm text-label-sm font-semibold text-primary uppercase tracking-wider">Matching Transactions</span>
+<span class="font-label-sm text-label-sm text-outline">3 Results</span>
+</div>
+<!-- Active Focused Result Item -->
+<div class="group flex items-center justify-between p-space-sm rounded-xl bg-primary/10 text-on-surface cursor-pointer transition-all">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-[20px]">local_florist</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Flowers &amp; Bouquet (Dangwa)</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-primary font-label-sm text-[10px] font-bold">MATCH</span>
+</div>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span>GCash Wallet</span>
+<span>•</span>
+<span>Personal Lifestyle</span>
+<span>•</span>
+<span>Today, 2:14 PM</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end shrink-0 pl-2">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">-₱1,000.00</span>
+<span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-0.5">
+<span>↵ Open Entry</span>
+</span>
+</div>
+</div>
+<!-- Secondary Transaction 2 -->
+<div class="group flex items-center justify-between p-space-sm rounded-xl hover:bg-surface-container-low text-on-surface cursor-pointer transition-all">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Google AI Pro Subscription</span>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span>Maya Visa Virtual</span>
+<span>•</span>
+<span>Digital Utilities</span>
+<span>•</span>
+<span>Nov 16</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end shrink-0 pl-2">
+<span class="font-body-lg text-body-lg font-semibold text-on-surface">-₱110.00</span>
+<span class="font-label-sm text-label-sm text-outline">Cleared</span>
+</div>
+</div>
+<!-- Secondary Transaction 3 -->
+<div class="group flex items-center justify-between p-space-sm rounded-xl hover:bg-surface-container-low text-on-surface cursor-pointer transition-all">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[20px]">bolt</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Meralco Electricity Bill</span>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span>BPI Preferred Checking</span>
+<span>•</span>
+<span>Auto-Debit Facility</span>
+<span>•</span>
+<span>Nov 14</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end shrink-0 pl-2">
+<span class="font-body-lg text-body-lg font-semibold text-on-surface">-₱4,280.00</span>
+<span class="font-label-sm text-label-sm text-outline">Direct Debit</span>
+</div>
+</div>
+</div>
+<!-- Category: Connected Accounts & Balances -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-space-sm py-1">
+<span class="font-label-sm text-label-sm font-semibold text-outline uppercase tracking-wider">Institutions &amp; Stashes</span>
+<span class="font-label-sm text-label-sm text-outline">Real-time sync</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-xs">
+<!-- Account Cell: GCash -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container transition-all cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-secondary-fixed flex items-center justify-center text-secondary font-bold text-[12px] shrink-0">
+                  GC
+                </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">GCash Wallet</span>
+<span class="font-label-sm text-label-sm text-outline">0917 ••• 8821</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface shrink-0">₱14,250.00</span>
+</div>
+<!-- Account Cell: Maya Virtual -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container transition-all cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface font-bold text-[12px] shrink-0">
+                  MY
+                </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Maya Visa Virtual</span>
+<span class="font-label-sm text-label-sm text-outline">Verified Pro</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface shrink-0">₱28,940.00</span>
+</div>
+<!-- Account Cell: BPI -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-lowest hover:bg-surface-container transition-all cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-tertiary-fixed flex items-center justify-center text-tertiary font-bold text-[12px] shrink-0">
+                  BP
+                </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">BPI Preferred Checking</span>
+<span class="font-label-sm text-label-sm text-outline">Payroll &amp; Flow</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface shrink-0">₱192,400.00</span>
+</div>
+<!-- Account Cell: SPayLater Liability -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-error-container/40 hover:bg-error-container transition-all cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">priority_high</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Shopee SPayLater</span>
+<span class="font-label-sm text-label-sm text-tertiary font-medium">Due in 4 days</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-tertiary shrink-0">₱3,200.00</span>
+</div>
+</div>
+</div>
+<!-- Category: Direct Navigation Shortcuts -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-space-sm py-1">
+<span class="font-label-sm text-label-sm font-semibold text-outline uppercase tracking-wider">Navigation Jumps</span>
+</div>
+<div class="flex flex-col gap-0.5">
+<a class="flex items-center justify-between px-space-sm py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-all" href="#">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-outline text-[18px]">trending_down</span>
+<span class="font-body-md text-body-md font-medium">Debt &amp; Payoff Snowball Planner</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">G + D</span>
+</a>
+<a class="flex items-center justify-between px-space-sm py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-all" href="#">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-outline text-[18px]">savings</span>
+<span class="font-body-md text-body-md font-medium">Savings Envelopes &amp; Emergency Fund</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">G + S</span>
+</a>
+<a class="flex items-center justify-between px-space-sm py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-all" href="#">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-outline text-[18px]">grid_view</span>
+<span class="font-body-md text-body-md font-medium">Cash Velocity Heatmap (30-day projection)</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">G + V</span>
+</a>
+</div>
+</div>
+</div>
+<!-- HIG Apple-Style Keyboard Navigation Footer -->
+<div class="px-space-md py-2.5 bg-surface-container-low flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm">
+<div class="flex items-center gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold text-[10px]">↑</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold text-[10px]">↓</span>
+<span class="text-outline">navigate</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold text-[10px]">↵</span>
+<span class="text-outline">select</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold text-[10px]">tab</span>
+<span class="text-outline">filter category</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold text-[10px]">esc</span>
+<span class="text-outline">dismiss</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+<span class="text-on-surface font-medium">Stakd Instant Engine</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function initSpotlight() {
+    const input = document.getElementById('spotlightInput');
+    const clearBtn = document.getElementById('clearInputBtn');
+
+    if (input && clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        input.value = '';
+        input.focus();
+      });
+
+      // Quick keyboard ESC listener simulation
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('spotlightModal');
+          if (modal) {
+            modal.style.transform = 'scale(0.96)';
+            modal.style.opacity = '0';
+            setTimeout(() => {
+              modal.style.transform = 'scale(1)';
+              modal.style.opacity = '1';
+            }, 300);
+          }
+        }
+      });
+    }
+  })();
+</script></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-t border-outline-variant/30 z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)]" data-active-classes="text-primary font-bold"><a aria-current="page" class="flex flex-col items-center gap-0.5 transition-colors text-primary font-bold" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="debt-and-payoff-planner" href="#"><span class="material-symbols-outlined text-[20px]">trending_down</span><span class="font-label-sm text-[10px]">Payoff</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[20px]">savings</span><span class="font-label-sm text-[10px]">Savings</span></a></nav></body></html>

@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = {"darkMode":"class","theme":{"extend":{"colors":{"on-secondary":"#ffffff","primary-container":"#00855d","on-surface-variant":"#3d4a42","on-primary":"#ffffff","outline-variant":"#bccac0","secondary":"#0058bc","surface":"#faf8ff","surface-bright":"#faf8ff","surface-tint":"#006c4a","inverse-on-surface":"#eef0ff","secondary-container":"#0070eb","surface-container-highest":"#dae2fd","background":"#faf8ff","on-surface":"#131b2e","tertiary-fixed-dim":"#ffb3ad","surface-variant":"#dae2fd","primary-fixed-dim":"#68dba9","on-error-container":"#93000a","error-container":"#ffdad6","on-secondary-fixed-variant":"#004493","inverse-surface":"#283044","tertiary-container":"#da3437","surface-container-low":"#f2f3ff","on-tertiary-fixed-variant":"#930013","surface-dim":"#d2d9f4","on-tertiary":"#ffffff","tertiary":"#b61722","on-tertiary-container":"#fffbff","secondary-fixed-dim":"#adc6ff","on-error":"#ffffff","on-primary-container":"#f5fff7","surface-container-high":"#e2e7ff","on-secondary-fixed":"#001a41","on-primary-fixed":"#002114","on-tertiary-fixed":"#410004","on-background":"#131b2e","on-primary-fixed-variant":"#005137","primary":"#006948","secondary-fixed":"#d8e2ff","error":"#ba1a1a","on-secondary-container":"#fefcff","surface-container-lowest":"#ffffff","primary-fixed":"#85f8c4","outline":"#6d7a72","inverse-primary":"#68dba9","surface-container":"#eaedff","tertiary-fixed":"#ffdad7"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2rem","margin-desktop":"2.5rem","space-md":"1rem","margin":"1rem","space-lg":"1.5rem","space-sm":"0.5rem","gutter-desktop":"1.5rem","margin-tablet":"1.5rem","gutter":"1rem","space-xs":"0.25rem"},"fontFamily":{"headline-xl-mobile":["Inter"],"body-sm":["Inter"],"label-md":["Inter"],"currency-display":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"label-sm":["Inter"],"body-lg":["Inter"],"headline-xl":["Inter"],"headline-lg":["Inter"]},"fontSize":{"headline-xl-mobile":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"700"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"currency-display":["40px",{"lineHeight":"48px","letterSpacing":"-0.03em","fontWeight":"700"}],"body-md":["15px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"25px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"13px","letterSpacing":"0.03em","fontWeight":"500"}],"body-lg":["17px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-xl":["34px",{"lineHeight":"41px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-lg":["24px",{"lineHeight":"30px","letterSpacing":"-0.012em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><aside class="hidden lg:flex fixed left-0 top-0 h-full w-72 bg-surface/80 backdrop-blur-xl z-50 flex-col justify-between py-space-lg px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col gap-space-md"><div class="flex items-center justify-between px-space-sm"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[20px]">layers</span></div><div class="flex flex-col"><span class="font-headline-md text-headline-md tracking-tight text-on-surface">Stakd</span><span class="font-label-sm text-label-sm text-primary font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>PWA Active</span></div></div><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">Fintech Pro</span></div><div class="px-space-xs"><div class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl bg-surface-container-low text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">search</span><span class="font-body-sm text-body-sm flex-1">Command or search...</span><kbd class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold">⌘K</kbd></div></div><nav class="flex flex-col gap-1 px-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-semibold shadow-sm"><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="overview" href="#">Overview</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="accounts-and-debts" href="#">Accounts &amp; Debts</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="savings-and-goals" href="#">Savings &amp; Goals</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="investments-and-web3" href="#">Investments &amp; Web3</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="budgets-and-envelopes" href="#">Budgets &amp; Envelopes</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="recurring-and-subscriptions" href="#">Recurring &amp; Subscriptions</a><a class="flex items-center px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all font-body-md text-body-md" data-path="shared-household" href="#">Shared Household</a></nav></div><div class="flex flex-col gap-space-md px-space-xs"><button class="w-full flex items-center justify-center gap-space-xs py-2.5 px-space-md rounded-xl bg-primary text-on-primary font-headline-md text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all" type="button"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Quick Transaction</span></button><div class="flex items-center justify-between px-space-xs py-1 text-on-surface-variant"><span class="font-label-sm text-label-sm flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Encrypted Cloud</span><span class="font-label-sm text-label-sm text-outline">v3.0 PWA</span></div><div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-1 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/><div class="flex flex-col flex-1 min-w-0"><span class="font-label-md text-label-md font-semibold text-on-surface truncate">Bea Santos</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Personal &amp; Web3</span></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></div></div></aside><div class="lg:pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface/85 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 w-full px-space-md lg:px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="flex lg:hidden items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[16px]">layers</span></div><span class="font-headline-md text-[17px] font-bold text-on-surface">Stakd</span></div><div class="hidden md:flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md"><span class="font-medium text-on-surface">Stakd</span><span>/</span><span>Fintech Ecosystem</span><span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">Multi-Currency</span></div></div><div class="flex items-center gap-space-sm"><button class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">download</span><span>Install PWA</span></button><button aria-label="Notifications" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tertiary"></span></button><div class="flex items-center gap-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9MTICaJIG_XG2yJwYtcxY7-Av6mMsxE4ix_qDsL1YLiCK5wuGX531aoA0-50j7cHr-SEv2N1c9rIFxVoRDA8SR7dz1h_PiPsCpa3j10lmgEMcC7kpkUHlI3_IjwAlMqKhP3YQ5Gc0KMt0p0E2LiudqbsYAuGV8t87F7Dm9lGluqZISNk4HpmyCTnvp0t5iweUeQKCi34Ely-l5XCvFI7FKzKxr05ACU8bXxz5z3M"/></div></div></div></header><main class="flex-1 w-full pt-16 pb-24 lg:pb-space-xl px-space-md lg:px-margin-desktop bg-surface"><div class="flex flex-col w-full">
+<!-- Subtle Ambient Glow -->
+<div class="relative w-full overflow-hidden">
+<div class="absolute -top-24 -right-12 w-96 h-96 bg-primary-fixed/20 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute top-48 -left-20 w-80 h-80 bg-secondary-fixed/25 rounded-full blur-3xl pointer-events-none"></div>
+<!-- Header & Executive Portfolio Value -->
+<div class="relative z-10 flex flex-col gap-space-lg mb-space-lg">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-md text-label-md mb-1">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+              Live Sync &amp; Web3 RPC
+            </span>
+<span>•</span>
+<span>Updated 2m ago</span>
+</div>
+<div class="flex items-baseline gap-space-sm flex-wrap">
+<h1 class="font-currency-display text-currency-display text-on-surface tracking-tight" id="portfolio-total">₱1,425,890.00</h1>
+<span class="font-headline-md text-headline-md text-on-surface-variant font-normal" id="portfolio-subvalue">≈ $25,120.00 USD</span>
+</div>
+<div class="flex items-center gap-space-sm mt-1.5 flex-wrap">
+<div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-md text-label-md font-semibold">
+<span class="material-symbols-outlined text-[16px]">trending_up</span>
+<span>24h: +₱18,450.00 (+1.31%)</span>
+</div>
+<div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px] text-primary">verified</span>
+<span>All-Time: +₱342,100.00 (+31.5%)</span>
+</div>
+</div>
+</div>
+<!-- Controls: Currency Toggle & Actions -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-space-sm">
+<!-- iOS Segmented Currency Switcher -->
+<div class="flex p-0.5 rounded-xl bg-surface-container-high shadow-inner">
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md font-bold shadow-sm transition-all" id="btn-php" onclick="switchCurrency('PHP')" type="button">
+              PHP ₱
+            </button>
+<button class="px-3.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium transition-all" id="btn-usd" onclick="switchCurrency('USD')" type="button">
+              USD $
+            </button>
+</div>
+<div class="flex items-center gap-space-xs flex-wrap">
+<button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+<span>+ Connect Exchange</span>
+</button>
+<button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">post_add</span>
+<span>Log Trade</span>
+</button>
+<button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-bold shadow-sm hover:opacity-95 transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">pie_chart</span>
+<span>Rebalance</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Multi-Asset Class Allocation Visual Strip -->
+<div class="p-space-md rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface uppercase tracking-wider">Asset Distribution</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Target Deviation: <span class="text-primary font-bold">1.2% optimal</span></span>
+</div>
+<!-- Multi-segment progress bar with Apple-like micro-gaps -->
+<div class="w-full h-3 rounded-full bg-surface-container overflow-hidden flex gap-0.5 p-0.5">
+<div class="h-full rounded-l-full bg-primary" style="width: 42%;" title="Crypto &amp; Web3 (42%)"></div>
+<div class="h-full bg-secondary" style="width: 30%;" title="US &amp; Global Stocks (30%)"></div>
+<div class="h-full bg-secondary-container" style="width: 18%;" title="Philippine Equities (18%)"></div>
+<div class="h-full rounded-r-full bg-surface-tint" style="width: 10%;" title="Forex &amp; Cash Yield (10%)"></div>
+</div>
+<!-- Allocation Legends Grid -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-space-sm pt-1">
+<div class="flex items-center gap-space-xs">
+<span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">Crypto &amp; Web3</div>
+<div class="font-label-md text-label-md font-bold text-on-surface">42% <span class="font-normal text-on-surface-variant font-body-sm text-body-sm">(₱598,870)</span></div>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary shrink-0"></span>
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">US &amp; Global Equities</div>
+<div class="font-label-md text-label-md font-bold text-on-surface">30% <span class="font-normal text-on-surface-variant font-body-sm text-body-sm">(₱427,760)</span></div>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container shrink-0"></span>
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">PSEi &amp; Phil UITFs</div>
+<div class="font-label-md text-label-md font-bold text-on-surface">18% <span class="font-normal text-on-surface-variant font-body-sm text-body-sm">(₱256,660)</span></div>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2.5 h-2.5 rounded-full bg-surface-tint shrink-0"></span>
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">Forex, Cash &amp; Gold</div>
+<div class="font-label-md text-label-md font-bold text-on-surface">10% <span class="font-normal text-on-surface-variant font-body-sm text-body-sm">(₱142,600)</span></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Main 12-Column Responsive Dashboard Layout -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg">
+<!-- Primary Left Column: Deep Dive Asset Modules (8 cols) -->
+<div class="xl:col-span-8 flex flex-col gap-space-lg">
+<!-- SECTION 1: Crypto CEX, DEX & Web3 Wallets -->
+<section class="flex flex-col gap-space-sm p-space-md lg:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">currency_bitcoin</span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">Web3 &amp; Crypto Holdings</h2>
+<div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm">
+<span>Binance CEX • Metamask • Phantom • PDAX</span>
+<span>•</span>
+<span class="text-primary font-medium flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">local_gas_station</span> 16 Gwei
+                  </span>
+</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-headline-md font-bold text-on-surface">₱598,870.00</div>
+<span class="inline-flex items-center text-primary font-label-sm text-label-sm font-semibold">+4.2% 24h</span>
+</div>
+</div>
+<!-- Staking Alert Banner (Apple HIG Callout Style) -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-primary/5 text-on-surface">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary text-[20px]">savings</span>
+<div class="text-body-sm font-body-sm">
+<span class="font-semibold text-on-surface">Lido &amp; Solana Rewards:</span>
+<span class="text-on-surface-variant">$148.50 (~₱8,430) pending unharvested yield.</span>
+</div>
+</div>
+<button class="px-3 py-1 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-bold shadow-sm hover:opacity-95 transition-all" type="button">
+              Claim All
+            </button>
+</div>
+<!-- Asset Rows -->
+<div class="flex flex-col gap-2 mt-1">
+<!-- Row: Bitcoin -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold font-headline-md text-headline-md">
+                  ₿
+                </div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-[15px] font-bold text-on-surface">Bitcoin</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">BTC</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Binance CEX</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">0.1800 BTC • Avg ₱3,540,000</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱712,000.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+₱38,120 (+5.6%)</div>
+</div>
+<div class="hidden sm:flex items-center gap-1">
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Trade">
+<span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+</button>
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Send">
+<span class="material-symbols-outlined text-[18px]">north_east</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row: Ethereum & Lido stETH -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold font-headline-md text-headline-md">
+                  Ξ
+                </div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-[15px] font-bold text-on-surface">Ethereum &amp; stETH</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">ETH</span>
+<span class="px-1.5 py-0.2 rounded bg-primary/15 text-primary font-label-sm text-[10px]">Metamask (EVM)</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">1.4500 ETH • 3.2% APR Yield</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱215,000.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+₱6,200 (+2.9%)</div>
+</div>
+<div class="hidden sm:flex items-center gap-1">
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Trade">
+<span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+</button>
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Send">
+<span class="material-symbols-outlined text-[18px]">north_east</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row: Solana & Raydium LP -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-purple-500/10 text-purple-600 flex items-center justify-center font-bold">
+<span class="material-symbols-outlined text-[20px]">bolt</span>
+</div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-[15px] font-bold text-on-surface">Solana</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">SOL</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Phantom</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">32.00 SOL • LP Raydium</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱278,000.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+₱14,800 (+5.6%)</div>
+</div>
+<div class="hidden sm:flex items-center gap-1">
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Trade">
+<span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+</button>
+<button class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant" title="Send">
+<span class="material-symbols-outlined text-[18px]">north_east</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row: Coins.ph / PDAX Local Gateway -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold">
+<span class="material-symbols-outlined text-[20px]">sync_alt</span>
+</div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-[15px] font-bold text-on-surface">PDAX / Coins.ph Bridge</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-primary font-label-sm text-[10px]">BSP Regulated</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Liquid Ripple (XRP) &amp; USDT on-ramp</div>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">
+                  GCash Ready
+                </span>
+<button class="px-3 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-container text-on-surface font-label-sm text-label-sm font-bold transition-all">
+                  Instant Cashout
+                </button>
+</div>
+</div>
+</div>
+</section>
+<!-- SECTION 2: US Equities & Global ETFs -->
+<section class="flex flex-col gap-space-sm p-space-md lg:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">monitoring</span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">US Equities &amp; Global ETFs</h2>
+<div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm">
+<span>GoTrade • Interactive Brokers</span>
+<span>•</span>
+<span class="text-secondary font-medium">NYSE Opens in 3h 15m</span>
+<span>•</span>
+<span>USD/PHP: ₱56.76</span>
+</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-headline-md font-bold text-on-surface">₱427,760.00</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">$7,536.29 USD</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm mt-1">
+<!-- NVDA Card -->
+<div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-green-500/15 text-primary flex items-center justify-center font-bold text-xs">
+                    NVDA
+                  </div>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">NVIDIA Corp.</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">18 Shares</div>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold">+28.0%</span>
+</div>
+<div class="flex items-baseline justify-between pt-1">
+<div>
+<div class="font-headline-md text-[16px] font-bold text-on-surface">$138.50</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">Avg: $108.20</div>
+</div>
+<div class="text-right">
+<div class="font-label-md text-label-md font-semibold text-on-surface">₱141,500</div>
+<div class="font-label-sm text-[11px] text-primary">+$545.40</div>
+</div>
+</div>
+</div>
+<!-- AAPL Card -->
+<div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-slate-500/15 text-on-surface flex items-center justify-center font-bold text-xs">
+                    AAPL
+                  </div>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Apple Inc.</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">25 Shares</div>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold">+20.5%</span>
+</div>
+<div class="flex items-baseline justify-between pt-1">
+<div>
+<div class="font-headline-md text-[16px] font-bold text-on-surface">$231.40</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">Avg: $192.00</div>
+</div>
+<div class="text-right">
+<div class="font-label-md text-label-md font-semibold text-on-surface">₱328,350</div>
+<div class="font-label-sm text-[11px] text-primary">+$985.00</div>
+</div>
+</div>
+</div>
+<!-- Vanguard S&P 500 ETF (VOO) -->
+<div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center font-bold text-xs">
+                    VOO
+                  </div>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Vanguard S&amp;P 500</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">12 Shares • Bi-weekly DCA</div>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold">+12.8%</span>
+</div>
+<div class="flex items-baseline justify-between pt-1">
+<div>
+<div class="font-headline-md text-[16px] font-bold text-on-surface">$520.00</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">DCA Auto-Pilot Active</div>
+</div>
+<div class="text-right">
+<div class="font-label-md text-label-md font-semibold text-on-surface">$6,240 USD</div>
+<div class="font-label-sm text-[11px] text-on-surface-variant">₱354,180</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- SECTION 3: Philippine Stock Exchange (PSEi) & Local UITFs -->
+<section class="flex flex-col gap-space-sm p-space-md lg:p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-xl bg-secondary-container/15 text-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">domain</span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold">Philippine Equities &amp; UITFs</h2>
+<div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm">
+<span>COL Financial • BPI Trade • ATRAM Seedbox</span>
+<span>•</span>
+<span class="font-semibold text-on-surface">PSEi: 7,380.25</span>
+<span class="text-primary font-medium">(+0.45%)</span>
+</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-headline-md font-bold text-on-surface">₱256,660.00</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">18% Portfolio</span>
+</div>
+</div>
+<div class="flex flex-col gap-2 mt-1">
+<!-- Row: SMPH -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high text-on-surface font-bold flex items-center justify-center text-xs">
+                  SMPH
+                </div>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">SM Prime Holdings, Inc.</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">4,000 Shares @ ₱29.50/sh</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱118,000.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+₱4,800 (+4.24%)</div>
+</div>
+</div>
+<!-- Row: BDO -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high text-on-surface font-bold flex items-center justify-center text-xs">
+                  BDO
+                </div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md font-bold text-on-surface">BDO Unibank, Inc.</span>
+<span class="px-1.5 py-0.2 rounded bg-primary/10 text-primary font-label-sm text-[10px]">3.8% Div Yield</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">1,200 Shares @ ₱152.00/sh</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱182,400.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+₱11,200 (+6.54%)</div>
+</div>
+</div>
+<!-- Row: ATRAM Phil Equity Smart Index Fund -->
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high text-on-surface font-bold flex items-center justify-center text-xs">
+                  ATRAM
+                </div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md font-bold text-on-surface">Phil Equity Smart Index Fund</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Maya Invest</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Diversified Top 30 Blue Chips</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-headline-md text-[15px] font-bold text-on-surface">₱56,260.00</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant font-medium">NAVPU: ₱128.42</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+<!-- Right Column: Forex Vaults, Fear & Greed, Live Tickers, Insights (4 cols) -->
+<div class="xl:col-span-4 flex flex-col gap-space-lg">
+<!-- Forex, Stablecoins & Yield Vaults -->
+<section class="flex flex-col gap-space-sm p-space-md rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-xl bg-surface-tint/15 text-surface-tint flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">lock_clock</span>
+</div>
+<div>
+<h3 class="font-headline-md text-[16px] font-semibold text-on-surface">Yield &amp; Forex Wallet</h3>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Stable assets &amp; Cash Buffer</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">₱142,600</span>
+</div>
+<!-- Aave & Binance Yield Vault -->
+<div class="p-3.5 rounded-xl bg-primary/5 flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-bold text-on-surface">USDT / USDC Yield Vault</span>
+<span class="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-bold">7.5% APY</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md font-bold text-primary">$1,800.00 USD</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">~₱102,168.00</span>
+</div>
+<div class="text-[12px] text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span>
+              Compounding daily on Aave v3 &amp; Binance Earn
+            </div>
+</div>
+<!-- Travel Currencies -->
+<div class="flex flex-col gap-2 pt-1">
+<div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low">
+<div class="flex items-center gap-2.5">
+<span class="text-xl">🇯🇵</span>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Japanese Yen (JPY)</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Japan Trip Fund (1 JPY = ₱0.38)</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-label-md text-label-md font-bold text-on-surface">¥185,000</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">≈ ₱70,300</div>
+</div>
+</div>
+<div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low">
+<div class="flex items-center gap-2.5">
+<span class="text-xl">🇺🇸</span>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">US Dollar Liquid</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Wise &amp; PayPal Balance</div>
+</div>
+</div>
+<div class="text-right">
+<div class="font-label-md text-label-md font-bold text-on-surface">$850.00</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">≈ ₱48,246</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Market Sentiment & Fear & Greed Gauges -->
+<section class="flex flex-col gap-space-sm p-space-md rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between">
+<h3 class="font-headline-md text-[16px] font-semibold text-on-surface">Market Sentiment</h3>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Institutional Index</span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm">
+<!-- Crypto Fear & Greed -->
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col gap-1 text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Crypto Greed Index</span>
+<div class="font-headline-lg text-headline-lg font-bold text-primary">68<span class="text-xs font-normal text-on-surface-variant">/100</span></div>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold self-center">Greed</span>
+</div>
+<!-- US Equities Fear & Greed -->
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col gap-1 text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant">S&amp;P 500 Sentiment</span>
+<div class="font-headline-lg text-headline-lg font-bold text-secondary">54<span class="text-xs font-normal text-on-surface-variant">/100</span></div>
+<span class="px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-[11px] font-bold self-center">Neutral</span>
+</div>
+</div>
+<!-- Macro Insight Callout -->
+<div class="p-3 rounded-xl bg-surface-container-high/60 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">info</span>
+<div class="text-body-sm font-body-sm text-on-surface leading-tight">
+<span class="font-bold">Bangko Sentral (BSP) Update:</span> Key policy rate stands steady at 6.25%. Inflation forecast cooled to 2.8%, favorable for local REITs and dividend stocks.
+            </div>
+</div>
+</section>
+<!-- High-Conviction Watchlist with Mini Sparklines -->
+<section class="flex flex-col gap-space-sm p-space-md rounded-2xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between">
+<h3 class="font-headline-md text-[16px] font-semibold text-on-surface">Target Watchlist</h3>
+<button class="font-label-sm text-label-sm text-primary font-semibold hover:underline" type="button">+ Add Ticker</button>
+</div>
+<div class="flex flex-col divide-y divide-surface-container-high/40">
+<!-- Watch Item: SUI -->
+<div class="flex items-center justify-between py-2.5">
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">SUI Network</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Layer-1 Web3</div>
+</div>
+<!-- Inline SVG Sparkline -->
+<svg class="w-16 h-6 text-primary stroke-current fill-none stroke-[2]" viewbox="0 0 64 24">
+<path d="M0 18 Q 16 22, 28 12 T 48 8 T 64 3"></path>
+</svg>
+<div class="text-right">
+<div class="font-label-md text-label-md font-bold text-on-surface">$2.14</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+8.4%</div>
+</div>
+</div>
+<!-- Watch Item: AREIT (Ayala Land REIT) -->
+<div class="flex items-center justify-between py-2.5">
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">AREIT (PSE)</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">6.8% Div Yield</div>
+</div>
+<!-- Inline SVG Sparkline Flat -->
+<svg class="w-16 h-6 text-secondary stroke-current fill-none stroke-[2]" viewbox="0 0 64 24">
+<path d="M0 14 Q 20 10, 36 12 T 54 9 T 64 10"></path>
+</svg>
+<div class="text-right">
+<div class="font-label-md text-label-md font-bold text-on-surface">₱34.80</div>
+<div class="font-label-sm text-label-sm text-secondary font-semibold">+0.2%</div>
+</div>
+</div>
+<!-- Watch Item: Microsoft (MSFT) -->
+<div class="flex items-center justify-between py-2.5">
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Microsoft Corp</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Cloud &amp; Copilot AI</div>
+</div>
+<!-- Inline SVG Sparkline -->
+<svg class="w-16 h-6 text-primary stroke-current fill-none stroke-[2]" viewbox="0 0 64 24">
+<path d="M0 20 Q 18 16, 32 10 T 50 6 T 64 2"></path>
+</svg>
+<div class="text-right">
+<div class="font-label-md text-label-md font-bold text-on-surface">$428.15</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">+1.9%</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</div>
+<script>
+  let currentCurrency = 'PHP';
+  function switchCurrency(curr) {
+    currentCurrency = curr;
+    const btnPhp = document.getElementById('btn-php');
+    const btnUsd = document.getElementById('btn-usd');
+    const totalEl = document.getElementById('portfolio-total');
+    const subEl = document.getElementById('portfolio-subvalue');
+
+    if (curr === 'PHP') {
+      btnPhp.className = 'px-3.5 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md font-bold shadow-sm transition-all';
+      btnUsd.className = 'px-3.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium transition-all';
+      totalEl.textContent = '₱1,425,890.00';
+      subEl.textContent = '≈ $25,120.00 USD';
+    } else {
+      btnUsd.className = 'px-3.5 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md font-bold shadow-sm transition-all';
+      btnPhp.className = 'px-3.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium transition-all';
+      totalEl.textContent = '$25,120.00 USD';
+      subEl.textContent = '≈ ₱1,425,890.00 PHP';
+    }
+  }
+</script></main></div><nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-t border-outline-variant/30 z-50 flex items-center justify-around px-space-xs pb-[env(safe-area-inset-bottom)]" data-active-classes="text-primary font-bold"><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[20px]">account_balance_wallet</span><span class="font-label-sm text-[10px]">Overview</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[20px]">credit_card</span><span class="font-label-sm text-[10px]">Accounts</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[20px]">savings</span><span class="font-label-sm text-[10px]">Savings</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="investments-and-web3" href="#"><span class="material-symbols-outlined text-[20px]">candlestick_chart</span><span class="font-label-sm text-[10px]">Invest</span></a><a class="flex flex-col items-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="budgets-and-envelopes" href="#"><span class="material-symbols-outlined text-[20px]">pie_chart</span><span class="font-label-sm text-[10px]">Budgets</span></a></nav></body></html>

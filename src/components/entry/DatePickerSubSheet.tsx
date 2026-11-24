@@ -39,7 +39,14 @@ function toNoonIso(date: Date): string {
   return safe.toISOString();
 }
 
-export const DatePickerSubSheet: React.FC<DatePickerSubSheetProps> = ({
+export const DatePickerSubSheet: React.FC<DatePickerSubSheetProps> = (
+  props
+) => {
+  if (!props.isOpen) return null;
+  return <DatePickerSubSheetInner {...props} />;
+};
+
+const DatePickerSubSheetInner: React.FC<DatePickerSubSheetProps> = ({
   isOpen,
   selectedDateIso,
   onSelect,
@@ -54,15 +61,6 @@ export const DatePickerSubSheet: React.FC<DatePickerSubSheetProps> = ({
   const [cursorMonth, setCursorMonth] = useState<Date>(
     startOfMonth(initialSelected)
   );
-
-  React.useEffect(() => {
-    if (isOpen) {
-      const parsed = parseISO(selectedDateIso);
-      const safe = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-      setDraftDate(safe);
-      setCursorMonth(startOfMonth(safe));
-    }
-  }, [isOpen, selectedDateIso]);
 
   const daysGrid = useMemo(() => {
     const start = startOfMonth(cursorMonth);

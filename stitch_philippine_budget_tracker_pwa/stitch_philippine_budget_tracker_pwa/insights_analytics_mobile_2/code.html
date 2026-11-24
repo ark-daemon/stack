@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+
+<html class="h-full dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "outline-variant": "#223142",
+          "secondary-fixed-dim": "#4edea3",
+          "inverse-primary": "#006c4a",
+          "on-primary": "#002b1c",
+          "surface-tint": "#68dba9",
+          "tertiary": "#ff5c6f",
+          "on-error-container": "#ffdad6",
+          "on-surface": "#f3f7fc",
+          "primary-fixed-dim": "#68dba9",
+          "tertiary-fixed": "#ffdadb",
+          "surface-container-high": "#1b2636",
+          "on-tertiary-container": "#5b0017",
+          "surface-variant": "#1c2838",
+          "on-secondary-fixed": "#002113",
+          "surface-container-highest": "#243449",
+          "surface-dim": "#06090e",
+          "tertiary-container": "#ff385c",
+          "on-primary-fixed": "#002114",
+          "on-surface-variant": "#94a8bc",
+          "on-primary-container": "#00311f",
+          "on-secondary-container": "#00311f",
+          "on-tertiary-fixed": "#40000d",
+          "surface-container-low": "#0e1520",
+          "secondary-fixed": "#6ffbbe",
+          "tertiary-fixed-dim": "#ffb2b7",
+          "inverse-surface": "#e2ecf8",
+          "error-container": "rgba(255, 59, 48, 0.18)",
+          "on-tertiary-fixed-variant": "#92002a",
+          "secondary": "#38ef7d",
+          "on-primary-fixed-variant": "#005137",
+          "surface": "#080c12",
+          "on-background": "#f3f7fc",
+          "surface-container": "#111a26",
+          "surface-container-lowest": "#0b1017",
+          "card-dark": "#131c29",
+          "card-glow": "rgba(255, 255, 255, 0.06)",
+          "on-error": "#ffffff",
+          "primary": "#34d399",
+          "primary-bright": "#10b981",
+          "background": "#070b11",
+          "on-secondary-fixed-variant": "#005236",
+          "on-secondary": "#003824",
+          "primary-container": "#10b981",
+          "primary-fixed": "#6ee7b7",
+          "inverse-on-surface": "#121d2b",
+          "outline": "#62778d",
+          "error": "#ff453a",
+          "on-tertiary": "#67001b",
+          "surface-bright": "#1f2c3d",
+          "secondary-container": "#059669"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.75rem",
+          "lg": "1rem",
+          "xl": "1.25rem",
+          "2xl": "1.25rem",
+          "full": "9999px"
+        },
+        "spacing": {
+          "margin-tablet": "1.5rem",
+          "space-xs": "0.25rem",
+          "margin": "1rem",
+          "space-xl": "2rem",
+          "margin-desktop": "2.5rem",
+          "gutter": "1rem",
+          "gutter-desktop": "1.5rem",
+          "space-md": "1rem",
+          "space-lg": "1.5rem",
+          "space-sm": "0.5rem"
+        },
+        "fontFamily": {
+          "label-md": ["Inter", "sans-serif"],
+          "body-sm": ["Inter", "sans-serif"],
+          "headline-xl-mobile": ["Inter", "sans-serif"],
+          "headline-lg": ["Inter", "sans-serif"],
+          "headline-xl": ["Inter", "sans-serif"],
+          "body-md": ["Inter", "sans-serif"],
+          "currency-display": ["Inter", "sans-serif"],
+          "label-sm": ["Inter", "sans-serif"],
+          "body-lg": ["Inter", "sans-serif"],
+          "headline-md": ["Inter", "sans-serif"]
+        },
+        "fontSize": {
+          "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+          "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+          "headline-xl-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+          "headline-lg": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.012em", "fontWeight": "600" }],
+          "headline-xl": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+          "body-md": ["15px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+          "currency-display": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }],
+          "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+          "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+          "headline-md": ["20px", { "lineHeight": "25px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+        }
+      }
+    }
+  }
+</script><style>@layer base { html, body { margin: 0; padding: 0; min-height: 100%; } body { overscroll-behavior-y: none; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+      background-color: #070b11;
+    }
+    .dark-card {
+      background-color: #131c29;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    }
+    .neon-drop-primary {
+      filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.55));
+    }
+    .neon-drop-error {
+      filter: drop-shadow(0 0 6px rgba(255, 69, 58, 0.55));
+    }
+  </style></head><body class="bg-[#070b11] text-on-surface font-body-md text-body-md antialiased min-h-full flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0d1520]/85 backdrop-blur-xl border-b border-white/[0.07] shadow-[0_4px_24px_rgba(0,0,0,0.4)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="flex items-center gap-1.5"><span class="font-headline-md text-headline-md text-white font-bold tracking-tight">Stakd</span><span class="w-2 h-2 rounded-full bg-primary ring-2 ring-primary/30 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span></div><span class="font-label-sm text-label-sm text-[#8297ab] px-1.5 py-0.5 rounded-full bg-[#162232] border border-white/5">PWA</span></div><div class="flex items-center gap-space-sm"><button class="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-full bg-[#162232] border border-white/[0.08] flex items-center justify-center gap-1 text-on-surface transition-colors hover:bg-white/10" type="button"><span class="font-label-sm text-label-sm text-primary font-bold">PHP</span><span class="font-label-sm text-label-sm text-outline">|</span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">USD</span></button><button class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-white transition-colors rounded-full" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span></button><div class="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center shadow-[0_0_10px_rgba(52,211,153,0.25)]"><span class="material-symbols-outlined text-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-[#070b11] px-margin"><div class="flex flex-col w-full pb-8 space-y-4">
+<!-- Header Subtitle & Segmented Scope Control -->
+<div class="flex flex-col gap-2 pt-2">
+<div class="flex items-center justify-between">
+<div>
+<h1 class="font-headline-lg text-headline-lg font-bold text-white tracking-tight">Insights</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Visual trends, cash velocity &amp; spend analytics</p>
+</div>
+<button class="flex items-center justify-center w-9 h-9 rounded-full bg-[#162232] border border-white/[0.08] text-primary hover:bg-white/10 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]">calendar_month</span>
+</button>
+</div>
+<!-- Audience Segmented Control (Apple HIG Style Dark Mode) -->
+<div class="grid grid-cols-3 p-1 rounded-xl bg-[#121c2a] border border-white/[0.08] text-center select-none">
+<button class="py-1.5 px-3 rounded-lg bg-[#212f42] text-white font-label-md text-label-md shadow-sm border border-white/10 font-semibold transition-all" type="button">Combined</button>
+<button class="py-1.5 px-3 rounded-lg text-on-surface-variant font-label-md text-label-md transition-all hover:text-white" type="button">Mine</button>
+<button class="py-1.5 px-3 rounded-lg text-on-surface-variant font-label-md text-label-md transition-all hover:text-white" type="button">Partner</button>
+</div>
+<!-- Horizontal Scrollable Filter Chips -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#131c29] border border-white/[0.09] text-on-surface font-label-sm text-label-sm font-medium whitespace-nowrap active:bg-white/10 hover:border-white/20 transition-all" type="button">
+<span>This month</span>
+<span class="material-symbols-outlined text-[16px] text-outline">expand_more</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#131c29] border border-white/[0.09] text-on-surface font-label-sm text-label-sm font-medium whitespace-nowrap active:bg-white/10 hover:border-white/20 transition-all" type="button">
+<span>All accounts</span>
+<span class="material-symbols-outlined text-[16px] text-outline">expand_more</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#131c29] border border-white/[0.09] text-on-surface font-label-sm text-label-sm font-medium whitespace-nowrap active:bg-white/10 hover:border-white/20 transition-all" type="button">
+<span>All categories</span>
+<span class="material-symbols-outlined text-[16px] text-outline">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Cash Velocity Baseline Banner -->
+<div class="relative overflow-hidden p-3.5 rounded-2xl dark-card flex items-center justify-between">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(52,211,153,0.2)]">
+<span class="material-symbols-outlined text-primary text-[18px]">speed</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-md text-label-md font-semibold text-white truncate">Cash Velocity Baseline</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Trailing 12-mo patterns synced</p>
+</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary font-label-sm text-label-sm font-bold shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.2)]">
+      +0.4% Opt.
+    </span>
+</div>
+<!-- 1. SPENDING OVER TIME -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Spending Over Time</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Cumulative</span>
+</div>
+<div>
+<div class="font-currency-display text-headline-xl-mobile text-white tracking-tight">₱1,110.00</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Total for Nov period · Outflow spike detected</p>
+</div>
+<!-- Chart: Jun to Nov area sparkline glowing neon -->
+<div class="w-full h-36 pt-2">
+<svg class="w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 320 120">
+<defs>
+<lineargradient id="spendGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#34d399" stop-opacity="0.35"></stop>
+<stop offset="100%" stop-color="#34d399" stop-opacity="0.0"></stop>
+</lineargradient>
+<filter height="200%" id="glowPrimary" width="200%" x="-50%" y="-50%">
+<fegaussianblur result="coloredBlur" stddeviation="3"></fegaussianblur>
+<femerge>
+<femergenode in="coloredBlur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+</defs>
+<!-- Horizontal Guide Lines -->
+<line opacity="0.3" stroke="#223142" stroke-dasharray="3 3" stroke-width="0.75" x1="0" x2="320" y1="20" y2="20"></line>
+<line opacity="0.3" stroke="#223142" stroke-dasharray="3 3" stroke-width="0.75" x1="0" x2="320" y1="60" y2="60"></line>
+<line opacity="0.5" stroke="#223142" stroke-width="1" x1="0" x2="320" y1="100" y2="100"></line>
+<!-- Y labels -->
+<text fill="#62778d" font-family="Inter" font-size="9" x="2" y="18">₱1.2k</text>
+<text fill="#62778d" font-family="Inter" font-size="9" x="2" y="58">₱600</text>
+<text fill="#62778d" font-family="Inter" font-size="9" x="2" y="98">₱0</text>
+<!-- Area Fill -->
+<path d="M 30,100 L 80,100 L 135,100 L 190,100 L 245,98 L 300,24 L 300,100 Z" fill="url(#spendGrad)"></path>
+<!-- Line -->
+<path d="M 30,100 L 80,100 L 135,100 L 190,100 L 245,98 C 265,96 280,38 300,24" fill="none" filter="url(#glowPrimary)" stroke="#34d399" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+<!-- Dots -->
+<circle cx="30" cy="100" fill="#324559" r="3"></circle>
+<circle cx="80" cy="100" fill="#324559" r="3"></circle>
+<circle cx="135" cy="100" fill="#324559" r="3"></circle>
+<circle cx="190" cy="100" fill="#324559" r="3"></circle>
+<circle cx="245" cy="98" fill="#34d399" r="3.5"></circle>
+<circle cx="300" cy="24" fill="#34d399" filter="url(#glowPrimary)" r="5" stroke="#0b1017" stroke-width="2"></circle>
+</svg>
+<div class="flex justify-between text-outline font-label-sm text-label-sm pt-1 px-3">
+<span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span class="text-primary font-bold">Nov</span>
+</div>
+</div>
+<!-- Card Filter Micro-Footer -->
+<div class="flex items-center gap-2 pt-2">
+<span class="px-2.5 py-1 rounded-lg bg-[#0e1622] border border-white/[0.06] font-label-sm text-label-sm text-on-surface-variant font-medium">Last 6 months ▾</span>
+<span class="px-2.5 py-1 rounded-lg bg-[#0e1622] border border-white/[0.06] font-label-sm text-label-sm text-on-surface-variant font-medium">All accounts ▾</span>
+</div>
+</div>
+<!-- 2. CATEGORY BREAKDOWN -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Category Breakdown</span>
+<span class="material-symbols-outlined text-outline text-[18px]">pie_chart</span>
+</div>
+<div class="flex items-center justify-between gap-4">
+<!-- Donut Chart -->
+<div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90 transform" viewbox="0 0 100 100">
+<!-- Background ring -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#1b2636" stroke-width="12"></circle>
+<!-- Subscriptions segment: neon cyan / electric blue -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#38bdf8" stroke-dasharray="23.6 238.7" stroke-dashoffset="0" stroke-width="12" style="filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.5));"></circle>
+<!-- Flowers & Gifts segment: neon emerald -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#34d399" stroke-dasharray="215.1 238.7" stroke-dashoffset="-23.6" stroke-width="12" style="filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.5));"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+<span class="font-label-sm text-[10px] uppercase text-outline font-bold tracking-tight">Total</span>
+<span class="font-label-md text-label-md font-bold text-white leading-none mt-0.5">₱1,110</span>
+</div>
+</div>
+<!-- Legend Items -->
+<div class="flex-1 min-w-0 space-y-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-2.5 h-2.5 rounded-full bg-primary shadow-[0_0_6px_rgba(52,211,153,0.6)] shrink-0"></span>
+<span class="font-body-sm text-body-sm text-white truncate">Gifts &amp; Flowers</span>
+</div>
+<span class="font-label-sm text-label-sm font-semibold text-white shrink-0">90.1%</span>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant pl-4">₱1,000.00</p>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-2.5 h-2.5 rounded-full bg-[#38bdf8] shadow-[0_0_6px_rgba(56,189,248,0.6)] shrink-0"></span>
+<span class="font-body-sm text-body-sm text-white truncate">Subscriptions</span>
+</div>
+<span class="font-label-sm text-label-sm font-semibold text-white shrink-0">9.9%</span>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant pl-4">₱110.00</p>
+<div class="flex items-center justify-between opacity-40">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-2.5 h-2.5 rounded-full bg-outline shrink-0"></span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Food &amp; Dining</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline shrink-0">₱0</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. TOP MERCHANTS -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Top Merchants</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">2 Active</span>
+</div>
+<div>
+<p class="font-body-md text-body-md font-semibold text-white">100% of spend across 2 merchants</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Top 3 = 100% of period expense</p>
+</div>
+<!-- Merchant 1 -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-baseline font-body-sm text-body-sm">
+<span class="font-semibold text-white flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary">local_florist</span>
+          Flowers &amp; Botanicals
+        </span>
+<span class="font-bold text-white">₱1,000.00 <span class="font-normal text-outline text-label-sm">(90.1%)</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-[#0d1520] overflow-hidden border border-white/[0.04]">
+<div class="h-full bg-primary rounded-full shadow-[0_0_8px_rgba(52,211,153,0.7)]" style="width: 90.1%;"></div>
+</div>
+</div>
+<!-- Merchant 2 -->
+<div class="space-y-1.5 pt-1">
+<div class="flex justify-between items-baseline font-body-sm text-body-sm">
+<span class="font-semibold text-white flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#38bdf8]">smart_toy</span>
+          Google AI Pro
+        </span>
+<span class="font-bold text-white">₱110.00 <span class="font-normal text-outline text-label-sm">(9.9%)</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-[#0d1520] overflow-hidden border border-white/[0.04]">
+<div class="h-full bg-[#38bdf8] rounded-full shadow-[0_0_8px_rgba(56,189,248,0.7)]" style="width: 9.9%;"></div>
+</div>
+</div>
+</div>
+<!-- 4. INCOME VS EXPENSES -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Income vs Expenses</span>
+<div class="flex items-center gap-3 font-label-sm text-label-sm">
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary shadow-[0_0_4px_rgba(52,211,153,0.8)]"></span> <span class="text-on-surface-variant">In</span></span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-tertiary shadow-[0_0_4px_rgba(255,92,111,0.8)]"></span> <span class="text-on-surface-variant">Out</span></span>
+</div>
+</div>
+<div>
+<span class="font-headline-md text-headline-md font-bold text-white">₱1,110.00</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Expense bar peaked in November</p>
+</div>
+<!-- Bar Chart SVG -->
+<div class="w-full h-32 pt-2">
+<svg class="w-full h-full" viewbox="0 0 300 100">
+<defs>
+<filter height="150%" id="barGlow" width="150%" x="-25%" y="-25%">
+<fegaussianblur result="blur" stddeviation="2"></fegaussianblur>
+<femerge>
+<femergenode in="blur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+</defs>
+<!-- Baseline -->
+<line stroke="#223142" stroke-width="1" x1="0" x2="300" y1="85" y2="85"></line>
+<!-- Month Bars -->
+<!-- Jun -->
+<rect fill="#2a394a" height="2" opacity="0.6" rx="2" width="8" x="20" y="83"></rect>
+<text fill="#62778d" font-family="Inter" font-size="9" text-anchor="middle" x="24" y="96">Jun</text>
+<!-- Jul -->
+<rect fill="#2a394a" height="2" opacity="0.6" rx="2" width="8" x="68" y="83"></rect>
+<text fill="#62778d" font-family="Inter" font-size="9" text-anchor="middle" x="72" y="96">Jul</text>
+<!-- Aug -->
+<rect fill="#2a394a" height="2" opacity="0.6" rx="2" width="8" x="116" y="83"></rect>
+<text fill="#62778d" font-family="Inter" font-size="9" text-anchor="middle" x="120" y="96">Aug</text>
+<!-- Sep -->
+<rect fill="#2a394a" height="2" opacity="0.6" rx="2" width="8" x="164" y="83"></rect>
+<text fill="#62778d" font-family="Inter" font-size="9" text-anchor="middle" x="168" y="96">Sep</text>
+<!-- Oct -->
+<rect fill="#2a394a" height="2" opacity="0.6" rx="2" width="8" x="212" y="83"></rect>
+<text fill="#62778d" font-family="Inter" font-size="9" text-anchor="middle" x="216" y="96">Oct</text>
+<!-- Nov (Active Spike Outflow - Neon Red/Pink) -->
+<rect fill="#ff453a" filter="url(#barGlow)" height="75" rx="3" width="12" x="260" y="10"></rect>
+<text fill="#ff5c6f" font-family="Inter" font-size="9" font-weight="700" text-anchor="middle" x="266" y="96">Nov</text>
+</svg>
+</div>
+</div>
+<!-- 5. NET CASH FLOW -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Net Cash Flow</span>
+<span class="px-2.5 py-0.5 rounded-full bg-error-container border border-error/40 text-error font-label-sm text-label-sm font-semibold shadow-[0_0_8px_rgba(255,69,58,0.2)]">Deficit Period</span>
+</div>
+<div>
+<div class="font-currency-display text-headline-xl-mobile text-error tracking-tight">₱-1,110.00</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Net cash flow (income minus expenses)</p>
+</div>
+<!-- Interactive-style Chart with iOS Callout Tooltip -->
+<div class="relative w-full h-36 pt-2">
+<svg class="w-full h-full overflow-visible" viewbox="0 0 320 110">
+<defs>
+<lineargradient id="deficitGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#ff453a" stop-opacity="0.3"></stop>
+<stop offset="100%" stop-color="#ff453a" stop-opacity="0.0"></stop>
+</lineargradient>
+<filter height="200%" id="glowError" width="200%" x="-50%" y="-50%">
+<fegaussianblur result="blur" stddeviation="3"></fegaussianblur>
+<femerge>
+<femergenode in="blur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+</defs>
+<line stroke="#223142" stroke-dasharray="2 2" stroke-width="0.75" x1="0" x2="320" y1="35" y2="35"></line>
+<text fill="#62778d" font-family="Inter" font-size="8.5" x="2" y="32">₱0.00</text>
+<!-- Flat baseline path descending abruptly to Nov -->
+<path d="M 20,35 L 75,35 L 130,35 L 185,35 L 235,36 C 255,38 275,85 295,95 L 295,35 Z" fill="url(#deficitGrad)"></path>
+<path d="M 20,35 L 75,35 L 130,35 L 185,35 L 235,36 C 255,38 275,85 295,95" fill="none" filter="url(#glowError)" stroke="#ff453a" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Oct hover anchor -->
+<circle cx="235" cy="36" fill="#62778d" r="3.5"></circle>
+<!-- Nov point -->
+<circle cx="295" cy="95" fill="#ff453a" filter="url(#glowError)" r="4.5" stroke="#070b11" stroke-width="2"></circle>
+</svg>
+<!-- Apple HIG Dark Callout Tooltip Card -->
+<div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-xl bg-[#1c2838] border border-white/10 shadow-lg flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(52,211,153,0.8)]"></span>
+<div class="text-left">
+<p class="font-label-sm text-[10px] text-outline font-semibold">Oct 2026</p>
+<p class="font-label-md text-label-md font-bold text-white">₱0.00</p>
+</div>
+</div>
+</div>
+<div class="flex justify-between text-outline font-label-sm text-label-sm px-2">
+<span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span class="font-medium text-white">Oct</span><span class="font-bold text-tertiary">Nov</span>
+</div>
+</div>
+<!-- 6. SAVINGS RATE & BENCHMARK -->
+<div class="p-4 rounded-2xl dark-card flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Savings Rate</span>
+<span class="font-label-sm text-label-sm text-outline">Target: 20%</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-white">No income this period</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Add income to track savings velocity &amp; reserve accumulation</p>
+</div>
+<!-- Benchmarking Line Visual -->
+<div class="w-full h-24 pt-1">
+<svg class="w-full h-full" viewbox="0 0 300 80">
+<!-- 20% Benchmark target line -->
+<line opacity="0.8" stroke="#34d399" stroke-dasharray="4 3" stroke-width="1.2" x1="10" x2="290" y1="20" y2="20"></line>
+<text fill="#34d399" font-family="Inter" font-size="8.5" font-weight="600" text-anchor="end" x="290" y="15">20% Goal</text>
+<!-- Current 0% rate line -->
+<line stroke="#2a3b4e" stroke-width="1.5" x1="10" x2="290" y1="65" y2="65"></line>
+<text fill="#62778d" font-family="Inter" font-size="8.5" text-anchor="end" x="290" y="60">0% Actual</text>
+</svg>
+</div>
+<div class="grid grid-cols-2 gap-2 pt-1">
+<div class="p-2.5 rounded-xl bg-[#0c141f] border border-white/[0.05]">
+<span class="font-label-sm text-label-sm text-outline">Current Rate</span>
+<p class="font-headline-md text-headline-md font-bold text-white">0.0%</p>
+</div>
+<div class="p-2.5 rounded-xl bg-[#0c141f] border border-white/[0.05]">
+<span class="font-label-sm text-label-sm text-outline">Gap to Target</span>
+<p class="font-headline-md text-headline-md font-bold text-tertiary">-20.0%</p>
+</div>
+</div>
+</div>
+<!-- Auxiliary Action Cards (Upcoming Recurring & Tag Leaderboard) -->
+<div class="grid grid-cols-1 gap-3">
+<!-- Upcoming Recurring Dues -->
+<div class="p-3.5 rounded-2xl dark-card flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-[#1b2a3a] border border-white/10 flex items-center justify-center text-[#38bdf8] shadow-[0_0_8px_rgba(56,189,248,0.25)]">
+<span class="material-symbols-outlined text-[20px]">event_repeat</span>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-white">Upcoming Recurring</p>
+<p class="font-body-sm text-body-sm text-outline">₱0.00 due in next 7 days</p>
+</div>
+</div>
+<button class="px-3.5 py-1.5 rounded-full bg-[#1b2636] border border-white/10 font-label-sm text-label-sm font-semibold text-primary hover:bg-white/10 transition-colors active:scale-95" type="button">
+        Manage
+      </button>
+</div>
+<!-- Tag Leaderboard Empty State / Action -->
+<div class="p-3.5 rounded-2xl dark-card flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-[#1b2636] border border-white/10 flex items-center justify-center text-outline">
+<span class="material-symbols-outlined text-[20px]">label</span>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-white">Tag Leaderboard</p>
+<p class="font-body-sm text-body-sm text-outline">No tagged spend this cycle</p>
+</div>
+</div>
+<button class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-[0_0_12px_rgba(52,211,153,0.3)] active:scale-95 transition-all hover:bg-primary-fixed hover:text-black" type="button">
+        Create Tag
+      </button>
+</div>
+</div>
+<!-- Export Analytics Report Action -->
+<div class="pt-2">
+<button class="w-full h-12 rounded-xl bg-[#131c29] border border-white/10 text-primary font-headline-md text-body-lg font-semibold flex items-center justify-center gap-2 hover:bg-white/10 active:scale-[0.99] transition-all shadow-[0_4px_16px_rgba(0,0,0,0.4)]" type="button">
+<span class="material-symbols-outlined text-[20px]">ios_share</span>
+<span>Export Analytics Report</span>
+</button>
+</div>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0d1520]/85 backdrop-blur-xl border-t border-white/[0.07] shadow-[0_-4px_24px_rgba(0,0,0,0.5)]" data-active-classes="text-primary"><div class="h-16 px-space-xs flex items-center justify-around"><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-white transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[24px]">dashboard</span><span class="font-label-sm text-label-sm mt-0.5">Overview</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-white transition-colors" data-path="accounts-and-debts" href="#"><span class="material-symbols-outlined text-[24px]">account_balance_wallet</span><span class="font-label-sm text-label-sm mt-0.5">Accounts</span></a><div class="flex items-center justify-center -mt-5"><a class="w-13 h-13 min-w-[52px] min-h-[52px] rounded-full bg-primary text-[#002b1c] shadow-[0_0_20px_rgba(52,211,153,0.45)] flex items-center justify-center transform active:scale-95 transition-transform font-bold" data-path="add-transaction" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-white transition-colors" data-path="investments" href="#"><span class="material-symbols-outlined text-[24px]">trending_up</span><span class="font-label-sm text-label-sm mt-0.5">Invest</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-white transition-colors" data-path="savings-and-goals" href="#"><span class="material-symbols-outlined text-[24px]">savings</span><span class="font-label-sm text-label-sm mt-0.5">Goals</span></a></div></nav></body></html>

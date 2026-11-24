@@ -119,19 +119,46 @@ export function convertCurrency(
   amount: number,
   from: CurrencyCode,
   to: CurrencyCode,
-  usdToPhp: number = FALLBACK_USD_PHP
+  usdToPhp?: number
 ): number {
-  if (from === to) return amount;
-  const safeRate = usdToPhp > 0 ? usdToPhp : FALLBACK_USD_PHP;
+  const fromIso = (from || 'PHP').trim().toUpperCase();
+  const toIso = (to || 'PHP').trim().toUpperCase();
+  if (fromIso === toIso) return amount;
+  if (
+    (fromIso === 'USD' || fromIso === 'USDT') &&
+    (toIso === 'USD' || toIso === 'USDT')
+  ) {
+    return amount;
+  }
+
+  const rates = getCachedCurrencyRates();
+  const effectivePhpRate =
+    usdToPhp === undefined
+      ? rates.PHP || getCachedFxRateSync().usdToPhp || FALLBACK_USD_PHP
+      : usdToPhp > 0
+        ? usdToPhp
+        : FALLBACK_USD_PHP;
+
+  const fromRate =
+    fromIso === 'PHP'
+      ? effectivePhpRate
+      : fromIso === 'USDT' || fromIso === 'USD'
+        ? 1
+        : rates[fromIso];
+  const toRate =
+    toIso === 'PHP'
+      ? effectivePhpRate
+      : toIso === 'USDT' || toIso === 'USD'
+        ? 1
+        : rates[toIso];
+
+  if (!fromRate || fromRate <= 0 || !toRate || toRate <= 0) {
+    return amount;
+  }
 
   // Normalize to USD first (USD and USDT treated at 1:1 parity)
-  const amountInUsd = from === 'PHP' ? amount / safeRate : amount;
-
-  // Convert from USD to target
-  if (to === 'PHP') {
-    return amountInUsd * safeRate;
-  }
-  return amountInUsd;
+  const amountInUsd = amount / fromRate;
+  return amountInUsd * toRate;
 }
 
 export function getCachedCurrencyRates(): Record<string, number> {
@@ -150,7 +177,7 @@ export function getCachedCurrencyRates(): Record<string, number> {
 }
 
 /**
- * Converts any ISO currency code (e.g. VND, SGD, JPY, USD) into PHP, USD, or USDT
+ * Converts any ISO currency code (e.g. VND, SGD, JPY, USD, PHP) into any target currency
  * using live cached USD rates with sensible offline fallbacks.
  */
 export function convertIsoCurrencyToAccount(
@@ -159,9 +186,13 @@ export function convertIsoCurrencyToAccount(
   toCurrency: CurrencyCode,
   usdToPhpOverride?: number
 ): number {
-  const iso = fromIso.toUpperCase();
-  if (iso === toCurrency) return amount;
-  if ((iso === 'USD' || iso === 'USDT') && (toCurrency === 'USD' || toCurrency === 'USDT')) {
+  const iso = fromIso.trim().toUpperCase();
+  const target = (toCurrency || 'PHP').trim().toUpperCase();
+  if (iso === target) return amount;
+  if (
+    (iso === 'USD' || iso === 'USDT') &&
+    (target === 'USD' || target === 'USDT')
+  ) {
     return amount;
   }
 
@@ -171,12 +202,11 @@ export function convertIsoCurrencyToAccount(
       ? usdToPhpOverride
       : rates.PHP || getCachedFxRateSync().usdToPhp;
 
-  const fromRate = iso === 'PHP' ? phpRate : iso === 'USDT' ? 1 : rates[iso];
-  if (!fromRate || fromRate <= 0) return amount;
+  const fromRate = iso === 'PHP' ? phpRate : iso === 'USDT' || iso === 'USD' ? 1 : rates[iso];
+  const toRate = target === 'PHP' ? phpRate : target === 'USDT' || target === 'USD' ? 1 : rates[target];
+  if (!fromRate || fromRate <= 0 || !toRate || toRate <= 0) return amount;
 
-  const amountInUsd = amount / fromRate;
-  if (toCurrency === 'PHP') {
-    return Math.round(amountInUsd * phpRate * 100) / 100;
-  }
-  return Math.round(amountInUsd * 100) / 100;
+  const converted = (amount / fromRate) * toRate;
+  const zeroDecimals = target === 'JPY' || target === 'KRW' || target === 'VND' || target === 'IDR';
+  return zeroDecimals ? Math.round(converted) : Math.round(converted * 100) / 100;
 }

@@ -14,6 +14,7 @@ export default defineConfig({
         'favicon.svg',
         'pwa-192x192.png',
         'pwa-512x512.png',
+        'fonts/AlloVariableFriendly.woff2',
         'logos/gotyme.png',
         'logos/maya.png',
         'logos/gcash.png',
@@ -25,8 +26,8 @@ export default defineConfig({
         name: 'stakd - Personal Finance',
         short_name: 'stakd',
         description: 'Local-first net worth and expense tracker',
-        theme_color: '#0B0F17',
-        background_color: '#0B0F17',
+        theme_color: '#f5f4f8',
+        background_color: '#f5f4f8',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -47,6 +48,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {

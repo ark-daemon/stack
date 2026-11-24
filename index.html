@@ -1,24 +1,31 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/pwa-192x192.png" />
+    <link
+      rel="preload"
+      href="/fonts/AlloVariableFriendly.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f4f8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0d18" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="stakd" />
     <meta
       name="description"
-      content="Local-first Personal Finance & Net Worth PWA for Philippine banks, wallets, crypto, and equities."
+      content="Local-first personal budget and portfolio tracker for daily expenses, multi-currency spending, stocks, crypto, forex, insurance, credit cards, and loans."
     />
-    <title>stakd — Personal Finance & Net Worth</title>
+    <title>stakd — Personal Finance &amp; Net Worth</title>
     <style>
       @keyframes stack-pulse {
         0%, 100% { opacity: 0.45; }
@@ -26,68 +33,60 @@
       }
       .stack-boot-shell {
         min-height: 100dvh;
-        background: #000000;
-        color: #ffffff;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-      }
-      @media (prefers-color-scheme: light) {
-        .stack-boot-shell { background: #F2F2F7; color: #000000; }
+        background: #f5f4f8;
+        color: #221f2e;
+        font-family: "Allo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
       .stack-boot-nav {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 10px 16px;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
-        background: rgba(28,28,30,0.78);
+        padding: 12px 24px;
+        border-bottom: 1px solid rgba(34, 31, 46, 0.085);
+        background: rgba(245, 244, 248, 0.92);
       }
       .stack-boot-card {
-        border-radius: 20px;
-        background: rgba(28,28,30,0.85);
-        border: 1px solid rgba(255,255,255,0.09);
-        padding: 16px;
+        border-radius: 16px;
+        background: #fdfdfe;
+        border: 1px solid rgba(34, 31, 46, 0.085);
+        padding: 20px;
       }
       .stack-boot-bar {
         border-radius: 999px;
-        background: rgba(255,255,255,0.12);
+        background: #ece9f5;
         animation: stack-pulse 1.4s ease-in-out infinite;
       }
     </style>
   </head>
-  <body class="bg-[#0B0F17] text-[#F9FAFB] antialiased selection:bg-[#6366F1]/30 selection:text-white">
+  <body class="bg-[#f5f4f8] text-[#221f2e] antialiased selection:bg-[#6b5b95]/15 selection:text-[#221f2e]">
+    <!--
+      Impeccable Direction Contract — Stakd Calm Dusty Iris & Warm Stone Off-White
+      Reference Architecture: Eye-comfortable soft stone off-white canvas (#F5F4F8), calm white cards (#FDFDFE), misty lavender active rail (#ECE9F5), low-glare dusty iris CTA pills (#6B5B95, 24% saturation, AA >= 5.8:1 white text) with zero harsh neon purple or heavy dark-purple walls.
+      Typography: Offline bundled Allo Variable Friendly (`AlloVariableFriendly.woff2`) with natural optical sizing (`opsz`), contextual ligatures (`calt`, `liga`), and tabular numerals (`tnum`, `ss02`) on financial figures.
+      Craft Floor: Flat hairline border elevation, zero eyebrow kickers or all-caps labels above headings, single-ring accessible focus states, and full dark mode parity (#0F0D18 / #171424 / #A594D1).
+    -->
     <div id="root">
       <div class="stack-boot-shell" aria-busy="true" aria-label="Loading stakd">
         <div class="stack-boot-nav">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#0A84FF,#5E5CE6);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;letter-spacing:-0.03em;color:#fff;">sd</div>
-            <span style="font-weight:600;font-size:16px;letter-spacing:-0.015em;">stakd</span>
+            <div style="width:28px;height:28px;border-radius:8px;background:#6b5b95;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fdfdfe;">S</div>
+            <span style="font-weight:700;font-size:16px;letter-spacing:-0.02em;">stakd</span>
           </div>
-          <div class="stack-boot-bar" style="width:96px;height:28px;border-radius:10px;"></div>
+          <div class="stack-boot-bar" style="width:96px;height:28px;"></div>
         </div>
-        <div style="max-width:1280px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px;">
+        <div style="max-width:1280px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:16px;">
           <div class="stack-boot-card">
-            <div class="stack-boot-bar" style="width:110px;height:11px;"></div>
-            <div class="stack-boot-bar" style="width:200px;height:30px;margin-top:10px;border-radius:10px;"></div>
-            <div class="stack-boot-bar" style="width:100%;height:1px;margin:14px 0;"></div>
+            <div class="stack-boot-bar" style="width:120px;height:12px;"></div>
+            <div class="stack-boot-bar" style="width:220px;height:36px;margin-top:12px;"></div>
+            <div class="stack-boot-bar" style="width:100%;height:1px;margin:16px 0;"></div>
             <div style="display:flex;justify-content:space-between;">
-              <div class="stack-boot-bar" style="width:88px;height:14px;"></div>
-              <div class="stack-boot-bar" style="width:88px;height:14px;"></div>
-            </div>
-          </div>
-          <div style="display:flex;gap:12px;overflow:hidden;">
-            <div class="stack-boot-card" style="min-width:248px;height:152px;">
-              <div class="stack-boot-bar" style="width:120px;height:16px;"></div>
-              <div class="stack-boot-bar" style="width:150px;height:24px;margin-top:34px;border-radius:8px;"></div>
-              <div class="stack-boot-bar" style="width:180px;height:12px;margin-top:16px;"></div>
-            </div>
-            <div class="stack-boot-card" style="min-width:248px;height:152px;opacity:0.55;">
-              <div class="stack-boot-bar" style="width:110px;height:16px;"></div>
-              <div class="stack-boot-bar" style="width:140px;height:24px;margin-top:34px;border-radius:8px;"></div>
+              <div class="stack-boot-bar" style="width:100px;height:14px;"></div>
+              <div class="stack-boot-bar" style="width:100px;height:14px;"></div>
             </div>
           </div>
           <div class="stack-boot-card" style="display:flex;justify-content:space-between;align-items:center;">
-            <div class="stack-boot-bar" style="width:62%;height:18px;"></div>
-            <div class="stack-boot-bar" style="width:64px;height:32px;border-radius:12px;"></div>
+            <div class="stack-boot-bar" style="width:60%;height:18px;"></div>
+            <div class="stack-boot-bar" style="width:72px;height:32px;"></div>
           </div>
         </div>
       </div>

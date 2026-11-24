@@ -42,6 +42,10 @@ import {
   type CurrencyCode,
 } from '../db';
 import { reverseTransaction } from '../domain/ledger';
+import {
+  isPartnerTransactionAttribution,
+  useHousehold,
+} from '../hooks/useHousehold';
 import { convertCurrency } from '../services/fx';
 import { cn, formatCurrency } from '../lib/utils';
 import { SegmentedControl } from './SegmentedControl';
@@ -51,6 +55,7 @@ interface LedgerFeedProps {
   accounts: Account[];
   displayCurrency: CurrencyCode;
   usdToPhp: number;
+  compact?: boolean;
   onOpenManualModal: () => void;
   selectedAccountId?: string | null;
   onSelectAccount?: (accountId: string | null) => void;
@@ -67,10 +72,12 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
   accounts,
   displayCurrency,
   usdToPhp,
+  compact = false,
   onOpenManualModal,
   selectedAccountId: externalSelectedAccountId,
   onSelectAccount,
 }) => {
+  const household = useHousehold();
   const [search, setSearch] = useState('');
   const [selectedType, setSelectedType] = useState<
     'all' | 'expense' | 'income' | 'transfer'
@@ -175,7 +182,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
 
     filteredTransactions.forEach((tx) => {
       const date = parseISO(tx.date);
-      let groupKey = 'Older';
+      let groupKey: string;
 
       if (isToday(date)) {
         groupKey = 'Today';
@@ -222,105 +229,107 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="apple-glass-card p-3.5 shadow-sm space-y-2.5">
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Field className="flex-1 min-w-0">
-            <FieldLabel className="sr-only">Search transactions</FieldLabel>
-            <div className="relative flex items-center bg-[var(--bg-elevated)] rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[var(--brand-primary)] transition-colors">
-              <SearchIcon
-                className="size-4 text-[var(--text-muted)] ml-3 shrink-0 pointer-events-none"
-                aria-hidden="true"
-              />
-              <Input
-                type="text"
-                value={search}
-                onValueChange={(v) => setSearch(v)}
-                placeholder="Search ledger by note, category, or bank..."
-                className="h-auto w-full py-2 px-2.5 bg-transparent border-0 shadow-none text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </div>
-          </Field>
+      {!compact && (
+        <div className="apple-glass-card p-3.5 shadow-sm space-y-2.5">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Field className="flex-1 min-w-0">
+              <FieldLabel className="sr-only">Search transactions</FieldLabel>
+              <div className="relative flex items-center bg-[var(--bg-elevated)] rounded-[12px] border border-[var(--border-subtle)] focus-within:border-[var(--brand-primary)] transition-colors">
+                <SearchIcon
+                  className="size-4 text-[var(--text-muted)] ml-3 shrink-0 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="text"
+                  value={search}
+                  onValueChange={(v) => setSearch(v)}
+                  placeholder="Search ledger by note, category, or bank..."
+                  className="h-auto w-full py-2 px-2.5 bg-transparent border-0 shadow-none text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+              </div>
+            </Field>
 
-          <Field className="w-full sm:w-40 shrink-0">
-            <FieldLabel className="sr-only">Time range</FieldLabel>
-            <Select
-              value={timeFilter}
-              onValueChange={(v) =>
-                v && setTimeFilter(v as 'all' | 'week' | 'month')
-              }
-              items={timeItems}
-            >
-              <SelectTrigger className="w-full h-9 px-2.5 rounded-[12px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {timeItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    <SelectItemIndicator />
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <SegmentedControl
-            value={selectedType}
-            onChange={setSelectedType}
-            ariaLabel="Transaction type filter"
-            className="w-full sm:flex-1 min-w-0"
-            itemClassName="font-caption-1 font-semibold px-2 sm:px-3 whitespace-nowrap"
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'expense', label: 'Expenses' },
-              { value: 'income', label: 'Income' },
-              { value: 'transfer', label: 'Transfers' },
-            ]}
-          />
-
-          <Field className="w-full sm:w-44 shrink-0">
-            <FieldLabel className="sr-only">Filter by account</FieldLabel>
-            <Select
-              value={effectiveAccountId}
-              onValueChange={(v) => v && handleAccountFilterChange(v)}
-              items={accountItems}
-            >
-              <SelectTrigger className="w-full h-9 px-2.5 rounded-[12px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {accountItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    <SelectItemIndicator />
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-
-        {activeAccountFilter && (
-          <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-            <span className="text-[var(--text-secondary)]">
-              Showing activity for{' '}
-              <strong className="text-[var(--text-primary)]">
-                {activeAccountFilter.name}
-              </strong>
-            </span>
-            <Button
-              type="button"
-              onClick={() => handleAccountFilterChange('all')}
-              className="btn-auto h-auto px-2.5 py-1 rounded-full bg-[var(--brand-tint)] text-[var(--brand-primary)] font-semibold border-0 flex items-center gap-1 text-xs"
-            >
-              <XIcon className="size-3" aria-hidden="true" />
-              <span>Clear account filter</span>
-            </Button>
+            <Field className="w-full sm:w-40 shrink-0">
+              <FieldLabel className="sr-only">Time range</FieldLabel>
+              <Select
+                value={timeFilter}
+                onValueChange={(v) =>
+                  v && setTimeFilter(v as 'all' | 'week' | 'month')
+                }
+                items={timeItems}
+              >
+                <SelectTrigger className="w-full h-9 px-2.5 rounded-[12px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {timeItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <SelectItemIndicator />
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
           </div>
-        )}
-      </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              value={selectedType}
+              onChange={setSelectedType}
+              ariaLabel="Transaction type filter"
+              className="flex-1 min-w-[260px]"
+              itemClassName="font-caption-1 font-semibold px-2 sm:px-3 whitespace-nowrap"
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'expense', label: 'Expenses' },
+                { value: 'income', label: 'Income' },
+                { value: 'transfer', label: 'Transfers' },
+              ]}
+            />
+
+            <Field className="w-full sm:w-44 shrink-0">
+              <FieldLabel className="sr-only">Filter by account</FieldLabel>
+              <Select
+                value={effectiveAccountId}
+                onValueChange={(v) => v && handleAccountFilterChange(v)}
+                items={accountItems}
+              >
+                <SelectTrigger className="w-full h-9 px-2.5 rounded-[12px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {accountItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <SelectItemIndicator />
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          {activeAccountFilter && (
+            <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                Showing activity for{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {activeAccountFilter.name}
+                </strong>
+              </span>
+              <Button
+                type="button"
+                onClick={() => handleAccountFilterChange('all')}
+                className="btn-auto h-auto px-2.5 py-1 rounded-full bg-[var(--brand-tint)] text-[var(--brand-primary)] font-semibold border-0 flex items-center gap-1 text-xs"
+              >
+                <XIcon className="size-3" aria-hidden="true" />
+                <span>Clear account filter</span>
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {groupedSections.length === 0 ? (
         <div className="apple-glass-card py-12 px-4 text-center space-y-3">
@@ -334,7 +343,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
             <p className="text-xs text-[var(--text-muted)] mt-1">
               {search
                 ? 'Try clearing your search filters or check another date range.'
-                : 'Type in the quick entry bar above or open the numpad to log your first expense.'}
+                : 'Type in the quick entry bar above or tap New Transaction to log your first expense.'}
             </p>
           </div>
           <Button
@@ -356,9 +365,9 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                 className={cn(
                   'font-footnote font-semibold tabular-nums',
                   group.dailyNet > 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-[var(--income-emerald)] dark:text-emerald-400'
                     : group.dailyNet < 0
-                    ? 'text-rose-600 dark:text-rose-400'
+                    ? 'text-[var(--debt-rose)] dark:text-rose-400'
                     : 'text-[var(--text-muted)]'
                 )}
               >
@@ -393,11 +402,11 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                         className={cn(
                           'size-9 rounded-xl flex items-center justify-center shrink-0 border',
                           tx.type === 'expense' &&
-                            'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+                            'bg-[var(--debt-rose-bg)] text-[var(--debt-rose)] dark:text-rose-400 border-[var(--debt-rose)]/15',
                           tx.type === 'income' &&
-                            'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+                            'bg-[var(--income-emerald-tint)] text-[var(--income-emerald)] dark:text-emerald-400 border-[var(--income-emerald)]/15',
                           tx.type === 'transfer' &&
-                            'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
+                            'bg-[var(--accent-blue-tint)] text-[var(--accent-blue)] dark:text-sky-400 border-[var(--accent-blue)]/15'
                         )}
                       >
                         {tx.type === 'expense' ? (
@@ -432,7 +441,7 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                               <span
                                 className={cn(
                                   'font-medium px-1.5 py-0.5 rounded-full text-xs whitespace-nowrap',
-                                  tx.createdBy !== 'You'
+                                  isPartnerTransactionAttribution(tx, household)
                                     ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                                 )}
@@ -460,9 +469,9 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                         <div
                           className={cn(
                             'text-sm font-bold tabular-nums',
-                            tx.type === 'expense' && 'text-rose-600 dark:text-rose-400',
-                            tx.type === 'income' && 'text-emerald-700 dark:text-emerald-400',
-                            tx.type === 'transfer' && 'text-sky-700 dark:text-sky-400'
+                            tx.type === 'expense' && 'text-[var(--debt-rose)] dark:text-rose-400',
+                            tx.type === 'income' && 'text-[var(--income-emerald)] dark:text-emerald-400',
+                            tx.type === 'transfer' && 'text-[var(--accent-blue)] dark:text-sky-400'
                           )}
                         >
                           {tx.type === 'expense'
@@ -477,6 +486,14 @@ export const LedgerFeed: React.FC<LedgerFeedProps> = ({
                             {formatCurrency(tx.amount, tx.currency)}
                           </div>
                         )}
+                        {tx.type === 'transfer' &&
+                          tx.targetAmount !== undefined &&
+                          targetAccount &&
+                          srcAccount?.currency !== targetAccount.currency && (
+                            <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                              → {formatCurrency(tx.targetAmount, targetAccount.currency)}
+                            </div>
+                          )}
                       </div>
 
                       <AlertDialog>
