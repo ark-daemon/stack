@@ -353,9 +353,9 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         maxWidth={resolvedMaxWidth}
         className={`overflow-hidden ${menuClassName}`}
       >
-        <div onKeyDown={handleKeyDown} className="flex flex-col">
+        <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0 max-h-full">
           {showSearch && (
-            <div className="p-2 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+            <div className="shrink-0 p-2 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
               <div className="relative flex items-center">
                 <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
                 <input
@@ -365,7 +365,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-8 rounded-xl bg-[#F6F5FB] dark:bg-[#0F0D18] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-[#5B3FD1]/45 transition"
+                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[#0F0D18] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-[#5B3FD1]/45 transition"
                 />
                 {query && (
                   <button
@@ -375,7 +375,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                       setQuery('');
                       searchInputRef.current?.focus();
                     }}
-                    className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded-md text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9] hover:bg-black/5 dark:hover:bg-white/10 transition"
+                    className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9] hover:bg-black/5 dark:hover:bg-white/10 transition"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -389,7 +389,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
             id={listboxId}
             role="listbox"
             aria-label={ariaLabel}
-            className="max-h-[280px] overflow-y-auto p-1.5 space-y-0.5"
+            className="flex-1 min-h-0 max-h-[min(280px,calc(var(--popover-max-h,340px)-60px))] overflow-y-auto overscroll-contain p-1.5 space-y-0.5"
           >
             {filteredGroups.length === 0 ? (
               <div className="px-3 py-5 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
@@ -428,7 +428,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                             if (!opt.disabled) setActiveIndex(optionIndex);
                           }}
                           onClick={() => handleSelect(opt)}
-                          className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition outline-none disabled:opacity-45 disabled:cursor-not-allowed ${
+                          className={`w-full min-h-[42px] sm:min-h-[36px] flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition outline-none disabled:opacity-45 disabled:cursor-not-allowed ${
                             isSelected
                               ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] font-semibold'
                               : isHighlighted

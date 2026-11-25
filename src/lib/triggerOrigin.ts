@@ -19,23 +19,22 @@ import {
   VelocityTracker,
 } from './fluidPhysics';
 import {triggerHaptic} from './haptics';
+import {
+  computeTriggerOriginGeometry,
+  type RectSnapshot,
+  type TriggerOriginGeometry,
+} from './triggerGeometry';
 
-export interface RectSnapshot {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  cx: number;
-  cy: number;
-}
+export {computeTriggerOriginGeometry, type RectSnapshot, type TriggerOriginGeometry};
 
 interface CapturedTrigger {
   rect: RectSnapshot;
+  element: Element | null;
   timestamp: number;
 }
 
 const INTERACTIVE_SELECTOR =
-  'button, a, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [data-trigger], summary';
+  'button, a, input, [role="button"], [role="combobox"], [role="option"], [role="switch"], [role="menuitem"], [role="tab"], [data-trigger], summary';
 
 let lastTrigger: CapturedTrigger | null = null;
 let listenersInstalled = false;
@@ -63,6 +62,7 @@ function captureElement(el: Element | null) {
   if (!isVisibleRect(rect)) return;
   lastTrigger = {
     rect: snapshotRect(rect),
+    element: trigger,
     timestamp: performance.now(),
   };
 }
@@ -72,6 +72,12 @@ export function ensureTriggerOriginTracking() {
   listenersInstalled = true;
 
   const onPointerDown = (e: PointerEvent) => {
+    if (e.target instanceof Element) {
+      captureElement(e.target);
+    }
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
     if (e.target instanceof Element) {
       captureElement(e.target);
     }
@@ -90,6 +96,7 @@ export function ensureTriggerOriginTracking() {
   };
 
   window.addEventListener('pointerdown', onPointerDown, {capture: true, passive: true});
+  window.addEventListener('touchstart', onTouchStart, {capture: true, passive: true});
   window.addEventListener('click', onClick, {capture: true, passive: true});
   window.addEventListener('keydown', onKeyDown, {capture: true, passive: true});
 }
@@ -122,8 +129,14 @@ export function resolveTriggerRect(options?: {
     }
   }
 
-  const maxAgeMs = options?.maxAgeMs ?? 550;
+  const maxAgeMs = options?.maxAgeMs ?? 1500;
   if (lastTrigger && performance.now() - lastTrigger.timestamp <= maxAgeMs) {
+    if (lastTrigger.element && lastTrigger.element.isConnected) {
+      const liveRect = lastTrigger.element.getBoundingClientRect();
+      if (isVisibleRect(liveRect)) {
+        return snapshotRect(liveRect);
+      }
+    }
     return lastTrigger.rect;
   }
 
@@ -181,44 +194,18 @@ export function useTriggerOriginAnimation(
     if (!isVisibleRect(panelRect)) return;
 
     const triggerRect = resolveTriggerRect({triggerRef, fallbackSelector});
+    const geom = computeTriggerOriginGeometry(panelRect, triggerRect, mode);
 
-    let originX = panelRect.width * 0.5;
-    let originY = 0;
-    let fromX = 0;
-    let fromY = -8;
-    let fromScale = 0.94;
-
-    if (mode === 'disclosure') {
-      if (triggerRect) {
-        originX = clamp(triggerRect.cx - panelRect.left, 16, Math.max(16, panelRect.width - 16));
-        const isTriggerBelow = triggerRect.cy > panelRect.top + panelRect.height * 0.5;
-        originY = isTriggerBelow ? panelRect.height : 0;
-        fromY = isTriggerBelow ? 8 : -8;
-        fromX = clamp((triggerRect.cx - (panelRect.left + originX)) * 0.25, -24, 24);
-      }
-    } else {
-      const panelCx = panelRect.left + panelRect.width / 2;
-      const panelCy = panelRect.top + panelRect.height / 2;
-      originY = panelRect.height;
-      fromY = 24;
-      fromScale = 0.88;
-      if (triggerRect) {
-        originX = clamp(triggerRect.cx - panelRect.left, 0, panelRect.width);
-        originY = clamp(triggerRect.cy - panelRect.top, 0, panelRect.height);
-        fromX = clamp((triggerRect.cx - panelCx) * 0.24, -120, 120);
-        fromY = clamp((triggerRect.cy - panelCy) * 0.24, -108, 108);
-      }
-    }
-
-    panelEl.style.transformOrigin = `${originX.toFixed(1)}px ${originY.toFixed(1)}px`;
+    panelEl.dataset.originSource = geom.source;
+    panelEl.style.transformOrigin = `${geom.originX.toFixed(1)}px ${geom.originY.toFixed(1)}px`;
 
     const ctrl = animate(
       panelEl,
       {
         opacity: [0, 1],
-        x: [fromX, 0],
-        y: [fromY, 0],
-        scale: [fromScale, 1],
+        x: [geom.fromX, 0],
+        y: [geom.fromY, 0],
+        scale: [geom.fromScale, 1],
       },
       mode === 'disclosure' ? FLUID_SPRINGS.disclosure : FLUID_SPRINGS.sheetEnter
     );
@@ -367,27 +354,15 @@ export function useFluidSheet({
         scale.set(1);
         const panelRect = panelEl.getBoundingClientRect();
         const triggerRect = resolveTriggerRect({triggerRef, fallbackSelector});
+        const geom = computeTriggerOriginGeometry(panelRect, triggerRect, 'dialog');
 
-        let originX = panelRect.width / 2;
-        let originY = panelRect.height;
-        let fromX = 0;
-        let fromY = 28;
+        lastLaunchVectorRef.current = {fromX: geom.fromX, fromY: geom.fromY};
+        panelEl.dataset.originSource = geom.source;
+        panelEl.style.transformOrigin = `${geom.originX.toFixed(1)}px ${geom.originY.toFixed(1)}px`;
 
-        if (isVisibleRect(panelRect) && triggerRect) {
-          const panelCx = panelRect.left + panelRect.width / 2;
-          const panelCy = panelRect.top + panelRect.height / 2;
-          originX = clamp(triggerRect.cx - panelRect.left, 0, panelRect.width);
-          originY = clamp(triggerRect.cy - panelRect.top, 0, panelRect.height);
-          fromX = clamp((triggerRect.cx - panelCx) * 0.24, -120, 120);
-          fromY = clamp((triggerRect.cy - panelCy) * 0.24, -108, 108);
-        }
-
-        lastLaunchVectorRef.current = {fromX, fromY};
-        panelEl.style.transformOrigin = `${originX.toFixed(1)}px ${originY.toFixed(1)}px`;
-
-        x.set(fromX);
-        y.set(fromY);
-        scale.set(0.86);
+        x.set(geom.fromX);
+        y.set(geom.fromY);
+        scale.set(geom.fromScale);
         opacity.set(0);
         backdropProgress.set(0);
       }

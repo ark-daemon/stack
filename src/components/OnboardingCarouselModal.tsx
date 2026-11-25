@@ -20,6 +20,7 @@ import {AnimatedCurrency} from './AnimatedNumber';
 import {StakdMark} from './CategoryIcon';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
+import {useFluidSheet} from '../lib/triggerOrigin';
 
 interface OnboardingCarouselModalProps {
   open: boolean;
@@ -95,6 +96,12 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
   onLoadSampleData,
 }) => {
   const prefersReduced = useReducedMotion();
+  const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
+    open,
+    onClose,
+    enableDrag: true,
+    pushBackCanvas: true,
+  });
   const [slideIdx, setSlideIdx] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
 
@@ -219,32 +226,45 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
   const isFirst = slideIdx === 0;
   const isLast = slideIdx === TOTAL_SLIDES - 1;
 
+  if (!rendered) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="onboarding-carousel-backdrop"
-          initial={{opacity: 0}}
-          animate={{opacity: 1}}
-          exit={{opacity: 0}}
-          transition={{duration: 0.2}}
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Welcome to stakd"
-          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[#0C0A18]/60 dark:bg-[#05040B]/78 backdrop-blur-md p-0 sm:p-4"
+    <motion.div
+      key="onboarding-carousel-backdrop"
+      style={backdropStyle}
+      onClick={() => {
+        if (open) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome to stakd"
+      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
+        open ? '' : 'pointer-events-none'
+      }`}
+    >
+      <motion.div
+        key="onboarding-carousel-card"
+        ref={panelRef}
+        style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-[540px] max-h-[92dvh] flex flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.08] dark:border-white/[0.09] glass-sheet"
+      >
+        {/* Top Segmented Story Progress Bars + Drag-to-Dismiss Header */}
+        <div
+          {...dragHandlers}
+          className={`px-5 sm:px-6 pt-2.5 sm:pt-5 pb-3 shrink-0 space-y-3 select-none touch-none ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
+          }`}
         >
-          <motion.div
-            key="onboarding-carousel-card"
-            initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: 24, scale: 0.96}}
-            animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
-            exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: 18, scale: 0.96}}
-            transition={prefersReduced ? {duration: 0.16} : FLUID_SPRINGS.disclosure}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-[540px] max-h-[92dvh] flex flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_32px_90px_-16px_rgba(18,12,46,0.48)] dark:shadow-[0_36px_96px_-16px_rgba(0,0,0,0.85)]"
-          >
-            {/* Top Segmented Story Progress Bars + Header */}
-            <div className="px-5 sm:px-6 pt-4 sm:pt-5 pb-3 shrink-0 space-y-3.5">
+          <div className="pb-1 sm:hidden flex justify-center">
+            <div
+              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+                isDragging
+                  ? 'w-12 bg-[#9A95B2] dark:bg-[#5B5578]'
+                  : 'w-10 bg-[#D4D0E5] dark:bg-[#332E4A]'
+              }`}
+            />
+          </div>
               <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Onboarding steps">
                 {Array.from({length: TOTAL_SLIDES}).map((_, idx) => {
                   const done = idx < slideIdx;
@@ -759,7 +779,5 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
             </div>
           </motion.div>
         </motion.div>
-      )}
-    </AnimatePresence>
   );
 };

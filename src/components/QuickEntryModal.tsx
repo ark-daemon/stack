@@ -612,10 +612,11 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     {activePopover === 'currency' && (
                       <motion.div
                         key="currency-tray"
-                        initial={{opacity: 0, height: 0}}
-                        animate={{opacity: 1, height: 'auto'}}
-                        exit={{opacity: 0, height: 0}}
-                        transition={{duration: 0.16, ease: 'easeOut'}}
+                        initial={{opacity: 0, height: 0, scale: 0.97}}
+                        animate={{opacity: 1, height: 'auto', scale: 1}}
+                        exit={{opacity: 0, height: 0, scale: 0.97}}
+                        transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+                        style={{transformOrigin: 'top left'}}
                         className="overflow-hidden"
                       >
                         <div className="surface-recessed rounded-2xl p-2.5 space-y-2">
@@ -1023,6 +1024,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           animate={{opacity: 1, height: 'auto'}}
                           exit={{opacity: 0, height: 0}}
                           transition={{duration: 0.16, ease: 'easeOut'}}
+                          style={{transformOrigin: 'top center'}}
                           className="overflow-hidden"
                         >
                           <div className="space-y-1.5 pt-0.5">

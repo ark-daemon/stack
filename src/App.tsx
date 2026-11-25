@@ -1,9 +1,11 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
+  ArrowRight,
   BarChart3,
   Check,
   ChevronDown,
+  Compass,
   CreditCard,
   Eye,
   EyeOff,
@@ -25,21 +27,12 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import {AccountModal} from './components/AccountModal';
-import {CategoryModal} from './components/CategoryModal';
 import {StakdMark} from './components/CategoryIcon';
-import {CommandPaletteModal} from './components/CommandPaletteModal';
 import {ErrorBoundary} from './components/ErrorBoundary';
-import {GuidedTourOverlay} from './components/GuidedTourOverlay';
-import {HoldingModal} from './components/HoldingModal';
 import {OfflineIndicator} from './components/PWAInstallButton';
-import {OnboardingCarouselModal} from './components/OnboardingCarouselModal';
-import {QuickEntryModal} from './components/QuickEntryModal';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
-import {TrackMoreModal} from './components/TrackMoreModal';
-import {TransactionModal} from './components/TransactionModal';
-import {motion, MotionConfig} from 'motion/react';
+import {AnimatePresence, motion, MotionConfig} from 'motion/react';
 import {FinanceProvider, useFinance} from './context/FinanceContext';
 import {ToastProvider, useToast} from './context/ToastContext';
 import {FLUID_SPRINGS} from './lib/fluidPhysics';
@@ -49,6 +42,7 @@ import {
   getInteractiveTourStorageKey,
   shouldAutoLaunchInteractiveTour,
 } from './lib/onboarding';
+import {LIVE_TOUR_STEPS, type TourActionType} from './lib/tourSteps';
 import type {
   AssetClass,
   BudgetCategory,
@@ -59,21 +53,90 @@ import type {
   Transaction,
   TransactionType,
 } from './types/finance';
-import {AccountsView} from './views/AccountsView';
-import {BudgetView} from './views/BudgetView';
-import {CategoriesView} from './views/CategoriesView';
-import {CreditCardsView} from './views/CreditCardsView';
-import {ForexView} from './views/ForexView';
-import {GoalsView} from './views/GoalsView';
-import {InsightsView} from './views/InsightsView';
-import {InsuranceView} from './views/InsuranceView';
-import {LoansView} from './views/LoansView';
-import {OverviewView} from './views/OverviewView';
-import {PortfolioView} from './views/PortfolioView';
-import {RecurringView} from './views/RecurringView';
-import {SettingsView} from './views/SettingsView';
 import {SignInView} from './views/SignInView';
-import {TransactionsView} from './views/TransactionsView';
+
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({default: m.AccountModal}))
+);
+const CategoryModal = lazy(() =>
+  import('./components/CategoryModal').then((m) => ({default: m.CategoryModal}))
+);
+const CommandPaletteModal = lazy(() =>
+  import('./components/CommandPaletteModal').then((m) => ({default: m.CommandPaletteModal}))
+);
+const GuidedTourOverlay = lazy(() =>
+  import('./components/GuidedTourOverlay').then((m) => ({default: m.GuidedTourOverlay}))
+);
+const HoldingModal = lazy(() =>
+  import('./components/HoldingModal').then((m) => ({default: m.HoldingModal}))
+);
+const OnboardingCarouselModal = lazy(() =>
+  import('./components/OnboardingCarouselModal').then((m) => ({default: m.OnboardingCarouselModal}))
+);
+const QuickEntryModal = lazy(() =>
+  import('./components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
+);
+const TrackMoreModal = lazy(() =>
+  import('./components/TrackMoreModal').then((m) => ({default: m.TrackMoreModal}))
+);
+const TransactionModal = lazy(() =>
+  import('./components/TransactionModal').then((m) => ({default: m.TransactionModal}))
+);
+const WelcomeNameModal = lazy(() =>
+  import('./components/WelcomeNameModal').then((m) => ({default: m.WelcomeNameModal}))
+);
+
+const AccountsView = lazy(() =>
+  import('./views/AccountsView').then((m) => ({default: m.AccountsView}))
+);
+const BudgetView = lazy(() =>
+  import('./views/BudgetView').then((m) => ({default: m.BudgetView}))
+);
+const CategoriesView = lazy(() =>
+  import('./views/CategoriesView').then((m) => ({default: m.CategoriesView}))
+);
+const CreditCardsView = lazy(() =>
+  import('./views/CreditCardsView').then((m) => ({default: m.CreditCardsView}))
+);
+const ForexView = lazy(() =>
+  import('./views/ForexView').then((m) => ({default: m.ForexView}))
+);
+const GoalsView = lazy(() =>
+  import('./views/GoalsView').then((m) => ({default: m.GoalsView}))
+);
+const InsightsView = lazy(() =>
+  import('./views/InsightsView').then((m) => ({default: m.InsightsView}))
+);
+const InsuranceView = lazy(() =>
+  import('./views/InsuranceView').then((m) => ({default: m.InsuranceView}))
+);
+const LoansView = lazy(() =>
+  import('./views/LoansView').then((m) => ({default: m.LoansView}))
+);
+const OverviewView = lazy(() =>
+  import('./views/OverviewView').then((m) => ({default: m.OverviewView}))
+);
+const PortfolioView = lazy(() =>
+  import('./views/PortfolioView').then((m) => ({default: m.PortfolioView}))
+);
+const RecurringView = lazy(() =>
+  import('./views/RecurringView').then((m) => ({default: m.RecurringView}))
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView').then((m) => ({default: m.SettingsView}))
+);
+const TransactionsView = lazy(() =>
+  import('./views/TransactionsView').then((m) => ({default: m.TransactionsView}))
+);
+
+const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({open, children}) => {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  if (!mounted && !open) return null;
+  return <Suspense fallback={null}>{children}</Suspense>;
+};
 
 const CORE_NAV_ITEMS: {
   key: NavTab;
@@ -262,7 +325,13 @@ const StakdShell: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
-  const [tourInitialStepId, setTourInitialStepId] = useState<string | undefined>(undefined);
+  const [tourStepIdx, setTourStepIdx] = useState(0);
+  const [completedTourActions, setCompletedTourActions] = useState<TourActionType[]>([]);
+  const [pausedTour, setPausedTour] = useState<{
+    action: TourActionType;
+    resumeStepIdx: number;
+  } | null>(null);
+  const wasPausedModalOpenRef = useRef(false);
   const [onboardingCarouselOpen, setOnboardingCarouselOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
@@ -298,6 +367,7 @@ const StakdShell: React.FC = () => {
       authLoading,
       dataLoading,
       userId,
+      nameConfirmed: profile?.nameConfirmed,
       onboardingComplete: profile?.onboardingComplete,
       alreadySeenLocally,
       search: window.location.search,
@@ -312,11 +382,40 @@ const StakdShell: React.FC = () => {
     }
 
     const timer = window.setTimeout(() => {
-      setTourInitialStepId(undefined);
+      setPausedTour(null);
+      setTourStepIdx(0);
       setTourOpen(true);
-    }, 320);
+    }, 260);
     return () => window.clearTimeout(timer);
   }, [authLoading, dataLoading, user, profile]);
+
+  // Auto-resume Interactive Tour as soon as the paused modal (Quick Entry, Account, Track More, etc.) closes
+  useEffect(() => {
+    if (!pausedTour) {
+      wasPausedModalOpenRef.current = false;
+      return;
+    }
+
+    const anyTourModalOpen =
+      quickEntryOpen || txModalOpen || accountModalOpen || trackMoreOpen || paletteOpen;
+
+    if (anyTourModalOpen) {
+      wasPausedModalOpenRef.current = true;
+      return;
+    }
+
+    if (!wasPausedModalOpenRef.current) return;
+    wasPausedModalOpenRef.current = false;
+
+    const nextIdx = pausedTour.resumeStepIdx;
+    const timer = window.setTimeout(() => {
+      setPausedTour(null);
+      setTourStepIdx(nextIdx);
+      setTourOpen(true);
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [pausedTour, quickEntryOpen, txModalOpen, accountModalOpen, trackMoreOpen, paletteOpen]);
 
   const navigateTo = (tab: NavTab) => {
     triggerHaptic('selection');
@@ -429,38 +528,76 @@ const StakdShell: React.FC = () => {
     return <SignInView />;
   }
 
-  const openQuickEntry = () => {
-    triggerHaptic('impact');
-    setQuickEntryOpen(true);
-  };
-
   const startTour = (stepId?: string) => {
     triggerHaptic('selection');
-    setTourInitialStepId(stepId);
+    setPausedTour(null);
+    const idx = stepId ? LIVE_TOUR_STEPS.findIndex((s) => s.id === stepId) : 0;
+    setTourStepIdx(idx >= 0 ? idx : 0);
     setTourOpen(true);
   };
 
-  const handleTourAction = (
-    type:
-      | 'quick-entry'
-      | 'add-account'
-      | 'track-more'
-      | 'toggle-privacy'
-      | 'toggle-theme'
-      | 'command-palette'
-  ) => {
+  const handlePauseForTourAction = (type: TourActionType, currentIdx: number) => {
+    setCompletedTourActions((prev) => (prev.includes(type) ? prev : [...prev, type]));
+    const resumeIdx = Math.min(currentIdx + 1, LIVE_TOUR_STEPS.length - 1);
+    setPausedTour({action: type, resumeStepIdx: resumeIdx});
+    setTourOpen(false);
     if (type === 'quick-entry') {
-      openQuickEntry();
+      triggerHaptic('impact');
+      setQuickEntryOpen(true);
     } else if (type === 'add-account') {
       setAccountModalOpen(true);
     } else if (type === 'track-more') {
       setTrackMoreOpen(true);
-    } else if (type === 'toggle-privacy') {
+    } else if (type === 'command-palette') {
+      setPaletteOpen(true);
+    }
+  };
+
+  const handleInlineTourAction = (type: TourActionType) => {
+    setCompletedTourActions((prev) => (prev.includes(type) ? prev : [...prev, type]));
+    if (type === 'toggle-privacy') {
       handleTogglePrivacy();
     } else if (type === 'toggle-theme') {
       handleToggleTheme();
-    } else if (type === 'command-palette') {
-      setPaletteOpen(true);
+    }
+  };
+
+  const openQuickEntry = () => {
+    if (tourOpen) {
+      handlePauseForTourAction('quick-entry', tourStepIdx);
+      return;
+    }
+    triggerHaptic('impact');
+    setQuickEntryOpen(true);
+  };
+
+  const openTrackMore = () => {
+    if (tourOpen) {
+      handlePauseForTourAction('track-more', tourStepIdx);
+      return;
+    }
+    setTrackMoreOpen(true);
+  };
+
+  const resumeTourNow = () => {
+    if (!pausedTour) return;
+    triggerHaptic('selection');
+    const nextIdx = pausedTour.resumeStepIdx;
+    setQuickEntryOpen(false);
+    setTxModalOpen(false);
+    setAccountModalOpen(false);
+    setTrackMoreOpen(false);
+    setPaletteOpen(false);
+    setPausedTour(null);
+    setTourStepIdx(nextIdx);
+    setTourOpen(true);
+  };
+
+  const endPausedTour = () => {
+    triggerHaptic('selection');
+    setPausedTour(null);
+    if (profile && !profile.onboardingComplete) {
+      void updatePreferences({onboardingComplete: true});
     }
   };
 
@@ -675,7 +812,7 @@ const StakdShell: React.FC = () => {
             </span>
             <button
               type="button"
-              onClick={() => setTrackMoreOpen(true)}
+              onClick={openTrackMore}
               className="text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
             >
               Manage
@@ -714,7 +851,7 @@ const StakdShell: React.FC = () => {
           {activeModules.length === 0 && (
             <button
               type="button"
-              onClick={() => setTrackMoreOpen(true)}
+              onClick={openTrackMore}
               className="w-full min-h-[36px] flex items-center gap-2.5 rounded-2xl px-3.5 text-xs text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B]"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -751,7 +888,9 @@ const StakdShell: React.FC = () => {
           <div className="flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 py-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
-                {profile?.displayName || user.displayName || 'stakd Member'}
+                {profile?.nameConfirmed === false
+                  ? 'Your Workspace'
+                  : profile?.displayName || 'Your Workspace'}
               </p>
               <p className="text-[11px] font-mono tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
                 USD/PHP ₱{usdToPhp.toFixed(2)}
@@ -899,60 +1038,62 @@ const StakdShell: React.FC = () => {
           {dataLoading ? (
             <WorkspaceSkeleton />
           ) : (
-            <div key={activeTab} className="animate-view-enter">
-              {activeTab === 'overview' && (
-                <OverviewView
-                  selectedMonth={selectedMonth}
-                  onChangeMonth={setSelectedMonth}
-                  onNavigate={navigateTo}
-                  onOpenAddTransaction={openQuickEntry}
-                  onOpenManualWithType={openManualWithType}
-                  onEditTransaction={openEditTransaction}
-                  onOpenAddHolding={() => openNewHolding('stocks')}
-                  onStartTour={() => startTour()}
-                />
-              )}
-              {activeTab === 'portfolio' && (
-                <PortfolioView
-                  onOpenAddHolding={openNewHolding}
-                  onEditHolding={openEditHolding}
-                />
-              )}
-              {activeTab === 'accounts' && (
-                <AccountsView onOpenTransfer={openTransferModal} onNavigate={navigateTo} />
-              )}
-              {activeTab === 'budget' && (
-                <BudgetView
-                  selectedMonth={selectedMonth}
-                  onChangeMonth={setSelectedMonth}
-                  onOpenAddCategory={openNewCategory}
-                  onEditCategory={openEditCategory}
-                  onOpenAddTransaction={openQuickEntry}
-                  onEditTransaction={openEditTransaction}
-                />
-              )}
-              {activeTab === 'goals' && <GoalsView />}
-              {activeTab === 'transactions' && (
-                <TransactionsView onOpenQuickEntry={openQuickEntry} />
-              )}
-              {activeTab === 'recurring' && <RecurringView />}
-              {activeTab === 'insights' && <InsightsView />}
-              {activeTab === 'categories' && <CategoriesView />}
-              {activeTab === 'credit_cards' && <CreditCardsView />}
-              {activeTab === 'loans' && <LoansView />}
-              {activeTab === 'insurance' && <InsuranceView />}
-              {activeTab === 'forex' && <ForexView />}
-              {activeTab === 'settings' && (
-                <SettingsView
-                  onOpenTrackMore={() => setTrackMoreOpen(true)}
-                  onStartTour={startTour}
-                  onOpenWelcomeCarousel={() => {
-                    triggerHaptic('selection');
-                    setOnboardingCarouselOpen(true);
-                  }}
-                />
-              )}
-            </div>
+            <Suspense fallback={<WorkspaceSkeleton />}>
+              <div key={activeTab} className="animate-view-enter">
+                {activeTab === 'overview' && (
+                  <OverviewView
+                    selectedMonth={selectedMonth}
+                    onChangeMonth={setSelectedMonth}
+                    onNavigate={navigateTo}
+                    onOpenAddTransaction={openQuickEntry}
+                    onOpenManualWithType={openManualWithType}
+                    onEditTransaction={openEditTransaction}
+                    onOpenAddHolding={() => openNewHolding('stocks')}
+                    onStartTour={() => startTour()}
+                  />
+                )}
+                {activeTab === 'portfolio' && (
+                  <PortfolioView
+                    onOpenAddHolding={openNewHolding}
+                    onEditHolding={openEditHolding}
+                  />
+                )}
+                {activeTab === 'accounts' && (
+                  <AccountsView onOpenTransfer={openTransferModal} onNavigate={navigateTo} />
+                )}
+                {activeTab === 'budget' && (
+                  <BudgetView
+                    selectedMonth={selectedMonth}
+                    onChangeMonth={setSelectedMonth}
+                    onOpenAddCategory={openNewCategory}
+                    onEditCategory={openEditCategory}
+                    onOpenAddTransaction={openQuickEntry}
+                    onEditTransaction={openEditTransaction}
+                  />
+                )}
+                {activeTab === 'goals' && <GoalsView />}
+                {activeTab === 'transactions' && (
+                  <TransactionsView onOpenQuickEntry={openQuickEntry} />
+                )}
+                {activeTab === 'recurring' && <RecurringView />}
+                {activeTab === 'insights' && <InsightsView />}
+                {activeTab === 'categories' && <CategoriesView />}
+                {activeTab === 'credit_cards' && <CreditCardsView />}
+                {activeTab === 'loans' && <LoansView />}
+                {activeTab === 'insurance' && <InsuranceView />}
+                {activeTab === 'forex' && <ForexView />}
+                {activeTab === 'settings' && (
+                  <SettingsView
+                    onOpenTrackMore={() => setTrackMoreOpen(true)}
+                    onStartTour={startTour}
+                    onOpenWelcomeCarousel={() => {
+                      triggerHaptic('selection');
+                      setOnboardingCarouselOpen(true);
+                    }}
+                  />
+                )}
+              </div>
+            </Suspense>
           )}
         </main>
       </div>
@@ -1273,84 +1414,169 @@ const StakdShell: React.FC = () => {
         </SheetModal>
 
         {/* Modals / Mobile Bottom Sheets */}
-        <QuickEntryModal
-          open={quickEntryOpen}
-          onClose={() => setQuickEntryOpen(false)}
-          onOpenManualForm={openManualTransaction}
-        />
-        <TransactionModal
-          open={txModalOpen}
-          editing={editingTx}
-          defaultMonthKey={selectedMonth}
-          defaultType={defaultTxType}
-          defaultToAccountId={defaultTxToAccountId}
-          defaultAmount={defaultTxAmount}
-          defaultCurrency={defaultTxCurrency}
-          onClose={() => setTxModalOpen(false)}
-        />
-        <CategoryModal
-          open={catModalOpen}
-          editing={editingCat}
-          onClose={() => setCatModalOpen(false)}
-        />
-        <HoldingModal
-          open={holdingModalOpen}
-          editing={editingHolding}
-          defaultAssetClass={defaultHoldingClass}
-          onClose={() => setHoldingModalOpen(false)}
-        />
-        <AccountModal
-          open={accountModalOpen}
-          editing={null}
-          onClose={() => setAccountModalOpen(false)}
-        />
-        <CommandPaletteModal
-          open={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          onNavigate={navigateTo}
-          onAddTransaction={openQuickEntry}
-          onAddAccount={() => setAccountModalOpen(true)}
-          onOpenTrackMore={() => setTrackMoreOpen(true)}
-          onStartTour={() => startTour()}
-        />
-        <TrackMoreModal
-          open={trackMoreOpen}
-          onClose={() => setTrackMoreOpen(false)}
-          onNavigate={navigateTo}
-        />
-        <GuidedTourOverlay
-          open={tourOpen}
-          initialStepId={tourInitialStepId}
-          onClose={() => {
-            setTourOpen(false);
-            if (profile && !profile.onboardingComplete) {
-              void updatePreferences({onboardingComplete: true});
+        <LazyModalGate open={quickEntryOpen}>
+          <QuickEntryModal
+            open={quickEntryOpen}
+            onClose={() => setQuickEntryOpen(false)}
+            onOpenManualForm={openManualTransaction}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={txModalOpen}>
+          <TransactionModal
+            open={txModalOpen}
+            editing={editingTx}
+            defaultMonthKey={selectedMonth}
+            defaultType={defaultTxType}
+            defaultToAccountId={defaultTxToAccountId}
+            defaultAmount={defaultTxAmount}
+            defaultCurrency={defaultTxCurrency}
+            onClose={() => setTxModalOpen(false)}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={catModalOpen}>
+          <CategoryModal
+            open={catModalOpen}
+            editing={editingCat}
+            onClose={() => setCatModalOpen(false)}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={holdingModalOpen}>
+          <HoldingModal
+            open={holdingModalOpen}
+            editing={editingHolding}
+            defaultAssetClass={defaultHoldingClass}
+            onClose={() => setHoldingModalOpen(false)}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={accountModalOpen}>
+          <AccountModal
+            open={accountModalOpen}
+            editing={null}
+            onClose={() => setAccountModalOpen(false)}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={paletteOpen}>
+          <CommandPaletteModal
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={navigateTo}
+            onAddTransaction={openQuickEntry}
+            onAddAccount={() => setAccountModalOpen(true)}
+            onOpenTrackMore={() => setTrackMoreOpen(true)}
+            onStartTour={() => startTour()}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={trackMoreOpen}>
+          <TrackMoreModal
+            open={trackMoreOpen}
+            onClose={() => setTrackMoreOpen(false)}
+            onNavigate={navigateTo}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={tourOpen}>
+          <GuidedTourOverlay
+            open={tourOpen}
+            stepIndex={tourStepIdx}
+            completedActions={completedTourActions}
+            onStepIndexChange={setTourStepIdx}
+            onClose={() => {
+              setTourOpen(false);
+              setPausedTour(null);
+              if (profile && !profile.onboardingComplete) {
+                void updatePreferences({onboardingComplete: true});
+              }
+            }}
+            onNavigate={navigateTo}
+            onPauseForAction={handlePauseForTourAction}
+            onInlineAction={handleInlineTourAction}
+          />
+        </LazyModalGate>
+
+        <AnimatePresence>
+          {pausedTour && !tourOpen && (
+            <motion.div
+              key="paused-tour-pill"
+              initial={{opacity: 0, y: -12, scale: 0.95}}
+              animate={{opacity: 1, y: 0, scale: 1}}
+              exit={{opacity: 0, y: -10, scale: 0.95}}
+              transition={FLUID_SPRINGS.disclosure}
+              style={{transformOrigin: 'top center'}}
+              className="fixed top-3 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+            >
+              <Compass className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA] shrink-0" />
+              <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">
+                Tour paused · Next: Step {pausedTour.resumeStepIdx + 1} of {LIVE_TOUR_STEPS.length}
+              </span>
+              <button
+                type="button"
+                onClick={resumeTourNow}
+                className="btn-primary inline-flex min-h-[28px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold whitespace-nowrap"
+              >
+                <span>Continue</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={endPausedTour}
+                className="rounded-full px-2 py-1 text-[11px] font-medium text-[#76728C] hover:text-[#141224] dark:hover:text-white transition"
+              >
+                End
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <LazyModalGate open={Boolean(user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)}>
+          <WelcomeNameModal
+            open={Boolean(user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)}
+            suggestedGoogleName={user.displayName}
+            initialName={profile?.nameConfirmed ? profile.displayName : ''}
+            initialCurrency={profile?.currency ?? 'PHP'}
+            onSubmit={async ({displayName, currency: chosenCurrency, startTour: wantTour}) => {
+              try {
+                window.localStorage.setItem(getInteractiveTourStorageKey(user.uid), '1');
+              } catch {
+                // ignore storage restrictions
+              }
+              await updatePreferences({
+                displayName,
+                currency: chosenCurrency,
+                nameConfirmed: true,
+                onboardingComplete: !wantTour,
+              });
+              showToast(`Welcome to stakd, ${displayName.split(/\s+/)[0]}!`, {tone: 'success'});
+              if (wantTour) {
+                startTour();
+              }
+            }}
+          />
+        </LazyModalGate>
+
+        <LazyModalGate open={onboardingCarouselOpen}>
+          <OnboardingCarouselModal
+            open={onboardingCarouselOpen}
+            userName={
+              profile?.nameConfirmed === false ? undefined : profile?.displayName || undefined
             }
-          }}
-          onNavigate={navigateTo}
-          onAction={handleTourAction}
-        />
-        <OnboardingCarouselModal
-          open={onboardingCarouselOpen}
-          userName={profile?.displayName || user.displayName || undefined}
-          onClose={() => {
-            setOnboardingCarouselOpen(false);
-            if (profile && !profile.onboardingComplete) {
-              void updatePreferences({onboardingComplete: true});
-            }
-          }}
-          onComplete={() => {
-            setOnboardingCarouselOpen(false);
-            if (profile && !profile.onboardingComplete) {
-              void updatePreferences({onboardingComplete: true});
-            }
-          }}
-          onStartButtonTour={() => startTour()}
-          onLoadSampleData={async () => {
-            await seedSampleData();
-            showToast('PH sample data loaded', {tone: 'success'});
-          }}
-        />
+            onClose={() => {
+              setOnboardingCarouselOpen(false);
+              if (profile && !profile.onboardingComplete) {
+                void updatePreferences({onboardingComplete: true});
+              }
+            }}
+            onComplete={() => {
+              setOnboardingCarouselOpen(false);
+              if (profile && !profile.onboardingComplete) {
+                void updatePreferences({onboardingComplete: true});
+              }
+            }}
+            onStartButtonTour={() => startTour()}
+            onLoadSampleData={async () => {
+              await seedSampleData();
+              showToast('PH sample data loaded', {tone: 'success'});
+            }}
+          />
+        </LazyModalGate>
 
         <OfflineIndicator />
       </div>

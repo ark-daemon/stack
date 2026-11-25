@@ -233,21 +233,7 @@ function requireClient() {
   return supabase;
 }
 
-const docCache = new Map<string, Record<string, unknown>>();
-
-interface ActiveListener {
-  id: number;
-  scopeKey: string;
-  refresh: () => Promise<void>;
-  timer: number | null;
-}
-
-let nextListenerId = 1;
-const activeListeners = new Map<number, ActiveListener>();
-let realtimeChannel: RealtimeChannel | null = null;
-let currentRealtimeUserId: string | null = null;
-
-function scopeKeyForTarget(target: ParsedStoreTarget): string {
+export function scopeKeyForTarget(target: ParsedStoreTarget): string {
   switch (target.kind) {
     case 'user_profile':
       return `user_profiles:${target.uid}`;
@@ -263,7 +249,158 @@ function scopeKeyForTarget(target: ParsedStoreTarget): string {
   }
 }
 
-function notifyScopes(scopes: Iterable<string>): void {
+export function getDocIdFromTarget(target: ParsedStoreTarget): string | null {
+  switch (target.kind) {
+    case 'user_profile':
+      return target.uid;
+    case 'user_doc':
+      return target.id;
+    case 'space_doc':
+      return target.spaceId;
+    case 'space_doc_record':
+      return target.id;
+    default:
+      return null;
+  }
+}
+
+export function collectionPathForTarget(target: ParsedStoreTarget): string | null {
+  switch (target.kind) {
+    case 'user_doc':
+      return `users/${target.uid}/${target.col}`;
+    case 'space_doc':
+      return 'spaces';
+    case 'space_doc_record':
+      return `spaces/${target.spaceId}/${target.col}`;
+    default:
+      return null;
+  }
+}
+
+export interface OptimisticCache {
+  docs: Map<string, Record<string, unknown>>;
+  collections: Map<string, Map<string, Record<string, unknown>>>;
+}
+
+export interface CacheMutationSnapshot {
+  prevDoc: Record<string, unknown> | undefined;
+  hadDoc: boolean;
+  scopeKey: string;
+  docId: string | null;
+  prevColHadDoc: boolean;
+  prevColDoc: Record<string, unknown> | undefined;
+}
+
+export function createOptimisticCache(): OptimisticCache {
+  return {
+    docs: new Map(),
+    collections: new Map(),
+  };
+}
+
+export function applyCacheSet(
+  cache: OptimisticCache,
+  docRef: DocRef,
+  record: Record<string, unknown>
+): CacheMutationSnapshot {
+  const scopeKey = scopeKeyForTarget(docRef.target);
+  const docId = getDocIdFromTarget(docRef.target);
+  const colMap = cache.collections.get(scopeKey);
+  const snapshot: CacheMutationSnapshot = {
+    hadDoc: cache.docs.has(docRef.path),
+    prevDoc: cache.docs.get(docRef.path),
+    scopeKey,
+    docId,
+    prevColHadDoc: Boolean(docId && colMap?.has(docId)),
+    prevColDoc: docId ? colMap?.get(docId) : undefined,
+  };
+
+  cache.docs.set(docRef.path, record);
+  if (docId && docRef.target.kind !== 'user_profile') {
+    const nextCol = colMap ?? new Map<string, Record<string, unknown>>();
+    nextCol.set(docId, record);
+    if (!colMap) cache.collections.set(scopeKey, nextCol);
+  }
+  return snapshot;
+}
+
+export function applyCacheDelete(
+  cache: OptimisticCache,
+  docRef: DocRef
+): CacheMutationSnapshot {
+  const scopeKey = scopeKeyForTarget(docRef.target);
+  const docId = getDocIdFromTarget(docRef.target);
+  const colMap = cache.collections.get(scopeKey);
+  const snapshot: CacheMutationSnapshot = {
+    hadDoc: cache.docs.has(docRef.path),
+    prevDoc: cache.docs.get(docRef.path),
+    scopeKey,
+    docId,
+    prevColHadDoc: Boolean(docId && colMap?.has(docId)),
+    prevColDoc: docId ? colMap?.get(docId) : undefined,
+  };
+
+  cache.docs.delete(docRef.path);
+  if (docId && colMap) {
+    colMap.delete(docId);
+  }
+  return snapshot;
+}
+
+export function rollbackCacheMutation(
+  cache: OptimisticCache,
+  docRef: DocRef,
+  snap: CacheMutationSnapshot
+): void {
+  if (snap.hadDoc && snap.prevDoc !== undefined) {
+    cache.docs.set(docRef.path, snap.prevDoc);
+  } else {
+    cache.docs.delete(docRef.path);
+  }
+
+  if (snap.docId) {
+    const colMap = cache.collections.get(snap.scopeKey);
+    if (colMap) {
+      if (snap.prevColHadDoc && snap.prevColDoc !== undefined) {
+        colMap.set(snap.docId, snap.prevColDoc);
+      } else {
+        colMap.delete(snap.docId);
+      }
+    }
+  }
+}
+
+const storeCache = createOptimisticCache();
+const localWriteUntil = new Map<string, number>();
+const ECHO_SUPPRESSION_MS = 2500;
+
+interface ActiveListener {
+  id: number;
+  scopeKey: string;
+  target: DocRef | CollectionRef | QueryRef;
+  emitCached: () => boolean;
+  refresh: () => Promise<void>;
+  timer: number | null;
+}
+
+let nextListenerId = 1;
+const activeListeners = new Map<number, ActiveListener>();
+let realtimeChannel: RealtimeChannel | null = null;
+let currentRealtimeUserId: string | null = null;
+
+function markLocalWrite(scopes: Iterable<string>): void {
+  const until = Date.now() + ECHO_SUPPRESSION_MS;
+  for (const scope of scopes) {
+    localWriteUntil.set(scope, until);
+  }
+}
+
+function isEchoSuppressed(scope: string): boolean {
+  const until = localWriteUntil.get(scope) ?? 0;
+  return Date.now() < until;
+}
+
+function emitScopesImmediately(scopes: Iterable<string>): void {
   const scopeSet = new Set(scopes);
   activeListeners.forEach((listener) => {
     if (
@@ -271,13 +408,34 @@ function notifyScopes(scopes: Iterable<string>): void {
       (scopeSet.has('user_records:*') && listener.scopeKey.startsWith('user_records:')) ||
       (scopeSet.has('space_records:*') && listener.scopeKey.startsWith('space_records:'))
     ) {
+      const emitted = listener.emitCached();
+      if (!emitted) {
+        if (listener.timer !== null) {
+          window.clearTimeout(listener.timer);
+          listener.timer = null;
+        }
+        void listener.refresh();
+      }
+    }
+  });
+}
+
+function scheduleRemoteRefresh(scopes: Iterable<string>): void {
+  const scopeSet = new Set(scopes);
+  activeListeners.forEach((listener) => {
+    if (
+      scopeSet.has(listener.scopeKey) ||
+      (scopeSet.has('user_records:*') && listener.scopeKey.startsWith('user_records:')) ||
+      (scopeSet.has('space_records:*') && listener.scopeKey.startsWith('space_records:'))
+    ) {
+      if (isEchoSuppressed(listener.scopeKey)) return;
       if (listener.timer !== null) {
         window.clearTimeout(listener.timer);
       }
       listener.timer = window.setTimeout(() => {
         listener.timer = null;
         void listener.refresh();
-      }, 15);
+      }, 25);
     }
   });
 }
@@ -304,7 +462,7 @@ function ensureRealtimeSubscription(): void {
         const uid =
           (payload.new as {uid?: string} | null)?.uid ??
           (payload.old as {uid?: string} | null)?.uid;
-        if (uid) notifyScopes([`user_profiles:${uid}`]);
+        if (uid) scheduleRemoteRefresh([`user_profiles:${uid}`]);
       }
     )
     .on(
@@ -315,14 +473,14 @@ function ensureRealtimeSubscription(): void {
           | {owner_id?: string; collection?: string}
           | null;
         if (row?.owner_id && row?.collection) {
-          notifyScopes([`user_records:${row.owner_id}:${row.collection}`]);
+          scheduleRemoteRefresh([`user_records:${row.owner_id}:${row.collection}`]);
         } else {
-          notifyScopes(['user_records:*']);
+          scheduleRemoteRefresh(['user_records:*']);
         }
       }
     )
     .on('postgres_changes', {event: '*', schema: 'public', table: 'spaces'}, () => {
-      notifyScopes(['spaces']);
+      scheduleRemoteRefresh(['spaces']);
     })
     .on(
       'postgres_changes',
@@ -332,9 +490,9 @@ function ensureRealtimeSubscription(): void {
           | {space_id?: string; collection?: string}
           | null;
         if (row?.space_id && row?.collection) {
-          notifyScopes([`space_records:${row.space_id}:${row.collection}`]);
+          scheduleRemoteRefresh([`space_records:${row.space_id}:${row.collection}`]);
         } else {
-          notifyScopes(['space_records:*']);
+          scheduleRemoteRefresh(['space_records:*']);
         }
       }
     )
@@ -342,7 +500,9 @@ function ensureRealtimeSubscription(): void {
 }
 
 export function resetStoreCache(): void {
-  docCache.clear();
+  storeCache.docs.clear();
+  storeCache.collections.clear();
+  localWriteUntil.clear();
   if (supabase && realtimeChannel) {
     void supabase.removeChannel(realtimeChannel);
   }
@@ -362,7 +522,7 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       .maybeSingle();
     if (error) throw error;
     if (!data) {
-      docCache.delete(docRef.path);
+      storeCache.docs.delete(docRef.path);
       return {id: target.uid, ref: docRef, exists: () => false, data: () => undefined};
     }
     const merged = {
@@ -371,7 +531,7 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
-    docCache.set(docRef.path, merged);
+    storeCache.docs.set(docRef.path, merged);
     return {id: target.uid, ref: docRef, exists: () => true, data: () => merged};
   }
 
@@ -385,7 +545,7 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       .maybeSingle();
     if (error) throw error;
     if (!data) {
-      docCache.delete(docRef.path);
+      applyCacheDelete(storeCache, docRef);
       return {id: target.id, ref: docRef, exists: () => false, data: () => undefined};
     }
     const merged = {
@@ -393,7 +553,8 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
-    docCache.set(docRef.path, merged);
+    storeCache.docs.set(docRef.path, merged);
+    storeCache.collections.get(scopeKeyForTarget(target))?.set(target.id, merged);
     return {id: target.id, ref: docRef, exists: () => true, data: () => merged};
   }
 
@@ -405,11 +566,12 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       .maybeSingle();
     if (error) throw error;
     if (!data) {
-      docCache.delete(docRef.path);
+      applyCacheDelete(storeCache, docRef);
       return {id: target.spaceId, ref: docRef, exists: () => false, data: () => undefined};
     }
     const mapped = spaceRowToDoc(data as SpaceRow);
-    docCache.set(docRef.path, mapped);
+    storeCache.docs.set(docRef.path, mapped);
+    storeCache.collections.get(scopeKeyForTarget(target))?.set(target.spaceId, mapped);
     return {id: target.spaceId, ref: docRef, exists: () => true, data: () => mapped};
   }
 
@@ -423,7 +585,7 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       .maybeSingle();
     if (error) throw error;
     if (!data) {
-      docCache.delete(docRef.path);
+      applyCacheDelete(storeCache, docRef);
       return {id: target.id, ref: docRef, exists: () => false, data: () => undefined};
     }
     const merged = {
@@ -431,7 +593,8 @@ export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
-    docCache.set(docRef.path, merged);
+    storeCache.docs.set(docRef.path, merged);
+    storeCache.collections.get(scopeKeyForTarget(target))?.set(target.id, merged);
     return {id: target.id, ref: docRef, exists: () => true, data: () => merged};
   }
 
@@ -443,6 +606,7 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
   const colRef = targetOrQuery.kind === 'query' ? targetOrQuery.collectionRef : targetOrQuery;
   const filters = targetOrQuery.kind === 'query' ? targetOrQuery.filters : [];
   const target = colRef.target;
+  const scopeKey = scopeKeyForTarget(target);
 
   if (target.kind === 'user_collection') {
     const {data, error} = await client
@@ -452,6 +616,7 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
       .eq('collection', target.col);
     if (error) throw error;
 
+    const colMap = new Map<string, Record<string, unknown>>();
     const docs: QueryDocSnapshot[] = [];
     for (const row of data ?? []) {
       const record = {
@@ -460,11 +625,13 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
         updatedAt: row.updated_at,
       };
       const itemRef = doc(db, 'users', target.uid, target.col, row.id);
-      docCache.set(itemRef.path, record);
+      storeCache.docs.set(itemRef.path, record);
+      colMap.set(row.id, record);
       if (matchesFilters(record, filters)) {
         docs.push({id: row.id, ref: itemRef, data: () => record});
       }
     }
+    storeCache.collections.set(scopeKey, colMap);
     return {docs};
   }
 
@@ -479,15 +646,18 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
     const {data, error} = await q;
     if (error) throw error;
 
+    const colMap = new Map<string, Record<string, unknown>>();
     const docs: QueryDocSnapshot[] = [];
     for (const row of data ?? []) {
       const record = spaceRowToDoc(row as SpaceRow);
       const itemRef = doc(db, 'spaces', row.id);
-      docCache.set(itemRef.path, record);
+      storeCache.docs.set(itemRef.path, record);
+      colMap.set(row.id, record);
       if (matchesFilters(record, filters)) {
         docs.push({id: row.id, ref: itemRef, data: () => record});
       }
     }
+    storeCache.collections.set(scopeKey, colMap);
     return {docs};
   }
 
@@ -499,6 +669,7 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
       .eq('collection', target.col);
     if (error) throw error;
 
+    const colMap = new Map<string, Record<string, unknown>>();
     const docs: QueryDocSnapshot[] = [];
     for (const row of data ?? []) {
       const record = {
@@ -507,24 +678,25 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
         updatedAt: row.updated_at,
       };
       const itemRef = doc(db, 'spaces', target.spaceId, target.col, row.id);
-      docCache.set(itemRef.path, record);
+      storeCache.docs.set(itemRef.path, record);
+      colMap.set(row.id, record);
       if (matchesFilters(record, filters)) {
         docs.push({id: row.id, ref: itemRef, data: () => record});
       }
     }
+    storeCache.collections.set(scopeKey, colMap);
     return {docs};
   }
 
   throw new Error(`getDocs requires a collection or query, got ${colRef.path}`);
 }
 
-async function applySetDoc(
+async function persistSetDoc(
   docRef: DocRef,
-  rawData: Record<string, unknown>
-): Promise<string> {
+  clean: Record<string, unknown>,
+  nowIso: string
+): Promise<void> {
   const client = requireClient();
-  const clean = stripServerTimestamps(rawData);
-  const nowIso = new Date().toISOString();
   const target = docRef.target;
 
   if (target.kind === 'user_profile') {
@@ -532,8 +704,7 @@ async function applySetDoc(
       .from('user_profiles')
       .upsert({uid: target.uid, data: clean, updated_at: nowIso}, {onConflict: 'uid'});
     if (error) throw error;
-    docCache.set(docRef.path, {...clean, uid: target.uid});
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'user_doc') {
@@ -548,16 +719,16 @@ async function applySetDoc(
       {onConflict: 'owner_id,collection,id'}
     );
     if (error) throw error;
-    docCache.set(docRef.path, clean);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc') {
     const row = spaceDocToRow(target.spaceId, clean);
-    const {error} = await client.from('spaces').upsert({...row, updated_at: nowIso}, {onConflict: 'id'});
+    const {error} = await client
+      .from('spaces')
+      .upsert({...row, updated_at: nowIso}, {onConflict: 'id'});
     if (error) throw error;
-    docCache.set(docRef.path, clean);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc_record') {
@@ -577,28 +748,20 @@ async function applySetDoc(
       {onConflict: 'space_id,collection,id'}
     );
     if (error) throw error;
-    docCache.set(docRef.path, clean);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   throw new Error(`setDoc requires a document reference, got ${docRef.path}`);
 }
 
-async function applyUpdateDoc(
+async function persistUpdateDoc(
   docRef: DocRef,
-  rawPatch: Record<string, unknown>
-): Promise<string> {
+  cleanPatch: Record<string, unknown>,
+  merged: Record<string, unknown>,
+  nowIso: string
+): Promise<void> {
   const client = requireClient();
-  const cleanPatch = stripServerTimestamps(rawPatch);
-  const nowIso = new Date().toISOString();
   const target = docRef.target;
-
-  let existing = docCache.get(docRef.path);
-  if (!existing) {
-    const snap = await getDoc(docRef);
-    existing = snap.exists() ? snap.data() : {};
-  }
-  const merged = {...(existing ?? {}), ...cleanPatch};
 
   if (target.kind === 'user_profile') {
     const {error} = await client
@@ -606,8 +769,7 @@ async function applyUpdateDoc(
       .update({data: merged, updated_at: nowIso})
       .eq('uid', target.uid);
     if (error) throw error;
-    docCache.set(docRef.path, merged);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'user_doc') {
@@ -618,16 +780,14 @@ async function applyUpdateDoc(
       .eq('collection', target.col)
       .eq('id', target.id);
     if (error) throw error;
-    docCache.set(docRef.path, merged);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc') {
     const patchRow = buildSpacePatchRow(cleanPatch);
     const {error} = await client.from('spaces').update(patchRow).eq('id', target.spaceId);
     if (error) throw error;
-    docCache.set(docRef.path, merged);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc_record') {
@@ -638,22 +798,20 @@ async function applyUpdateDoc(
       .eq('collection', target.col)
       .eq('id', target.id);
     if (error) throw error;
-    docCache.set(docRef.path, merged);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   throw new Error(`updateDoc requires a document reference, got ${docRef.path}`);
 }
 
-async function applyDeleteDoc(docRef: DocRef): Promise<string> {
+async function persistDeleteDoc(docRef: DocRef): Promise<void> {
   const client = requireClient();
   const target = docRef.target;
 
   if (target.kind === 'user_profile') {
     const {error} = await client.from('user_profiles').delete().eq('uid', target.uid);
     if (error) throw error;
-    docCache.delete(docRef.path);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'user_doc') {
@@ -664,15 +822,13 @@ async function applyDeleteDoc(docRef: DocRef): Promise<string> {
       .eq('collection', target.col)
       .eq('id', target.id);
     if (error) throw error;
-    docCache.delete(docRef.path);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc') {
     const {error} = await client.from('spaces').delete().eq('id', target.spaceId);
     if (error) throw error;
-    docCache.delete(docRef.path);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   if (target.kind === 'space_doc_record') {
@@ -683,26 +839,72 @@ async function applyDeleteDoc(docRef: DocRef): Promise<string> {
       .eq('collection', target.col)
       .eq('id', target.id);
     if (error) throw error;
-    docCache.delete(docRef.path);
-    return scopeKeyForTarget(target);
+    return;
   }
 
   throw new Error(`deleteDoc requires a document reference, got ${docRef.path}`);
 }
 
 export async function setDoc(docRef: DocRef, data: Record<string, unknown>): Promise<void> {
-  const scope = await applySetDoc(docRef, data);
-  notifyScopes([scope]);
+  const nowIso = new Date().toISOString();
+  const clean = stripServerTimestamps(data, nowIso);
+  const optimisticRecord =
+    docRef.target.kind === 'user_profile'
+      ? {...clean, uid: docRef.target.uid}
+      : clean;
+  const scope = scopeKeyForTarget(docRef.target);
+  const undoSnap = applyCacheSet(storeCache, docRef, optimisticRecord);
+
+  markLocalWrite([scope]);
+  emitScopesImmediately([scope]);
+
+  try {
+    await persistSetDoc(docRef, clean, nowIso);
+  } catch (error) {
+    rollbackCacheMutation(storeCache, docRef, undoSnap);
+    emitScopesImmediately([scope]);
+    throw error;
+  }
 }
 
 export async function updateDoc(docRef: DocRef, patch: Record<string, unknown>): Promise<void> {
-  const scope = await applyUpdateDoc(docRef, patch);
-  notifyScopes([scope]);
+  const nowIso = new Date().toISOString();
+  const cleanPatch = stripServerTimestamps(patch, nowIso);
+  let existing = storeCache.docs.get(docRef.path);
+  if (!existing) {
+    const fetched = await getDoc(docRef);
+    existing = fetched.exists() ? fetched.data() : {};
+  }
+  const merged = {...(existing ?? {}), ...cleanPatch};
+  const scope = scopeKeyForTarget(docRef.target);
+  const undoSnap = applyCacheSet(storeCache, docRef, merged);
+
+  markLocalWrite([scope]);
+  emitScopesImmediately([scope]);
+
+  try {
+    await persistUpdateDoc(docRef, cleanPatch, merged, nowIso);
+  } catch (error) {
+    rollbackCacheMutation(storeCache, docRef, undoSnap);
+    emitScopesImmediately([scope]);
+    throw error;
+  }
 }
 
 export async function deleteDoc(docRef: DocRef): Promise<void> {
-  const scope = await applyDeleteDoc(docRef);
-  notifyScopes([scope]);
+  const scope = scopeKeyForTarget(docRef.target);
+  const undoSnap = applyCacheDelete(storeCache, docRef);
+
+  markLocalWrite([scope]);
+  emitScopesImmediately([scope]);
+
+  try {
+    await persistDeleteDoc(docRef);
+  } catch (error) {
+    rollbackCacheMutation(storeCache, docRef, undoSnap);
+    emitScopesImmediately([scope]);
+    throw error;
+  }
 }
 
 type BatchOp =
@@ -735,79 +937,126 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
       const client = requireClient();
       const nowIso = new Date().toISOString();
       const affectedScopes = new Set<string>();
+      const undoStack: Array<{ref: DocRef; snap: CacheMutationSnapshot}> = [];
 
-      const bulkUserUpserts: Array<{
-        owner_id: string;
-        collection: string;
-        id: string;
-        data: Record<string, unknown>;
-        updated_at: string;
-      }> = [];
-      const bulkUserDeletes = new Map<string, {uid: string; col: string; ids: string[]}>();
-      const remainingOps: BatchOp[] = [];
+      const preparedOps: Array<
+        | {type: 'set'; ref: DocRef; clean: Record<string, unknown>}
+        | {
+            type: 'update';
+            ref: DocRef;
+            cleanPatch: Record<string, unknown>;
+            merged: Record<string, unknown>;
+          }
+        | {type: 'delete'; ref: DocRef}
+      > = [];
 
+      // Ensure any uncached update targets are loaded before applying optimistic merge
       for (const op of ops) {
-        if (op.type === 'set' && op.ref.target.kind === 'user_doc') {
-          const clean = stripServerTimestamps(op.data);
-          bulkUserUpserts.push({
-            owner_id: op.ref.target.uid,
-            collection: op.ref.target.col,
-            id: op.ref.target.id,
-            data: clean,
-            updated_at: nowIso,
-          });
-          docCache.set(op.ref.path, clean);
-          affectedScopes.add(scopeKeyForTarget(op.ref.target));
-        } else if (op.type === 'delete' && op.ref.target.kind === 'user_doc') {
-          const key = `${op.ref.target.uid}:${op.ref.target.col}`;
-          const bucket = bulkUserDeletes.get(key) ?? {
-            uid: op.ref.target.uid,
-            col: op.ref.target.col,
-            ids: [],
-          };
-          bucket.ids.push(op.ref.target.id);
-          bulkUserDeletes.set(key, bucket);
-          docCache.delete(op.ref.path);
-          affectedScopes.add(scopeKeyForTarget(op.ref.target));
-        } else {
-          remainingOps.push(op);
+        if (op.type === 'update' && !storeCache.docs.has(op.ref.path)) {
+          await getDoc(op.ref);
         }
       }
 
-      if (bulkUserUpserts.length > 0) {
-        const {error} = await client
-          .from('user_records')
-          .upsert(bulkUserUpserts, {onConflict: 'owner_id,collection,id'});
-        if (error) throw error;
-      }
+      // Apply all optimistic cache mutations synchronously first
+      for (const op of ops) {
+        const scope = scopeKeyForTarget(op.ref.target);
+        affectedScopes.add(scope);
 
-      for (const bucket of bulkUserDeletes.values()) {
-        const {error} = await client
-          .from('user_records')
-          .delete()
-          .eq('owner_id', bucket.uid)
-          .eq('collection', bucket.col)
-          .in('id', bucket.ids);
-        if (error) throw error;
-      }
-
-      // Run space creates/deletes before profile updates if mixed in one batch
-      const orderedRemaining = [
-        ...remainingOps.filter((o) => o.ref.target.kind !== 'user_profile'),
-        ...remainingOps.filter((o) => o.ref.target.kind === 'user_profile'),
-      ];
-
-      for (const op of orderedRemaining) {
         if (op.type === 'set') {
-          affectedScopes.add(await applySetDoc(op.ref, op.data));
+          const clean = stripServerTimestamps(op.data, nowIso);
+          const optimisticRecord =
+            op.ref.target.kind === 'user_profile'
+              ? {...clean, uid: op.ref.target.uid}
+              : clean;
+          undoStack.push({ref: op.ref, snap: applyCacheSet(storeCache, op.ref, optimisticRecord)});
+          preparedOps.push({type: 'set', ref: op.ref, clean});
         } else if (op.type === 'update') {
-          affectedScopes.add(await applyUpdateDoc(op.ref, op.data));
+          const cleanPatch = stripServerTimestamps(op.data, nowIso);
+          const existing = storeCache.docs.get(op.ref.path) ?? {};
+          const merged = {...existing, ...cleanPatch};
+          undoStack.push({ref: op.ref, snap: applyCacheSet(storeCache, op.ref, merged)});
+          preparedOps.push({type: 'update', ref: op.ref, cleanPatch, merged});
         } else {
-          affectedScopes.add(await applyDeleteDoc(op.ref));
+          undoStack.push({ref: op.ref, snap: applyCacheDelete(storeCache, op.ref)});
+          preparedOps.push({type: 'delete', ref: op.ref});
         }
       }
 
-      notifyScopes(affectedScopes);
+      markLocalWrite(affectedScopes);
+      emitScopesImmediately(affectedScopes);
+
+      try {
+        const bulkUserUpserts: Array<{
+          owner_id: string;
+          collection: string;
+          id: string;
+          data: Record<string, unknown>;
+          updated_at: string;
+        }> = [];
+        const bulkUserDeletes = new Map<string, {uid: string; col: string; ids: string[]}>();
+        const remainingOps: typeof preparedOps = [];
+
+        for (const op of preparedOps) {
+          if (op.type === 'set' && op.ref.target.kind === 'user_doc') {
+            bulkUserUpserts.push({
+              owner_id: op.ref.target.uid,
+              collection: op.ref.target.col,
+              id: op.ref.target.id,
+              data: op.clean,
+              updated_at: nowIso,
+            });
+          } else if (op.type === 'delete' && op.ref.target.kind === 'user_doc') {
+            const key = `${op.ref.target.uid}:${op.ref.target.col}`;
+            const bucket = bulkUserDeletes.get(key) ?? {
+              uid: op.ref.target.uid,
+              col: op.ref.target.col,
+              ids: [],
+            };
+            bucket.ids.push(op.ref.target.id);
+            bulkUserDeletes.set(key, bucket);
+          } else {
+            remainingOps.push(op);
+          }
+        }
+
+        if (bulkUserUpserts.length > 0) {
+          const {error} = await client
+            .from('user_records')
+            .upsert(bulkUserUpserts, {onConflict: 'owner_id,collection,id'});
+          if (error) throw error;
+        }
+
+        for (const bucket of bulkUserDeletes.values()) {
+          const {error} = await client
+            .from('user_records')
+            .delete()
+            .eq('owner_id', bucket.uid)
+            .eq('collection', bucket.col)
+            .in('id', bucket.ids);
+          if (error) throw error;
+        }
+
+        const orderedRemaining = [
+          ...remainingOps.filter((o) => o.ref.target.kind !== 'user_profile'),
+          ...remainingOps.filter((o) => o.ref.target.kind === 'user_profile'),
+        ];
+
+        for (const op of orderedRemaining) {
+          if (op.type === 'set') {
+            await persistSetDoc(op.ref, op.clean, nowIso);
+          } else if (op.type === 'update') {
+            await persistUpdateDoc(op.ref, op.cleanPatch, op.merged, nowIso);
+          } else {
+            await persistDeleteDoc(op.ref);
+          }
+        }
+      } catch (error) {
+        for (let i = undoStack.length - 1; i >= 0; i--) {
+          rollbackCacheMutation(storeCache, undoStack[i].ref, undoStack[i].snap);
+        }
+        emitScopesImmediately(affectedScopes);
+        throw error;
+      }
     },
   };
 }
@@ -836,6 +1085,45 @@ export function onSnapshot(
     currentRealtimeUserId = parsedTarget.uid;
   }
 
+  const emitCached = (): boolean => {
+    if (cancelled) return true;
+    if (target.kind === 'doc') {
+      const cached = storeCache.docs.get(target.path);
+      const id = getDocIdFromTarget(target.target) ?? target.path;
+      (onNext as (s: DocSnapshot) => void)({
+        id,
+        ref: target,
+        exists: () => cached !== undefined,
+        data: () => cached,
+      });
+      return true;
+    }
+
+    const colMap = storeCache.collections.get(scopeKey);
+    if (!colMap) return false;
+    const colRef = target.kind === 'query' ? target.collectionRef : target;
+    const filters = target.kind === 'query' ? target.filters : [];
+    const colPath =
+      colRef.target.kind === 'user_collection'
+        ? ['users', colRef.target.uid, colRef.target.col]
+        : colRef.target.kind === 'spaces_collection'
+          ? ['spaces']
+          : colRef.target.kind === 'space_collection'
+            ? ['spaces', colRef.target.spaceId, colRef.target.col]
+            : null;
+    if (!colPath) return false;
+
+    const docs: QueryDocSnapshot[] = [];
+    for (const [id, record] of colMap.entries()) {
+      if (matchesFilters(record, filters)) {
+        const itemRef = doc(db, ...colPath, id);
+        docs.push({id, ref: itemRef, data: () => record});
+      }
+    }
+    (onNext as (s: QuerySnapshot) => void)({docs});
+    return true;
+  };
+
   const refresh = async () => {
     if (cancelled) return;
     try {
@@ -855,6 +1143,8 @@ export function onSnapshot(
   activeListeners.set(listenerId, {
     id: listenerId,
     scopeKey,
+    target,
+    emitCached,
     refresh,
     timer: null,
   });
@@ -898,7 +1188,15 @@ export async function joinTogetherSpaceRpc(
   if (result.ok) {
     const scopes = ['spaces'];
     if (uid) scopes.push(`user_profiles:${uid}`);
-    notifyScopes(scopes);
+    // Force fresh fetch since RPC mutated rows server-side
+    for (const scope of scopes) {
+      localWriteUntil.delete(scope);
+    }
+    activeListeners.forEach((listener) => {
+      if (scopes.includes(listener.scopeKey)) {
+        void listener.refresh();
+      }
+    });
   }
 
   return {

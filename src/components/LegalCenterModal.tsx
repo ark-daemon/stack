@@ -9,8 +9,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
+import {motion} from 'motion/react';
+import {useFluidSheet} from '../lib/triggerOrigin';
 
 export type LegalDocTab = 'privacy' | 'terms' | 'cookies' | 'refunds' | 'business';
 
@@ -52,9 +52,15 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
   onChangeTab,
   onClose,
 }) => {
-  const prefersReduced = useReducedMotion();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+
+  const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
+    open,
+    onClose,
+    enableDrag: true,
+    pushBackCanvas: true,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -82,90 +88,106 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
     }
   }, [activeTab, open]);
 
+  if (!rendered) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="legal-modal-backdrop"
-          initial={{opacity: 0}}
-          animate={{opacity: 1}}
-          exit={{opacity: 0}}
-          transition={{duration: 0.18}}
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="legal-modal-title"
-          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#0C0A18]/65 dark:bg-[#05040B]/80 backdrop-blur-md p-0 sm:p-4"
+    <motion.div
+      key="legal-modal-backdrop"
+      style={backdropStyle}
+      onClick={() => {
+        if (open) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="legal-modal-title"
+      className={`fixed inset-0 z-[70] flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
+        open ? '' : 'pointer-events-none'
+      }`}
+    >
+      <motion.div
+        key="legal-modal-panel"
+        ref={panelRef}
+        style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/12 dark:border-white/10 glass-sheet"
+      >
+        {/* Drag-to-dismiss header zone */}
+        <div
+          {...dragHandlers}
+          className={`shrink-0 select-none touch-none ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
+          }`}
         >
-          <motion.div
-            key="legal-modal-panel"
-            initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: 20, scale: 0.97}}
-            animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
-            exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: 16, scale: 0.97}}
-            transition={prefersReduced ? {duration: 0.14} : FLUID_SPRINGS.disclosure}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/12 dark:border-white/10 shadow-[0_32px_90px_-16px_rgba(18,12,46,0.45)]"
-          >
-            {/* Header */}
-            <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-3 border-b border-[#15102A]/[0.08] dark:border-white/[0.08]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2
-                    id="legal-modal-title"
-                    className="font-display text-base sm:text-lg font-bold text-[#111820] dark:text-[#F1F5F9] truncate"
-                  >
-                    Legal, Privacy &amp; Policies
-                  </h2>
-                  <p className="text-xs text-[#57536E] dark:text-[#9AA8B6]">
-                    Last updated {LEGAL_EFFECTIVE_DATE}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                ref={closeBtnRef}
-                type="button"
-                onClick={onClose}
-                aria-label="Close legal and policy dialog"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] transition"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Accessible Tab Bar */}
+          <div className="pt-2.5 pb-0.5 sm:hidden flex justify-center">
             <div
-              role="tablist"
-              aria-label="Policy documents"
-              className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-5 sm:px-6 py-2.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
-            >
-              {LEGAL_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const selected = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    id={`legal-tab-${tab.id}`}
-                    aria-selected={selected}
-                    aria-controls={`legal-panel-${tab.id}`}
-                    onClick={() => onChangeTab(tab.id)}
-                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
-                      selected
-                        ? 'bg-[#5B3FD1] text-white shadow-xs'
-                        : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#262338] hover:border-[#5B3FD1]/45'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{tab.shortLabel}</span>
-                  </button>
-                );
-              })}
+              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+                isDragging
+                  ? 'w-12 bg-[#9A95B2] dark:bg-[#5B5578]'
+                  : 'w-10 bg-[#D4D0E5] dark:bg-[#332E4A]'
+              }`}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-[#15102A]/[0.08] dark:border-white/[0.08]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2
+                  id="legal-modal-title"
+                  className="font-display text-base sm:text-lg font-bold text-[#111820] dark:text-[#F1F5F9] truncate"
+                >
+                  Legal, Privacy &amp; Policies
+                </h2>
+                <p className="text-xs text-[#57536E] dark:text-[#9AA8B6]">
+                  Last updated {LEGAL_EFFECTIVE_DATE}
+                </p>
+              </div>
             </div>
+
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close legal and policy dialog"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] transition"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Accessible Tab Bar */}
+        <div
+          role="tablist"
+          aria-label="Policy documents"
+          className="shrink-0 scroll-fade-right sm:scroll-fade-none flex items-center gap-1.5 overflow-x-auto no-scrollbar px-5 sm:px-6 pr-8 sm:pr-6 py-2.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
+        >
+          {LEGAL_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`legal-tab-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={`legal-panel-${tab.id}`}
+                onClick={() => onChangeTab(tab.id)}
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                  selected
+                    ? 'bg-[#5B3FD1] text-white shadow-xs'
+                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#262338] hover:border-[#5B3FD1]/45'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{tab.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
 
             {/* Scrollable Document Body */}
             <div
@@ -573,7 +595,5 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
             </div>
           </motion.div>
         </motion.div>
-      )}
-    </AnimatePresence>
   );
 };

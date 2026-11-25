@@ -1,243 +1,23 @@
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {
   ArrowLeft,
-  ArrowLeftRight,
   ArrowRight,
-  BarChart3,
   Check,
   ChevronDown,
   Compass,
-  Eye,
-  Home,
-  Moon,
-  PieChart,
-  Plus,
-  Repeat,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Tag,
-  Target,
-  Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
+import {
+  LIVE_TOUR_STEPS,
+  type LiveTourStep,
+  type TourActionType,
+} from '../lib/tourSteps';
 import type {NavTab} from '../types/finance';
 
-export type TourActionType =
-  | 'quick-entry'
-  | 'add-account'
-  | 'track-more'
-  | 'toggle-privacy'
-  | 'toggle-theme'
-  | 'command-palette';
-
-export interface LiveTourStep {
-  id: string;
-  tab?: NavTab;
-  desktopSelector: string;
-  mobileSelector: string;
-  pillRadius?: number;
-  title: string;
-  buttonLabel: string;
-  body: string;
-  tip: string;
-  shortcut?: string;
-  actionLabel?: string;
-  actionType?: TourActionType;
-  closesTourOnAction?: boolean;
-  icon: React.ComponentType<{className?: string}>;
-}
-
-export const LIVE_TOUR_STEPS: LiveTourStep[] = [
-  {
-    id: 'quick-entry',
-    tab: 'overview',
-    desktopSelector: '[data-tour="quick-entry"]',
-    mobileSelector: '[data-tour="mobile-quick-entry"]',
-    title: 'New Transaction',
-    buttonLabel: 'Quick Entry Button',
-    body: 'Log expenses, income, or transfers in plain English. Just type "378 grab gcash", "+48k salary bpi", or "2800 jpy ramen" and stakd parses the rest.',
-    tip: 'Works with 160+ live world currencies (plus USDT) and #tags for trips or shared projects.',
-    shortcut: 'N',
-    actionLabel: 'Try Quick Entry',
-    actionType: 'quick-entry',
-    closesTourOnAction: true,
-    icon: Zap,
-  },
-  {
-    id: 'privacy',
-    tab: 'overview',
-    desktopSelector: '[data-tour="privacy-toggle"]',
-    mobileSelector: '[data-tour="mobile-privacy-toggle"]',
-    title: 'Privacy Mode',
-    buttonLabel: 'Hide Balances Button',
-    body: 'Checking your finances in a cafe or beside someone? Tap this eye button to instantly mask every balance and chart total as •••••.',
-    tip: 'Tap "Test Privacy Mode" below to see your numbers mask live.',
-    shortcut: 'H',
-    actionLabel: 'Test Privacy Mode',
-    actionType: 'toggle-privacy',
-    closesTourOnAction: false,
-    icon: Eye,
-  },
-  {
-    id: 'command-palette',
-    desktopSelector: '[data-tour="command-palette"]',
-    mobileSelector: '[data-tour="mobile-command-palette"]',
-    title: 'Quick Jump Search',
-    buttonLabel: 'Search & Command Bar',
-    body: 'Jump to any workspace, find a past transaction, switch display currencies, or trigger actions from your keyboard in two keystrokes.',
-    tip: 'Use arrow keys and Enter to navigate without touching your mouse.',
-    shortcut: '⌘K',
-    actionLabel: 'Open Quick Jump',
-    actionType: 'command-palette',
-    closesTourOnAction: true,
-    icon: Search,
-  },
-  {
-    id: 'overview',
-    tab: 'overview',
-    desktopSelector: '[data-tour="nav-overview"]',
-    mobileSelector: '[data-tour="mobile-nav-overview"]',
-    title: 'Home Overview',
-    buttonLabel: 'Home Tab',
-    body: 'Your daily command center, showing your 6-month Net Worth sparkline, monthly cash flow summary, due-soon bills, and recent transactions.',
-    tip: 'Use the month arrows on the right card to glide through previous months.',
-    icon: Home,
-  },
-  {
-    id: 'portfolio',
-    tab: 'portfolio',
-    desktopSelector: '[data-tour="nav-portfolio"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Net Worth & Portfolio',
-    buttonLabel: 'Net Worth Tab',
-    body: 'Track your combined wealth across liquid bank cash, stocks, crypto, property, and liabilities with automatic live currency conversion.',
-    tip: 'On mobile, reach Net Worth anytime through the More menu.',
-    icon: PieChart,
-  },
-  {
-    id: 'accounts',
-    tab: 'accounts',
-    desktopSelector: '[data-tour="nav-accounts"]',
-    mobileSelector: '[data-tour="mobile-nav-accounts"]',
-    title: 'Accounts & Pockets',
-    buttonLabel: 'Accounts Tab',
-    body: 'Manage local banks (BPI, GoTyme, SeaBank), e-wallets (GCash, Maya), and cash. Split any account into dedicated Savings Pockets.',
-    tip: 'Spendable cash stays clearly separated from your pocketed savings.',
-    actionLabel: 'Add an Account',
-    actionType: 'add-account',
-    closesTourOnAction: true,
-    icon: Wallet,
-  },
-  {
-    id: 'budget',
-    tab: 'budget',
-    desktopSelector: '[data-tour="nav-budget"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Monthly Budget',
-    buttonLabel: 'Budget Tab',
-    body: 'Set a savings-first monthly goal, then monitor each category against a live month-pace marker so you know if you are spending too fast.',
-    tip: 'Tap any category card to edit its monthly allowance.',
-    icon: SlidersHorizontal,
-  },
-  {
-    id: 'goals',
-    tab: 'goals',
-    desktopSelector: '[data-tour="nav-goals"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Savings Goals',
-    buttonLabel: 'Goals Tab',
-    body: 'Plan milestones like an Emergency Fund, Japan Trip, or Down Payment with target dates, monthly pace calculations, and one-tap contributions.',
-    tip: 'Link a goal to a bank account to deduct contributions automatically.',
-    icon: Target,
-  },
-  {
-    id: 'transactions',
-    tab: 'transactions',
-    desktopSelector: '[data-tour="nav-transactions"]',
-    mobileSelector: '[data-tour="mobile-nav-transactions"]',
-    title: 'Transactions Ledger',
-    buttonLabel: 'Transactions / Ledger Tab',
-    body: 'Inspect your complete day-grouped ledger, switch to the monthly cashflow calendar, or filter by account, category, #tag, and space.',
-    tip: 'Tap any row to edit details or delete with instant undo.',
-    icon: ArrowLeftRight,
-  },
-  {
-    id: 'recurring',
-    tab: 'recurring',
-    desktopSelector: '[data-tour="nav-recurring"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Recurring Bills',
-    buttonLabel: 'Recurring Tab',
-    body: 'Schedule rent, utilities, subscriptions, and paydays. Bills due within 3 days automatically surface a badge so nothing slips past you.',
-    tip: 'Mark a bill paid in one click to log the transaction and advance its due date.',
-    icon: Repeat,
-  },
-  {
-    id: 'insights',
-    tab: 'insights',
-    desktopSelector: '[data-tour="nav-insights"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Insights & Analytics',
-    buttonLabel: 'Insights Tab',
-    body: 'Visualize your spending curve, category share donut, top merchants, and savings rate trend to spot habits before they compound.',
-    tip: 'Switch time ranges to compare this month against the last 6 months.',
-    icon: BarChart3,
-  },
-  {
-    id: 'categories',
-    tab: 'categories',
-    desktopSelector: '[data-tour="nav-categories"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Categories & Groups',
-    buttonLabel: 'Categories Tab',
-    body: 'Customize icons, accent colors, and groups for your income and expense categories so Quick Entry matches the way you actually spend.',
-    tip: 'Every custom category is immediately recognized by the Quick Entry parser.',
-    icon: Tag,
-  },
-  {
-    id: 'track-more',
-    tab: 'overview',
-    desktopSelector: '[data-tour="track-more"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Track More Modules',
-    buttonLabel: 'Track More Control',
-    body: 'Keep your sidebar uncluttered. Enable Credit Cards, Loans & OLA Payoff, Insurance Renewals, or Forex Lots only when you need them.',
-    tip: 'Hiding a module keeps your saved data intact if you turn it back on later.',
-    actionLabel: 'Configure Track More',
-    actionType: 'track-more',
-    closesTourOnAction: true,
-    icon: Plus,
-  },
-  {
-    id: 'settings',
-    tab: 'settings',
-    desktopSelector: '[data-tour="nav-settings"]',
-    mobileSelector: '[data-tour="mobile-nav-more"]',
-    title: 'Settings & Together Spaces',
-    buttonLabel: 'Settings Tab',
-    body: 'Create or join a Together Space with a partner via invite code, change your base display currency, replay this Interactive Tour anytime, or export backups.',
-    tip: 'You can restart the Interactive Tour or jump to any button guide under Settings -> Tutorial.',
-    icon: Settings,
-  },
-  {
-    id: 'theme',
-    desktopSelector: '[data-tour="theme-toggle"]',
-    mobileSelector: '[data-tour="mobile-theme-toggle"]',
-    title: 'Light & Dark Appearance',
-    buttonLabel: 'Theme Switcher Button',
-    body: 'Switch seamlessly between crisp editorial daylight and low-glare obsidian violet dark mode whenever you like.',
-    tip: 'Try switching right now to preview both surfaces live.',
-    actionLabel: 'Switch Theme',
-    actionType: 'toggle-theme',
-    closesTourOnAction: false,
-    icon: Moon,
-  },
-];
+export {LIVE_TOUR_STEPS, type LiveTourStep, type TourActionType};
 
 interface TargetBox {
   top: number;
@@ -257,24 +37,30 @@ interface CalloutPosition {
 
 interface GuidedTourOverlayProps {
   open: boolean;
-  initialStepId?: string;
+  stepIndex: number;
+  completedActions?: TourActionType[];
+  onStepIndexChange: (nextIndex: number) => void;
   onClose: () => void;
   onNavigate: (tab: NavTab) => void;
-  onAction: (type: TourActionType) => void;
+  onPauseForAction: (type: TourActionType, currentStepIndex: number) => void;
+  onInlineAction: (type: TourActionType) => void;
 }
 
 export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
   open,
-  initialStepId,
+  stepIndex,
+  completedActions = [],
+  onStepIndexChange,
   onClose,
   onNavigate,
-  onAction,
+  onPauseForAction,
+  onInlineAction,
 }) => {
-  const [stepIdx, setStepIdx] = useState(0);
+  const safeIdx = Math.max(0, Math.min(LIVE_TOUR_STEPS.length - 1, stepIndex));
   const [direction, setDirection] = useState<1 | -1>(1);
   const [spotBox, setSpotBox] = useState<TargetBox | null>(null);
   const [viewport, setViewport] = useState({w: 1280, h: 800});
-  const [cardHeight, setCardHeight] = useState(290);
+  const [cardHeight, setCardHeight] = useState(310);
   const [jumpOpen, setJumpOpen] = useState(false);
 
   const prefersReduced = useReducedMotion();
@@ -282,36 +68,31 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
 
-  const step = LIVE_TOUR_STEPS[stepIdx];
+  const step = LIVE_TOUR_STEPS[safeIdx];
 
   const goToStep = useCallback(
     (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(LIVE_TOUR_STEPS.length - 1, nextIdx));
       triggerHaptic('selection');
-      setDirection(clamped >= stepIdx ? 1 : -1);
-      setStepIdx(clamped);
+      setDirection(clamped >= safeIdx ? 1 : -1);
+      onStepIndexChange(clamped);
       setJumpOpen(false);
     },
-    [stepIdx]
+    [safeIdx, onStepIndexChange]
   );
 
-  // Reset to initialStepId (or step 0) whenever opened
+  // Close dropdown when reopened
   useEffect(() => {
     if (open) {
-      const targetIdx = initialStepId
-        ? LIVE_TOUR_STEPS.findIndex((s) => s.id === initialStepId)
-        : 0;
-      setDirection(1);
-      setStepIdx(targetIdx >= 0 ? targetIdx : 0);
       setJumpOpen(false);
     }
-  }, [open, initialStepId]);
+  }, [open]);
 
   // Navigate workspace view for steps that showcase a specific screen
   useEffect(() => {
     if (!open || !step.tab) return;
     onNavigateRef.current(step.tab);
-  }, [open, stepIdx, step.tab]);
+  }, [open, safeIdx, step.tab]);
 
   // Resolve and measure the active button on both desktop and mobile
   useLayoutEffect(() => {
@@ -358,11 +139,12 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
         left: Math.max(4, r.left - pad),
         width: r.width + pad * 2,
         height: r.height + pad * 2,
-        radius: isCircular ? (Math.min(r.width, r.height) + pad * 2) / 2 : Math.min(22, computedRadius + 4),
+        radius: isCircular
+          ? (Math.min(r.width, r.height) + pad * 2) / 2
+          : Math.min(22, computedRadius + 4),
       });
     };
 
-    // Scroll sidebar or page container if the target button is clipped
     const initialEl = resolveTarget();
     if (initialEl) {
       initialEl.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
@@ -381,14 +163,14 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [open, step.desktopSelector, step.mobileSelector, stepIdx, jumpOpen]);
+  }, [open, step.desktopSelector, step.mobileSelector, safeIdx, jumpOpen]);
 
   // Measure card height whenever step content changes
   useLayoutEffect(() => {
     if (!open || !cardRef.current) return;
     const h = cardRef.current.getBoundingClientRect().height;
     if (h > 0) setCardHeight(h);
-  }, [open, stepIdx, jumpOpen]);
+  }, [open, safeIdx, jumpOpen]);
 
   // Keyboard navigation (Left / Right / Escape)
   useEffect(() => {
@@ -408,26 +190,25 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
         onClose();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (stepIdx < LIVE_TOUR_STEPS.length - 1) {
-          goToStep(stepIdx + 1);
+        if (safeIdx < LIVE_TOUR_STEPS.length - 1) {
+          goToStep(safeIdx + 1);
         }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (stepIdx > 0) {
-          goToStep(stepIdx - 1);
+        if (safeIdx > 0) {
+          goToStep(safeIdx - 1);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, stepIdx, goToStep, onClose]);
+  }, [open, safeIdx, goToStep, onClose]);
 
-  // Calculate smart anchored callout coordinates next to the highlighted button
   const callout: CalloutPosition = (() => {
     const margin = 14;
     const gap = 16;
     const isDesktop = viewport.w >= 1024;
-    const cardW = isDesktop ? 368 : Math.min(360, viewport.w - margin * 2);
+    const cardW = isDesktop ? 376 : Math.min(360, viewport.w - margin * 2);
     const estH = Math.min(cardHeight, viewport.h - margin * 2);
 
     if (!spotBox) {
@@ -443,8 +224,11 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
     const targetCenterX = spotBox.left + spotBox.width / 2;
     const targetCenterY = spotBox.top + spotBox.height / 2;
 
-    // Desktop sidebar button -> anchor cleanly to the RIGHT of the button
-    if (isDesktop && spotBox.left + spotBox.width < 320 && viewport.w - (spotBox.left + spotBox.width) > cardW + gap + margin) {
+    if (
+      isDesktop &&
+      spotBox.left + spotBox.width < 320 &&
+      viewport.w - (spotBox.left + spotBox.width) > cardW + gap + margin
+    ) {
       const left = spotBox.left + spotBox.width + gap;
       const rawTop = targetCenterY - estH / 2;
       const top = Math.max(margin, Math.min(viewport.h - estH - margin, rawTop));
@@ -452,7 +236,6 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       return {top, left, width: cardW, placement: 'right', caretOffset};
     }
 
-    // Bottom dock / lower-screen button -> anchor ABOVE the button
     if (spotBox.top > viewport.h / 2) {
       const top = Math.max(margin, spotBox.top - estH - gap);
       const rawLeft = targetCenterX - cardW / 2;
@@ -461,7 +244,6 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       return {top, left, width: cardW, placement: 'top', caretOffset};
     }
 
-    // Top bar / upper-screen button -> anchor BELOW the button
     const top = Math.min(viewport.h - estH - margin, spotBox.top + spotBox.height + gap);
     const rawLeft = targetCenterX - cardW / 2;
     const left = Math.max(margin, Math.min(viewport.w - cardW - margin, rawLeft));
@@ -470,16 +252,47 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
   })();
 
   const StepIcon = step.icon;
-  const isFirst = stepIdx === 0;
-  const isLast = stepIdx === LIVE_TOUR_STEPS.length - 1;
+  const isFirst = safeIdx === 0;
+  const isLast = safeIdx === LIVE_TOUR_STEPS.length - 1;
+  const actionDone = Boolean(step.actionType && completedActions.includes(step.actionType));
+
+  const calloutOrigin = (() => {
+    if (callout.placement === 'right') {
+      return {
+        transformOrigin: `0px ${callout.caretOffset.toFixed(1)}px`,
+        enterX: -10,
+        enterY: 0,
+      };
+    }
+    if (callout.placement === 'bottom') {
+      return {
+        transformOrigin: `${callout.caretOffset.toFixed(1)}px 0px`,
+        enterX: 0,
+        enterY: -10,
+      };
+    }
+    if (callout.placement === 'top') {
+      return {
+        transformOrigin: `${callout.caretOffset.toFixed(1)}px 100%`,
+        enterX: 0,
+        enterY: 10,
+      };
+    }
+    return {
+      transformOrigin: '50% 100%',
+      enterX: 0,
+      enterY: 12,
+    };
+  })();
 
   const handleActionClick = () => {
     if (!step.actionType) return;
     triggerHaptic('selection');
-    if (step.closesTourOnAction) {
-      onClose();
+    if (step.pausesTourOnAction) {
+      onPauseForAction(step.actionType, safeIdx);
+    } else {
+      onInlineAction(step.actionType);
     }
-    onAction(step.actionType);
   };
 
   return (
@@ -490,15 +303,14 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
           className="fixed inset-0 z-[47] pointer-events-none"
           aria-live="polite"
         >
-          {/* Dimmed SVG Backdrop with Smooth Animated Cutout Over the Active Button */}
+          {/* Dimmed SVG Backdrop (pointer-events-none so the spotlighted button itself stays clickable!) */}
           <motion.div
             initial={{opacity: 0}}
             animate={{opacity: 1}}
             exit={{opacity: 0}}
-            transition={{duration: 0.2}}
-            onClick={onClose}
+            transition={{duration: 0.16}}
             aria-hidden="true"
-            className="fixed inset-0 pointer-events-auto cursor-pointer"
+            className="fixed inset-0 pointer-events-none"
           >
             <svg className="h-full w-full" preserveAspectRatio="none">
               <defs>
@@ -517,8 +329,8 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                       }}
                       transition={
                         prefersReduced
-                          ? {duration: 0.12}
-                          : {type: 'spring', stiffness: 360, damping: 32}
+                          ? {duration: 0.1}
+                          : {type: 'spring', stiffness: 420, damping: 34}
                       }
                       fill="black"
                     />
@@ -537,6 +349,42 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             </svg>
           </motion.div>
 
+          {/* Click-Catcher Edges Leaving the Highlighted Button Cutout Interactive */}
+          {spotBox ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed left-0 right-0 top-0 pointer-events-auto"
+                style={{height: Math.max(0, spotBox.top)}}
+              />
+              <div
+                aria-hidden="true"
+                className="fixed left-0 right-0 bottom-0 pointer-events-auto"
+                style={{top: spotBox.top + spotBox.height}}
+              />
+              <div
+                aria-hidden="true"
+                className="fixed left-0 pointer-events-auto"
+                style={{
+                  top: spotBox.top,
+                  height: spotBox.height,
+                  width: Math.max(0, spotBox.left),
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="fixed right-0 pointer-events-auto"
+                style={{
+                  top: spotBox.top,
+                  height: spotBox.height,
+                  left: spotBox.left + spotBox.width,
+                }}
+              />
+            </>
+          ) : (
+            <div aria-hidden="true" className="fixed inset-0 pointer-events-auto" />
+          )}
+
           {/* Gliding Violet Focus Ring Around the Highlighted Button */}
           {spotBox && (
             <motion.div
@@ -554,14 +402,14 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
               exit={{opacity: 0}}
               transition={
                 prefersReduced
-                  ? {duration: 0.12}
-                  : {type: 'spring', stiffness: 360, damping: 32}
+                  ? {duration: 0.1}
+                  : {type: 'spring', stiffness: 420, damping: 34}
               }
               className="pointer-events-none fixed z-[48] border-2 border-[#5B3FD1] dark:border-[#A78BFA] shadow-[0_0_0_5px_rgba(91,63,209,0.22),0_0_28px_rgba(91,63,209,0.28)] dark:shadow-[0_0_0_5px_rgba(167,139,250,0.26),0_0_28px_rgba(167,139,250,0.28)]"
             />
           )}
 
-          {/* Anchored Floating Tour Callout Card (Travels to Each Button) */}
+          {/* Anchored Floating Tour Callout Card */}
           <motion.aside
             ref={cardRef}
             role="dialog"
@@ -570,25 +418,42 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             initial={
               prefersReduced
                 ? {opacity: 0, top: callout.top, left: callout.left}
-                : {opacity: 0, scale: 0.95, top: callout.top + 8, left: callout.left}
+                : {
+                    opacity: 0,
+                    scale: 0.93,
+                    x: calloutOrigin.enterX,
+                    y: calloutOrigin.enterY,
+                    top: callout.top,
+                    left: callout.left,
+                  }
             }
             animate={{
               opacity: 1,
               scale: 1,
+              x: 0,
+              y: 0,
               top: callout.top,
               left: callout.left,
             }}
-            exit={prefersReduced ? {opacity: 0} : {opacity: 0, scale: 0.95}}
+            exit={
+              prefersReduced
+                ? {opacity: 0}
+                : {
+                    opacity: 0,
+                    scale: 0.93,
+                    x: calloutOrigin.enterX,
+                    y: calloutOrigin.enterY,
+                  }
+            }
             transition={
               prefersReduced
-                ? {duration: 0.14}
-                : {type: 'spring', stiffness: 340, damping: 30}
+                ? {duration: 0.12}
+                : {type: 'spring', stiffness: 380, damping: 32}
             }
-            style={{width: callout.width}}
+            style={{width: callout.width, transformOrigin: calloutOrigin.transformOrigin}}
             onClick={(e) => e.stopPropagation()}
             className="pointer-events-auto fixed z-[50] rounded-[24px] bg-white dark:bg-[#14121F] border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
           >
-            {/* Directional Pointer Caret Aimed Directly at the Highlighted Button */}
             {callout.placement === 'right' && (
               <span
                 aria-hidden="true"
@@ -612,14 +477,27 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             )}
 
             <div className="overflow-hidden rounded-[24px]">
-              {/* Top Progress Hairline */}
-              <div className="h-1 w-full bg-[#ECE8F8] dark:bg-[#231E3A] overflow-hidden">
-                <motion.div
-                  initial={false}
-                  animate={{scaleX: (stepIdx + 1) / LIVE_TOUR_STEPS.length}}
-                  transition={prefersReduced ? {duration: 0.12} : FLUID_SPRINGS.indicator}
-                  className="h-full w-full origin-left bg-[#5B3FD1] dark:bg-[#A78BFA]"
-                />
+              {/* Interactive Segmented Step Pills */}
+              <div className="px-4 sm:px-5 pt-3.5 flex items-center gap-1.5" role="tablist" aria-label="Tour progress">
+                {LIVE_TOUR_STEPS.map((item, idx) => {
+                  const visited = idx <= safeIdx;
+                  const active = idx === safeIdx;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-label={`Jump to step ${idx + 1}: ${item.title}`}
+                      onClick={() => goToStep(idx)}
+                      className={`h-1.5 flex-1 rounded-full transition-colors duration-150 ${
+                        visited
+                          ? 'bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                          : 'bg-[#ECE8F8] dark:bg-[#231E3A] hover:bg-[#D5CCF0] dark:hover:bg-[#322B50]'
+                      }`}
+                    />
+                  );
+                })}
               </div>
 
               <div className="p-4 sm:p-5 space-y-3.5">
@@ -637,8 +515,8 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           aria-expanded={jumpOpen}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#F3F0FF] dark:bg-[#221B3D] px-2 py-0.5 text-[11px] font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
                         >
-                          <span className="font-mono tabular-nums">
-                            {stepIdx + 1} / {LIVE_TOUR_STEPS.length}
+                          <span className="tabular-nums">
+                            Step {safeIdx + 1} of {LIVE_TOUR_STEPS.length}
                           </span>
                           <ChevronDown
                             className={`h-3 w-3 transition-transform duration-150 ${
@@ -646,9 +524,6 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                             }`}
                           />
                         </button>
-                        <span className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8] truncate">
-                          {step.buttonLabel}
-                        </span>
                         {step.shortcut && (
                           <kbd className="rounded border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
                             {step.shortcut}
@@ -671,20 +546,21 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                   </button>
                 </div>
 
-                {/* Quick Jump Button Directory */}
+                {/* Quick Jump Directory */}
                 <AnimatePresence initial={false}>
                   {jumpOpen && (
                     <motion.div
-                      initial={{opacity: 0, height: 0}}
-                      animate={{opacity: 1, height: 'auto'}}
-                      exit={{opacity: 0, height: 0}}
-                      transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+                      initial={{opacity: 0, height: 0, scale: 0.97}}
+                      animate={{opacity: 1, height: 'auto', scale: 1}}
+                      exit={{opacity: 0, height: 0, scale: 0.97}}
+                      transition={{duration: 0.14, ease: [0.16, 1, 0.3, 1]}}
+                      style={{transformOrigin: 'top left'}}
                       className="overflow-hidden"
                     >
-                      <div className="max-h-44 overflow-y-auto rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-1.5 space-y-0.5">
+                      <div className="max-h-48 overflow-y-auto rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-1.5 space-y-0.5">
                         {LIVE_TOUR_STEPS.map((item, idx) => {
                           const Icon = item.icon;
-                          const active = idx === stepIdx;
+                          const active = idx === safeIdx;
                           return (
                             <button
                               key={item.id}
@@ -715,10 +591,10 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={step.id}
-                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * 12}}
+                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * 10}}
                     animate={prefersReduced ? {opacity: 1} : {opacity: 1, x: 0}}
-                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * -10}}
-                    transition={{duration: 0.15, ease: [0.16, 1, 0.3, 1]}}
+                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * -8}}
+                    transition={{duration: 0.14, ease: [0.16, 1, 0.3, 1]}}
                     className="space-y-2.5"
                   >
                     <p className="text-[13px] text-[#3F4B59] dark:text-[#B4C0CE] leading-relaxed">
@@ -731,14 +607,36 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                     </div>
 
                     {step.actionLabel && step.actionType && (
-                      <button
-                        type="button"
-                        onClick={handleActionClick}
-                        className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-[#F3F0FF] dark:bg-[#221B3D] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] px-3.5 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] transition"
-                      >
-                        <Compass className="h-3.5 w-3.5" />
-                        <span>{step.actionLabel}</span>
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={handleActionClick}
+                          className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
+                            actionDone
+                              ? 'border-[#1F7A5A]/30 bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                              : 'border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-[#F3F0FF] dark:bg-[#221B3D] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-[#5B3FD1] dark:text-[#A78BFA]'
+                          }`}
+                        >
+                          {actionDone ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Compass className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {actionDone ? `${step.actionLabel} again` : step.actionLabel}
+                          </span>
+                          {actionDone && (
+                            <span className="ml-1 rounded-full bg-[#1F7A5A]/15 px-1.5 py-0.5 text-[10px]">
+                              Tried
+                            </span>
+                          )}
+                        </button>
+                        {step.pausesTourOnAction && (
+                          <p className="text-center text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                            Opens live — tour continues automatically when you close it.
+                          </p>
+                        )}
+                      </div>
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -748,7 +646,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                   <button
                     type="button"
                     disabled={isFirst}
-                    onClick={() => goToStep(stepIdx - 1)}
+                    onClick={() => goToStep(safeIdx - 1)}
                     className="min-h-[36px] inline-flex items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#514E66] dark:text-[#A39EB8] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-35 transition"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -766,7 +664,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                   {!isLast ? (
                     <button
                       type="button"
-                      onClick={() => goToStep(stepIdx + 1)}
+                      onClick={() => goToStep(safeIdx + 1)}
                       className="btn-primary min-h-[36px] inline-flex items-center gap-1 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
                     >
                       <span>Next</span>
@@ -779,7 +677,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                       className="btn-primary min-h-[36px] inline-flex items-center gap-1 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      <span>Finish</span>
+                      <span>Finish tour</span>
                     </button>
                   )}
                 </div>

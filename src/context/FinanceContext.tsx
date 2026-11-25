@@ -293,6 +293,7 @@ interface FinanceContextValue {
   toggleModule: (moduleKey: TrackModuleKey) => Promise<void>;
   updatePreferences: (patch: {
     displayName?: string;
+    nameConfirmed?: boolean;
     currency?: CurrencyCode;
     theme?: ThemeMode;
     onboardingComplete?: boolean;
@@ -677,13 +678,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
-          const initialDisplayName = clampString(
-            nextUser.displayName || 'stakd Member',
-            LIMITS.DISPLAY_NAME_MAX
-          );
           await setDoc(userRef, {
             uid: nextUser.uid,
-            displayName: initialDisplayName || 'stakd Member',
+            displayName: '',
+            nameConfirmed: false,
             currency: 'PHP' as CurrencyCode,
             theme: getInitialTheme(),
             onboardingComplete: false,
@@ -1139,6 +1137,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const updatePreferences = useCallback(
     async (patch: {
       displayName?: string;
+      nameConfirmed?: boolean;
       currency?: CurrencyCode;
       theme?: ThemeMode;
       onboardingComplete?: boolean;
@@ -1154,6 +1153,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (patch.displayName !== undefined) {
           payload.displayName =
             clampString(patch.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member';
+        }
+        if (patch.nameConfirmed !== undefined) {
+          payload.nameConfirmed = Boolean(patch.nameConfirmed);
         }
         if (patch.currency !== undefined) payload.currency = patch.currency;
         if (patch.theme !== undefined) payload.theme = patch.theme;

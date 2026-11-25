@@ -2,6 +2,7 @@ export interface AutoTourCheckParams {
   authLoading: boolean;
   dataLoading: boolean;
   userId?: string | null;
+  nameConfirmed?: boolean | null;
   onboardingComplete?: boolean | null;
   alreadySeenLocally: boolean;
   search?: string;
@@ -14,12 +15,14 @@ export const shouldAutoLaunchInteractiveTour = ({
   authLoading,
   dataLoading,
   userId,
+  nameConfirmed,
   onboardingComplete,
   alreadySeenLocally,
   search = '',
 }: AutoTourCheckParams): boolean => {
   if (authLoading || dataLoading) return false;
   if (!userId) return false;
+  if (nameConfirmed === false) return false;
   if (onboardingComplete !== false) return false;
   if (alreadySeenLocally) return false;
 

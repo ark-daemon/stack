@@ -817,7 +817,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </button>
 
               {!sharedCollapsed && (
-                <div className="animate-origin-top grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {sharedGroupAccounts.map(renderAccountCard)}
                 </div>
               )}
@@ -851,7 +851,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </button>
 
               {!privateCollapsed && (
-                <div className="animate-origin-top grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {personalGroupAccounts.map(renderAccountCard)}
                 </div>
               )}
@@ -895,7 +895,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </div>
 
               {!cardsCollapsed && (
-                <div className="animate-origin-top grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {visibleCreditCards.map(renderCreditCardItem)}
                 </div>
               )}

@@ -3,8 +3,16 @@ import assert from 'node:assert/strict';
 import type {User} from '@supabase/supabase-js';
 import {mapSupabaseUser} from './supabase';
 import {
+  applyCacheDelete,
+  applyCacheSet,
   buildSpacePatchRow,
+  collection,
+  createOptimisticCache,
+  db,
+  doc,
   parseStorePath,
+  rollbackCacheMutation,
+  scopeKeyForTarget,
   serverTimestamp,
   spaceDocToRow,
   spaceRowToDoc,
@@ -124,4 +132,32 @@ test('mapSupabaseUser extracts uid, email, displayName, and photoURL', () => {
     photoURL: 'https://example.com/avatar.png',
   });
   assert.equal(mapSupabaseUser(null), null);
+});
+
+test('optimistic cache set, delete, and rollback preserve docs and collection state', () => {
+  const cache = createOptimisticCache();
+  const txRef = doc(db, 'users', 'u1', 'transactions', 'tx_1');
+  const scopeKey = scopeKeyForTarget(collection(db, 'users/u1/transactions').target);
+
+  const setSnap = applyCacheSet(cache, txRef, {merchant: 'Coffee', amount: 180});
+  assert.equal(cache.docs.get(txRef.path)?.merchant, 'Coffee');
+  assert.equal(cache.collections.get(scopeKey)?.get('tx_1')?.amount, 180);
+
+  const updateSnap = applyCacheSet(cache, txRef, {merchant: 'Matcha', amount: 220});
+  assert.equal(cache.collections.get(scopeKey)?.get('tx_1')?.merchant, 'Matcha');
+
+  // Simulate rollback on failed network write
+  rollbackCacheMutation(cache, txRef, updateSnap);
+  assert.equal(cache.docs.get(txRef.path)?.merchant, 'Coffee');
+  assert.equal(cache.collections.get(scopeKey)?.get('tx_1')?.amount, 180);
+
+  const deleteSnap = applyCacheDelete(cache, txRef);
+  assert.equal(cache.docs.has(txRef.path), false);
+  assert.equal(cache.collections.get(scopeKey)?.has('tx_1'), false);
+
+  rollbackCacheMutation(cache, txRef, deleteSnap);
+  assert.equal(cache.docs.get(txRef.path)?.merchant, 'Coffee');
+
+  rollbackCacheMutation(cache, txRef, setSnap);
+  assert.equal(cache.docs.has(txRef.path), false);
 });

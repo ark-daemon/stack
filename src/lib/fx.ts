@@ -61,6 +61,43 @@ export const FALLBACK_USD_RATES: FxRatesMap = {
 const FX_CACHE_KEY = 'stakd_fx_rates_v2';
 const FX_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
+let inFlightFxFetch: Promise<{rates: FxRatesMap; fetchedAt: number} | null> | null = null;
+
+function fetchLatestFxDeduped(): Promise<{rates: FxRatesMap; fetchedAt: number} | null> {
+  if (inFlightFxFetch) return inFlightFxFetch;
+
+  inFlightFxFetch = (async () => {
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (!res.ok) return null;
+      const json = (await res.json()) as {rates?: Record<string, number>};
+      if (!json?.rates) return null;
+
+      const next: FxRatesMap = {...FALLBACK_USD_RATES, USDT: 1};
+      for (const [code, val] of Object.entries(json.rates)) {
+        if (/^[A-Z]{3}$/.test(code) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          next[code] = val;
+        }
+      }
+      next.USDT = 1;
+
+      const now = Date.now();
+      try {
+        window.localStorage.setItem(FX_CACHE_KEY, JSON.stringify({rates: next, fetchedAt: now}));
+      } catch {
+        // ignore quota errors
+      }
+      return {rates: next, fetchedAt: now};
+    } catch {
+      return null;
+    } finally {
+      inFlightFxFetch = null;
+    }
+  })();
+
+  return inFlightFxFetch;
+}
+
 interface CachedFx {
   rates: FxRatesMap;
   fetchedAt: number;
@@ -120,32 +157,11 @@ export function useLiveFxRates() {
     let cancelled = false;
 
     async function fetchRates() {
-      try {
-        const res = await fetch('https://open.er-api.com/v6/latest/USD');
-        if (!res.ok) return;
-        const json = (await res.json()) as {rates?: Record<string, number>};
-        if (!json?.rates || cancelled) return;
-
-        const next: FxRatesMap = {...FALLBACK_USD_RATES, USDT: 1};
-        for (const [code, val] of Object.entries(json.rates)) {
-          if (/^[A-Z]{3}$/.test(code) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
-            next[code] = val;
-          }
-        }
-        next.USDT = 1;
-
-        const now = Date.now();
-        setRates(next);
-        setUpdatedAt(now);
-        setIsLive(true);
-        try {
-          window.localStorage.setItem(FX_CACHE_KEY, JSON.stringify({rates: next, fetchedAt: now}));
-        } catch {
-          // ignore quota errors
-        }
-      } catch {
-        // Offline fallback remains active silently
-      }
+      const result = await fetchLatestFxDeduped();
+      if (!result || cancelled) return;
+      setRates(result.rates);
+      setUpdatedAt(result.fetchedAt);
+      setIsLive(true);
     }
 
     fetchRates();

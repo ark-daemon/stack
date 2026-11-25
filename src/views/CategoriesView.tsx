@@ -219,7 +219,7 @@ export const CategoriesView: React.FC = () => {
               </div>
 
               {!isCollapsed && (
-                <div className="animate-origin-top list-inset">
+                <div className="animate-origin-top-left list-inset">
                   {items.length === 0 ? (
                     <div className="px-5 py-4 text-xs text-[#738291] dark:text-[#6E7E8F]">
                       No categories in this group yet. Click + to add one.
@@ -256,7 +256,7 @@ export const CategoriesView: React.FC = () => {
               </div>
             </button>
             {!collapsed['__ungrouped__'] && (
-              <div className="animate-origin-top list-inset">
+              <div className="animate-origin-top-left list-inset">
                 {groupedSections.ungrouped.map(renderCategoryRow)}
               </div>
             )}

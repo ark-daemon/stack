@@ -28,7 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {LIVE_TOUR_STEPS} from '../components/GuidedTourOverlay';
+import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
 import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
 import {PWAInstallButton} from '../components/PWAInstallButton';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -104,8 +104,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
   const [displayName, setDisplayName] = useState(
-    profile?.displayName || user?.displayName || 'stakd Member'
+    profile?.nameConfirmed === false ? '' : profile?.displayName || ''
   );
+
+  useEffect(() => {
+    setDisplayName(profile?.nameConfirmed === false ? '' : profile?.displayName || '');
+  }, [profile?.displayName, profile?.nameConfirmed]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busyAction, setBusyAction] = useState<'sample' | 'clear' | 'name' | 'space' | null>(null);
   const [legalOpen, setLegalOpen] = useState(false);
@@ -306,7 +310,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!displayName.trim()) return;
     setBusyAction('name');
     try {
-      await updatePreferences({displayName: displayName.trim()});
+      await updatePreferences({displayName: displayName.trim(), nameConfirmed: true});
       flashNotice('Display name updated.');
     } finally {
       setBusyAction(null);
@@ -786,6 +790,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Preferences
             </h2>
 
+            <form
+              onSubmit={handleSaveName}
+              className="pb-5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-end justify-between gap-3"
+            >
+              <div className="flex-1 min-w-0">
+                <label
+                  htmlFor="settings-display-name"
+                  className="block text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                >
+                  Display Name
+                </label>
+                <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Shown in your greeting and shared Together spaces
+                </p>
+                <input
+                  id="settings-display-name"
+                  type="text"
+                  maxLength={LIMITS.DISPLAY_NAME_MAX}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Enter the name to use"
+                  className="mt-2 w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={
+                  busyAction === 'name' ||
+                  !displayName.trim() ||
+                  (profile?.nameConfirmed !== false &&
+                    displayName.trim() === (profile?.displayName || '').trim())
+                }
+                className="btn-primary min-h-[44px] w-full sm:w-auto rounded-2xl px-5 text-sm font-medium disabled:opacity-50 whitespace-nowrap"
+              >
+                {busyAction === 'name' ? 'Saving…' : 'Save Name'}
+              </button>
+            </form>
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">Appearance</p>
@@ -978,35 +1020,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
-            <form
-              onSubmit={handleSaveName}
-              className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-end justify-between gap-3"
-            >
-              <div className="flex-1">
-                <label
-                  htmlFor="settings-display-name"
-                  className="block text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                >
-                  Display Name
-                </label>
-                <input
-                  id="settings-display-name"
-                  type="text"
-                  maxLength={LIMITS.DISPLAY_NAME_MAX}
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="mt-1.5 w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busyAction === 'name'}
-                className="btn-primary min-h-[44px] w-full sm:w-auto rounded-2xl px-5 text-sm font-medium disabled:opacity-60 whitespace-nowrap"
-              >
-                Save Name
-              </button>
-            </form>
-
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
@@ -1109,6 +1122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     animate={{opacity: 1, height: 'auto'}}
                     exit={{opacity: 0, height: 0}}
                     transition={{duration: 0.2, ease: 'easeOut'}}
+                    style={{transformOrigin: 'top center'}}
                     className="overflow-hidden"
                     aria-live="polite"
                   >
@@ -1252,7 +1266,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <section className="surface-card rounded-[28px] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
-                {profile?.displayName || user?.displayName || 'Signed in'}
+                {profile?.displayName || 'Your Workspace'}
               </p>
               <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
                 {user?.email || 'Google Account'} · Real-time Supabase cloud sync active

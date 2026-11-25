@@ -66,6 +66,7 @@ export type NavTab =
 export interface UserProfile {
   uid: string;
   displayName: string;
+  nameConfirmed?: boolean;
   currency: CurrencyCode;
   theme: ThemeMode;
   onboardingComplete: boolean;
