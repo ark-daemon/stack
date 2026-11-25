@@ -1,7 +1,29 @@
 import React, {useEffect, useRef, useState} from 'react';
+import NumberFlow, {type Format} from '@number-flow/react';
 import {useReducedMotion, useSpring} from 'motion/react';
-import {formatCurrency, formatPercent} from '../lib/format';
-import type {CurrencyCode} from '../types/finance';
+import {CURRENCIES, type CurrencyCode} from '../types/finance';
+
+const NUMBER_FLOW_TIMING: EffectTiming = {
+  duration: 420,
+  easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+};
+
+const INTL_CURRENCY_SUPPORT_CACHE = new Map<string, boolean>();
+
+function isIntlCurrencySupported(currency: CurrencyCode): boolean {
+  if (currency === 'USDT') return false;
+  const cached = INTL_CURRENCY_SUPPORT_CACHE.get(currency);
+  if (cached !== undefined) return cached;
+  let supported = false;
+  try {
+    new Intl.NumberFormat('en-US', {style: 'currency', currency});
+    supported = true;
+  } catch {
+    supported = false;
+  }
+  INTL_CURRENCY_SUPPORT_CACHE.set(currency, supported);
+  return supported;
+}
 
 interface AnimatedNumberProps {
   value: number;
@@ -12,8 +34,7 @@ interface AnimatedNumberProps {
 }
 
 /**
- * Critically damped spring numeric ticker for balances, KPIs, and percentages.
- * - Zero layout jitter when paired with `font-mono tabular-nums`
+ * Generic spring-driven ticker for custom formatter callbacks.
  * - Immediately masks without mid-animation leaks when Privacy Mode is enabled
  * - Respects `prefers-reduced-motion` by snapping instantaneously
  */
@@ -89,14 +110,73 @@ export const AnimatedCurrency: React.FC<AnimatedCurrencyProps> = ({
   compact = false,
   signed = false,
   className = '',
-}) => (
-  <AnimatedNumber
-    value={value}
-    masked={masked}
-    format={(val) => formatCurrency(val, currency, {compact, signed, masked: false})}
-    className={className}
-  />
-);
+}) => {
+  if (masked) {
+    return (
+      <span
+        className={`privacy-dissolve tabular-nums ${className}`}
+        data-masked="true"
+      >
+        •••••
+      </span>
+    );
+  }
+
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const meta = CURRENCIES.find((c) => c.code === currency);
+  const zeroDec = Boolean(meta && 'zeroDecimal' in meta && meta.zeroDecimal);
+  const maxDecimals = zeroDec ? 0 : compact ? 1 : 2;
+  const minDecimals = zeroDec ? 0 : compact ? 0 : 2;
+
+  if (isIntlCurrencySupported(currency)) {
+    const formatOpts: Format = {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+      notation: compact ? 'compact' : 'standard',
+      signDisplay: signed ? 'exceptZero' : 'auto',
+      maximumFractionDigits: maxDecimals,
+      minimumFractionDigits: minDecimals,
+    };
+
+    return (
+      <NumberFlow
+        value={safeValue}
+        locales="en-US"
+        format={formatOpts}
+        transformTiming={NUMBER_FLOW_TIMING}
+        spinTiming={NUMBER_FLOW_TIMING}
+        respectMotionPreference
+        className={`privacy-dissolve tabular-nums ${className}`}
+        data-masked="false"
+      />
+    );
+  }
+
+  const signPrefix = safeValue < 0 ? '-' : signed && safeValue > 0 ? '+' : '';
+  const symbolPrefix =
+    currency === 'USDT' ? 'USDT ' : `${meta?.symbol?.trim() || currency} `;
+  const fallbackFormatOpts: Format = {
+    style: 'decimal',
+    notation: compact ? 'compact' : 'standard',
+    maximumFractionDigits: maxDecimals,
+    minimumFractionDigits: minDecimals,
+  };
+
+  return (
+    <NumberFlow
+      value={Math.abs(safeValue)}
+      locales="en-US"
+      prefix={`${signPrefix}${symbolPrefix}`}
+      format={fallbackFormatOpts}
+      transformTiming={NUMBER_FLOW_TIMING}
+      spinTiming={NUMBER_FLOW_TIMING}
+      respectMotionPreference
+      className={`privacy-dissolve tabular-nums ${className}`}
+      data-masked="false"
+    />
+  );
+};
 
 interface AnimatedPercentProps {
   value: number;
@@ -110,12 +190,37 @@ export const AnimatedPercent: React.FC<AnimatedPercentProps> = ({
   masked = false,
   signed = false,
   className = '',
-}) => (
-  <AnimatedNumber
-    value={value}
-    masked={masked}
-    maskedText="•••"
-    format={(val) => formatPercent(val, signed)}
-    className={className}
-  />
-);
+}) => {
+  if (masked) {
+    return (
+      <span
+        className={`privacy-dissolve tabular-nums ${className}`}
+        data-masked="true"
+      >
+        •••
+      </span>
+    );
+  }
+
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const formatOpts: Format = {
+    style: 'decimal',
+    signDisplay: signed ? 'exceptZero' : 'auto',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  };
+
+  return (
+    <NumberFlow
+      value={safeValue}
+      locales="en-US"
+      suffix="%"
+      format={formatOpts}
+      transformTiming={NUMBER_FLOW_TIMING}
+      spinTiming={NUMBER_FLOW_TIMING}
+      respectMotionPreference
+      className={`privacy-dissolve tabular-nums ${className}`}
+      data-masked="false"
+    />
+  );
+};
