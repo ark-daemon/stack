@@ -1,4 +1,4 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {Suspense, useMemo, useRef, useState} from 'react';
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -17,8 +17,39 @@ import {
   Users,
 } from 'lucide-react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
+import type {ChartConfig} from '@/components/evilcharts/charts/echarts-area-chart';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {CategoryIcon, StakdMark} from '../components/CategoryIcon';
+
+const LandingSparkline = React.lazy(() => import('../components/LandingSparkline'));
+
+const SparklineFallback: React.FC = () => (
+  <svg
+    viewBox="0 0 240 64"
+    fill="none"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+    className="h-full w-full"
+  >
+    <defs>
+      <linearGradient id="stakd-fallback-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#5B3FD1" stopOpacity="0.16" />
+        <stop offset="100%" stopColor="#5B3FD1" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M4 54 C 52 46, 112 34, 168 24 C 198 18, 220 14, 236 10 L 236 62 L 4 62 Z"
+      fill="url(#stakd-fallback-grad)"
+    />
+    <path
+      d="M4 54 C 52 46, 112 34, 168 24 C 198 18, 220 14, 236 10"
+      stroke="#5B3FD1"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeDasharray="3 4"
+    />
+  </svg>
+);
 import {
   BUSINESS_DETAILS,
   LegalCenterModal,
@@ -26,8 +57,15 @@ import {
 } from '../components/LegalCenterModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
+import {buildAxisTooltipOption} from '../lib/chartHelpers';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
-import {formatCurrency, formatShortDate} from '../lib/format';
+import {
+  formatCurrency,
+  formatMonthLabel,
+  formatShortDate,
+  getCurrentMonthKey,
+  shiftMonthKey,
+} from '../lib/format';
 import {convertAmount, useLiveFxRates} from '../lib/fx';
 import {parseQuickEntry} from '../lib/quickEntry';
 import {buildCurrencyOptions} from '../lib/selectOptions';
@@ -320,30 +358,6 @@ const GoogleMark: React.FC = () => (
   </svg>
 );
 
-const buildSparklinePaths = (points: number[]) => {
-  const width = 260;
-  const height = 56;
-  const padX = 6;
-  const padY = 8;
-  const minVal = Math.min(...points) * 0.96;
-  const maxVal = Math.max(...points) * 1.03;
-  const span = Math.max(1, maxVal - minVal);
-
-  const coords = points.map((val, i) => {
-    const x = padX + (i / (points.length - 1)) * (width - padX * 2);
-    const y = height - padY - ((val - minVal) / span) * (height - padY * 2);
-    return {x, y};
-  });
-
-  const line = coords
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-    .join(' ');
-  const area = `${line} L ${coords[coords.length - 1].x.toFixed(1)} ${height} L ${coords[0].x.toFixed(1)} ${height} Z`;
-  const last = coords[coords.length - 1];
-
-  return {line, area, last, width, height};
-};
-
 export const SignInView: React.FC = () => {
   const {signInWithGoogle, authError: contextAuthError} = useFinance();
   const {rates: fxRates, isLive: fxIsLive} = useLiveFxRates();
@@ -395,9 +409,41 @@ export const SignInView: React.FC = () => {
     [totalNetWorthPhp, heroCurrency, fxRates]
   );
 
-  const sparklineGeometry = useMemo(
-    () => buildSparklinePaths([...SPARKLINE_BASELINE, totalNetWorthPhp]),
-    [totalNetWorthPhp]
+  const sparklineData = useMemo(() => {
+    const currentMonth = getCurrentMonthKey();
+    const rawPoints = [...SPARKLINE_BASELINE, totalNetWorthPhp];
+    return rawPoints.map((phpVal, idx) => {
+      const mk = shiftMonthKey(currentMonth, -(rawPoints.length - 1 - idx));
+      const converted = convertAmount(phpVal, 'PHP', heroCurrency, fxRates);
+      return {
+        month: formatMonthLabel(mk, true),
+        value: Math.round(converted * 100) / 100,
+      };
+    });
+  }, [totalNetWorthPhp, heroCurrency, fxRates]);
+
+  const sparklineConfig = useMemo<ChartConfig>(
+    () => ({
+      value: {
+        label: 'Sample Net Worth',
+        colors: {light: ['#5B3FD1'], dark: ['#5B3FD1']},
+      },
+    }),
+    [],
+  );
+
+  const sparklineChartOptions = useMemo(
+    () => ({
+      grid: {left: 4, right: 4, top: 6, bottom: 2},
+      yAxis: {type: 'value', show: false, scale: true},
+      tooltip: buildAxisTooltipOption({
+        forceLight: true,
+        colorMap: {value: '#5B3FD1'},
+        formatValue: (val) =>
+          formatCurrency(val, heroCurrency, {masked: privacyMasked}),
+      }),
+    }),
+    [heroCurrency, privacyMasked],
   );
 
   const visibleFeed = useMemo(() => {
@@ -655,7 +701,7 @@ export const SignInView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openLegal('terms')}
-                  className="font-medium text-[#4B31B8] underline hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded"
+                  className="inline-flex min-h-[32px] sm:min-h-0 items-center px-0.5 font-medium text-[#4B31B8] underline hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded"
                 >
                   Terms
                 </button>{' '}
@@ -663,7 +709,7 @@ export const SignInView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openLegal('privacy')}
-                  className="font-medium text-[#4B31B8] underline hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded"
+                  className="inline-flex min-h-[32px] sm:min-h-0 items-center px-0.5 font-medium text-[#4B31B8] underline hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded"
                 >
                   Privacy Policy
                 </button>
@@ -711,7 +757,7 @@ export const SignInView: React.FC = () => {
                       type="submit"
                       disabled={!parsedPlayground.valid}
                       aria-label="Log sample transaction into preview ledger"
-                      className="btn-primary min-h-[36px] shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] focus-visible:ring-offset-1"
+                      className="btn-primary min-h-[40px] sm:min-h-[36px] shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] focus-visible:ring-offset-1"
                     >
                       <span>Log</span>
                       <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -732,7 +778,7 @@ export const SignInView: React.FC = () => {
                           type="button"
                           aria-pressed={active}
                           onClick={() => handleSelectScenario(sc)}
-                          className={`min-h-[34px] rounded-xl border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                          className={`min-h-[40px] sm:min-h-[34px] rounded-xl border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
                             active
                               ? 'border-[#5B3FD1] bg-[#5B3FD1] text-white'
                               : 'border-[#DDD7F2] bg-white text-[#45415C] hover:border-[#5B3FD1]/60 hover:text-[#5B3FD1]'
@@ -798,8 +844,8 @@ export const SignInView: React.FC = () => {
                 {/* LEFT PANE: Live Net Worth + Reactive Curve + Tactile Account Stack */}
                 <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-5">
                   <div className="space-y-4">
-                    {/* Controls Row */}
-                    <div className="flex items-start justify-between gap-3">
+                    {/* Controls Row (stacks cleanly on narrow screens so large balances never clip) */}
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[#57536E]">
                           Sample Net Worth
@@ -813,8 +859,8 @@ export const SignInView: React.FC = () => {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="w-[120px] sm:w-[132px]">
+                      <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-auto">
+                        <div className="w-[122px] sm:w-[132px]">
                           <SelectDropdown
                             ariaLabel="Choose display currency from 160+ world currencies"
                             value={heroCurrency}
@@ -823,7 +869,7 @@ export const SignInView: React.FC = () => {
                             align="right"
                             menuMinWidth={264}
                             searchPlaceholder="Search 160+ currencies…"
-                            className="min-h-[38px]"
+                            className="min-h-[44px] sm:min-h-[38px]"
                           />
                         </div>
                         <button
@@ -832,7 +878,7 @@ export const SignInView: React.FC = () => {
                           aria-pressed={privacyMasked}
                           aria-label={privacyMasked ? 'Show sample balances' : 'Hide sample balances'}
                           title={privacyMasked ? 'Show balances' : 'Mask balances'}
-                          className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                          className={`flex h-[44px] w-[44px] sm:h-[38px] sm:w-[38px] shrink-0 items-center justify-center rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
                             privacyMasked
                               ? 'border-[#5B3FD1] bg-[#5B3FD1] text-white'
                               : 'border-[#E2E0EC] bg-[#F8F7FC] text-[#45415C] hover:border-[#5B3FD1]/55'
@@ -859,36 +905,20 @@ export const SignInView: React.FC = () => {
                               : 'FX estimate active'}
                         </span>
                       </div>
-                      <svg
-                        viewBox={`0 0 ${sparklineGeometry.width} ${sparklineGeometry.height}`}
-                        className="w-full h-14 overflow-visible"
+                      <div
+                        className="h-16 w-full"
                         role="img"
                         aria-label="Sample 6-month net worth trend chart"
                       >
-                        <defs>
-                          <linearGradient id="stakd-hero-spark" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#5B3FD1" stopOpacity="0.18" />
-                            <stop offset="100%" stopColor="#5B3FD1" stopOpacity="0" />
-                          </linearGradient>
-                        </defs>
-                        <path d={sparklineGeometry.area} fill="url(#stakd-hero-spark)" />
-                        <path
-                          d={sparklineGeometry.line}
-                          fill="none"
-                          stroke="#5B3FD1"
-                          strokeWidth="2.25"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <circle
-                          cx={sparklineGeometry.last.x}
-                          cy={sparklineGeometry.last.y}
-                          r="4"
-                          fill="#FFFFFF"
-                          stroke="#5B3FD1"
-                          strokeWidth="2.25"
-                        />
-                      </svg>
+                        <Suspense fallback={<SparklineFallback />}>
+                          <LandingSparkline
+                            data={sparklineData}
+                            config={sparklineConfig}
+                            reducedMotion={Boolean(prefersReduced)}
+                            chartOptions={sparklineChartOptions}
+                          />
+                        </Suspense>
+                      </div>
                     </div>
                   </div>
 
@@ -967,7 +997,7 @@ export const SignInView: React.FC = () => {
                               type="button"
                               aria-pressed={active}
                               onClick={() => setFeedLens(lens.id)}
-                              className={`min-h-[30px] rounded-[9px] px-2.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                              className={`min-h-[38px] sm:min-h-[30px] rounded-[9px] px-2.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
                                 active
                                   ? 'bg-white text-[#14121F] shadow-xs'
                                   : 'text-[#4E4A66] hover:text-[#14121F]'
@@ -1225,7 +1255,7 @@ export const SignInView: React.FC = () => {
                         type="button"
                         aria-pressed={togetherLens === opt.id}
                         onClick={() => setTogetherLens(opt.id)}
-                        className={`min-h-[32px] rounded-[9px] px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                        className={`min-h-[38px] sm:min-h-[32px] rounded-[9px] px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
                           togetherLens === opt.id
                             ? 'bg-white text-[#14121F] shadow-xs'
                             : 'text-[#4E4A66] hover:text-[#14121F]'
@@ -1318,7 +1348,7 @@ export const SignInView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleTryTip(tip.example)}
-                    className="group min-h-[34px] inline-flex items-center justify-between gap-2 border-t border-[#15102A]/[0.07] pt-3 text-left text-xs font-semibold text-[#4B31B8] hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded transition"
+                    className="group min-h-[42px] sm:min-h-[34px] inline-flex items-center justify-between gap-2 border-t border-[#15102A]/[0.07] pt-3 text-left text-xs font-semibold text-[#4B31B8] hover:text-[#3A2299] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded transition"
                   >
                     <span className="font-mono text-[11px] truncate">{tip.example}</span>
                     <ArrowUpRight
@@ -1364,14 +1394,14 @@ export const SignInView: React.FC = () => {
                   key={item.tab}
                   type="button"
                   onClick={() => openLegal(item.tab)}
-                  className="font-medium text-[#45415C] hover:text-[#5B3FD1] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded py-0.5 transition"
+                  className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#45415C] hover:text-[#5B3FD1] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded py-1 sm:py-0.5 transition"
                 >
                   {item.label}
                 </button>
               ))}
               <a
                 href={`mailto:${BUSINESS_DETAILS.supportEmail}`}
-                className="font-medium text-[#4B31B8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded py-0.5"
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#4B31B8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] rounded py-1 sm:py-0.5"
               >
                 {BUSINESS_DETAILS.supportEmail}
               </a>

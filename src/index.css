@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -117,6 +119,30 @@
   --ink-primary: #141224;
   --ink-secondary: #514E66;
   --ink-muted: #76728C;
+  --background: #FFFFFF;
+  --foreground: #141224;
+  --card: #FFFFFF;
+  --card-foreground: #141224;
+  --popover: #FFFFFF;
+  --popover-foreground: #141224;
+  --primary: #5B3FD1;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F0F6;
+  --secondary-foreground: #141224;
+  --muted: #F1F0F6;
+  --muted-foreground: #738291;
+  --accent: #F3F0FF;
+  --accent-foreground: #5B3FD1;
+  --destructive: #C84050;
+  --border: #E2E0EC;
+  --input: #E2E0EC;
+  --ring: #5B3FD1;
+  --chart-1: #5B3FD1;
+  --chart-2: #1F7A5A;
+  --chart-3: #2E7FB5;
+  --chart-4: #B87318;
+  --chart-5: #C84050;
+  --radius: 0.625rem;
 }
 
 html.dark {
@@ -378,7 +404,7 @@ html[data-sheet-active="true"] .app-canvas {
   }
 }
 
-/* Unified frosted glass Recharts tooltip */
+/* Unified frosted glass chart tooltip */
 .chart-tooltip {
   background: rgba(255, 255, 255, 0.94);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
@@ -516,6 +542,13 @@ html[data-sheet-active="true"] .app-canvas {
 
 .dark .glass-toast {
   background: rgba(28, 25, 44, 0.94);
+}
+
+/* Keep Sonner bottom toasts clear of the floating mobile dock on phones and tablets */
+@media (max-width: 1023px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(6.25rem + env(safe-area-inset-bottom)) !important;
+  }
 }
 
 /* Prevent iOS Safari auto-zoom when focusing form inputs on mobile screens (keep compact toolbar selects crisp) */
@@ -766,4 +799,63 @@ html[data-sheet-active="true"] .app-canvas {
   .dark .list-inset-compact > * + *::before {
     background: #3F4F60 !important;
   }
+}
+
+@theme inline {
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: #14121F;
+  --foreground: #F3F2FA;
+  --card: #14121F;
+  --card-foreground: #F3F2FA;
+  --popover: #14121F;
+  --popover-foreground: #F3F2FA;
+  --primary: #A78BFA;
+  --primary-foreground: #0C0B12;
+  --secondary: #1C192B;
+  --secondary-foreground: #F3F2FA;
+  --muted: #1C192B;
+  --muted-foreground: #8A99A8;
+  --accent: #221B3D;
+  --accent-foreground: #A78BFA;
+  --destructive: #F87D8A;
+  --border: #262338;
+  --input: #262338;
+  --ring: #A78BFA;
+  --chart-1: #A78BFA;
+  --chart-2: #4ADEA8;
+  --chart-3: #75B4F8;
+  --chart-4: #F0B95B;
+  --chart-5: #F87D8A;
 }

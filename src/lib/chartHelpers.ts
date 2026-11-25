@@ -1,0 +1,257 @@
+import {escapeTooltipHtml} from '@/components/evilcharts/ui/echarts-tooltip';
+
+export interface AxisTooltipFooter {
+  text: string;
+  tone?: 'positive' | 'negative' | 'muted';
+}
+
+export interface BuildAxisTooltipOptions {
+  isDark?: boolean;
+  forceLight?: boolean;
+  showCursor?: boolean;
+  ignoreSeriesKeys?: string[];
+  labelMap?: Record<string, string>;
+  colorMap?: Record<string, string>;
+  formatTitle?: (axisValue: string, dataIndex: number) => string;
+  formatValue: (value: number, seriesKey: string, dataIndex: number) => string;
+  formatFooter?: (dataIndex: number) => AxisTooltipFooter | null;
+}
+
+interface EChartsTooltipParam {
+  seriesId?: string;
+  seriesName?: string;
+  value?: number | string | null | {value?: number | string | null};
+  dataIndex?: number;
+  axisValue?: string | number;
+  name?: string;
+  color?: string | {colorStops?: Array<{color?: string}>};
+  percent?: number;
+}
+
+function extractNumericValue(raw: EChartsTooltipParam['value']): number | null {
+  const unwrapped =
+    raw !== null && typeof raw === 'object' && 'value' in raw ? raw.value : raw;
+  if (unwrapped === null || unwrapped === undefined || unwrapped === '') return null;
+  const num = Number(unwrapped);
+  return Number.isFinite(num) ? num : null;
+}
+
+function extractColorString(
+  rawColor: EChartsTooltipParam['color'],
+  fallback: string,
+): string {
+  if (typeof rawColor === 'string' && rawColor.trim()) return rawColor;
+  if (rawColor && typeof rawColor === 'object' && Array.isArray(rawColor.colorStops)) {
+    const first = rawColor.colorStops[0]?.color;
+    if (typeof first === 'string' && first.trim()) return first;
+  }
+  return fallback;
+}
+
+function resolveShellClasses(forceLight?: boolean): {
+  shellClass: string;
+  shellInlineStyle: string;
+  titleColorClass: string;
+  labelColorClass: string;
+  valueColorClass: string;
+} {
+  if (forceLight) {
+    return {
+      shellClass: 'rounded-2xl px-3 py-2',
+      shellInlineStyle:
+        'background:rgba(255,255,255,0.95);backdrop-filter:blur(16px) saturate(165%);-webkit-backdrop-filter:blur(16px) saturate(165%);border:1px solid rgba(21,16,42,0.09);box-shadow:0 10px 28px -8px rgba(21,16,42,0.16),0 2px 6px rgba(21,16,42,0.05);',
+      titleColorClass: 'text-[#57536E]',
+      labelColorClass: 'text-[#57536E]',
+      valueColorClass: 'text-[#14121F]',
+    };
+  }
+  return {
+    shellClass: 'chart-tooltip rounded-2xl px-3 py-2',
+    shellInlineStyle: '',
+    titleColorClass: 'text-[#738291] dark:text-[#8A99A8]',
+    labelColorClass: 'text-[#4E5D6C] dark:text-[#9AA8B6]',
+    valueColorClass: 'text-[#111820] dark:text-[#F1F5F9]',
+  };
+}
+
+export function buildAxisTooltipOption(opts: BuildAxisTooltipOptions) {
+  const {
+    isDark = false,
+    forceLight = false,
+    showCursor = true,
+    ignoreSeriesKeys = [],
+    labelMap,
+    colorMap,
+    formatTitle,
+    formatValue,
+    formatFooter,
+  } = opts;
+  const ignored = new Set(ignoreSeriesKeys);
+  const {shellClass, shellInlineStyle, titleColorClass, labelColorClass, valueColorClass} =
+    resolveShellClasses(forceLight);
+
+  return {
+    show: true,
+    trigger: 'axis' as const,
+    confine: true,
+    displayTransition: false,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    extraCssText: 'box-shadow:none;',
+    axisPointer: showCursor
+      ? {
+          type: 'line' as const,
+          lineStyle: {
+            color:
+              isDark && !forceLight
+                ? 'rgba(255, 255, 255, 0.16)'
+                : 'rgba(15, 23, 34, 0.14)',
+            width: 1,
+            type: [3, 3] as [number, number],
+          },
+        }
+      : {type: 'none' as const},
+    formatter: (params: unknown): string => {
+      const rows = (Array.isArray(params) ? params : [params]) as EChartsTooltipParam[];
+      if (!rows.length) return '';
+
+      const first = rows[0];
+      const rawAxis = String(first?.axisValue ?? first?.name ?? '');
+      const dataIndex = typeof first?.dataIndex === 'number' ? first.dataIndex : 0;
+      const titleText = formatTitle ? formatTitle(rawAxis, dataIndex) : rawAxis;
+
+      const seen = new Set<string>();
+      const bodyRows: string[] = [];
+
+      for (const param of rows) {
+        const rawId = String(param.seriesId ?? '');
+        const key = rawId.startsWith('__buffer-')
+          ? rawId.slice('__buffer-'.length)
+          : rawId.startsWith('__')
+            ? ''
+            : rawId || String(param.seriesName ?? '');
+        if (!key || ignored.has(key) || seen.has(key)) continue;
+
+        const numeric = extractNumericValue(param.value);
+        if (numeric === null) continue;
+        seen.add(key);
+
+        const labelText = labelMap?.[key] ?? String(param.seriesName ?? key);
+        const valueText = formatValue(numeric, key, dataIndex);
+        const dotColor =
+          colorMap?.[key] ?? extractColorString(param.color, 'var(--color-primary)');
+
+        bodyRows.push(
+          `<div class="flex items-center justify-between gap-4">` +
+            `<div class="flex items-center gap-1.5 min-w-0">` +
+            `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${escapeTooltipHtml(dotColor)}"></span>` +
+            `<span class="text-[11px] font-medium truncate ${labelColorClass}">${escapeTooltipHtml(labelText)}</span>` +
+            `</div>` +
+            `<span class="font-mono text-xs font-semibold tabular-nums ${valueColorClass}">${escapeTooltipHtml(valueText)}</span>` +
+            `</div>`,
+        );
+      }
+
+      if (!bodyRows.length) return '';
+
+      const footer = formatFooter?.(dataIndex);
+      const footerToneClass =
+        footer?.tone === 'positive'
+          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+          : footer?.tone === 'negative'
+            ? 'text-[#C84050] dark:text-[#F87D8A]'
+            : titleColorClass;
+
+      const footerHtml = footer
+        ? `<p class="mt-0.5 font-mono text-[11px] font-medium tabular-nums ${footerToneClass}">${escapeTooltipHtml(footer.text)}</p>`
+        : '';
+
+      const styleAttr = shellInlineStyle ? ` style="${shellInlineStyle}"` : '';
+
+      return (
+        `<div class="${shellClass} min-w-[136px]"${styleAttr}>` +
+        `<p class="text-[11px] font-medium ${titleColorClass}">${escapeTooltipHtml(titleText)}</p>` +
+        `<div class="mt-1 space-y-1">${bodyRows.join('')}</div>` +
+        footerHtml +
+        `</div>`
+      );
+    },
+  };
+}
+
+export interface BuildPieTooltipOptions {
+  formatValue: (value: number) => string;
+  colorMap?: Record<string, string>;
+}
+
+export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
+  const {formatValue, colorMap} = opts;
+  return {
+    show: true,
+    trigger: 'item' as const,
+    confine: true,
+    displayTransition: false,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    extraCssText: 'box-shadow:none;',
+    formatter: (param: unknown): string => {
+      const p = param as EChartsTooltipParam | null;
+      if (!p || String(p.seriesId ?? '').startsWith('__')) return '';
+      const name = String(p.name ?? '');
+      const numeric = extractNumericValue(p.value) ?? 0;
+      const pct = typeof p.percent === 'number' ? `${p.percent.toFixed(0)}%` : '';
+      const dotColor =
+        colorMap?.[name] ?? extractColorString(p.color, '#5B3FD1');
+
+      return (
+        `<div class="chart-tooltip rounded-2xl px-3 py-2 min-w-[140px]">` +
+        `<div class="flex items-center gap-1.5">` +
+        `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${escapeTooltipHtml(dotColor)}"></span>` +
+        `<span class="text-[11px] font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">${escapeTooltipHtml(name)}</span>` +
+        `</div>` +
+        `<div class="mt-0.5 flex items-baseline justify-between gap-3">` +
+        `<span class="font-mono text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">${escapeTooltipHtml(formatValue(numeric))}</span>` +
+        (pct
+          ? `<span class="font-mono text-[11px] font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">${escapeTooltipHtml(pct)}</span>`
+          : '') +
+        `</div>` +
+        `</div>`
+      );
+    },
+  };
+}
+
+export interface BuildYAxisOptions {
+  isDark: boolean;
+  min?: number;
+  max?: number;
+  tickFormatter?: (value: number) => string;
+}
+
+export function buildYAxisOption(opts: BuildYAxisOptions) {
+  const {isDark, min, max, tickFormatter} = opts;
+  return {
+    type: 'value' as const,
+    show: true,
+    ...(min !== undefined ? {min} : {}),
+    ...(max !== undefined ? {max} : {}),
+    axisLine: {show: false},
+    axisTick: {show: false},
+    splitLine: {
+      show: true,
+      lineStyle: {
+        color: isDark ? '#262338' : '#E2E0EC',
+        type: [3, 3] as [number, number],
+        opacity: 0.75,
+      },
+    },
+    axisLabel: {
+      color: isDark ? '#8A99A8' : '#738291',
+      fontSize: 10,
+      margin: 8,
+      ...(tickFormatter ? {formatter: tickFormatter} : {}),
+    },
+  };
+}

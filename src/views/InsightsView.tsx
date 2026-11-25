@@ -1,24 +1,16 @@
 import React, {useMemo, useState} from 'react';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+  EChartsAreaChart,
+  type ChartConfig,
+} from '@/components/evilcharts/charts/echarts-area-chart';
+import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart';
+import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
+import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
+import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
 import {motion} from 'motion/react';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
+import {buildAxisTooltipOption, buildPieTooltipOption} from '../lib/chartHelpers';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
@@ -223,25 +215,158 @@ export const InsightsView: React.FC = () => {
       .slice(0, 6);
   }, [filteredTx, convertToBase, currency]);
 
-  const fmtVal = (v: unknown) =>
-    formatCurrency(Number(v ?? 0), currency, {masked: privacyMode});
-
   const isDark = theme === 'dark';
-  const gridStroke = isDark ? '#262338' : '#E2E0EC';
-  const tooltipContentStyle = {
-    borderRadius: 16,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 34, 0.085)',
-    backgroundColor: isDark ? 'rgba(20, 18, 31, 0.94)' : 'rgba(255, 255, 255, 0.94)',
-    backdropFilter: 'blur(16px)',
-    WebkitBackdropFilter: 'blur(16px)',
-    color: isDark ? '#F1F5F9' : '#111820',
-    fontSize: 12,
-    boxShadow: isDark
-      ? '0 14px 32px -8px rgba(0, 0, 0, 0.6)'
-      : '0 10px 28px -8px rgba(15, 23, 34, 0.14)',
-  };
-  const tooltipLabelStyle = {color: isDark ? '#9AA8B6' : '#4E5D6C', fontWeight: 600};
-  const tooltipItemStyle = {color: isDark ? '#F1F5F9' : '#111820'};
+
+  const spendingConfig = useMemo<ChartConfig>(
+    () => ({
+      total: {
+        label: 'Cumulative Spend',
+        colors: {light: ['#C84050'], dark: ['#F87D8A']},
+      },
+    }),
+    [],
+  );
+
+  const spendingChartOptions = useMemo(
+    () => ({
+      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        colorMap: {total: isDark ? '#F87D8A' : '#C84050'},
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+      }),
+    }),
+    [isDark, currency, privacyMode],
+  );
+
+  const categoryConfig = useMemo<ChartConfig>(() => {
+    const cfg: ChartConfig = {};
+    for (const row of categoryBreakdown.rows) {
+      cfg[row.name] = {
+        label: row.name,
+        colors: {light: [row.color], dark: [row.color]},
+      };
+    }
+    return cfg;
+  }, [categoryBreakdown.rows]);
+
+  const categoryPieOptions = useMemo(() => {
+    const colorMap: Record<string, string> = {};
+    for (const row of categoryBreakdown.rows) {
+      colorMap[row.name] = row.color;
+    }
+    return {
+      tooltip: buildPieTooltipOption({
+        colorMap,
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+      }),
+    };
+  }, [categoryBreakdown.rows, currency, privacyMode]);
+
+  const incomeExpenseConfig = useMemo<ChartConfig>(
+    () => ({
+      income: {label: 'Income', colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']}},
+      expenses: {label: 'Expenses', colors: {light: ['#C84050'], dark: ['#F87D8A']}},
+    }),
+    [],
+  );
+
+  const incomeExpenseOptions = useMemo(
+    () => ({
+      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        showCursor: false,
+        colorMap: {
+          income: isDark ? '#4ADEA8' : '#1F7A5A',
+          expenses: isDark ? '#F87D8A' : '#C84050',
+        },
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+      }),
+    }),
+    [isDark, currency, privacyMode],
+  );
+
+  const netCashflowData = useMemo(
+    () => monthlySeries.map((m) => ({...m, zero: 0})),
+    [monthlySeries],
+  );
+
+  const netCashflowConfig = useMemo<ChartConfig>(
+    () => ({
+      zero: {label: 'Zero', colors: {light: ['#9AA8B6'], dark: ['#52506A']}},
+      net: {label: 'Net Cash Flow', colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']}},
+    }),
+    [],
+  );
+
+  const netCashflowOptions = useMemo(
+    () => ({
+      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        ignoreSeriesKeys: ['zero'],
+        colorMap: {net: isDark ? '#4ADEA8' : '#1F7A5A'},
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+      }),
+    }),
+    [isDark, currency, privacyMode],
+  );
+
+  const savingsRateData = useMemo(
+    () => monthlySeries.map((m) => ({...m, benchmark: 20})),
+    [monthlySeries],
+  );
+
+  const savingsRateBarsData = useMemo(
+    () =>
+      monthlySeries.map((entry) => ({
+        value: entry.savingsRate,
+        itemStyle: {
+          color:
+            entry.savingsRate >= 20
+              ? isDark
+                ? '#4ADEA8'
+                : '#1F7A5A'
+              : entry.savingsRate >= 0
+                ? isDark
+                  ? '#F0B95B'
+                  : '#B87318'
+                : isDark
+                  ? '#F87D8A'
+                  : '#C84050',
+          borderRadius: entry.savingsRate >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
+        },
+      })),
+    [monthlySeries, isDark],
+  );
+
+  const savingsRateConfig = useMemo<ChartConfig>(
+    () => ({
+      savingsRate: {
+        label: 'Savings Rate',
+        colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']},
+      },
+      benchmark: {
+        label: '20% Benchmark',
+        colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']},
+      },
+    }),
+    [],
+  );
+
+  const savingsRateOptions = useMemo(
+    () => ({
+      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        showCursor: false,
+        ignoreSeriesKeys: ['benchmark'],
+        formatValue: (val) => (privacyMode ? '••••' : `${val.toFixed(1)}%`),
+      }),
+    }),
+    [isDark, privacyMode],
+  );
 
   return (
     <div className="space-y-6">
@@ -407,34 +532,33 @@ export const InsightsView: React.FC = () => {
                 No expenses recorded in this period
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={cumulativeSpendingData} margin={{top: 4, right: 6, left: 0, bottom: 0}}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} opacity={0.6} />
-                  <XAxis dataKey="date" tick={{fontSize: 10, fill: '#738291'}} tickLine={false} axisLine={false} minTickGap={18} />
-                  <YAxis
-                    tick={{fontSize: 10, fill: '#738291'}}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(v) =>
-                      formatCurrency(Number(v ?? 0), currency, {compact: true, masked: privacyMode})
-                    }
-                    width={48}
-                  />
-                  <Tooltip
-                    formatter={(v) => [fmtVal(v), 'Cumulative Spend']}
-                    contentStyle={tooltipContentStyle}
-                    labelStyle={tooltipLabelStyle}
-                    itemStyle={tooltipItemStyle}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="total"
-                    stroke="#C84050"
-                    strokeWidth={2.5}
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <EChartsLineChart
+                data={cumulativeSpendingData}
+                config={spendingConfig}
+                xDataKey="date"
+                curveType="monotone"
+                className="h-full w-full"
+                chartOptions={spendingChartOptions}
+              >
+                <EChartsLineChart.Grid />
+                <EChartsLineChart.XAxis dataKey="date" hideDots />
+                <EChartsLineChart.YAxis
+                  hideDots
+                  tickFormatter={(v) =>
+                    formatCurrency(Number(v ?? 0), currency, {
+                      compact: true,
+                      masked: privacyMode,
+                    })
+                  }
+                />
+                <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
+                <EChartsLineChart.Line dataKey="total" strokeWidth={2.5}>
+                  {cumulativeSpendingData.length <= 1 ? (
+                    <EChartsLineChart.Dot variant="colored-border" />
+                  ) : null}
+                  <EChartsLineChart.ActiveDot variant="border" />
+                </EChartsLineChart.Line>
+              </EChartsLineChart>
             )}
           </div>
         </section>
@@ -474,41 +598,25 @@ export const InsightsView: React.FC = () => {
             return (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div className="relative h-52">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={categoryBreakdown.rows}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={56}
-                        outerRadius={82}
-                        paddingAngle={2}
-                        onClick={(entry) => {
-                          const catName = entry?.name;
-                          if (!catName) return;
-                          setSelectedCategory((prev) => (prev === catName ? null : catName));
-                        }}
-                      >
-                        {categoryBreakdown.rows.map((entry) => {
-                          const dimmed = activeSlice !== null && activeSlice.name !== entry.name;
-                          return (
-                            <Cell
-                              key={entry.name}
-                              fill={entry.color}
-                              opacity={dimmed ? 0.28 : 1}
-                              style={{cursor: 'pointer'}}
-                            />
-                          );
-                        })}
-                      </Pie>
-                      <Tooltip
-                        formatter={(v) => [fmtVal(v), 'Spent']}
-                        contentStyle={tooltipContentStyle}
-                        labelStyle={tooltipLabelStyle}
-                        itemStyle={tooltipItemStyle}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <EChartsPieChart
+                    data={categoryBreakdown.rows}
+                    config={categoryConfig}
+                    dataKey="value"
+                    nameKey="name"
+                    selectedSector={selectedCategory}
+                    onSelectionChange={(sel) => setSelectedCategory(sel ? sel.dataKey : null)}
+                    className="h-full w-full"
+                    chartOptions={categoryPieOptions}
+                  >
+                    <EChartsPieChart.Pie
+                      innerRadius="60%"
+                      outerRadius="88%"
+                      cornerRadius={5}
+                      paddingAngle={3}
+                      isClickable
+                    />
+                    <EChartsPieChart.Tooltip variant="frosted-glass" roundness="xl" />
+                  </EChartsPieChart>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
                     <span className="max-w-[96px] truncate text-[10px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                       {activeSlice ? activeSlice.name : 'Total'}
@@ -632,29 +740,30 @@ export const InsightsView: React.FC = () => {
           </div>
 
           <div className="h-52 sm:h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlySeries} barGap={4} margin={{top: 4, right: 6, left: 0, bottom: 0}}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} opacity={0.6} />
-                <XAxis dataKey="month" tick={{fontSize: 10, fill: '#738291'}} tickLine={false} axisLine={false} />
-                <YAxis
-                  tick={{fontSize: 10, fill: '#738291'}}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) =>
-                    formatCurrency(Number(v ?? 0), currency, {compact: true, masked: privacyMode})
-                  }
-                  width={48}
-                />
-                <Tooltip
-                  formatter={(v, name) => [fmtVal(v), name === 'income' ? 'Income' : 'Expenses']}
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={tooltipLabelStyle}
-                  itemStyle={tooltipItemStyle}
-                />
-                <Bar dataKey="income" fill="#1F7A5A" radius={[6, 6, 0, 0]} maxBarSize={26} />
-                <Bar dataKey="expenses" fill="#C84050" radius={[6, 6, 0, 0]} maxBarSize={26} />
-              </BarChart>
-            </ResponsiveContainer>
+            <EChartsBarChart
+              data={monthlySeries}
+              config={incomeExpenseConfig}
+              xDataKey="month"
+              barRadius={6}
+              barGap={4}
+              className="h-full w-full"
+              chartOptions={incomeExpenseOptions}
+            >
+              <EChartsBarChart.Grid />
+              <EChartsBarChart.XAxis dataKey="month" hideDots />
+              <EChartsBarChart.YAxis
+                hideDots
+                tickFormatter={(v) =>
+                  formatCurrency(Number(v ?? 0), currency, {
+                    compact: true,
+                    masked: privacyMode,
+                  })
+                }
+              />
+              <EChartsBarChart.Tooltip variant="frosted-glass" roundness="xl" />
+              <EChartsBarChart.Bar dataKey="income" radius={6} enableHoverHighlight />
+              <EChartsBarChart.Bar dataKey="expenses" radius={6} enableHoverHighlight />
+            </EChartsBarChart>
           </div>
         </section>
 
@@ -670,41 +779,36 @@ export const InsightsView: React.FC = () => {
           </div>
 
           <div className="h-52 sm:h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlySeries} margin={{top: 4, right: 6, left: 0, bottom: 0}}>
-                <defs>
-                  <linearGradient id="netCashGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1F7A5A" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#1F7A5A" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} opacity={0.6} />
-                <XAxis dataKey="month" tick={{fontSize: 10, fill: '#738291'}} tickLine={false} axisLine={false} />
-                <YAxis
-                  tick={{fontSize: 10, fill: '#738291'}}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) =>
-                    formatCurrency(Number(v ?? 0), currency, {compact: true, masked: privacyMode})
-                  }
-                  width={48}
-                />
-                <ReferenceLine y={0} stroke="#738291" strokeDasharray="3 3" />
-                <Tooltip
-                  formatter={(v) => [fmtVal(v), 'Net Cash Flow']}
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={tooltipLabelStyle}
-                  itemStyle={tooltipItemStyle}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="net"
-                  stroke="#1F7A5A"
-                  strokeWidth={2.5}
-                  fill="url(#netCashGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <EChartsAreaChart
+              data={netCashflowData}
+              config={netCashflowConfig}
+              xDataKey="month"
+              curveType="monotone"
+              className="h-full w-full"
+              chartOptions={netCashflowOptions}
+            >
+              <EChartsAreaChart.Grid />
+              <EChartsAreaChart.XAxis dataKey="month" hideDots />
+              <EChartsAreaChart.YAxis
+                hideDots
+                tickFormatter={(v) =>
+                  formatCurrency(Number(v ?? 0), currency, {
+                    compact: true,
+                    masked: privacyMode,
+                  })
+                }
+              />
+              <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+              <EChartsAreaChart.Area
+                dataKey="zero"
+                variant="none"
+                strokeVariant="dashed"
+                strokeWidth={1}
+              />
+              <EChartsAreaChart.Area dataKey="net" variant="gradient" strokeWidth={2.5}>
+                <EChartsAreaChart.ActiveDot variant="border" />
+              </EChartsAreaChart.Area>
+            </EChartsAreaChart>
           </div>
         </section>
 
@@ -722,34 +826,43 @@ export const InsightsView: React.FC = () => {
           </div>
 
           <div className="h-52 sm:h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlySeries} margin={{top: 4, right: 6, left: 0, bottom: 0}}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} opacity={0.6} />
-                <XAxis dataKey="month" tick={{fontSize: 10, fill: '#738291'}} tickLine={false} axisLine={false} />
-                <YAxis
-                  tick={{fontSize: 10, fill: '#738291'}}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => `${Number(v ?? 0)}%`}
-                  width={40}
-                />
-                <ReferenceLine y={20} stroke="#1F7A5A" strokeDasharray="4 4" />
-                <Tooltip
-                  formatter={(v) => [`${Number(v ?? 0).toFixed(1)}%`, 'Savings Rate']}
-                  contentStyle={tooltipContentStyle}
-                  labelStyle={tooltipLabelStyle}
-                  itemStyle={tooltipItemStyle}
-                />
-                <Bar dataKey="savingsRate" radius={[6, 6, 0, 0]} maxBarSize={34}>
-                  {monthlySeries.map((entry, idx) => (
-                    <Cell
-                      key={idx}
-                      fill={entry.savingsRate >= 20 ? '#1F7A5A' : entry.savingsRate >= 0 ? '#B87318' : '#C84050'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <EChartsComposedChart
+              data={savingsRateData}
+              config={savingsRateConfig}
+              xDataKey="month"
+              className="h-full w-full"
+              chartOptions={savingsRateOptions}
+            >
+              <EChartsComposedChart.Grid />
+              <EChartsComposedChart.XAxis dataKey="month" hideDots />
+              <EChartsComposedChart.YAxis
+                hideDots
+                tickFormatter={(v) => (privacyMode ? '••%' : `${Number(v ?? 0)}%`)}
+              />
+              <EChartsComposedChart.Tooltip variant="frosted-glass" roundness="xl" />
+              <EChartsComposedChart.Bar
+                dataKey="savingsRate"
+                radius={6}
+                barProps={{
+                  barMaxWidth: 34,
+                  data: savingsRateBarsData,
+                }}
+              />
+              <EChartsComposedChart.Line
+                dataKey="benchmark"
+                strokeVariant="dashed"
+                lineProps={{
+                  silent: true,
+                  symbol: 'none',
+                  lineStyle: {
+                    width: 1.5,
+                    type: 'dashed',
+                    color: isDark ? '#4ADEA8' : '#1F7A5A',
+                  },
+                  emphasis: {disabled: true},
+                }}
+              />
+            </EChartsComposedChart>
           </div>
         </section>
 

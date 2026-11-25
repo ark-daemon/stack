@@ -1,14 +1,8 @@
 import React, {useMemo, useState} from 'react';
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+  EChartsLineChart,
+  type ChartConfig,
+} from '@/components/evilcharts/charts/echarts-line-chart';
 import {
   Bitcoin,
   Building2,
@@ -21,7 +15,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import {motion} from 'motion/react';
+import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {useFinance} from '../context/FinanceContext';
+import {buildAxisTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
@@ -411,15 +407,69 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     [filteredHoldings, activeFilter]
   );
 
-  const lineColor = periodStats.isPositive
-    ? theme === 'dark'
-      ? '#4ADEA8'
-      : '#1F7A5A'
-    : theme === 'dark'
-      ? '#F87D8A'
-      : '#C84050';
-  const gridColor = theme === 'dark' ? '#262338' : '#E2E0EC';
-  const surfaceColor = theme === 'dark' ? '#14121F' : '#FFFFFF';
+  const isDark = theme === 'dark';
+  const chartData = useMemo(
+    () =>
+      chartSeries.map((pt) => ({
+        ...pt,
+        baseline: periodStats.startValue,
+      })),
+    [chartSeries, periodStats.startValue],
+  );
+  const netWorthConfig = useMemo<ChartConfig>(
+    () => ({
+      baseline: {
+        label: 'Start',
+        colors: {light: ['#D8D5E6'], dark: ['#2D2942']},
+      },
+      netWorth: {
+        label: 'Net Worth',
+        colors: periodStats.isPositive
+          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
+          : {light: ['#C84050'], dark: ['#F87D8A']},
+      },
+    }),
+    [periodStats.isPositive],
+  );
+  const portfolioChartOptions = useMemo(
+    () => ({
+      grid: {left: 6, right: 12, top: 12, bottom: 4, containLabel: true},
+      yAxis: buildYAxisOption({
+        isDark,
+        min: periodStats.yDomain[0],
+        max: periodStats.yDomain[1],
+        tickFormatter: (v) =>
+          formatCurrency(Number(v ?? 0), currency, {
+            compact: true,
+            masked: privacyMode,
+          }),
+      }),
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        ignoreSeriesKeys: ['baseline'],
+        colorMap: {
+          netWorth: periodStats.isPositive
+            ? isDark
+              ? '#4ADEA8'
+              : '#1F7A5A'
+            : isDark
+              ? '#F87D8A'
+              : '#C84050',
+        },
+        formatTitle: (axisVal, idx) => chartSeries[idx]?.fullLabel ?? axisVal,
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+        formatFooter: (idx) => {
+          const point = chartSeries[idx];
+          if (!point || point.momDelta === null || privacyMode) return null;
+          return {
+            text: `${formatCurrency(point.momDelta, currency, {signed: true})} MoM`,
+            tone: point.momDelta >= 0 ? 'positive' : 'negative',
+          };
+        },
+      }),
+    }),
+    [isDark, periodStats.yDomain, periodStats.isPositive, currency, privacyMode, chartSeries],
+  );
 
   return (
     <div className="space-y-6 pb-8">
@@ -523,7 +573,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               Total Net Worth · {TIMEFRAME_LABELS[timeframe]}
             </p>
             <p className="mt-1 font-mono text-3xl sm:text-5xl font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-              {fmt(breakdown.netWorth)}
+              <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
             {!privacyMode && (
               <div
@@ -581,97 +631,30 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         </div>
 
         <div className="h-56 sm:h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={chartSeries}
-              margin={{top: 12, right: 14, left: 0, bottom: 4}}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke={gridColor}
-                opacity={0.75}
-              />
-              <XAxis
-                dataKey="label"
-                axisLine={false}
-                tickLine={false}
-                tick={{fontSize: 11, fill: '#738291'}}
-                tickMargin={8}
-              />
-              <YAxis
-                width={56}
-                domain={periodStats.yDomain}
-                axisLine={false}
-                tickLine={false}
-                tick={{fontSize: 11, fill: '#738291'}}
-                tickFormatter={(v) =>
-                  formatCurrency(Number(v ?? 0), currency, {
-                    compact: true,
-                    masked: privacyMode,
-                  })
-                }
-              />
-              <ReferenceLine
-                y={periodStats.startValue}
-                stroke={gridColor}
-                strokeDasharray="4 4"
-              />
-              <Tooltip
-                cursor={{
-                  stroke: gridColor,
-                  strokeWidth: 1.5,
-                  strokeDasharray: '3 3',
-                }}
-                content={({active, payload}) => {
-                  if (!active || !payload || payload.length === 0) return null;
-                  const point = payload[0]?.payload as NetWorthPoint | undefined;
-                  if (!point) return null;
-                  return (
-                    <div className="chart-tooltip rounded-2xl px-3.5 py-2.5">
-                      <p className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
-                        {point.fullLabel}
-                      </p>
-                      <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {fmt(point.netWorth)}
-                      </p>
-                      {point.momDelta !== null && !privacyMode && (
-                        <p
-                          className={`mt-0.5 font-mono text-[11px] font-medium tabular-nums ${
-                            point.momDelta >= 0
-                              ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'text-[#C84050] dark:text-[#F87D8A]'
-                          }`}
-                        >
-                          {fmt(point.momDelta, {signed: true})} MoM
-                        </p>
-                      )}
-                    </div>
-                  );
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="netWorth"
-                name="Net Worth"
-                stroke={lineColor}
-                strokeWidth={2.75}
-                dot={{
-                  r: 4,
-                  fill: surfaceColor,
-                  stroke: lineColor,
-                  strokeWidth: 2.25,
-                }}
-                activeDot={{
-                  r: 6,
-                  fill: lineColor,
-                  stroke: surfaceColor,
-                  strokeWidth: 2.5,
-                }}
-                animationDuration={450}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <EChartsLineChart
+            data={chartData}
+            config={netWorthConfig}
+            xDataKey="label"
+            curveType="monotone"
+            className="h-full w-full"
+            chartOptions={portfolioChartOptions}
+          >
+            <EChartsLineChart.Grid />
+            <EChartsLineChart.XAxis dataKey="label" hideDots />
+            <EChartsLineChart.YAxis hideDots />
+            <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
+            <EChartsLineChart.Line
+              dataKey="baseline"
+              strokeVariant="dashed"
+              strokeWidth={1.25}
+            />
+            <EChartsLineChart.Line dataKey="netWorth" strokeWidth={2.75}>
+              {chartData.length <= 16 ? (
+                <EChartsLineChart.Dot variant="colored-border" />
+              ) : null}
+              <EChartsLineChart.ActiveDot variant="border" />
+            </EChartsLineChart.Line>
+          </EChartsLineChart>
         </div>
 
         <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">

@@ -1,10 +1,8 @@
 import React, {useMemo, useState} from 'react';
 import {
-  Area,
-  AreaChart,
-  ResponsiveContainer,
-  Tooltip,
-} from 'recharts';
+  EChartsAreaChart,
+  type ChartConfig,
+} from '@/components/evilcharts/charts/echarts-area-chart';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -28,6 +26,7 @@ import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {buildAxisTooltipOption} from '../lib/chartHelpers';
 import {
   formatCurrency,
   formatFullTodayLabel,
@@ -109,9 +108,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const showOnboardingCard = isEmptyWorkspace && profile && !profile.onboardingComplete;
 
   const firstName = useMemo(() => {
-    const raw = profile?.displayName || user?.displayName || 'there';
+    if (profile?.nameConfirmed === false) return 'there';
+    const raw = profile?.displayName || '';
     return raw.trim().split(/\s+/)[0] || 'there';
-  }, [profile?.displayName, user?.displayName]);
+  }, [profile?.displayName, profile?.nameConfirmed]);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -269,13 +269,38 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   const isPositiveNetWorthTrend = !netWorthDelta || netWorthDelta.diff >= 0;
-  const chartStroke = isPositiveNetWorthTrend
-    ? theme === 'dark'
-      ? '#4ADEA8'
-      : '#1F7A5A'
-    : theme === 'dark'
-      ? '#F87D8A'
-      : '#C84050';
+  const isDark = theme === 'dark';
+  const sparklineConfig = useMemo<ChartConfig>(
+    () => ({
+      netWorth: {
+        label: 'Net Worth',
+        colors: isPositiveNetWorthTrend
+          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
+          : {light: ['#C84050'], dark: ['#F87D8A']},
+      },
+    }),
+    [isPositiveNetWorthTrend],
+  );
+  const sparklineChartOptions = useMemo(
+    () => ({
+      grid: {left: 4, right: 4, top: 8, bottom: 4},
+      yAxis: {type: 'value', show: false, scale: true},
+      tooltip: buildAxisTooltipOption({
+        isDark,
+        colorMap: {
+          netWorth: isPositiveNetWorthTrend
+            ? isDark
+              ? '#4ADEA8'
+              : '#1F7A5A'
+            : isDark
+              ? '#F87D8A'
+              : '#C84050',
+        },
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+      }),
+    }),
+    [isDark, isPositiveNetWorthTrend, currency, privacyMode],
+  );
   const showMemberAvatar = spaceMembers.length > 1;
   const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean}) =>
     formatCurrency(val, currency, {...opts, masked: privacyMode});
@@ -403,50 +428,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           <div className="mt-5 h-24 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData} margin={{top: 6, right: 2, left: 2, bottom: 2}}>
-                <defs>
-                  <linearGradient id="homeNetWorthGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={chartStroke} stopOpacity={0.26} />
-                    <stop offset="85%" stopColor={chartStroke} stopOpacity={0.02} />
-                    <stop offset="100%" stopColor={chartStroke} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Tooltip
-                  cursor={{
-                    stroke: theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,34,0.14)',
-                    strokeWidth: 1,
-                    strokeDasharray: '3 3',
-                  }}
-                  content={({active, payload, label}) => {
-                    if (!active || !payload || payload.length === 0) return null;
-                    return (
-                      <div className="chart-tooltip rounded-2xl px-3 py-2">
-                        <p className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
-                          {label}
-                        </p>
-                        <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                          {fmt(Number(payload[0]?.value ?? 0))}
-                        </p>
-                      </div>
-                    );
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="netWorth"
-                  stroke={chartStroke}
-                  strokeWidth={2.4}
-                  fill="url(#homeNetWorthGrad)"
-                  activeDot={{
-                    r: 4.5,
-                    fill: chartStroke,
-                    stroke: theme === 'dark' ? '#14121F' : '#FFFFFF',
-                    strokeWidth: 2,
-                  }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <EChartsAreaChart
+              data={trendData}
+              config={sparklineConfig}
+              xDataKey="month"
+              curveType="monotone"
+              animation={!prefersReducedMotion}
+              className="h-full w-full"
+              chartOptions={sparklineChartOptions}
+            >
+              <EChartsAreaChart.Area dataKey="netWorth" variant="gradient" strokeWidth={2.4}>
+                <EChartsAreaChart.ActiveDot variant="border" />
+              </EChartsAreaChart.Area>
+              <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+            </EChartsAreaChart>
           </div>
         </section>
 
