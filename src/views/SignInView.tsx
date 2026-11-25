@@ -17,9 +17,33 @@ import {
   Users,
 } from 'lucide-react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import type {ChartConfig} from '@/components/evilcharts/charts/echarts-area-chart';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {CategoryIcon, StakdMark} from '../components/CategoryIcon';
+import {
+  BUSINESS_DETAILS,
+  LegalCenterModal,
+  type LegalDocTab,
+} from '../components/LegalCenterModal';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {useFinance} from '../context/FinanceContext';
+import {FLUID_SPRINGS} from '../lib/fluidPhysics';
+import {
+  formatCurrency,
+  formatMonthLabel,
+  formatShortDate,
+  getCurrentMonthKey,
+  shiftMonthKey,
+} from '../lib/format';
+import {convertAmount, useLiveFxRates} from '../lib/fx';
+import {parseQuickEntry} from '../lib/quickEntry';
+import {buildCurrencyOptions} from '../lib/selectOptions';
+import {
+  CURRENCIES,
+  type Account,
+  type BudgetCategory,
+  type CategoryIconKey,
+  type CurrencyCode,
+} from '../types/finance';
 
 const LandingSparkline = React.lazy(() => import('../components/LandingSparkline'));
 
@@ -50,32 +74,6 @@ const SparklineFallback: React.FC = () => (
     />
   </svg>
 );
-import {
-  BUSINESS_DETAILS,
-  LegalCenterModal,
-  type LegalDocTab,
-} from '../components/LegalCenterModal';
-import {SelectDropdown} from '../components/SelectDropdown';
-import {useFinance} from '../context/FinanceContext';
-import {buildAxisTooltipOption} from '../lib/chartHelpers';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
-import {
-  formatCurrency,
-  formatMonthLabel,
-  formatShortDate,
-  getCurrentMonthKey,
-  shiftMonthKey,
-} from '../lib/format';
-import {convertAmount, useLiveFxRates} from '../lib/fx';
-import {parseQuickEntry} from '../lib/quickEntry';
-import {buildCurrencyOptions} from '../lib/selectOptions';
-import {
-  CURRENCIES,
-  type Account,
-  type BudgetCategory,
-  type CategoryIconKey,
-  type CurrencyCode,
-} from '../types/finance';
 
 const DEMO_ACCOUNTS: Account[] = [
   {
@@ -421,30 +419,6 @@ export const SignInView: React.FC = () => {
       };
     });
   }, [totalNetWorthPhp, heroCurrency, fxRates]);
-
-  const sparklineConfig = useMemo<ChartConfig>(
-    () => ({
-      value: {
-        label: 'Sample Net Worth',
-        colors: {light: ['#5B3FD1'], dark: ['#5B3FD1']},
-      },
-    }),
-    [],
-  );
-
-  const sparklineChartOptions = useMemo(
-    () => ({
-      grid: {left: 4, right: 4, top: 6, bottom: 2},
-      yAxis: {type: 'value', show: false, scale: true},
-      tooltip: buildAxisTooltipOption({
-        forceLight: true,
-        colorMap: {value: '#5B3FD1'},
-        formatValue: (val) =>
-          formatCurrency(val, heroCurrency, {masked: privacyMasked}),
-      }),
-    }),
-    [heroCurrency, privacyMasked],
-  );
 
   const visibleFeed = useMemo(() => {
     if (feedLens === 'all') return demoFeed.slice(0, 4);
@@ -913,9 +887,9 @@ export const SignInView: React.FC = () => {
                         <Suspense fallback={<SparklineFallback />}>
                           <LandingSparkline
                             data={sparklineData}
-                            config={sparklineConfig}
+                            heroCurrency={heroCurrency}
+                            privacyMasked={privacyMasked}
                             reducedMotion={Boolean(prefersReduced)}
-                            chartOptions={sparklineChartOptions}
                           />
                         </Suspense>
                       </div>

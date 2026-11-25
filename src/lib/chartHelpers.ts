@@ -1,4 +1,11 @@
-import {escapeTooltipHtml} from '@/components/evilcharts/ui/echarts-tooltip';
+function escapeTooltipHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 export interface AxisTooltipFooter {
   text: string;
