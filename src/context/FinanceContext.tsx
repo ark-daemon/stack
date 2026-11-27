@@ -1,4 +1,11 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {BreakUiToggle} from '../components/BreakUiToggle';
+import {
+  buildBreakUiFixture,
+  readBreakUiModeFromUrl,
+  writeBreakUiModeToUrl,
+  type BreakUiMode,
+} from '../lib/breakUiFixtures';
 import {
   handleCloudError,
   isSupabaseConfigured,
@@ -446,10 +453,24 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const [localTheme, setLocalTheme] = useState<ThemeMode>(getInitialTheme);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
+  const [breakUiMode, setBreakUiMode] = useState<BreakUiMode | null>(() =>
+    import.meta.env.DEV ? readBreakUiModeFromUrl() : null
+  );
+  const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
+  const [devPrivacy, setDevPrivacy] = useState<boolean>(false);
+  const [devActiveSpaceId, setDevActiveSpaceId] = useState<string>('');
+
+  const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
+    writeBreakUiModeToUrl(next);
+    setBreakUiMode(next);
+    setDevActiveSpaceId('');
+    setDevPrivacy(false);
+  }, []);
 
   const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
 
   const theme: ThemeMode = profile?.theme ?? localTheme;
+  const effectiveTheme: ThemeMode = import.meta.env.DEV && breakUiMode ? devTheme : theme;
   const currency: CurrencyCode = profile?.currency ?? 'PHP';
   const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
   const enabledModules: TrackModuleKey[] = useMemo(
@@ -570,9 +591,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       hasAppliedInitialThemeRef.current = true;
     }
 
-    if (theme === 'dark') root.classList.add('dark');
+    if (effectiveTheme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    window.localStorage.setItem(LOCAL_THEME_KEY, theme);
+    window.localStorage.setItem(LOCAL_THEME_KEY, effectiveTheme);
 
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) {
@@ -580,7 +601,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    meta.content = theme === 'dark' ? '#0C0B12' : '#F7F7FA';
+    meta.content = effectiveTheme === 'dark' ? '#0C0B12' : '#F7F7FA';
 
     return () => {
       if (timer !== undefined) {
@@ -588,7 +609,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         root.classList.remove('theme-transitioning');
       }
     };
-  }, [theme]);
+  }, [effectiveTheme]);
 
   useEffect(() => {
     window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(privacyMode));
@@ -3705,7 +3726,93 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     ]
   );
 
-  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+  const devFixture = useMemo(
+    () => (import.meta.env.DEV && breakUiMode ? buildBreakUiFixture(breakUiMode) : null),
+    [breakUiMode]
+  );
+
+  const effectiveValue = useMemo<FinanceContextValue>(() => {
+    if (!import.meta.env.DEV || !devFixture) return value;
+    const chosenSpaceId =
+      devActiveSpaceId && devFixture.spaces.some((s) => s.id === devActiveSpaceId)
+        ? devActiveSpaceId
+        : devFixture.activeSpaceId;
+    const chosenSpace =
+      devFixture.spaces.find((s) => s.id === chosenSpaceId) ?? devFixture.togetherSpace;
+    const chosenMembers: SpaceMemberInfo[] = chosenSpace
+      ? chosenSpace.memberIds.map((id) => ({
+          uid: id,
+          name: chosenSpace.memberNames?.[id] || (id === devFixture.user.uid ? 'You' : 'Member'),
+          role:
+            chosenSpace.memberRoles?.[id] ||
+            (id === chosenSpace.createdBy ? 'owner' : 'member'),
+          isMe: id === devFixture.user.uid,
+        }))
+      : [];
+    const others = chosenMembers.filter((m) => !m.isMe).map((m) => m.name);
+    const computedPartner =
+      others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
+
+    return {
+      ...value,
+      user: devFixture.user,
+      authLoading: false,
+      dataLoading: false,
+      profile: {...devFixture.profile, theme: devTheme, privacyMode: devPrivacy},
+      accounts: devFixture.accounts,
+      personalAccounts: devFixture.personalAccounts,
+      sharedAccounts: devFixture.sharedAccounts,
+      pockets: devFixture.pockets,
+      categoryGroups: devFixture.categoryGroups,
+      categories: devFixture.categories,
+      transactions: devFixture.transactions,
+      personalTransactions: devFixture.personalTransactions,
+      sharedTransactions: devFixture.sharedTransactions,
+      recurringItems: devFixture.recurringItems,
+      personalRecurringItems: devFixture.personalRecurringItems,
+      sharedRecurringItems: devFixture.sharedRecurringItems,
+      goals: devFixture.goals,
+      personalGoals: devFixture.personalGoals,
+      sharedGoals: devFixture.sharedGoals,
+      holdings: devFixture.holdings,
+      snapshots: devFixture.snapshots,
+      savingsTargets: devFixture.savingsTargets,
+      creditCards: devFixture.creditCards,
+      loans: devFixture.loans,
+      insurancePolicies: devFixture.insurancePolicies,
+      forexPositions: devFixture.forexPositions,
+      spaces: devFixture.spaces,
+      activeSpaceId: chosenSpaceId,
+      togetherSpace: chosenSpace,
+      spaceMembers: chosenMembers,
+      partnerName: computedPartner,
+      currency: devFixture.currency,
+      theme: devTheme,
+      privacyMode: devPrivacy,
+      enabledModules: devFixture.enabledModules,
+      activeModules: devFixture.activeModules,
+      convertToBase: (amount: number, from: CurrencyCode) =>
+        convertAmount(amount, from, devFixture.currency, fxRates),
+      toggleTheme: async () => {
+        setDevTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+      },
+      togglePrivacyMode: async () => {
+        setDevPrivacy((prev) => !prev);
+      },
+      setActiveSpace: async (spaceId: string) => {
+        setDevActiveSpaceId(spaceId);
+      },
+    };
+  }, [value, devFixture, devTheme, devPrivacy, devActiveSpaceId, fxRates]);
+
+  return (
+    <FinanceContext.Provider value={effectiveValue}>
+      {children}
+      {import.meta.env.DEV && (
+        <BreakUiToggle mode={breakUiMode} onChange={handleChangeBreakUiMode} />
+      )}
+    </FinanceContext.Provider>
+  );
 };
 
 export function useFinance(): FinanceContextValue {

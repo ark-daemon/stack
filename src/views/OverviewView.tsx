@@ -404,7 +404,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
 
-            <p className="mt-1.5 font-mono text-3xl sm:text-[38px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
+            <p className="mt-1.5 font-mono text-[clamp(1.65rem,7.2vw,2.375rem)] sm:text-[38px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
               <AnimatedCurrency value={netWorth} currency={currency} masked={privacyMode} />
             </p>
 
@@ -507,7 +507,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Income</span>
               </div>
-              <span className="font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+              <span className="shrink-0 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
                 <AnimatedCurrency value={monthSummary.income} currency={currency} masked={privacyMode} />
               </span>
             </div>
@@ -519,7 +519,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Expenses</span>
               </div>
-              <span className="font-mono text-sm sm:text-base font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+              <span className="shrink-0 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                 <AnimatedCurrency value={monthSummary.expenses} currency={currency} masked={privacyMode} />
               </span>
             </div>
@@ -532,7 +532,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Net cash flow</span>
               </div>
               <span
-                className={`font-mono text-sm sm:text-base font-semibold tabular-nums ${
+                className={`shrink-0 font-mono text-sm sm:text-base font-semibold tabular-nums ${
                   monthSummary.net >= 0
                     ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                     : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -554,7 +554,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Savings rate</span>
               </div>
-              <span className="font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+              <span className="shrink-0 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
                 <AnimatedPercent
                   value={monthSummary.income > 0 ? monthSummary.savingsRate : 0}
                   masked={privacyMode}
@@ -635,12 +635,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <Repeat className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
-                  {nextBill.title}{' '}
-                  <span className="font-mono font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  <p
+                    dir="auto"
+                    title={nextBill.title}
+                    className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                  >
+                    {nextBill.title}
+                  </p>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
                     · {formatCurrency(nextBill.amount, nextBill.currency, {masked: privacyMode})}
                   </span>
-                </p>
+                </div>
                 <p className="text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
                   <span className={isOverdue ? 'font-medium text-[#C84050] dark:text-[#F87D8A]' : ''}>
                     {isOverdue ? 'Overdue' : `Due ${formatShortDate(nextBill.nextDueDate)}`}
@@ -727,16 +733,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 const actorName =
                   tx.loggedByName || (user && tx.ownerId === user.uid ? firstName : 'Member');
 
+                const rowMeta = isTransfer
+                  ? `${tx.accountName || 'Account'} → ${tx.toAccountName || 'Account'}`
+                  : [
+                      tx.categoryName,
+                      tx.accountName,
+                      tx.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+
                 return (
                   <button
                     key={`${tx.scope ?? 'mine'}_${tx.id}`}
                     type="button"
                     onClick={() => onEditTransaction(tx)}
-                    className="flex w-full min-h-[64px] items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+                    className="flex w-full min-h-[64px] items-start justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex items-start gap-3.5 min-w-0">
                       <div
-                        className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                        className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                           isTransfer
                             ? 'bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]'
                             : isIncome
@@ -752,19 +768,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </div>
 
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        <p
+                          dir="auto"
+                          title={tx.merchant}
+                          className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
                           {tx.merchant}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]">
-                          {isTransfer
-                            ? `${tx.accountName || 'Account'} → ${tx.toAccountName || 'Account'}`
-                            : [
-                                tx.categoryName,
-                                tx.accountName,
-                                tx.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                        <p
+                          title={rowMeta}
+                          className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                        >
+                          {rowMeta}
                         </p>
                       </div>
                     </div>

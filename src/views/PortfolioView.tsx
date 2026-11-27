@@ -535,31 +535,42 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 )}
                 <span className="relative z-10">Mine</span>
               </button>
-              {otherMembers.map((m) => (
-                <button
-                  key={m.uid}
-                  type="button"
-                  onClick={() => {
-                    if (ownerFilter !== m.uid) triggerHaptic('selection');
-                    setOwnerFilter(m.uid);
-                  }}
-                  className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    ownerFilter === m.uid
-                      ? 'text-white'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                  }`}
-                >
-                  {ownerFilter === m.uid && (
-                    <motion.span
-                      layoutId="portfolio-owner-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                    />
-                  )}
-                  <span className="relative z-10">{m.name.split(' ')[0]}&apos;s</span>
-                </button>
-              ))}
+              {otherMembers.map((m) => {
+                const words = m.name.trim().split(/\s+/).filter(Boolean);
+                const firstName =
+                  words.find((w) => /[\p{L}\p{N}]/u.test(w)) ?? words[0] ?? 'Member';
+                return (
+                  <button
+                    key={m.uid}
+                    type="button"
+                    title={m.name}
+                    onClick={() => {
+                      if (ownerFilter !== m.uid) triggerHaptic('selection');
+                      setOwnerFilter(m.uid);
+                    }}
+                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      ownerFilter === m.uid
+                        ? 'text-white'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    {ownerFilter === m.uid && (
+                      <motion.span
+                        layoutId="portfolio-owner-pill"
+                        transition={FLUID_SPRINGS.indicator}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
+                      />
+                    )}
+                    <span
+                      dir="auto"
+                      className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
+                    >
+                      {firstName}&apos;s
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -572,7 +583,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
               Total Net Worth · {TIMEFRAME_LABELS[timeframe]}
             </p>
-            <p className="mt-1 font-mono text-3xl sm:text-5xl font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+            <p className="mt-1 font-mono text-[clamp(1.75rem,7.8vw,3rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
               <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
             {!privacyMode && (
@@ -657,12 +668,15 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </EChartsLineChart>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] truncate">
               Start ({periodStats.startLabel})
             </p>
-            <p className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+            <p
+              title={fmt(periodStats.startValue)}
+              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
+            >
               {fmt(periodStats.startValue, {compact: true})}
             </p>
           </div>
@@ -670,7 +684,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] truncate">
               {timeframe} High
             </p>
-            <p className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] truncate">
+            <p
+              title={fmt(periodStats.high)}
+              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
+            >
               {fmt(periodStats.high, {compact: true})}
             </p>
           </div>
@@ -678,7 +695,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] truncate">
               {timeframe} Low
             </p>
-            <p className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+            <p
+              title={fmt(periodStats.low)}
+              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap"
+            >
               {fmt(periodStats.low, {compact: true})}
             </p>
           </div>
@@ -707,8 +727,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </span>
           </div>
 
-          <div className="mt-4 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <p
+              title={fmt(breakdown.liquidAssets)}
+              className="font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
+            >
               {fmt(breakdown.liquidAssets)}
             </p>
             <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
@@ -745,8 +768,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </span>
           </div>
 
-          <div className="mt-4 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <p
+              title={fmt(breakdown.investedAssets)}
+              className="font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
+            >
               {fmt(breakdown.investedAssets)}
             </p>
             <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
@@ -787,10 +813,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       <Wallet className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                      <p
+                        dir="auto"
+                        title={row.name}
+                        className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                      >
                         {row.name}
                       </p>
-                      <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">{row.sub}</p>
+                      <p title={row.sub} className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                        {row.sub}
+                      </p>
                     </div>
                   </div>
                   <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
@@ -809,15 +841,25 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               {breakdown.totalLiabilities > 0 ? `−${fmt(breakdown.totalLiabilities)}` : fmt(0)}
             </span>
           </div>
-          {breakdown.liabilityRows.length > 0 && (
+          {breakdown.liabilityRows.length === 0 ? (
+            <p className="px-5 py-4 text-xs text-[#738291] dark:text-[#6E7E8F]">
+              No liabilities in this view.
+            </p>
+          ) : (
             <div className="divide-y divide-[#111820]/[0.055] dark:divide-white/[0.06]">
               {breakdown.liabilityRows.map((row) => (
                 <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    <p
+                      dir="auto"
+                      title={row.name}
+                      className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                    >
                       {row.name}
                     </p>
-                    <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">{row.sub}</p>
+                    <p title={row.sub} className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                      {row.sub}
+                    </p>
                   </div>
                   <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                     −{fmt(row.amount)}
@@ -832,7 +874,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       {/* Multi-Asset Holdings Manager */}
       <section className="surface-card rounded-[28px] p-4 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none pb-1 pr-6 sm:pr-0">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none pb-1 pr-6 sm:pr-0">
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.key;
               return (
@@ -937,10 +979,17 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         <AssetClassIcon assetClass={h.assetClass} className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                        <p
+                          dir="auto"
+                          title={h.name}
+                          className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+                        >
                           {h.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
+                        <p
+                          title={detailParts.join(' · ')}
+                          className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F] truncate"
+                        >
                           {detailParts.join(' · ')}
                         </p>
                       </div>
