@@ -121,10 +121,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               }`}
             >
               <div
-                className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+                className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   isDragging
-                    ? 'w-12 bg-[#9A95B2] dark:bg-[#5B5578]'
-                    : 'w-10 bg-[#D4D0E5] dark:bg-[#332E4A]'
+                    ? 'scale-x-[1.2] bg-[#9A95B2] dark:bg-[#5B5578]'
+                    : 'scale-x-100 bg-[#D4D0E5] dark:bg-[#332E4A]'
                 }`}
               />
             </div>

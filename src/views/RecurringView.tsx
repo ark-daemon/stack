@@ -9,12 +9,10 @@ import {
   Plus,
   Repeat,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {RecurringModal} from '../components/RecurringModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -250,20 +248,12 @@ export const RecurringView: React.FC = () => {
                 if (viewMode !== 'list') triggerHaptic('selection');
                 setViewMode('list');
               }}
-              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors ${
+              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 viewMode === 'list'
-                  ? 'text-white'
+                  ? 'bg-[#5B3FD1] text-white'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {viewMode === 'list' && (
-                <motion.span
-                  layoutId="recurring-view-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                />
-              )}
               <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
                 <List className="h-3.5 w-3.5" />
                 List
@@ -275,20 +265,12 @@ export const RecurringView: React.FC = () => {
                 if (viewMode !== 'calendar') triggerHaptic('selection');
                 setViewMode('calendar');
               }}
-              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors ${
+              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 viewMode === 'calendar'
-                  ? 'text-white'
+                  ? 'bg-[#5B3FD1] text-white'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {viewMode === 'calendar' && (
-                <motion.span
-                  layoutId="recurring-view-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                />
-              )}
               <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
                 <CalendarIcon className="h-3.5 w-3.5" />
                 Calendar

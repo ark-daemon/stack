@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useRef} from 'react';
 import NumberFlow, {type Format} from '@number-flow/react';
 import {useReducedMotion, useSpring} from 'motion/react';
 import {CURRENCIES, type CurrencyCode} from '../types/finance';
@@ -53,43 +53,55 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
     mass: 0.7,
   });
 
-  const [displayValue, setDisplayValue] = useState(safeValue);
+  const spanRef = useRef<HTMLSpanElement>(null);
+  const formatRef = useRef(format);
+  formatRef.current = format;
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
+    const syncText = (val: number) => {
+      if (spanRef.current) {
+        spanRef.current.textContent = masked ? maskedText : formatRef.current(val);
+      }
+    };
+
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       spring.jump(safeValue);
-      setDisplayValue(safeValue);
+      syncText(safeValue);
       return;
     }
     if (prefersReduced || masked) {
       spring.jump(safeValue);
-      setDisplayValue(safeValue);
+      syncText(safeValue);
       return;
     }
+    if (Math.abs(spring.get() - safeValue) < 0.005) {
+      syncText(safeValue);
+    }
     spring.set(safeValue);
-  }, [safeValue, prefersReduced, masked, spring]);
+  }, [safeValue, prefersReduced, masked, maskedText, spring]);
 
   useEffect(() => {
+    if (prefersReduced || masked) return;
     const unsubscribe = spring.on('change', (latest) => {
-      if (Math.abs(latest - safeValue) < 0.005) {
-        setDisplayValue(safeValue);
-      } else {
-        setDisplayValue(latest);
-      }
+      const el = spanRef.current;
+      if (!el) return;
+      const nextVal = Math.abs(latest - safeValue) < 0.005 ? safeValue : latest;
+      el.textContent = formatRef.current(nextVal);
     });
     return unsubscribe;
-  }, [spring, safeValue]);
+  }, [spring, safeValue, prefersReduced, masked]);
 
-  const text = masked ? maskedText : format(displayValue);
+  const initialText = masked ? maskedText : format(prefersReduced ? safeValue : spring.get());
 
   return (
     <span
+      ref={spanRef}
       className={`privacy-dissolve tabular-nums ${className}`}
       data-masked={masked ? 'true' : 'false'}
     >
-      {text}
+      {initialText}
     </span>
   );
 };

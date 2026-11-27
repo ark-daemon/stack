@@ -13,7 +13,6 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -24,7 +23,6 @@ import {
   buildAccountSelectGroups,
   buildCategorySelectOptions,
 } from '../lib/selectOptions';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   exportTransactionsCsv,
   formatCalendarCompact,
@@ -1010,20 +1008,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     searchInputRef.current?.focus();
                   }}
                   aria-pressed={active}
-                  className={`relative min-h-[36px] lg:min-h-[34px] rounded-xl px-2.5 lg:px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[36px] lg:min-h-[34px] rounded-xl px-2.5 lg:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="tx-search-scope-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10">{opt.label}</span>
                 </button>
               );
@@ -1103,20 +1093,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                       setTypeFilter(chip.id);
                     }}
                     aria-pressed={active}
-                    className={`relative min-h-[40px] shrink-0 rounded-2xl border px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`relative min-h-[40px] shrink-0 rounded-2xl border px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                       active
-                        ? 'border-transparent text-white'
+                        ? 'border-[#5B3FD1] bg-[#5B3FD1] text-white'
                         : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="tx-mobile-type-pill"
-                        transition={FLUID_SPRINGS.indicator}
-                        aria-hidden="true"
-                        className="absolute -inset-px rounded-2xl bg-[#5B3FD1]"
-                      />
-                    )}
                     <span className="relative z-10">{chip.label}</span>
                   </button>
                 );

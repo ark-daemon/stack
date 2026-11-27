@@ -14,11 +14,9 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {useFinance} from '../context/FinanceContext';
 import {buildAxisTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -497,20 +495,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (ownerFilter !== 'combined') triggerHaptic('selection');
                   setOwnerFilter('combined');
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'combined'
-                    ? 'text-white'
+                    ? 'bg-[#5B3FD1] text-white'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
-                {ownerFilter === 'combined' && (
-                  <motion.span
-                    layoutId="portfolio-owner-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">Combined</span>
               </button>
               <button
@@ -519,20 +509,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (ownerFilter !== 'mine') triggerHaptic('selection');
                   setOwnerFilter('mine');
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'mine'
-                    ? 'text-white'
+                    ? 'bg-[#5B3FD1] text-white'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
-                {ownerFilter === 'mine' && (
-                  <motion.span
-                    layoutId="portfolio-owner-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">Mine</span>
               </button>
               {otherMembers.map((m) => {
@@ -548,20 +530,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       if (ownerFilter !== m.uid) triggerHaptic('selection');
                       setOwnerFilter(m.uid);
                     }}
-                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                       ownerFilter === m.uid
-                        ? 'text-white'
+                        ? 'bg-[#5B3FD1] text-white'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
-                    {ownerFilter === m.uid && (
-                      <motion.span
-                        layoutId="portfolio-owner-pill"
-                        transition={FLUID_SPRINGS.indicator}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                      />
-                    )}
                     <span
                       dir="auto"
                       className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
@@ -621,20 +595,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (timeframe !== tf) triggerHaptic('selection');
                   setTimeframe(tf);
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-2 sm:px-3 font-mono text-xs font-medium transition-colors ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-2 sm:px-3 font-mono text-xs font-medium transition-colors duration-150 ${
                   timeframe === tf
-                    ? 'text-white'
+                    ? 'bg-[#5B3FD1] text-white'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {timeframe === tf && (
-                  <motion.span
-                    layoutId="portfolio-tf-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">{tf}</span>
               </button>
             ))}
@@ -742,8 +708,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C192B]">
             <div
-              className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{width: `${Math.min(100, Math.max(0, breakdown.liquidPct))}%`}}
+              className="h-full w-full origin-left rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.liquidPct)) / 100})`}}
             />
           </div>
         </div>
@@ -783,8 +749,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C192B]">
             <div
-              className="h-full rounded-full bg-[#2563A8] dark:bg-[#75B4F8] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{width: `${Math.min(100, Math.max(0, breakdown.investedPct))}%`}}
+              className="h-full w-full origin-left rounded-full bg-[#2563A8] dark:bg-[#75B4F8] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.investedPct)) / 100})`}}
             />
           </div>
         </div>
@@ -885,20 +851,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     if (activeFilter !== tab.key) triggerHaptic('selection');
                     setActiveFilter(tab.key);
                   }}
-                  className={`relative min-h-[38px] rounded-2xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[38px] rounded-2xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-white dark:text-[#0C0B12]'
+                      ? 'bg-[#111820] dark:bg-[#F1F5F9] text-white dark:text-[#0C0B12]'
                       : 'bg-[#F1F0F6] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="portfolio-holdings-filter-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-2xl bg-[#111820] dark:bg-[#F1F5F9]"
-                    />
-                  )}
                   <span className="relative z-10">{tab.label}</span>
                 </button>
               );

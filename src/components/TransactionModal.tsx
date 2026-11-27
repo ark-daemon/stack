@@ -1,9 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Repeat, Trash2} from 'lucide-react';
-import {motion} from 'motion/react';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {advanceDateByCadence, formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
 import {convertAmount} from '../lib/fx';
 import {triggerHaptic} from '../lib/haptics';
@@ -418,20 +416,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 triggerHaptic('selection');
                 setType(option);
               }}
-              className={`relative min-h-[42px] rounded-xl text-sm font-medium transition-colors ${
+              className={`relative min-h-[42px] rounded-xl text-sm font-medium transition-colors duration-150 ${
                 type === option
-                  ? 'text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] disabled:opacity-40'
               }`}
             >
-              {type === option && (
-                <motion.span
-                  layoutId="tx-modal-type-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                />
-              )}
               <span className="relative z-10">
                 {option === 'expense' ? 'Expense' : option === 'income' ? 'Income' : 'Transfer'}
               </span>
@@ -449,20 +439,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   triggerHaptic('selection');
                   setScope(opt);
                 }}
-                className={`relative min-h-[38px] rounded-xl text-xs font-medium truncate px-2 transition-colors ${
+                className={`relative min-h-[38px] rounded-xl text-xs font-medium truncate px-2 transition-colors duration-150 ${
                   scope === opt
-                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#5B3FD1] dark:text-[#A78BFA]'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
-                {scope === opt && (
-                  <motion.span
-                    layoutId="tx-modal-scope-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                  />
-                )}
                 <span className="relative z-10">
                   {opt === 'mine' ? 'Mine (Private)' : `${togetherSpace.name} (Shared)`}
                 </span>
@@ -714,16 +696,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </div>
               <span
                 aria-hidden="true"
-                className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-1 transition-colors duration-200 ${
+                className={`relative inline-flex h-6 w-10 shrink-0 items-center justify-start rounded-full p-1 transition-colors duration-200 ${
                   isRecurring
-                    ? 'bg-[#5B3FD1] justify-end'
-                    : 'bg-[#D2CFE0] dark:bg-[#312D46] justify-start'
+                    ? 'bg-[#5B3FD1]'
+                    : 'bg-[#D2CFE0] dark:bg-[#312D46]'
                 }`}
               >
-                <motion.span
-                  layout
-                  transition={FLUID_SPRINGS.indicator}
-                  className="inline-block h-4 w-4 rounded-full bg-white shadow-xs"
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                    isRecurring ? 'translate-x-4' : 'translate-x-0'
+                  }`}
                 />
               </span>
             </button>

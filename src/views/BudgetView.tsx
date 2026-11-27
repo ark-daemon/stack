@@ -9,12 +9,10 @@ import {
   Search,
   Target,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {QuickEntryBar} from '../components/QuickEntryBar';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {useFinance} from '../context/FinanceContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -240,20 +238,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     if (scope !== opt) triggerHaptic('selection');
                     setScope(opt);
                   }}
-                  className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors ${
+                  className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                     scope === opt
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {scope === opt && (
-                    <motion.span
-                      layoutId="budget-scope-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10">
                     {opt === 'all' ? 'Combined' : opt === 'mine' ? 'Mine' : togetherSpace.name}
                   </span>
@@ -429,7 +419,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
               <div
-                className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   savingsGoal.netSaved < 0
                     ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                     : savingsGoal.progressPct >= 50
@@ -437,13 +427,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       : 'bg-[#B87318] dark:bg-[#F0B95B]'
                 }`}
                 style={{
-                  width: `${
-                    savingsGoal.needsIncome
+                  transform: `scaleX(${
+                    (savingsGoal.needsIncome
                       ? 0
                       : savingsGoal.netSaved < 0
                         ? 100
-                        : savingsGoal.clampedProgress
-                  }%`,
+                        : savingsGoal.clampedProgress) / 100
+                  })`,
                 }}
               />
             </div>
@@ -458,21 +448,25 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       {formatPercent(Math.max(0, savingsGoal.savingsRate))}
                     </span>
                   </div>
-                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                    {savingsGoal.savedShare > 0 && (
+                      <div
+                        className="absolute inset-0 origin-left bg-[#1F7A5A] dark:bg-[#4ADEA8] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+                        style={{
+                          transform: `scaleX(${Math.min(100, savingsGoal.expenseShare + savingsGoal.savedShare) / 100})`,
+                        }}
+                      />
+                    )}
                     <div
-                      className={`h-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      className={`absolute inset-0 origin-left transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                         totalSpent > totalIncome
                           ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                           : 'bg-[#738291] dark:bg-[#5E6E7E]'
                       }`}
-                      style={{width: `${savingsGoal.expenseShare}%`}}
+                      style={{
+                        transform: `scaleX(${Math.min(100, Math.max(0, savingsGoal.expenseShare)) / 100})`,
+                      }}
                     />
-                    {savingsGoal.savedShare > 0 && (
-                      <div
-                        className="h-full bg-[#1F7A5A] dark:bg-[#4ADEA8] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                        style={{width: `${savingsGoal.savedShare}%`}}
-                      />
-                    )}
                   </div>
                 </div>
               )}
@@ -612,10 +606,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   </div>
 
                   <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
-                    <div
-                      className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${barClass}`}
-                      style={{width: `${Math.min(100, cat.ratio)}%`}}
-                    />
+                    <div className="h-full w-full overflow-hidden rounded-full">
+                      <div
+                        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${barClass}`}
+                        style={{transform: `scaleX(${Math.min(100, Math.max(0, cat.ratio)) / 100})`}}
+                      />
+                    </div>
                     {monthPace && cat.monthlyLimit > 0 && (
                       <span
                         title={`Month pace: Day ${monthPace.day} of ${monthPace.daysInMonth}`}
@@ -683,20 +679,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     if (typeFilter !== tab) triggerHaptic('selection');
                     setTypeFilter(tab);
                   }}
-                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                     typeFilter === tab
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {typeFilter === tab && (
-                    <motion.span
-                      layoutId="budget-type-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10">
                     {tab === 'all' ? 'All' : tab === 'expense' ? 'Expenses' : 'Income'}
                   </span>

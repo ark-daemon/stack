@@ -118,15 +118,20 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
     };
 
     const measure = () => {
-      setViewport({w: window.innerWidth, h: window.innerHeight});
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport((prev) => (prev.w === nextW && prev.h === nextH ? prev : {w: nextW, h: nextH}));
+
       if (cardRef.current) {
         const h = cardRef.current.getBoundingClientRect().height;
-        if (h > 0) setCardHeight(h);
+        if (h > 0) {
+          setCardHeight((prev) => (Math.abs(prev - h) < 0.5 ? prev : h));
+        }
       }
 
       const el = resolveTarget();
       if (!el) {
-        setSpotBox(null);
+        setSpotBox((prev) => (prev === null ? prev : null));
         return;
       }
 
@@ -134,7 +139,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       const computedRadius = parseFloat(window.getComputedStyle(el).borderRadius) || 14;
       const pad = 6;
       const isCircular = computedRadius >= Math.min(r.width, r.height) / 2 - 1;
-      setSpotBox({
+      const nextBox: TargetBox = {
         top: Math.max(4, r.top - pad),
         left: Math.max(4, r.left - pad),
         width: r.width + pad * 2,
@@ -142,6 +147,19 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
         radius: isCircular
           ? (Math.min(r.width, r.height) + pad * 2) / 2
           : Math.min(22, computedRadius + 4),
+      };
+      setSpotBox((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.top - nextBox.top) < 0.5 &&
+          Math.abs(prev.left - nextBox.left) < 0.5 &&
+          Math.abs(prev.width - nextBox.width) < 0.5 &&
+          Math.abs(prev.height - nextBox.height) < 0.5 &&
+          Math.abs(prev.radius - nextBox.radius) < 0.5
+        ) {
+          return prev;
+        }
+        return nextBox;
       });
     };
 
@@ -150,18 +168,28 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       initialEl.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
     }
 
+    let rafId = 0;
+    const scheduleMeasure = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        measure();
+      });
+    };
+
     measure();
     const t1 = window.setTimeout(measure, 120);
     const t2 = window.setTimeout(measure, 320);
 
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('scroll', scheduleMeasure, {capture: true, passive: true});
 
     return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('scroll', scheduleMeasure, true);
     };
   }, [open, step.desktopSelector, step.mobileSelector, safeIdx, jumpOpen]);
 
@@ -388,24 +416,31 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
           {/* Gliding Violet Focus Ring Around the Highlighted Button */}
           {spotBox && (
             <motion.div
+              key={step.id}
               aria-hidden="true"
-              initial={{opacity: 0, scale: 0.96}}
+              initial={
+                prefersReduced
+                  ? {opacity: 0, x: spotBox.left, y: spotBox.top}
+                  : {opacity: 0, scale: 0.96, x: spotBox.left, y: spotBox.top}
+              }
               animate={{
                 opacity: 1,
                 scale: 1,
-                top: spotBox.top,
-                left: spotBox.left,
-                width: spotBox.width,
-                height: spotBox.height,
-                borderRadius: spotBox.radius,
+                x: spotBox.left,
+                y: spotBox.top,
               }}
               exit={{opacity: 0}}
               transition={
                 prefersReduced
                   ? {duration: 0.1}
-                  : {type: 'spring', stiffness: 420, damping: 34}
+                  : {duration: 0.22, ease: [0.23, 1, 0.32, 1]}
               }
-              className="pointer-events-none fixed z-[48] border-2 border-[#5B3FD1] dark:border-[#A78BFA] shadow-[0_0_0_5px_rgba(91,63,209,0.22),0_0_28px_rgba(91,63,209,0.28)] dark:shadow-[0_0_0_5px_rgba(167,139,250,0.26),0_0_28px_rgba(167,139,250,0.28)]"
+              style={{
+                width: spotBox.width,
+                height: spotBox.height,
+                borderRadius: spotBox.radius,
+              }}
+              className="pointer-events-none fixed top-0 left-0 z-[48] border-2 border-[#5B3FD1] dark:border-[#A78BFA] shadow-[0_0_0_5px_rgba(91,63,209,0.22),0_0_28px_rgba(91,63,209,0.28)] dark:shadow-[0_0_0_5px_rgba(167,139,250,0.26),0_0_28px_rgba(167,139,250,0.28)]"
             />
           )}
 
@@ -417,23 +452,19 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             aria-label={`Interactive Tour: ${step.title}`}
             initial={
               prefersReduced
-                ? {opacity: 0, top: callout.top, left: callout.left}
+                ? {opacity: 0, x: callout.left, y: callout.top}
                 : {
                     opacity: 0,
                     scale: 0.93,
-                    x: calloutOrigin.enterX,
-                    y: calloutOrigin.enterY,
-                    top: callout.top,
-                    left: callout.left,
+                    x: callout.left + calloutOrigin.enterX,
+                    y: callout.top + calloutOrigin.enterY,
                   }
             }
             animate={{
               opacity: 1,
               scale: 1,
-              x: 0,
-              y: 0,
-              top: callout.top,
-              left: callout.left,
+              x: callout.left,
+              y: callout.top,
             }}
             exit={
               prefersReduced
@@ -441,8 +472,8 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 : {
                     opacity: 0,
                     scale: 0.93,
-                    x: calloutOrigin.enterX,
-                    y: calloutOrigin.enterY,
+                    x: callout.left + calloutOrigin.enterX,
+                    y: callout.top + calloutOrigin.enterY,
                   }
             }
             transition={
@@ -452,7 +483,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             }
             style={{width: callout.width, transformOrigin: calloutOrigin.transformOrigin}}
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto fixed z-[50] rounded-[24px] bg-white dark:bg-[#14121F] border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
+            className="pointer-events-auto fixed top-0 left-0 z-[50] rounded-[24px] bg-white dark:bg-[#14121F] border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
           >
             {callout.placement === 'right' && (
               <span

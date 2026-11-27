@@ -998,10 +998,9 @@ export const SignInView: React.FC = () => {
                           return (
                             <motion.div
                               key={entry.id}
-                              layout={!prefersReduced}
                               initial={prefersReduced ? false : {opacity: 0, y: -8}}
                               animate={{opacity: 1, y: 0}}
-                              exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0}}
+                              exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -6}}
                               transition={FLUID_SPRINGS.gentleSettle}
                               className={`flex items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-xl transition-colors ${
                                 isNew ? 'bg-[#F3F0FF]' : ''
@@ -1072,14 +1071,14 @@ export const SignInView: React.FC = () => {
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#ECE9F7] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-[width,background-color] duration-300 ${
+                        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                           budgetRatio > 85
                             ? 'bg-[#C84050]'
                             : budgetRatio > 68
                               ? 'bg-[#C48228]'
                               : 'bg-[#1F7A5A]'
                         }`}
-                        style={{width: `${budgetRatio}%`}}
+                        style={{transform: `scaleX(${Math.min(100, Math.max(0, budgetRatio)) / 100})`}}
                       />
                     </div>
                     <p className="text-[11px] text-[#57536E]">

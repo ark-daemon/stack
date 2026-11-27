@@ -21,7 +21,6 @@ import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {formatCurrency, formatShortDate} from '../lib/format';
 import {convertAmount} from '../lib/fx';
 import {triggerHaptic} from '../lib/haptics';
@@ -436,10 +435,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         >
           <div className="pt-2.5 pb-1 sm:hidden flex justify-center">
             <div
-              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                 isDragging
-                  ? 'w-12 bg-[#A78BFA] dark:bg-[#6D56B8]'
-                  : 'w-10 bg-[#D5D1E4] dark:bg-[#383350]'
+                  ? 'scale-x-[1.2] bg-[#A78BFA] dark:bg-[#6D56B8]'
+                  : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
               }`}
             />
           </div>
@@ -1002,16 +1001,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       </div>
                       <span
                         aria-hidden="true"
-                        className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-1 transition-colors duration-200 ${
+                        className={`relative inline-flex h-6 w-10 shrink-0 items-center justify-start rounded-full p-1 transition-colors duration-200 ${
                           isRecurring
-                            ? 'bg-[#5B3FD1] justify-end'
-                            : 'bg-[#D2CFE0] dark:bg-[#312D46] justify-start'
+                            ? 'bg-[#5B3FD1]'
+                            : 'bg-[#D2CFE0] dark:bg-[#312D46]'
                         }`}
                       >
-                        <motion.span
-                          layout
-                          transition={FLUID_SPRINGS.indicator}
-                          className="inline-block h-4 w-4 rounded-full bg-white shadow-xs"
+                        <span
+                          className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                            isRecurring ? 'translate-x-4' : 'translate-x-0'
+                          }`}
                         />
                       </span>
                     </button>

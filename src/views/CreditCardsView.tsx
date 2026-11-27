@@ -289,14 +289,14 @@ export const CreditCardsView: React.FC = () => {
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
                     <div
-                      className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                         pct >= 50
                           ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                           : pct >= 30
                             ? 'bg-[#B87318] dark:bg-[#F0B95B]'
                             : 'bg-[#1F7A5A] dark:bg-[#4ADEA8]'
                       }`}
-                      style={{width: `${pct}%`}}
+                      style={{transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`}}
                     />
                   </div>
                 </div>

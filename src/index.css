@@ -49,7 +49,7 @@
 
   /* Instant pointer-down response on interactive controls (kill tap latency) */
   button:not(:disabled):not(.no-press) {
-    transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+    transition-property: transform, background-color, border-color, color, opacity;
     transition-duration: 140ms;
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -158,26 +158,9 @@ html.dark {
   --ink-muted: #75708C;
 }
 
-/* Smooth brightness cross-fade only during explicit Light ↔ Dark theme switches */
-html.theme-transitioning,
-html.theme-transitioning * {
-  transition: background-color 240ms ease, color 240ms ease, border-color 240ms ease, box-shadow 240ms ease !important;
-}
-
-/* iOS-style background canvas push-back: ONLY applies transform while a sheet is actively open */
+/* iOS-style background canvas push-back: transform applied directly to `.app-canvas` */
 .app-canvas {
   transform-origin: center top;
-}
-
-html[data-sheet-active="true"] .app-canvas {
-  transform: scale(calc(1 - var(--sheet-depth, 0) * 0.014));
-  will-change: transform;
-}
-
-@media (max-width: 1023px) {
-  html[data-sheet-active="true"] .app-canvas {
-    border-radius: calc(var(--sheet-depth, 0) * 18px);
-  }
 }
 
 /* ============================================================================
@@ -248,7 +231,6 @@ html[data-sheet-active="true"] .app-canvas {
 /* Interactive card hover illumination: subtle hairline violet rim on pointer devices only */
 .surface-interactive {
   transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -271,7 +253,7 @@ html[data-sheet-active="true"] .app-canvas {
 
 /* Calm privacy-mask dissolve for numeric figures */
 .privacy-dissolve {
-  transition: opacity 180ms ease, filter 180ms ease;
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* GPU-composited shimmer sweep for layout-matched skeletons */
@@ -428,10 +410,10 @@ html[data-sheet-active="true"] .app-canvas {
 /* Translucent floating chrome with specular glass edge & vibrancy */
 .glass-chrome-top {
   background: rgba(247, 247, 250, 0.76);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(16px) saturate(185%);
+  backdrop-filter: blur(16px) saturate(185%);
   border-bottom: 1px solid transparent;
-  transition: border-color 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .glass-chrome-top[data-scrolled="true"] {
@@ -452,8 +434,8 @@ html[data-sheet-active="true"] .app-canvas {
 
 .glass-chrome-bottom {
   background: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(190%);
   border-top: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow: 0 -1px 0 rgba(21, 16, 42, 0.065), 0 -10px 30px -18px rgba(21, 16, 42, 0.14);
 }
@@ -467,8 +449,8 @@ html[data-sheet-active="true"] .app-canvas {
 /* Floating oblong mobile dock capsule (Liquid Glass depth + specular rim) */
 .glass-dock-pill {
   background: rgba(255, 255, 255, 0.86);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(190%);
   border: 1px solid rgba(21, 16, 42, 0.08);
   box-shadow:
     0 12px 32px -10px rgba(21, 16, 42, 0.16),
@@ -688,7 +670,6 @@ html[data-sheet-active="true"] .app-canvas {
 @media (prefers-reduced-motion: reduce) {
   .app-canvas {
     transform: none !important;
-    border-radius: 0 !important;
   }
 
   button:not(:disabled):not(.no-press):active {

@@ -1,11 +1,9 @@
 import React, {useMemo, useState} from 'react';
 import {Edit3, Landmark, Plus, Sparkles, Trash2} from 'lucide-react';
-import {motion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {formatCurrency} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
@@ -197,20 +195,12 @@ export const LoansView: React.FC = () => {
                 if (sortMode !== 'fee') triggerHaptic('selection');
                 setSortMode('fee');
               }}
-              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors ${
+              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'fee'
-                  ? 'text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {sortMode === 'fee' && (
-                <motion.span
-                  layoutId="loans-sort-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                />
-              )}
               <span className="relative z-10">Sort: Fee %</span>
             </button>
             <button
@@ -219,20 +209,12 @@ export const LoansView: React.FC = () => {
                 if (sortMode !== 'due') triggerHaptic('selection');
                 setSortMode('due');
               }}
-              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors ${
+              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'due'
-                  ? 'text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {sortMode === 'due' && (
-                <motion.span
-                  layoutId="loans-sort-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                />
-              )}
               <span className="relative z-10">Sort: Due Day</span>
             </button>
           </div>

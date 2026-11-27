@@ -5,7 +5,7 @@
  * - Asymptotic soft-boundary resistance (`rubberband`)
  * - Rolling pointer velocity history (`VelocityTracker`)
  * - Critically damped vs. momentum spring presets
- * - Ref-counted iOS-style background canvas depth (`--sheet-depth`)
+ * - Ref-counted iOS-style background canvas depth (direct `.app-canvas` transform)
  */
 
 /**
@@ -108,10 +108,18 @@ export const FLUID_SPRINGS = {
 };
 
 /**
- * Coordinates iOS-style background canvas push-back (`--sheet-depth` 0..1)
- * across any number of active or stacked modals/sheets without React re-renders.
+ * Coordinates iOS-style background canvas push-back directly on `.app-canvas`
+ * across any number of active or stacked modals/sheets without React re-renders
+ * or inherited CSS custom property style recalcs.
  */
 const activeSheetDepths = new Map<symbol, number>();
+let appCanvasEl: HTMLElement | null = null;
+
+function resolveAppCanvas(): HTMLElement | null {
+  if (appCanvasEl && appCanvasEl.isConnected) return appCanvasEl;
+  if (typeof document === 'undefined') return null;
+  return document.querySelector<HTMLElement>('.app-canvas');
+}
 
 function syncRootSheetDepth() {
   if (typeof document === 'undefined') return;
@@ -119,14 +127,20 @@ function syncRootSheetDepth() {
   for (const depth of activeSheetDepths.values()) {
     if (depth > maxDepth) maxDepth = depth;
   }
-  const root = document.documentElement;
-  if (maxDepth <= 0.001) {
-    root.style.removeProperty('--sheet-depth');
-    root.removeAttribute('data-sheet-active');
+  const canvas = resolveAppCanvas();
+  if (!canvas) return;
+  if (maxDepth <= 0.001 || prefersReducedMotion()) {
+    canvas.style.removeProperty('transform');
+    canvas.style.removeProperty('will-change');
   } else {
-    root.style.setProperty('--sheet-depth', maxDepth.toFixed(4));
-    root.setAttribute('data-sheet-active', 'true');
+    canvas.style.willChange = 'transform';
+    canvas.style.transform = `scale(${(1 - maxDepth * 0.014).toFixed(5)})`;
   }
+}
+
+export function registerAppCanvas(el: HTMLElement | null) {
+  appCanvasEl = el;
+  syncRootSheetDepth();
 }
 
 export function setSheetDepth(token: symbol, depth: number) {

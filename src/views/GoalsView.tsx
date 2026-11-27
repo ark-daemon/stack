@@ -9,7 +9,6 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {formatCurrency, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -211,20 +210,12 @@ export const GoalsView: React.FC = () => {
                 triggerHaptic('selection');
                 setTab(status);
               }}
-              className={`relative min-h-[38px] rounded-xl px-2.5 sm:px-4 text-xs font-medium capitalize transition-colors ${
+              className={`relative min-h-[38px] rounded-xl px-2.5 sm:px-4 text-xs font-medium capitalize transition-colors duration-150 ${
                 active
-                  ? 'text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              {active && (
-                <motion.span
-                  layoutId="goals-status-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                />
-              )}
               <span className="relative z-10">
                 {status} ({count})
               </span>

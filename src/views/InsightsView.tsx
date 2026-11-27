@@ -7,11 +7,9 @@ import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart'
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
 import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
-import {motion} from 'motion/react';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {buildAxisTooltipOption, buildPieTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
   formatCurrency,
@@ -405,20 +403,12 @@ export const InsightsView: React.FC = () => {
                   if (period !== p) triggerHaptic('selection');
                   setPeriod(p);
                 }}
-                className={`relative min-h-[38px] rounded-xl px-3 font-mono text-xs font-medium transition-colors ${
+                className={`relative min-h-[38px] rounded-xl px-3 font-mono text-xs font-medium transition-colors duration-150 ${
                   period === p
-                    ? 'text-white'
+                    ? 'bg-[#5B3FD1] text-white'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
-                {period === p && (
-                  <motion.span
-                    layoutId="insights-period-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">{p}</span>
               </button>
             ))}
@@ -486,7 +476,7 @@ export const InsightsView: React.FC = () => {
       </div>
 
       {/* Mobile sticky section switcher (keeps charts scannable without endless scrolling) */}
-      <div className="lg:hidden sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F7F7FA]/86 dark:bg-[#0C0B12]/86 backdrop-blur-xl">
+      <div className="lg:hidden sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F7F7FA]/86 dark:bg-[#0C0B12]/86 backdrop-blur-lg">
         <div className="grid grid-cols-3 rounded-2xl surface-card p-1">
           {(
             [
@@ -502,20 +492,12 @@ export const InsightsView: React.FC = () => {
                 if (mobileSection !== sec.id) triggerHaptic('selection');
                 setMobileSection(sec.id);
               }}
-              className={`relative min-h-[38px] rounded-xl px-2 text-xs font-medium transition-colors ${
+              className={`relative min-h-[38px] rounded-xl px-2 text-xs font-medium transition-colors duration-150 ${
                 mobileSection === sec.id
-                  ? 'text-white'
+                  ? 'bg-[#5B3FD1] text-white'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {mobileSection === sec.id && (
-                <motion.span
-                  layoutId="insights-mobile-sec-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                />
-              )}
               <span className="relative z-10">{sec.label}</span>
             </button>
           ))}

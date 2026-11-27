@@ -18,7 +18,6 @@ import {
 import {AnimatePresence, motion, type PanInfo, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency} from './AnimatedNumber';
 import {StakdMark} from './CategoryIcon';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
@@ -258,10 +257,10 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
         >
           <div className="pb-1 sm:hidden flex justify-center">
             <div
-              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                 isDragging
-                  ? 'w-12 bg-[#9A95B2] dark:bg-[#5B5578]'
-                  : 'w-10 bg-[#D4D0E5] dark:bg-[#332E4A]'
+                  ? 'scale-x-[1.2] bg-[#9A95B2] dark:bg-[#5B5578]'
+                  : 'scale-x-100 bg-[#D4D0E5] dark:bg-[#332E4A]'
               }`}
             />
           </div>
@@ -543,20 +542,12 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                                     triggerHaptic('selection');
                                     setDemoLens(lens.key);
                                   }}
-                                  className={`relative rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                  className={`relative rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
                                     active
-                                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                                      ? 'bg-white dark:bg-[#14121F] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                                       : 'text-[#514E66] dark:text-[#9AA8B6]'
                                   }`}
                                 >
-                                  {active && (
-                                    <motion.span
-                                      layoutId="onboarding-space-lens"
-                                      transition={FLUID_SPRINGS.indicator}
-                                      aria-hidden="true"
-                                      className="absolute inset-0 rounded-[10px] bg-white dark:bg-[#14121F] shadow-xs"
-                                    />
-                                  )}
                                   <span className="relative z-10">{lens.label}</span>
                                 </button>
                               );
@@ -744,14 +735,14 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                 <span>Back</span>
               </button>
 
-              <div className="flex items-center gap-1.5" aria-hidden="true">
+              <div className="flex items-center gap-2" aria-hidden="true">
                 {Array.from({length: TOTAL_SLIDES}).map((_, idx) => (
                   <span
                     key={idx}
-                    className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${
+                    className={`h-1.5 w-2 rounded-full transition-[transform,opacity,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                       idx === slideIdx
-                        ? 'w-5 bg-[#5B3FD1] dark:bg-[#A78BFA]'
-                        : 'w-1.5 bg-[#D4CFE6] dark:bg-[#312D46]'
+                        ? 'scale-x-[2] opacity-100 bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                        : 'scale-x-100 opacity-60 bg-[#D4CFE6] dark:bg-[#312D46]'
                     }`}
                   />
                 ))}

@@ -34,7 +34,6 @@ import {PWAInstallButton} from '../components/PWAInstallButton';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   exportCombinedDataCsvAsync,
   exportFullBackupJson,
@@ -452,20 +451,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'spaces') triggerHaptic('selection');
             setSettingsTab('spaces');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'spaces'
-              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
-          {settingsTab === 'spaces' && (
-            <motion.span
-              layoutId="settings-tab-pill"
-              transition={FLUID_SPRINGS.indicator}
-              aria-hidden="true"
-              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-            />
-          )}
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate">
             <Users className="h-4 w-4 shrink-0" />
             <span className="truncate">
@@ -479,20 +470,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'personal') triggerHaptic('selection');
             setSettingsTab('personal');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'personal'
-              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
-          {settingsTab === 'personal' && (
-            <motion.span
-              layoutId="settings-tab-pill"
-              transition={FLUID_SPRINGS.indicator}
-              aria-hidden="true"
-              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-            />
-          )}
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
             <User className="h-4 w-4 shrink-0" />
             <span>Personal</span>
@@ -504,20 +487,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'tutorial') triggerHaptic('selection');
             setSettingsTab('tutorial');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'tutorial'
-              ? 'text-[#111820] dark:text-[#F1F5F9]'
+              ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
-          {settingsTab === 'tutorial' && (
-            <motion.span
-              layoutId="settings-tab-pill"
-              transition={FLUID_SPRINGS.indicator}
-              aria-hidden="true"
-              className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-            />
-          )}
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
             <Compass className="h-4 w-4 shrink-0" />
             <span>Tutorial</span>
@@ -842,20 +817,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     if (theme !== 'light') triggerHaptic('selection');
                     updatePreferences({theme: 'light'});
                   }}
-                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors ${
+                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
                     theme === 'light'
-                      ? 'text-[#111820]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {theme === 'light' && (
-                    <motion.span
-                      layoutId="settings-theme-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
                     <Sun className="h-3.5 w-3.5" />
                     Light
@@ -867,20 +834,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     if (theme !== 'dark') triggerHaptic('selection');
                     updatePreferences({theme: 'dark'});
                   }}
-                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors ${
+                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
                     theme === 'dark'
-                      ? 'text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {theme === 'dark' && (
-                    <motion.span
-                      layoutId="settings-theme-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
                     <Moon className="h-3.5 w-3.5" />
                     Dark
@@ -961,17 +920,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center justify-start rounded-full p-0.5 transition-colors duration-200 ${
                     hapticsEnabled
                       ? 'bg-[#5B3FD1] dark:bg-[#A78BFA]'
                       : 'bg-[#D2CFE0] dark:bg-[#312D46]'
                   }`}
                 >
-                  <motion.span
-                    layout
-                    transition={FLUID_SPRINGS.indicator}
-                    className={`h-4 w-4 rounded-full bg-white dark:bg-[#0C0B12] shadow-xs ${
-                      hapticsEnabled ? 'ml-auto' : 'mr-auto'
+                  <span
+                    className={`h-4 w-4 rounded-full bg-white dark:bg-[#0C0B12] shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      hapticsEnabled ? 'translate-x-4' : 'translate-x-0'
                     }`}
                   />
                 </span>
@@ -1149,10 +1106,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         className="h-1.5 w-full rounded-full bg-[#E2E0EC]/80 dark:bg-[#262338] overflow-hidden"
                       >
                         <motion.div
-                          initial={{width: '0%'}}
-                          animate={{width: `${exportState.percent}%`}}
-                          transition={{duration: 0.22, ease: 'easeOut'}}
-                          className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA]"
+                          initial={{scaleX: 0}}
+                          animate={{scaleX: Math.max(0, Math.min(1, exportState.percent / 100))}}
+                          transition={{duration: 0.22, ease: [0.23, 1, 0.32, 1]}}
+                          className="h-full w-full origin-left rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA]"
                         />
                       </div>
                     </div>

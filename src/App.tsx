@@ -35,7 +35,7 @@ import {SheetModal} from './components/SheetModal';
 import {AnimatePresence, motion, MotionConfig} from 'motion/react';
 import {FinanceProvider, useFinance} from './context/FinanceContext';
 import {ToastProvider, useToast} from './context/ToastContext';
-import {FLUID_SPRINGS} from './lib/fluidPhysics';
+import {FLUID_SPRINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
 import {
@@ -702,7 +702,7 @@ const StakdShell: React.FC = () => {
         Skip to main content
       </a>
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-64 lg:flex-col bg-white/92 dark:bg-[#110F1B]/92 backdrop-blur-xl border-r border-[#15102A]/[0.068] dark:border-white/[0.075] px-4 py-5">
+      <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-64 lg:flex-col bg-white/92 dark:bg-[#110F1B]/92 backdrop-blur-lg border-r border-[#15102A]/[0.068] dark:border-white/[0.075] px-4 py-5">
         <div className="flex items-center gap-2.5 px-2">
           <StakdMark className="h-8 w-8 shrink-0" />
           <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]">
@@ -776,20 +776,12 @@ const StakdShell: React.FC = () => {
                 type="button"
                 data-tour={`nav-${item.key}`}
                 onClick={() => navigateTo(item.key)}
-                className={`relative w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+                className={`relative w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="desktop-nav-active-bg"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
-                  />
-                )}
                 <span className="relative z-10 flex items-center gap-3 min-w-0">
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
@@ -828,20 +820,12 @@ const StakdShell: React.FC = () => {
                 key={modKey}
                 type="button"
                 onClick={() => navigateTo(modKey)}
-                className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+                className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="desktop-nav-active-bg"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
-                  />
-                )}
                 <Icon className="relative z-10 h-4 w-4 shrink-0" />
                 <span className="relative z-10">{meta.label}</span>
               </button>
@@ -864,20 +848,12 @@ const StakdShell: React.FC = () => {
               type="button"
               data-tour="nav-settings"
               onClick={() => navigateTo('settings')}
-              className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap ${
+              className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                 activeTab === 'settings'
-                  ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              {activeTab === 'settings' && (
-                <motion.span
-                  layoutId="desktop-nav-active-bg"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18]"
-                />
-              )}
               <Settings className="relative z-10 h-4 w-4 shrink-0" />
               <span className="relative z-10">Settings</span>
             </button>
@@ -909,7 +885,7 @@ const StakdShell: React.FC = () => {
         </div>
       </aside>
 
-      <div className="app-canvas min-h-screen">
+      <div ref={registerAppCanvas} className="app-canvas min-h-screen">
       {/* Mobile Compact Sticky Top Bar (52px): translucent glass with scroll-edge depth */}
       <header
         data-scrolled={isScrolled ? 'true' : 'false'}
@@ -1126,20 +1102,12 @@ const StakdShell: React.FC = () => {
                   data-tour={`mobile-nav-${item.key}`}
                   onClick={() => navigateTo(item.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                     active
-                      ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)] text-[#5B3FD1] dark:text-[#A78BFA]'
                       : 'text-[#5A6978] dark:text-[#8E9EAE]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="mobile-tab-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-full bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)]"
-                    />
-                  )}
                   <Icon className="relative z-10 h-[19px] w-[19px]" />
                   <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
                     {item.label}
@@ -1157,20 +1125,12 @@ const StakdShell: React.FC = () => {
               }}
               aria-expanded={mobileMoreOpen}
               aria-label="More workspaces and controls"
-              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                 isMoreTabActive
-                  ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)] text-[#5B3FD1] dark:text-[#A78BFA]'
                   : 'text-[#5A6978] dark:text-[#8E9EAE]'
               }`}
             >
-              {isMoreTabActive && (
-                <motion.span
-                  layoutId="mobile-tab-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)]"
-                />
-              )}
               <span className="relative z-10 flex items-center justify-center">
                 <Menu className="h-[19px] w-[19px]" />
                 {dueSoonRecurringCount > 0 && (
