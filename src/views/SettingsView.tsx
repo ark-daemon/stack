@@ -584,7 +584,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <form onSubmit={handleRenameSubmit} className="animate-origin-left flex flex-wrap sm:flex-nowrap items-center gap-2">
                       <input
                         type="text"
-                        maxLength={60}
+                        maxLength={LIMITS.SPACE_NAME_MAX}
                         value={renameValue}
                         onChange={(e) => setRenameValue(e.target.value)}
                         className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
@@ -723,7 +723,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
                 <input
                   type="text"
-                  maxLength={60}
+                  maxLength={LIMITS.SPACE_NAME_MAX}
                   value={spaceNameInput}
                   onChange={(e) => setSpaceNameInput(e.target.value)}
                   placeholder="e.g. Partner Fund, Family, Japan Trip"

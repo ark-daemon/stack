@@ -915,13 +915,13 @@ const StakdShell: React.FC = () => {
         data-scrolled={isScrolled ? 'true' : 'false'}
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
-        <div className="h-[52px] px-3.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="h-[52px] px-2.5 min-[380px]:px-3.5 flex items-center justify-between gap-1.5 min-[380px]:gap-2">
+          <div className="flex items-center gap-1.5 min-[380px]:gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
               aria-label="Scroll to top"
-              className="flex items-center gap-2.5 min-w-0 text-left active:opacity-80 transition"
+              className="flex items-center gap-1.5 min-[380px]:gap-2.5 min-w-0 text-left active:opacity-80 transition"
             >
               <StakdMark className="h-7 w-7 shrink-0" />
               <div className="min-w-0">
@@ -933,9 +933,10 @@ const StakdShell: React.FC = () => {
             {togetherSpace && (
               <button
                 type="button"
+                title={togetherSpace.name}
                 onClick={() => setSpaceSwitcherOpen(true)}
                 aria-label="Switch shared space"
-                className="inline-flex min-h-[30px] max-w-[130px] items-center gap-1 rounded-xl border border-[#5B3FD1]/18 dark:border-[#A78BFA]/22 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2.5 text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition shrink-0"
+                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-[#5B3FD1]/18 dark:border-[#A78BFA]/22 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition"
               >
                 <Users className="h-3 w-3 shrink-0" />
                 <span className="truncate">{togetherSpace.name}</span>
@@ -950,7 +951,7 @@ const StakdShell: React.FC = () => {
               data-tour="mobile-privacy-toggle"
               onClick={handleTogglePrivacy}
               aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
+              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
             >
               {privacyMode ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
             </button>
@@ -960,7 +961,7 @@ const StakdShell: React.FC = () => {
               data-tour="mobile-command-palette"
               onClick={() => setPaletteOpen(true)}
               aria-label="Open quick search"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
+              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
@@ -969,7 +970,7 @@ const StakdShell: React.FC = () => {
               data-tour="mobile-theme-toggle"
               onClick={handleToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B]"
+              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B]"
             >
               {theme === 'dark' ? (
                 <Sun className="h-[18px] w-[18px]" />

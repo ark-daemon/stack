@@ -67,6 +67,59 @@ export function formatCurrency(
   return formatted;
 }
 
+/** Formats tight compact labels (e.g. +₱16M, -₱12M, -₱49k) for narrow calendar cells. */
+export function formatCalendarCompact(
+  value: number,
+  currency: CurrencyCode = 'PHP',
+  opts?: {signed?: boolean; masked?: boolean}
+): string {
+  if (opts?.masked) {
+    return '•••';
+  }
+  const safeVal = Number.isFinite(value) ? value : 0;
+  const absVal = Math.abs(safeVal);
+  const meta = CURRENCIES.find((c) => c.code === currency);
+  const zeroDec = Boolean(meta && 'zeroDecimal' in meta && meta.zeroDecimal);
+  const maxDecimals = zeroDec
+    ? 0
+    : absVal >= 10_000_000 || (absVal >= 10_000 && absVal < 1_000_000) || absVal < 1_000
+      ? 0
+      : 1;
+
+  let formatted: string;
+  if (currency === 'USDT') {
+    const num = new Intl.NumberFormat('en-US', {
+      notation: absVal >= 1_000 ? 'compact' : 'standard',
+      maximumFractionDigits: maxDecimals,
+      minimumFractionDigits: 0,
+    }).format(absVal);
+    formatted = `${num}U`;
+  } else {
+    try {
+      formatted = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        notation: absVal >= 1_000 ? 'compact' : 'standard',
+        maximumFractionDigits: maxDecimals,
+        minimumFractionDigits: 0,
+      }).format(absVal);
+    } catch {
+      const num = new Intl.NumberFormat('en-US', {
+        notation: absVal >= 1_000 ? 'compact' : 'standard',
+        maximumFractionDigits: maxDecimals,
+        minimumFractionDigits: 0,
+      }).format(absVal);
+      const sym = meta?.symbol?.trim() || currency;
+      formatted = `${sym}${num}`;
+    }
+  }
+
+  if (safeVal < 0) return `-${formatted}`;
+  if (opts?.signed && safeVal > 0) return `+${formatted}`;
+  return formatted;
+}
+
 export function formatPercent(value: number, signed = false): string {
   const safe = Number.isFinite(value) ? value : 0;
   const prefix = signed && safe > 0 ? '+' : '';
@@ -181,12 +234,44 @@ export function advanceDateByCadence(isoDate: string, cadence: RecurringCadence)
   return `${ny}-${nm}-${nd}`;
 }
 
+const SUFFIX_TOKEN_RE = /^(jr|sr|ii|iii|iv|v|phd|md)\.?$/i;
+const LETTER_OR_DIGIT_RE = /[\p{L}\p{N}]/u;
+
+function firstGrapheme(word: string): string {
+  const IntlWithSegmenter = Intl as typeof Intl & {
+    Segmenter?: new (
+      locale?: string,
+      options?: {granularity: 'grapheme' | 'word' | 'sentence'}
+    ) => {segment: (input: string) => Iterable<{segment: string}>};
+  };
+  if (typeof IntlWithSegmenter.Segmenter === 'function') {
+    const segmenter = new IntlWithSegmenter.Segmenter(undefined, {granularity: 'grapheme'});
+    for (const seg of segmenter.segment(word)) {
+      return seg.segment;
+    }
+  }
+  return Array.from(word)[0] ?? '';
+}
+
 export function getInitials(name?: string): string {
   const clean = (name || 'Y').trim();
   if (!clean) return 'Y';
-  const parts = clean.split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return clean[0].toUpperCase();
+
+  const parts = clean.split(/\s+/).filter(Boolean);
+  while (parts.length > 1 && SUFFIX_TOKEN_RE.test(parts[parts.length - 1])) {
+    parts.pop();
+  }
+
+  const letterWords = parts.filter((w) => LETTER_OR_DIGIT_RE.test(w));
+  if (letterWords.length >= 2) {
+    return (
+      firstGrapheme(letterWords[0]) + firstGrapheme(letterWords[letterWords.length - 1])
+    ).toLocaleUpperCase();
+  }
+  if (letterWords.length === 1) {
+    return firstGrapheme(letterWords[0]).toLocaleUpperCase();
+  }
+  return firstGrapheme(parts[0] ?? 'Y') || 'Y';
 }
 
 export function getGreeting(now = new Date()): string {

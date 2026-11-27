@@ -27,6 +27,7 @@ import {
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   exportTransactionsCsv,
+  formatCalendarCompact,
   formatCurrency,
   formatDayHeading,
   formatMonthLabel,
@@ -57,6 +58,7 @@ type TypeFilter = 'all' | TransactionType;
 type SortOption = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
 const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const TX_PAGE_SIZE = 60;
 
 const SORT_OPTIONS: {id: SortOption; label: string}[] = [
   {id: 'newest', label: 'Newest first'},
@@ -277,6 +279,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showMobileCalendar, setShowMobileCalendar] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(TX_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(TX_PAGE_SIZE);
+  }, [
+    monthKey,
+    dateRangeMode,
+    selectedDate,
+    searchQuery,
+    searchField,
+    typeFilter,
+    categoryFilter,
+    accountFilter,
+    scopeFilter,
+    memberFilter,
+    sortBy,
+  ]);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -500,21 +519,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
   const isAmountSort = sortBy === 'amount_desc' || sortBy === 'amount_asc';
 
+  const paginatedTransactions = useMemo(
+    () => sortedTransactions.slice(0, visibleLimit),
+    [sortedTransactions, visibleLimit],
+  );
+
+  // Compute full-day nets from all matching rows so partial pages keep true day totals
+  const fullDayNetMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const tx of sortedTransactions) {
+      const prev = map.get(tx.date) ?? 0;
+      const base = convertToBase(tx.amount, tx.currency ?? currency);
+      if (tx.type === 'income') map.set(tx.date, prev + base);
+      else if (tx.type === 'expense') map.set(tx.date, prev - base);
+      else if (!map.has(tx.date)) map.set(tx.date, prev);
+    }
+    return map;
+  }, [sortedTransactions, convertToBase, currency]);
+
   // Day-grouped ledger (for newest-first & oldest-first sorting)
   const dayGroups = useMemo(() => {
     const groups = new Map<string, {date: string; items: Transaction[]; net: number}>();
-    for (const tx of sortedTransactions) {
-      const existing = groups.get(tx.date) ?? {date: tx.date, items: [], net: 0};
+    for (const tx of paginatedTransactions) {
+      const existing = groups.get(tx.date) ?? {
+        date: tx.date,
+        items: [],
+        net: fullDayNetMap.get(tx.date) ?? 0,
+      };
       existing.items.push(tx);
-      const base = convertToBase(tx.amount, tx.currency ?? currency);
-      if (tx.type === 'income') existing.net += base;
-      else if (tx.type === 'expense') existing.net -= base;
       groups.set(tx.date, existing);
     }
     return Array.from(groups.values()).sort((a, b) =>
       sortBy === 'oldest' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
     );
-  }, [sortedTransactions, sortBy, convertToBase, currency]);
+  }, [paginatedTransactions, fullDayNetMap, sortBy]);
 
   // Calendar grid & daily spend pace thresholds
   const calendarData = useMemo(() => {
@@ -689,7 +727,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         )}
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center mb-1.5">
         {WEEKDAY_HEADERS.map((d) => (
           <span key={d} className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] py-1">
             <span className="sm:hidden">{d.slice(0, 1)}</span>
@@ -698,7 +736,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
         {calendarData.cells.map((cell, idx) => {
           if (!cell) {
             return <div key={`empty_${idx}`} className="h-14 rounded-xl" />;
@@ -714,16 +752,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                 : cell.pace === 'over'
                   ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                   : 'bg-transparent';
+          const cellTitle = hasActivity
+            ? `${formatDayHeading(cell.iso)} · Net ${formatCurrency(cell.net, currency, {
+                signed: true,
+                masked: privacyMode,
+              })} (${cell.count} ${cell.count === 1 ? 'entry' : 'entries'})`
+            : formatDayHeading(cell.iso);
 
           return (
             <button
               key={cell.iso}
               type="button"
+              title={cellTitle}
               onClick={() => {
                 setDateRangeMode('month');
                 setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso));
               }}
-              className={`flex h-14 flex-col items-center justify-between rounded-xl border p-1 sm:p-1.5 text-center transition ${
+              className={`flex h-14 flex-col items-center justify-between rounded-xl border px-0.5 py-1 sm:px-1 sm:py-1.5 text-center transition ${
                 isSelected
                   ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D]'
                   : isToday
@@ -733,7 +778,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                       : 'border-transparent hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
               }`}
             >
-              <div className="flex w-full items-center justify-between">
+              <div className="flex w-full items-center justify-between px-0.5">
                 <span
                   className={`font-mono text-[11px] font-medium tabular-nums ${
                     isSelected || isToday
@@ -748,14 +793,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
               {hasActivity && cell.net !== 0 ? (
                 <span
-                  className={`font-mono text-[9px] sm:text-[10px] font-semibold tabular-nums truncate w-full leading-tight ${
+                  className={`font-mono text-[9px] font-semibold tracking-tighter tabular-nums truncate w-full leading-tight ${
                     cell.net > 0
                       ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                       : 'text-[#C84050] dark:text-[#F87D8A]'
                   }`}
                 >
-                  {formatCurrency(cell.net, currency, {
-                    compact: true,
+                  {formatCalendarCompact(cell.net, currency, {
                     signed: true,
                     masked: privacyMode,
                   })}
@@ -851,12 +895,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
       <div className="space-y-2.5 sm:space-y-3">
         {/* Row 1: Real-time search input + sorting dropdown + merchant/category/date scope selector */}
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
             <div className="relative flex-1 min-w-0">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738291] dark:text-[#6E7E8F]" />
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738291] dark:text-[#6E7E8F]" />
               <input
                 ref={searchInputRef}
                 type="text"
+                dir="auto"
                 value={searchQuery}
                 onChange={(e) => {
                   const nextVal = e.target.value;
@@ -873,9 +918,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                 }}
                 aria-label="Search transactions by merchant, category, or date"
                 placeholder={activeSearchOption.placeholder}
-                className="surface-card w-full min-h-[46px] sm:min-h-[44px] rounded-2xl pl-10 pr-24 sm:pr-28 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus-visible:border-[#5B3FD1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1]/20 transition"
+                className={`surface-card w-full min-h-[46px] sm:min-h-[44px] rounded-2xl ps-10 ${
+                  searchQuery ? 'pe-20 sm:pe-28' : 'pe-12 sm:pe-24'
+                } text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus-visible:border-[#5B3FD1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1]/20 transition`}
               />
-              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {searchQuery ? (
                   <button
                     type="button"
@@ -917,7 +964,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             </div>
 
             {/* Sorting dropdown next to the search bar */}
-            <div className="shrink-0">
+            <div className="w-full sm:w-auto shrink-0">
               <SelectDropdown
                 variant="toolbar"
                 ariaLabel="Sort transactions"
@@ -940,7 +987,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   value: opt.id,
                   label: opt.label,
                 }))}
-                className="min-h-[46px] sm:min-h-[44px] rounded-2xl text-[13px] sm:text-xs"
+                className="w-full sm:w-auto justify-between sm:justify-start min-h-[46px] sm:min-h-[44px] rounded-2xl text-[13px] sm:text-xs"
               />
             </div>
           </div>
@@ -1037,7 +1084,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
           {/* Mobile compact horizontal quick-type strip + Filters bottom sheet button */}
           <div className="lg:hidden flex items-center gap-2">
-            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-fade-right py-0.5 pr-4">
+            <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-fade-right py-0.5 pr-4">
               {(
                 [
                   {id: 'all', label: 'All'},
@@ -1230,7 +1277,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         <div className="col-span-2 sm:col-span-1 surface-hero rounded-[28px] p-4 sm:p-5">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Net Cash Flow</p>
           <p
-            className={`mt-1.5 font-mono text-xl sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums truncate ${
+            title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+            className={`mt-1.5 font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums break-words ${
               kpis.net >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -1242,15 +1290,37 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
         <div className="surface-card rounded-[24px] p-4 sm:p-5">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Income</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] truncate">
-            {formatCurrency(kpis.income, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(kpis.income, currency, {
+                compact: Math.abs(kpis.income) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(kpis.income, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
 
         <div className="surface-card rounded-[24px] p-4 sm:p-5">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Expenses</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#C84050] dark:text-[#F87D8A] truncate">
-            {formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#C84050] dark:text-[#F87D8A]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(kpis.expenses, currency, {
+                compact: Math.abs(kpis.expenses) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
       </div>
@@ -1346,6 +1416,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               const highlightNote = searchField === 'all' && queryTokens.length > 0;
               const highlightTags = searchField === 'all' && queryTokens.length > 0;
 
+              const metaTitle = isTransfer
+                ? `${displayAccountName || 'Account'} → ${displayToAccountName || 'Account'}`
+                : [
+                    displayCategoryName,
+                    displayAccountName,
+                    tx.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                    (tx.tags ?? []).length > 0 ? (tx.tags ?? []).map((t) => `#${t}`).join(' · ') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
               return (
                 <button
                   key={`${tx.scope ?? 'mine'}_${tx.id}`}
@@ -1354,11 +1435,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     setEditingTx(tx);
                     setTxModalOpen(true);
                   }}
-                  className="flex w-full min-h-[64px] items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+                  className="flex w-full min-h-[64px] items-start justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-start gap-3.5 min-w-0">
                     <div
-                      className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                      className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                         isTransfer
                           ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
                           : isIncome
@@ -1374,14 +1455,21 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                      <p
+                        dir="auto"
+                        title={tx.merchant}
+                        className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                      >
                         <HighlightText
                           text={tx.merchant}
                           tokens={queryTokens}
                           active={highlightMerchant}
                         />
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      <p
+                        title={metaTitle}
+                        className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                      >
                         {isTransfer ? (
                           <>
                             <HighlightText
@@ -1432,7 +1520,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                         )}
                       </p>
                       {tx.note && (
-                        <p className="mt-0.5 truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        <p
+                          dir="auto"
+                          title={tx.note}
+                          className="mt-0.5 truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                        >
                           <HighlightText
                             text={tx.note}
                             tokens={queryTokens}
@@ -1482,72 +1574,96 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               );
             };
 
+            const remainingCount = sortedTransactions.length - paginatedTransactions.length;
+            const loadMoreFooter = remainingCount > 0 && (
+              <div className="surface-card rounded-[24px] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  Showing {paginatedTransactions.length} of {sortedTransactions.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((prev) => prev + TX_PAGE_SIZE)}
+                  className="btn-primary inline-flex min-h-[38px] items-center justify-center rounded-xl px-4 text-xs font-medium text-white transition"
+                >
+                  Show {Math.min(TX_PAGE_SIZE, remainingCount)} more
+                </button>
+              </div>
+            );
+
             if (isAmountSort) {
               return (
-                <div className="surface-card rounded-[28px] overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
-                      <ArrowUpDown className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" />
-                      {sortBy === 'amount_desc'
-                        ? 'Sorted by Highest Amount'
-                        : 'Sorted by Lowest Amount'}
-                    </span>
-                    <span className="font-mono text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                      {sortedTransactions.length}{' '}
-                      {sortedTransactions.length === 1 ? 'item' : 'items'}
-                    </span>
+                <>
+                  <div className="surface-card rounded-[28px] overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        <ArrowUpDown className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        {sortBy === 'amount_desc'
+                          ? 'Sorted by Highest Amount'
+                          : 'Sorted by Lowest Amount'}
+                      </span>
+                      <span className="font-mono text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                        {sortedTransactions.length}{' '}
+                        {sortedTransactions.length === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+                    <div className="list-inset">
+                      {paginatedTransactions.map((tx) => renderTransactionRow(tx, true))}
+                    </div>
                   </div>
-                  <div className="list-inset">
-                    {sortedTransactions.map((tx) => renderTransactionRow(tx, true))}
-                  </div>
-                </div>
+                  {loadMoreFooter}
+                </>
               );
             }
 
-            return dayGroups.map((group) => (
-              <div
-                key={group.date}
-                className="surface-card rounded-[28px] overflow-hidden"
-              >
-                <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
-                      <HighlightText
-                        text={formatDayHeading(group.date)}
-                        tokens={queryTokens}
-                        active={highlightDate}
-                      />
-                    </span>
-                    {highlightDate && (
-                      <span className="font-mono text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] shrink-0">
-                        <HighlightText
-                          text={group.date}
-                          tokens={queryTokens}
-                          active={highlightDate}
-                        />
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
-                      group.net > 0
-                        ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                        : group.net < 0
-                          ? 'text-[#C84050] dark:text-[#F87D8A]'
-                          : 'text-[#738291] dark:text-[#6E7E8F]'
-                    }`}
+            return (
+              <>
+                {dayGroups.map((group) => (
+                  <div
+                    key={group.date}
+                    className="surface-card rounded-[28px] overflow-hidden"
                   >
-                    {group.net !== 0
-                      ? formatCurrency(group.net, currency, {signed: true, masked: privacyMode})
-                      : 'Transfer'}
-                  </span>
-                </div>
+                    <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+                          <HighlightText
+                            text={formatDayHeading(group.date)}
+                            tokens={queryTokens}
+                            active={highlightDate}
+                          />
+                        </span>
+                        {highlightDate && (
+                          <span className="font-mono text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] shrink-0">
+                            <HighlightText
+                              text={group.date}
+                              tokens={queryTokens}
+                              active={highlightDate}
+                            />
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
+                          group.net > 0
+                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                            : group.net < 0
+                              ? 'text-[#C84050] dark:text-[#F87D8A]'
+                              : 'text-[#738291] dark:text-[#6E7E8F]'
+                        }`}
+                      >
+                        {group.net !== 0
+                          ? formatCurrency(group.net, currency, {signed: true, masked: privacyMode})
+                          : 'Transfer'}
+                      </span>
+                    </div>
 
-                <div className="list-inset">
-                  {group.items.map((tx) => renderTransactionRow(tx, false))}
-                </div>
-              </div>
-            ));
+                    <div className="list-inset">
+                      {group.items.map((tx) => renderTransactionRow(tx, false))}
+                    </div>
+                  </div>
+                ))}
+                {loadMoreFooter}
+              </>
+            );
           })()}
         </div>
 

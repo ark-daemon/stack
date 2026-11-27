@@ -190,10 +190,11 @@ export function buildAxisTooltipOption(opts: BuildAxisTooltipOptions) {
 export interface BuildPieTooltipOptions {
   formatValue: (value: number) => string;
   colorMap?: Record<string, string>;
+  labelMap?: Record<string, string>;
 }
 
 export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
-  const {formatValue, colorMap} = opts;
+  const {formatValue, colorMap, labelMap} = opts;
   return {
     show: true,
     trigger: 'item' as const,
@@ -206,17 +207,18 @@ export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
     formatter: (param: unknown): string => {
       const p = param as EChartsTooltipParam | null;
       if (!p || String(p.seriesId ?? '').startsWith('__')) return '';
-      const name = String(p.name ?? '');
+      const rawKey = String(p.name ?? '');
+      const displayName = labelMap?.[rawKey] ?? rawKey;
       const numeric = extractNumericValue(p.value) ?? 0;
       const pct = typeof p.percent === 'number' ? `${p.percent.toFixed(0)}%` : '';
       const dotColor =
-        colorMap?.[name] ?? extractColorString(p.color, '#5B3FD1');
+        colorMap?.[rawKey] ?? extractColorString(p.color, '#5B3FD1');
 
       return (
         `<div class="chart-tooltip rounded-2xl px-3 py-2 min-w-[140px]">` +
         `<div class="flex items-center gap-1.5">` +
         `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${escapeTooltipHtml(dotColor)}"></span>` +
-        `<span class="text-[11px] font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">${escapeTooltipHtml(name)}</span>` +
+        `<span class="text-[11px] font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">${escapeTooltipHtml(displayName)}</span>` +
         `</div>` +
         `<div class="mt-0.5 flex items-baseline justify-between gap-3">` +
         `<span class="font-mono text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">${escapeTooltipHtml(formatValue(numeric))}</span>` +

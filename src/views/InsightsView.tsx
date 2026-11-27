@@ -10,7 +10,7 @@ import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart'
 import {motion} from 'motion/react';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {buildAxisTooltipOption, buildPieTooltipOption} from '../lib/chartHelpers';
+import {buildAxisTooltipOption, buildPieTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
@@ -120,7 +120,8 @@ export const InsightsView: React.FC = () => {
         color: categoryColorMap.get(name) ?? PALETTE[idx % PALETTE.length],
         pct: totalSpend > 0 ? (value / totalSpend) * 100 : 0,
       }))
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => b.value - a.value)
+      .map((row, idx) => ({...row, key: `cat_${idx}`}));
     return {rows, totalSpend};
   }, [filteredTx, convertToBase, currency, categoryColorMap]);
 
@@ -242,7 +243,7 @@ export const InsightsView: React.FC = () => {
   const categoryConfig = useMemo<ChartConfig>(() => {
     const cfg: ChartConfig = {};
     for (const row of categoryBreakdown.rows) {
-      cfg[row.name] = {
+      cfg[row.key] = {
         label: row.name,
         colors: {light: [row.color], dark: [row.color]},
       };
@@ -252,12 +253,15 @@ export const InsightsView: React.FC = () => {
 
   const categoryPieOptions = useMemo(() => {
     const colorMap: Record<string, string> = {};
+    const labelMap: Record<string, string> = {};
     for (const row of categoryBreakdown.rows) {
-      colorMap[row.name] = row.color;
+      colorMap[row.key] = row.color;
+      labelMap[row.key] = row.name;
     }
     return {
       tooltip: buildPieTooltipOption({
         colorMap,
+        labelMap,
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
       }),
     };
@@ -355,9 +359,19 @@ export const InsightsView: React.FC = () => {
     [],
   );
 
+  const hasNegativeSavingsRate = useMemo(
+    () => monthlySeries.some((m) => m.savingsRate < 0),
+    [monthlySeries],
+  );
+
   const savingsRateOptions = useMemo(
     () => ({
       grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      yAxis: buildYAxisOption({
+        isDark,
+        min: hasNegativeSavingsRate ? undefined : 0,
+        tickFormatter: (v) => (privacyMode ? '••%' : `${v}%`),
+      }),
       tooltip: buildAxisTooltipOption({
         isDark,
         showCursor: false,
@@ -365,7 +379,7 @@ export const InsightsView: React.FC = () => {
         formatValue: (val) => (privacyMode ? '••••' : `${val.toFixed(1)}%`),
       }),
     }),
-    [isDark, privacyMode],
+    [isDark, privacyMode, hasNegativeSavingsRate],
   );
 
   return (
@@ -602,9 +616,16 @@ export const InsightsView: React.FC = () => {
                     data={categoryBreakdown.rows}
                     config={categoryConfig}
                     dataKey="value"
-                    nameKey="name"
-                    selectedSector={selectedCategory}
-                    onSelectionChange={(sel) => setSelectedCategory(sel ? sel.dataKey : null)}
+                    nameKey="key"
+                    selectedSector={activeSlice?.key ?? null}
+                    onSelectionChange={(sel) => {
+                      if (!sel) {
+                        setSelectedCategory(null);
+                        return;
+                      }
+                      const matched = categoryBreakdown.rows.find((r) => r.key === sel.dataKey);
+                      setSelectedCategory(matched ? matched.name : null);
+                    }}
                     className="h-full w-full"
                     chartOptions={categoryPieOptions}
                   >
@@ -637,12 +658,13 @@ export const InsightsView: React.FC = () => {
                 </div>
 
                 <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-                  {categoryBreakdown.rows.slice(0, 6).map((row) => {
+                  {categoryBreakdown.rows.map((row) => {
                     const isSelected = activeSlice?.name === row.name;
                     return (
                       <button
                         key={row.name}
                         type="button"
+                        title={row.name}
                         onClick={() =>
                           setSelectedCategory((prev) => (prev === row.name ? null : row.name))
                         }
@@ -659,6 +681,7 @@ export const InsightsView: React.FC = () => {
                             style={{backgroundColor: row.color}}
                           />
                           <span
+                            dir="auto"
                             className={`truncate ${
                               isSelected
                                 ? 'font-semibold text-[#5B3FD1] dark:text-[#A78BFA]'
@@ -689,9 +712,11 @@ export const InsightsView: React.FC = () => {
               Top Merchants
             </h2>
             <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-              {topMerchants.rows.length > 0
-                ? `Top ${Math.min(3, topMerchants.rows.length)} merchants make up ${topMerchants.top3Share.toFixed(0)}% of your spending`
-                : 'Highest spend destinations'}
+              {topMerchants.rows.length === 1
+                ? `Top merchant makes up ${topMerchants.top3Share.toFixed(0)}% of your spending`
+                : topMerchants.rows.length > 1
+                  ? `Top ${Math.min(3, topMerchants.rows.length)} merchants make up ${topMerchants.top3Share.toFixed(0)}% of your spending`
+                  : 'Highest spend destinations'}
             </p>
           </div>
 
@@ -707,11 +732,19 @@ export const InsightsView: React.FC = () => {
                 return (
                   <div key={m.merchant} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
-                        {m.merchant}{' '}
-                        <span className="font-normal text-[#738291] dark:text-[#6E7E8F]">· {m.count}×</span>
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          dir="auto"
+                          title={m.merchant}
+                          className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
+                          {m.merchant}
+                        </span>
+                        <span className="shrink-0 font-normal text-[#738291] dark:text-[#6E7E8F]">
+                          · {m.count}×
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(m.amount, currency, {masked: privacyMode})}
                       </span>
                     </div>
@@ -896,10 +929,17 @@ export const InsightsView: React.FC = () => {
                     className="flex items-center justify-between gap-3 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                      <p
+                        dir="auto"
+                        title={item.title}
+                        className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                      >
                         {item.title}
                       </p>
-                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      <p
+                        title={`${overdue ? 'Overdue · ' : ''}${formatShortDate(item.nextDueDate)} · ${item.categoryName}`}
+                        className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                      >
                         {overdue ? 'Overdue · ' : ''}
                         {formatShortDate(item.nextDueDate)} · {item.categoryName}
                       </p>
@@ -943,12 +983,20 @@ export const InsightsView: React.FC = () => {
                 const widthPct = Math.max(6, (row.amount / maxVal) * 100);
                 return (
                   <div key={row.tag} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-medium text-[#5B3FD1] dark:text-[#A78BFA]">
-                        #{row.tag}{' '}
-                        <span className="font-sans text-[#738291] dark:text-[#6E7E8F]">· {row.count} entries</span>
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          dir="auto"
+                          title={`#${row.tag}`}
+                          className="truncate font-mono font-medium text-[#5B3FD1] dark:text-[#A78BFA]"
+                        >
+                          #{row.tag}
+                        </span>
+                        <span className="shrink-0 font-sans text-[#738291] dark:text-[#6E7E8F]">
+                          · {row.count} {row.count === 1 ? 'entry' : 'entries'}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(row.amount, currency, {masked: privacyMode})}
                       </span>
                     </div>
