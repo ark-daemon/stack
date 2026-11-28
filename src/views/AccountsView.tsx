@@ -279,7 +279,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   <button
                     type="button"
                     onClick={() => openNewPocket(acc)}
-                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] active:scale-[0.97] transition"
+                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] active:scale-[0.97] transition"
                   >
                     + Add Pocket
                   </button>
@@ -325,7 +325,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
+                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
                             >
                               <ArrowLeftRight className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                               Move
@@ -580,7 +580,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                       currency: card.currency,
                     })
                   }
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   Pay
@@ -842,7 +842,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       {/* Collapsible Account & Credit Card Groups */}
       {filteredAccounts.length === 0 && visibleCreditCards.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <Wallet className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -981,7 +981,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       )}
 
       {!togetherSpace && (
-        <div className="rounded-[24px] bg-[#F3F0FF] dark:bg-[#1D1633] border border-[#DDD5FE] dark:border-[#322659] p-4 flex items-center gap-3">
+        <div className="rounded-[24px] bg-[#E6E6FA] dark:bg-[#1D1633] border border-[#DDD5FE] dark:border-[#322659] p-4 flex items-center gap-3">
           <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 dark:bg-[#261D45] text-brand-ink">
             <Users className="h-4.5 w-4.5" />
           </span>

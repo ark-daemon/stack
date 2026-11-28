@@ -295,7 +295,7 @@ export const GoalsView: React.FC = () => {
       {/* Goal Cards */}
       {visibleGoals.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 sm:p-12 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <Target className="h-5 w-5" />
           </div>
           <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -445,7 +445,7 @@ export const GoalsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="flex-1 min-h-[44px] rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] transition"
+                      className="flex-1 min-h-[44px] rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition"
                     >
                       + Contribute
                     </button>
@@ -543,7 +543,7 @@ export const GoalsView: React.FC = () => {
                         )
                       )
                     }
-                    className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
+                    className="min-h-[34px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                   >
                     Remaining (
                     {formatCurrency(

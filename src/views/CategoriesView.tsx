@@ -179,7 +179,7 @@ export const CategoriesView: React.FC = () => {
       {/* Collapsible Groups / Empty State */}
       {groupedSections.sections.length === 0 && groupedSections.ungrouped.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <FolderPlus className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">

@@ -102,7 +102,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   return (
     <div className="surface-card rounded-[28px] p-3.5 sm:p-4 focus-within:border-brand-ink/40 transition-colors">
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
-        <div className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+        <div className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
           <Sparkles className="h-4 w-4" />
         </div>
         <input
@@ -128,7 +128,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             onClick={() => setScope((s) => (s === 'mine' ? 'together' : 'mine'))}
             className={`hidden sm:inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
               effectiveScope === 'together'
-                ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                 : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
             }`}
             title={`Switch between Mine and ${togetherSpace.name}`}

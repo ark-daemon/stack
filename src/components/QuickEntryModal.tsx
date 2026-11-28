@@ -517,7 +517,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       setRawInput(chip.text);
                       inputRef.current?.focus();
                     }}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2 text-xs hover:border-brand-ink/50 hover:bg-[#F3F0FF]/70 dark:hover:bg-[#221B3D]/70 active:scale-[0.98] transition text-left whitespace-nowrap"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2 text-xs hover:border-brand-ink/50 hover:bg-[#E6E6FA]/70 dark:hover:bg-[#21203B]/70 active:scale-[0.98] transition text-left whitespace-nowrap"
                   >
                     <span className="tabular-nums font-medium text-[#111820] dark:text-[#F1F5F9]">
                       {chip.text}
@@ -579,7 +579,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'currency'}
                         className={`inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-full border px-3 text-xs tabular-nums font-medium ${
                           activePopover === 'currency'
-                            ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                            ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : parsed.currencyAmbiguous && !currencyOverride
                               ? 'border-[#B87318]/50 bg-[#FDF4E5] dark:bg-[#2F2312] text-[#B87318] dark:text-[#F0B95B]'
                               : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -604,7 +604,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         }}
                         className={`inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${
                           scope === 'together'
-                            ? 'border-brand-ink/40 bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                            ? 'border-brand-ink/40 bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6]'
                         }`}
                       >
@@ -765,7 +765,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'account'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'account'
-                            ? 'border-brand-ink bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-brand-ink/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -802,7 +802,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'toAccount'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'toAccount'
-                            ? 'border-brand-ink bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-brand-ink/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -851,7 +851,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'category'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'category'
-                            ? 'border-brand-ink bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-brand-ink/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -886,7 +886,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'account'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'account'
-                            ? 'border-brand-ink bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-brand-ink/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -988,7 +988,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       }}
                       className={`no-press w-full min-h-[46px] rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition ${
                         isRecurring
-                          ? 'border-brand-ink/60 bg-[#F3F0FF]/60 dark:bg-[#221B3D]/50'
+                          ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/50'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                       }`}
                     >
@@ -1167,7 +1167,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       }}
                       className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                         active
-                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                       }`}
                     >
@@ -1231,7 +1231,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               }}
               className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                 !effectiveFromAccount
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
               }`}
             >
@@ -1270,7 +1270,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1322,7 +1322,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1374,7 +1374,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1434,7 +1434,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 }}
                 className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                    ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                     : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                 }`}
               >

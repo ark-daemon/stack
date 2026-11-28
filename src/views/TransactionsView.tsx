@@ -238,7 +238,7 @@ const HighlightText: React.FC<{text: string; tokens: string[]; active: boolean}>
         uniqueTokens.some((tok) => tok.toLowerCase() === part.toLowerCase()) ? (
           <mark
             key={idx}
-            className="rounded bg-[#EAE4FF] dark:bg-[#2E2452] px-0.5 text-[#492DB8] dark:text-[#C4B5FD]"
+            className="rounded bg-[#E6E6FA] dark:bg-[#21203B] px-0.5 text-brand-ink"
           >
             {part}
           </mark>
@@ -717,7 +717,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <button
             type="button"
             onClick={() => setSelectedDate(null)}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-2.5 py-1 text-xs font-medium text-brand-ink whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-2.5 py-1 text-xs font-medium text-brand-ink whitespace-nowrap shrink-0"
           >
             {formatDayHeading(selectedDate)}
             <X className="h-3 w-3" />
@@ -768,7 +768,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               }}
               className={`flex h-14 flex-col items-center justify-between rounded-xl border px-0.5 py-1 sm:px-1 sm:py-1.5 text-center transition ${
                 isSelected
-                  ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D]'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
                   : isToday
                     ? 'border-brand-ink/50 bg-[#F8F6FF] dark:bg-[#1B1533]'
                     : hasActivity
@@ -871,7 +871,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             aria-expanded={showMobileCalendar}
             className={`lg:hidden inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
               showMobileCalendar
-                ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                 : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
             }`}
           >
@@ -1064,7 +1064,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               aria-pressed={dateRangeMode === 'all'}
               className={`min-h-[44px] lg:min-h-[42px] rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
                 dateRangeMode === 'all'
-                  ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
               }`}
             >
@@ -1110,7 +1110,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               onClick={() => setMobileFiltersOpen(true)}
               className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                 secondaryFilterCount > 0
-                  ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
               }`}
             >
@@ -1319,7 +1319,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         <div className="lg:col-span-7 space-y-4">
           {sortedTransactions.length === 0 ? (
             <div className="surface-card rounded-[28px] p-10 text-center">
-              <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+              <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <Search className="h-5 w-5" />
               </div>
               <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">

@@ -298,7 +298,7 @@ export function getGreeting(now = new Date()): string {
 }
 
 const AVATAR_PALETTE = [
-  'bg-[#C4B5FD] text-[#141224]',
+  'bg-[#CCCCFF] text-[#141224]',
   'bg-[#4A63B8] text-white',
   'bg-[#B86E2E] text-white',
   'bg-[#A4486A] text-white',

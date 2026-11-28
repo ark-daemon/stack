@@ -212,7 +212,7 @@ export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
       const numeric = extractNumericValue(p.value) ?? 0;
       const pct = typeof p.percent === 'number' ? `${p.percent.toFixed(0)}%` : '';
       const dotColor =
-        colorMap?.[rawKey] ?? extractColorString(p.color, '#6B4FE0');
+        colorMap?.[rawKey] ?? extractColorString(p.color, '#5F5296');
 
       return (
         `<div class="chart-tooltip rounded-2xl px-3 py-2 min-w-[140px]">` +

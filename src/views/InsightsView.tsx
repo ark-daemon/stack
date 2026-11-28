@@ -31,7 +31,7 @@ const PERIOD_MONTHS: Record<PeriodWindow, number> = {
   '1Y': 12,
 };
 
-const PALETTE = ['#7559E8', '#2E7FB5', '#C48228', '#A78BFA', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
+const PALETTE = ['#7A73C4', '#2E7FB5', '#C48228', '#B4B4F2', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
 
 export const InsightsView: React.FC = () => {
   const {
@@ -653,7 +653,7 @@ export const InsightsView: React.FC = () => {
                         aria-pressed={isSelected}
                         className={`no-press flex w-full min-h-[38px] items-center justify-between gap-2 rounded-xl px-2.5 text-left text-xs transition ${
                           isSelected
-                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
                         }`}
                       >

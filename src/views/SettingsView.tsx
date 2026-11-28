@@ -122,6 +122,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [joinInput, setJoinInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [spaceError, setSpaceError] = useState('');
+  const [createSpaceError, setCreateSpaceError] = useState('');
+  const [confirmLeaveSpace, setConfirmLeaveSpace] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [renamingSpace, setRenamingSpace] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -129,6 +131,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   useEffect(() => {
     setRenamingSpace(false);
     setRenameValue(togetherSpace?.name ?? '');
+    setConfirmLeaveSpace(false);
   }, [togetherSpace?.id, togetherSpace?.name]);
 
   const hapticsEnabled = useSyncExternalStore(
@@ -326,9 +329,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleCreateSpace = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSpaceError('');
+    setCreateSpaceError('');
     if (spaces.length >= LIMITS.MAX_JOINED_SPACES) {
-      setSpaceError(`You can join up to ${LIMITS.MAX_JOINED_SPACES} shared spaces.`);
+      setCreateSpaceError(`You can join up to ${LIMITS.MAX_JOINED_SPACES} shared spaces.`);
       return;
     }
     setBusyAction('space');
@@ -447,57 +450,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* 3-Tab Segmented Header */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1">
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={settingsTab === 'spaces'}
           onClick={() => {
             if (settingsTab !== 'spaces') triggerHaptic('selection');
             setSettingsTab('spaces');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'spaces'
               ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate">
-            <Users className="h-4 w-4 shrink-0" />
-            <span className="truncate">
+            <Users className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
+            <span className="truncate tabular-nums">
               Spaces{spaces.length > 0 ? ` (${spaces.length})` : ''}
             </span>
           </span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={settingsTab === 'personal'}
           onClick={() => {
             if (settingsTab !== 'personal') triggerHaptic('selection');
             setSettingsTab('personal');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'personal'
               ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
-            <User className="h-4 w-4 shrink-0" />
+            <User className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
             <span>Personal</span>
           </span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={settingsTab === 'tutorial'}
           onClick={() => {
             if (settingsTab !== 'tutorial') triggerHaptic('selection');
             setSettingsTab('tutorial');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'tutorial'
               ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
               : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
-            <Compass className="h-4 w-4 shrink-0" />
+            <Compass className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
             <span>Tutorial</span>
           </span>
         </button>
@@ -529,15 +542,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => void setActiveSpace(sp.id)}
                       className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                         active
-                          ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D]'
+                          ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
                           : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        <p
+                          title={sp.name}
+                          className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                        >
                           {sp.name}
                         </p>
-                        <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        <p className="tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                           {sp.memberIds.length} {sp.memberIds.length === 1 ? 'member' : 'members'}
                         </p>
                       </div>
@@ -584,7 +600,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </form>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                      <h2
+                        title={togetherSpace.name}
+                        className="text-lg font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+                      >
                         {togetherSpace.name}
                       </h2>
                       {isOwnerOfActiveSpace && (
@@ -592,32 +611,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           type="button"
                           onClick={() => setRenamingSpace(true)}
                           aria-label="Rename space"
-                          className="flex h-10 w-10 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                       )}
                     </div>
                   )}
-                  <p className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  <p className="mt-0.5 tabular-nums text-xs text-[#738291] dark:text-[#6E7E8F]">
                     {sharedAccounts.length} shared {sharedAccounts.length === 1 ? 'account' : 'accounts'} ·{' '}
                     {sharedTransactions.length} shared {sharedTransactions.length === 1 ? 'transaction' : 'transactions'}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={busyAction === 'space'}
-                  onClick={async () => {
-                    setBusyAction('space');
-                    await leaveTogetherSpace(togetherSpace.id);
-                    setBusyAction(null);
-                    flashNotice(`Left "${togetherSpace.name}".`);
-                  }}
-                  className="min-h-[38px] rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-                >
-                  Leave Space
-                </button>
+                {confirmLeaveSpace ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyAction === 'space'}
+                      onClick={async () => {
+                        setBusyAction('space');
+                        await leaveTogetherSpace(togetherSpace.id);
+                        setBusyAction(null);
+                        setConfirmLeaveSpace(false);
+                        flashNotice(`Left "${togetherSpace.name}".`);
+                      }}
+                      className="min-h-[38px] rounded-xl bg-[#C84050] px-3 text-xs font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                    >
+                      Confirm Leave
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction === 'space'}
+                      onClick={() => setConfirmLeaveSpace(false)}
+                      className="min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyAction === 'space'}
+                    onClick={() => setConfirmLeaveSpace(true)}
+                    className="min-h-[38px] shrink-0 rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                  >
+                    Leave Space
+                  </button>
+                )}
               </div>
 
               {/* Members list */}
@@ -635,11 +676,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(m.name)}`}>
                           {getInitials(m.name)}
                         </span>
-                        <span className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
-                          {m.name} {m.isMe ? '(You)' : ''}
-                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            dir="auto"
+                            title={m.name}
+                            className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                          >
+                            {m.name}
+                          </span>
+                          {m.isMe && (
+                            <span className="shrink-0 text-xs font-medium text-brand-ink">
+                              (You)
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs font-medium capitalize text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="shrink-0 text-xs font-medium capitalize text-[#738291] dark:text-[#6E7E8F]">
                         {m.role}
                       </span>
                     </div>
@@ -650,7 +702,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {/* Invite Link */}
               {spaceMembers.length < LIMITS.MAX_SPACE_MEMBERS && (
                 <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2.5">
-                  <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <p className="break-words text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     Invite People to {togetherSpace.name}
                   </p>
                   <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -726,6 +778,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Plus className="h-3.5 w-3.5" />
                   Create Space &amp; Invite Link
                 </button>
+                {createSpaceError && (
+                  <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                    {createSpaceError}
+                  </p>
+                )}
               </form>
 
               <form
@@ -737,6 +794,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
                 <input
                   type="text"
+                  maxLength={500}
                   value={joinInput}
                   onChange={(e) => setJoinInput(e.target.value)}
                   placeholder="Paste invite link or Space ID"
@@ -833,7 +891,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
                     theme === 'light'
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -850,7 +908,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
                     theme === 'dark'
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -863,7 +921,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                   Base Display Currency (160+ World Currencies)
                 </p>
@@ -879,12 +937,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 align="right"
                 menuMinWidth={260}
                 searchPlaceholder="Search 160+ currencies…"
-                className="min-h-[44px] w-full sm:w-64"
+                className="min-h-[44px] w-full sm:w-64 shrink-0"
               />
             </div>
 
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                   Privacy Mode
                 </p>
@@ -895,7 +953,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => void togglePrivacyMode()}
-                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                className="min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
               >
                 {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 {privacyMode ? 'Balances Hidden' : 'Balances Visible'}
@@ -920,7 +978,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={handleToggleHaptics}
                 className={`min-h-[44px] w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 rounded-2xl border px-4 text-xs font-medium transition ${
                   hapticsEnabled
-                    ? 'border-brand-ink/30 bg-[#F3F0FF]/80 dark:bg-[#221B3D]/80 text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D]'
+                    ? 'border-brand-ink/30 bg-[#E6E6FA]/80 dark:bg-[#21203B]/80 text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B]'
                     : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                 }`}
               >
@@ -951,18 +1009,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {onOpenTrackMore && (
               <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                     Track More Modules
                   </p>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <p className="tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                     {activeModules.length} of 4 optional modules enabled (Credit Cards, Loans, Insurance, Forex)
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onOpenTrackMore}
-                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                  className="min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
                 >
                   <LayoutGrid className="h-4 w-4 text-brand-ink" />
                   Configure Modules
@@ -972,18 +1030,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {onStartTour && (
               <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                     Interactive Button Tour
                   </p>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <p className="tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                     Replay the spotlight walkthrough across all {LIVE_TOUR_STEPS.length} workspace controls anytime
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onStartTour()}
-                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] px-4 text-xs font-semibold text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] transition whitespace-nowrap"
+                  className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] px-4 text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
                 >
                   <Compass className="h-4 w-4" />
                   Replay Tour
@@ -992,7 +1050,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                   Legal, Privacy &amp; Policies
                 </p>
@@ -1047,7 +1105,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="surface-recessed rounded-2xl p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] flex items-center justify-center shrink-0">
                     <FileSpreadsheet className="h-5 w-5 text-brand-ink" />
                   </div>
                   <div className="min-w-0">
@@ -1195,7 +1253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 disabled={busyAction !== null}
                 onClick={handleSeedSample}
-                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] px-4 py-2 text-xs font-medium text-brand-ink hover:opacity-90 disabled:opacity-60 transition"
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] px-4 py-2 text-xs font-medium text-brand-ink hover:opacity-90 disabled:opacity-60 transition"
               >
                 <Sparkles className="h-4 w-4" />
                 {busyAction === 'sample' ? 'Loading Sample…' : 'Load PH Sample Workspace'}
@@ -1237,10 +1295,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Account */}
           <section className="surface-card rounded-[28px] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+              <p
+                title={profile?.displayName || 'Your Workspace'}
+                className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+              >
                 {profile?.displayName || 'Your Workspace'}
               </p>
-              <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+              <p
+                title={user?.email || 'Google Account'}
+                className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate"
+              >
                 {user?.email || 'Google Account'} · Real-time Supabase cloud sync active
               </p>
             </div>
@@ -1257,7 +1321,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       ) : (
         <div className="space-y-6">
           {/* Interactive Tour Hero Card */}
-          <section className="surface-hero rounded-[28px] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <section className="surface-hero rounded-[28px] p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="space-y-1.5 max-w-lg">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-brand-ink">
                 <Compass className="h-4 w-4" />
@@ -1285,7 +1349,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenWelcomeCarousel}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#262040] transition whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#262040] transition whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Replay Welcome Carousel</span>
@@ -1313,7 +1377,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     key={step.id}
                     type="button"
                     onClick={() => onStartTour?.(step.id)}
-                    className="group flex items-start justify-between gap-3 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 text-left hover:border-brand-ink/35 dark:hover:border-brand-ink/35 hover:bg-[#F3F0FF]/70 dark:hover:bg-[#1E1834] transition"
+                    className="group flex items-start justify-between gap-3 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 text-left hover:border-brand-ink/35 dark:hover:border-brand-ink/35 hover:bg-[#E6E6FA]/70 dark:hover:bg-[#1E1834] transition"
                   >
                     <div className="flex items-start gap-3 min-w-0">
                       <span className="icon-squircle mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#1C1830] text-brand-ink shadow-xs">
@@ -1321,14 +1385,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
-                          <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                          <p
+                            title={step.title}
+                            className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                          >
                             {step.title}
                           </p>
                           {step.shortcut && (
-                            <kbd className="rounded border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
+                            <kbd className="shrink-0 rounded border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
                               {step.shortcut}
                             </kbd>
                           )}
@@ -1349,7 +1416,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <section className="surface-card rounded-[28px] p-5 space-y-3.5">
               <div className="flex items-center gap-2.5">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                   <Keyboard className="h-4 w-4" />
                 </span>
                 <h3 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -1399,7 +1466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     key={ex.cmd}
                     className="rounded-xl bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2"
                   >
-                    <p className="tabular-nums text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    <p className="break-words tabular-nums text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
                       {ex.cmd}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">

@@ -257,7 +257,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
           open
             ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
             : active
-              ? 'border-brand-ink/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-brand-ink'
+              ? 'border-brand-ink/45 bg-[#E6E6FA]/75 dark:bg-[#21203B]/75 text-brand-ink'
               : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'sidebar':
@@ -271,13 +271,13 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
           open
             ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
             : active
-              ? 'border-brand-ink/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-brand-ink'
+              ? 'border-brand-ink/45 bg-[#E6E6FA]/75 dark:bg-[#21203B]/75 text-brand-ink'
               : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'inline':
         return `min-h-[34px] rounded-lg px-2.5 text-xs ${
           open
-            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
             : 'bg-transparent text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
         }`;
       case 'field':
@@ -430,7 +430,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                           onClick={() => handleSelect(opt)}
                           className={`w-full min-h-[42px] sm:min-h-[36px] flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition outline-none disabled:opacity-45 disabled:cursor-not-allowed ${
                             isSelected
-                              ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink font-semibold'
+                              ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink font-semibold'
                               : isHighlighted
                                 ? 'bg-[#F4F3F9] dark:bg-[#1C192B] text-[#111820] dark:text-[#F1F5F9]'
                                 : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F4F3F9] dark:hover:bg-[#1C192B]'

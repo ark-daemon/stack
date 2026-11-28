@@ -379,7 +379,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       type="button"
                       disabled={seeding}
                       onClick={onStartTour}
-                      className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2C234D] transition whitespace-nowrap"
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
                     >
                       <Compass className="h-4 w-4" />
                       <span>Start Interactive Tour</span>
@@ -489,7 +489,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeMonth(currentMonthKey)}
-                  className="ml-1 min-h-[32px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-2.5 text-[11px] font-medium text-brand-ink hover:opacity-90 transition"
+                  className="ml-1 min-h-[32px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-2.5 text-[11px] font-medium text-brand-ink hover:opacity-90 transition"
                 >
                   Today
                 </button>
@@ -532,7 +532,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                   <ArrowLeftRight className="h-4 w-4" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Net cash flow</span>
@@ -555,7 +555,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                   <Percent className="h-3.5 w-3.5" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Savings rate</span>
@@ -669,7 +669,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 disabled={payingBillId === nextBill.id}
                 onClick={handleMarkNextBillPaid}
-                className="flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] disabled:opacity-50 transition whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] disabled:opacity-50 transition whitespace-nowrap"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {payingBillId === nextBill.id

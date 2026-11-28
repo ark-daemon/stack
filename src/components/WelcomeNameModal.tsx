@@ -151,7 +151,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       triggerHaptic('selection');
                       setName(suggestedFirstName);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2B2A4D] transition"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Use &ldquo;{suggestedFirstName}&rdquo; from Google</span>

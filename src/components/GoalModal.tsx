@@ -359,7 +359,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                   aria-label={opt.label}
                   className={`flex min-h-[42px] items-center justify-center rounded-2xl border transition ${
                     active
-                      ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                   }`}
                 >

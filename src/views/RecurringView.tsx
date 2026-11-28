@@ -225,7 +225,7 @@ export const RecurringView: React.FC = () => {
               type="button"
               disabled={payingId === item.id}
               onClick={(e) => handleMarkPaid(item, e)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-medium text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#E6E6FA] dark:bg-[#21203B] px-3.5 text-xs font-medium text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] disabled:opacity-50 transition whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}
@@ -367,7 +367,7 @@ export const RecurringView: React.FC = () => {
 
       {filtered.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 sm:p-12 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <Repeat className="h-6 w-6" />
           </div>
           <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -485,7 +485,7 @@ export const RecurringView: React.FC = () => {
                     key={cell.day}
                     className={`min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
                       isSelected
-                        ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0F0D18]'
+                        ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0F0D18]'
                         : isToday
                           ? 'border-brand-ink/55 bg-[#F8F6FF] dark:bg-[#1B1533]'
                           : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]'

@@ -492,7 +492,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     onClick={item.action}
                     className={`flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#111820] dark:text-[#F1F5F9]'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-[#111820] dark:text-[#F1F5F9]'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -503,7 +503,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         <div
                           className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                             active
-                              ? 'bg-white dark:bg-[#2D2452] text-brand-ink'
+                              ? 'bg-white dark:bg-[#2B2A4D] text-brand-ink'
                               : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                           }`}
                         >

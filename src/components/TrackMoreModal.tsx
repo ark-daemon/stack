@@ -59,7 +59,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                 <div
                   className={`mt-0.5 icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                     isActive
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'bg-white dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >

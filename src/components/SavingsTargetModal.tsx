@@ -248,7 +248,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                     onClick={() => setValueInput(String(pct))}
                     className={`min-h-[40px] rounded-xl text-xs font-medium tabular-nums transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink border border-brand-ink/40'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/40'
                         : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >

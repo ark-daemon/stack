@@ -3,7 +3,7 @@ import {Edit3, Globe2, Plus, Trash2} from 'lucide-react';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency, formatPercent} from '../lib/format';
+import {formatCurrency, formatFxRate, formatPercent} from '../lib/format';
 import {getPairRate} from '../lib/fx';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {LIMITS, type CurrencyCode, type ForexPosition} from '../types/finance';
@@ -22,6 +22,7 @@ export const ForexView: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ForexPosition | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [foreignCurrency, setForeignCurrency] = useState<CurrencyCode>('JPY');
   const [quoteCurrency, setQuoteCurrency] = useState<CurrencyCode>(currency);
   const [amount, setAmount] = useState('');
@@ -50,6 +51,7 @@ export const ForexView: React.FC = () => {
   }, [enriched]);
 
   const openModal = (pos?: ForexPosition) => {
+    setConfirmDelete(false);
     if (pos) {
       setEditing(pos);
       setForeignCurrency(pos.foreignCurrency);
@@ -65,7 +67,7 @@ export const ForexView: React.FC = () => {
       setQuoteCurrency(currency);
       setAmount('');
       const rate = getPairRate(defaultForeign, currency, fxRates);
-      setEntryRate(rate.toFixed(rate < 1 ? 4 : 2));
+      setEntryRate(formatFxRate(rate));
       setLocation('');
       setNote('');
     }
@@ -114,7 +116,7 @@ export const ForexView: React.FC = () => {
         <button
           type="button"
           onClick={() => openModal()}
-          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
         >
           <Plus className="h-4 w-4" />
           Add Position
@@ -126,31 +128,58 @@ export const ForexView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
             Foreign Holdings ({currency})
           </p>
-          <p className="mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(totals.totalBaseValue, currency, {masked: privacyMode})}
+          <p
+            className="mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            title={privacyMode ? undefined : formatCurrency(totals.totalBaseValue, currency)}
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.totalBaseValue, currency, {
+                compact: true,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(totals.totalBaseValue, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
 
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
-            Unrealized FX P&L
+            Unrealized FX P&amp;L
           </p>
           <p
-            className={`mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.02em] tabular-nums truncate ${
+            className={`mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.02em] tabular-nums ${
               totals.totalBasePnl >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
             }`}
+            title={
+              privacyMode
+                ? undefined
+                : formatCurrency(totals.totalBasePnl, currency, {signed: true})
+            }
           >
-            {totals.totalBasePnl >= 0 ? '+' : ''}
-            {formatCurrency(totals.totalBasePnl, currency, {masked: privacyMode})}
+            <span className="sm:hidden">
+              {formatCurrency(totals.totalBasePnl, currency, {
+                compact: true,
+                signed: true,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(totals.totalBasePnl, currency, {
+                signed: true,
+                masked: privacyMode,
+              })}
+            </span>
           </p>
         </div>
       </div>
 
       {enriched.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <Globe2 className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -180,9 +209,9 @@ export const ForexView: React.FC = () => {
                   <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     {row.foreignCurrency} / {row.quoteCurrency}
                   </h3>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {row.location || 'Cash Reserve'} · Entry {row.entryRate.toFixed(row.entryRate < 1 ? 4 : 2)} · Live{' '}
-                    {row.liveRate.toFixed(row.liveRate < 1 ? 4 : 2)}
+                  <p className="break-words tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    {row.location || 'Cash Reserve'} · Entry {formatFxRate(row.entryRate)} · Live{' '}
+                    {formatFxRate(row.liveRate)}
                   </p>
                 </div>
                 <button
@@ -195,36 +224,82 @@ export const ForexView: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mt-4 flex items-baseline justify-between gap-2">
-                <div>
+              <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Holding</p>
-                  <p className="text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                    {formatCurrency(row.amount, row.foreignCurrency, {masked: privacyMode})}
+                  <p
+                    className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                    title={privacyMode ? undefined : formatCurrency(row.amount, row.foreignCurrency)}
+                  >
+                    <span className="sm:hidden">
+                      {formatCurrency(row.amount, row.foreignCurrency, {
+                        compact: true,
+                        masked: privacyMode,
+                      })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatCurrency(row.amount, row.foreignCurrency, {masked: privacyMode})}
+                    </span>
                   </p>
-                  <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                    Now {formatCurrency(row.currentInQuote, row.quoteCurrency, {masked: privacyMode})}
+                  <p
+                    className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]"
+                    title={
+                      privacyMode ? undefined : formatCurrency(row.currentInQuote, row.quoteCurrency)
+                    }
+                  >
+                    Now{' '}
+                    <span className="sm:hidden">
+                      {formatCurrency(row.currentInQuote, row.quoteCurrency, {
+                        compact: true,
+                        masked: privacyMode,
+                      })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatCurrency(row.currentInQuote, row.quoteCurrency, {
+                        masked: privacyMode,
+                      })}
+                    </span>
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">FX P&L</p>
+                <div className="min-w-0 text-left sm:text-right">
+                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">FX P&amp;L</p>
                   <p
                     className={`text-base font-semibold tabular-nums ${
                       row.pnlQuote >= 0
                         ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                         : 'text-[#C84050] dark:text-[#F87D8A]'
                     }`}
+                    title={
+                      privacyMode
+                        ? undefined
+                        : formatCurrency(row.pnlQuote, row.quoteCurrency, {signed: true})
+                    }
                   >
-                    {row.pnlQuote >= 0 ? '+' : ''}
-                    {formatCurrency(row.pnlQuote, row.quoteCurrency, {masked: privacyMode})}
+                    <span className="sm:hidden">
+                      {formatCurrency(row.pnlQuote, row.quoteCurrency, {
+                        compact: true,
+                        signed: true,
+                        masked: privacyMode,
+                      })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatCurrency(row.pnlQuote, row.quoteCurrency, {
+                        signed: true,
+                        masked: privacyMode,
+                      })}
+                    </span>
                   </p>
                   <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                    {formatPercent(row.pnlPct, true)}
+                    {privacyMode ? '••%' : formatPercent(row.pnlPct, true)}
                   </p>
                 </div>
               </div>
 
               {row.note && (
-                <p className="mt-3 pt-2.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] text-xs text-[#738291] dark:text-[#6E7E8F]">
+                <p
+                  dir="auto"
+                  className="mt-3 pt-2.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] break-words text-xs text-[#738291] dark:text-[#6E7E8F]"
+                >
                   {row.note}
                 </p>
               )}
@@ -252,7 +327,7 @@ export const ForexView: React.FC = () => {
                   setForeignCurrency(next);
                   if (!editing) {
                     const rate = getPairRate(next, quoteCurrency, fxRates);
-                    setEntryRate(rate.toFixed(rate < 1 ? 4 : 2));
+                    setEntryRate(formatFxRate(rate));
                   }
                 }}
                 options={buildCurrencyOptions(false)}
@@ -272,7 +347,7 @@ export const ForexView: React.FC = () => {
                   setQuoteCurrency(next);
                   if (!editing) {
                     const rate = getPairRate(foreignCurrency, next, fxRates);
-                    setEntryRate(rate.toFixed(rate < 1 ? 4 : 2));
+                    setEntryRate(formatFxRate(rate));
                   }
                 }}
                 options={buildCurrencyOptions(true)}
@@ -284,7 +359,7 @@ export const ForexView: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount ({foreignCurrency})
@@ -294,6 +369,7 @@ export const ForexView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0.01"
+                max={LIMITS.QUANTITY_MAX}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -310,6 +386,7 @@ export const ForexView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0.000001"
+                max={LIMITS.UNIT_PRICE_MAX}
                 required
                 value={entryRate}
                 onChange={(e) => setEntryRate(e.target.value)}
@@ -346,22 +423,43 @@ export const ForexView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  setSaving(true);
-                  await deleteForexPosition(editing.id);
-                  setSaving(false);
-                  setModalOpen(false);
-                }}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteForexPosition(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
             )}
             <button
               type="submit"

@@ -346,7 +346,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       <section className="surface-hero rounded-[28px] p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <span className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+            <span className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
               <Target className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -684,7 +684,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </div>
         ) : (
           <div className="surface-recessed rounded-2xl py-10 px-6 text-center">
-            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
               <Target className="h-5 w-5" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -873,7 +873,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         ) : (
           <div className="px-4 sm:px-6 pb-6">
             <div className="surface-recessed rounded-2xl py-10 px-6 text-center">
-              <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+              <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <ArrowUpRight className="h-5 w-5" />
               </div>
               <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">

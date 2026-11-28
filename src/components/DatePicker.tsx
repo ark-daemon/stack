@@ -174,7 +174,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           title={ariaLabel}
           className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
             open || activeIcon || Boolean(value)
-              ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+              ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
               : 'text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           } ${className}`}
         >
@@ -189,7 +189,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           aria-expanded={open}
           className={`flex items-center gap-2.5 text-left rounded-2xl border px-3 py-2 transition disabled:opacity-60 ${
             open
-              ? 'border-brand-ink bg-[#F3F0FF]/55 dark:bg-[#221B3D]/55 ring-2 ring-brand-ink/20'
+              ? 'border-brand-ink bg-[#E6E6FA]/55 dark:bg-[#21203B]/55 ring-2 ring-brand-ink/20'
               : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
           } ${className}`}
         >
@@ -361,7 +361,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                       isSelected
                         ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                         : isToday
-                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink font-semibold ring-1 ring-brand-ink/35'
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink font-semibold ring-1 ring-brand-ink/35'
                           : cell.inMonth
                             ? 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                             : 'text-[#A0AEBC] dark:text-[#4E4869] hover:bg-[#F1F0F6]/60 dark:hover:bg-[#1C192B]/60'
@@ -380,7 +380,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           <button
             type="button"
             onClick={() => handleSelectDay(todayIso)}
-            className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
+            className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
           >
             Today
           </button>

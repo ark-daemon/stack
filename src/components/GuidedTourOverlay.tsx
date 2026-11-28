@@ -440,7 +440,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 height: spotBox.height,
                 borderRadius: spotBox.radius,
               }}
-              className="pointer-events-none fixed top-0 left-0 z-[48] border-2 border-brand-ink shadow-[0_0_0_5px_rgba(139,109,240,0.22),0_0_28px_rgba(139,109,240,0.28)] dark:shadow-[0_0_0_5px_rgba(196,181,253,0.22),0_0_28px_rgba(196,181,253,0.26)]"
+              className="pointer-events-none fixed top-0 left-0 z-[48] border-2 border-brand-ink shadow-[0_0_0_5px_rgba(122,115,196,0.22),0_0_28px_rgba(122,115,196,0.26)] dark:shadow-[0_0_0_5px_rgba(204,204,255,0.22),0_0_28px_rgba(204,204,255,0.24)]"
             />
           )}
 
@@ -535,7 +535,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 {/* Header Row */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                       <StepIcon className="h-4.5 w-4.5" />
                     </span>
                     <div className="min-w-0">
@@ -544,7 +544,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           type="button"
                           onClick={() => setJumpOpen((v) => !v)}
                           aria-expanded={jumpOpen}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#F3F0FF] dark:bg-[#221B3D] px-2 py-0.5 text-[11px] font-semibold text-brand-ink hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#E6E6FA] dark:bg-[#21203B] px-2 py-0.5 text-[11px] font-semibold text-brand-ink hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
                         >
                           <span className="tabular-nums">
                             Step {safeIdx + 1} of {LIVE_TOUR_STEPS.length}
@@ -599,7 +599,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                               onClick={() => goToStep(idx)}
                               className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium transition ${
                                 active
-                                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                               }`}
                             >
@@ -645,7 +645,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
                             actionDone
                               ? 'border-[#1F7A5A]/30 bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-brand-ink'
+                              : 'border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-brand-ink'
                           }`}
                         >
                           {actionDone ? (

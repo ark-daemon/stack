@@ -11,6 +11,7 @@ import {LIMITS, OLA_LOAN_PRESETS, type CurrencyCode, type Loan} from '../types/f
 
 export const LoansView: React.FC = () => {
   const {
+    user,
     loans,
     accounts,
     currency,
@@ -26,6 +27,7 @@ export const LoansView: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Loan | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
   const [remainingBalance, setRemainingBalance] = useState('');
@@ -61,7 +63,15 @@ export const LoansView: React.FC = () => {
     // Extra payment payoff simulation (avalanche on highest monthlyFeePercent first)
     const active = loans.filter((l) => l.remainingBalance > 0);
     if (active.length === 0) {
-      return {totalRemaining: 0, totalMonthly: 0, baselineMonths: 0, fastMonths: 0, feeSaved: 0};
+      return {
+        totalRemaining: 0,
+        totalMonthly: 0,
+        baselineMonths: 0,
+        fastMonths: 0,
+        feeSaved: 0,
+        baselineCapped: false,
+        fastCapped: false,
+      };
     }
 
     const simulate = (extra: number) => {
@@ -93,7 +103,8 @@ export const LoansView: React.FC = () => {
           spare -= bonus;
         }
       }
-      return {months, totalFees};
+      const capped = state.some((s) => s.bal > 1);
+      return {months, totalFees, capped};
     };
 
     const baseline = simulate(0);
@@ -105,10 +116,13 @@ export const LoansView: React.FC = () => {
       baselineMonths: baseline.months,
       fastMonths: accelerated.months,
       feeSaved: Math.max(0, Math.round(baseline.totalFees - accelerated.totalFees)),
+      baselineCapped: baseline.capped,
+      fastCapped: accelerated.capped,
     };
   }, [loans, extraMonthly, convertToBase]);
 
   const openModal = (loan?: Loan) => {
+    setConfirmDelete(false);
     if (loan) {
       setEditing(loan);
       setName(loan.name);
@@ -231,69 +245,104 @@ export const LoansView: React.FC = () => {
       </div>
 
       {/* Payoff helper simulator */}
-      <div className="surface-hero rounded-[28px] p-4 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-              Remaining Debt ({currency})
-            </p>
-            <p className="mt-1.5 text-2xl sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-              {formatCurrency(summary.totalRemaining, currency, {masked: privacyMode})}
-            </p>
-            <p className="mt-1 text-xs text-[#738291] dark:text-[#6E7E8F]">
-              Monthly due: {formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})}
-            </p>
-          </div>
-
-          <div className="md:col-span-2 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                <Sparkles className="h-3.5 w-3.5 text-brand-ink" />
-                Extra Monthly Payoff Simulator (Highest Fee First)
-              </span>
-              <span className="text-sm font-semibold tabular-nums text-brand-ink">
-                +{formatCurrency(extraMonthly, currency)}/mo
-              </span>
+      {loans.length > 0 && (
+        <div className="surface-hero rounded-[28px] p-4 sm:p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                Remaining Debt ({currency})
+              </p>
+              <p
+                className="mt-1.5 text-2xl sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                title={privacyMode ? undefined : formatCurrency(summary.totalRemaining, currency)}
+              >
+                <span className="sm:hidden">
+                  {formatCurrency(summary.totalRemaining, currency, {
+                    compact: true,
+                    masked: privacyMode,
+                  })}
+                </span>
+                <span className="hidden sm:inline">
+                  {formatCurrency(summary.totalRemaining, currency, {masked: privacyMode})}
+                </span>
+              </p>
+              <p
+                className="mt-1 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]"
+                title={privacyMode ? undefined : formatCurrency(summary.totalMonthly, currency)}
+              >
+                Monthly due:{' '}
+                <span className="sm:hidden">
+                  {formatCurrency(summary.totalMonthly, currency, {
+                    compact: true,
+                    masked: privacyMode,
+                  })}
+                </span>
+                <span className="hidden sm:inline">
+                  {formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})}
+                </span>
+              </p>
             </div>
 
-            <input
-              type="range"
-              min={0}
-              max={25000}
-              step={500}
-              value={extraMonthly}
-              onChange={(e) => setExtraMonthly(Number(e.target.value))}
-              className="mt-3 w-full accent-brand-ink"
-            />
+            <div className="md:col-span-2 min-w-0 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+                  Extra Monthly Payoff Simulator (Highest Fee First)
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-brand-ink">
+                  +{formatCurrency(extraMonthly, currency, {masked: privacyMode})}/mo
+                </span>
+              </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-              <span>
-                Debt-free in{' '}
-                <strong className="tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                  {summary.fastMonths} mo
-                </strong>
-                {summary.baselineMonths > summary.fastMonths && (
-                  <span className="text-[#1F7A5A] dark:text-[#4ADEA8]">
-                    {' '}
-                    ({summary.baselineMonths - summary.fastMonths} mo faster)
-                  </span>
-                )}
-              </span>
-              <span>
-                Est. fees saved:{' '}
-                <strong className="tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                  {formatCurrency(summary.feeSaved, currency, {masked: privacyMode})}
-                </strong>
-              </span>
+              <input
+                type="range"
+                min={0}
+                max={25000}
+                step={500}
+                value={extraMonthly}
+                onChange={(e) => setExtraMonthly(Number(e.target.value))}
+                className="mt-3 w-full accent-brand-ink"
+              />
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <span>
+                  Debt-free in{' '}
+                  <strong className="tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    {summary.fastCapped ? '120+ mo' : `${summary.fastMonths} mo`}
+                  </strong>
+                  {!summary.fastCapped && summary.baselineMonths > summary.fastMonths && (
+                    <span className="tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                      {' '}
+                      ({summary.baselineMonths - summary.fastMonths} mo faster)
+                    </span>
+                  )}
+                </span>
+                <span
+                  title={privacyMode ? undefined : formatCurrency(summary.feeSaved, currency)}
+                >
+                  Est. fees saved:{' '}
+                  <strong className="tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    <span className="sm:hidden">
+                      {formatCurrency(summary.feeSaved, currency, {
+                        compact: true,
+                        masked: privacyMode,
+                      })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatCurrency(summary.feeSaved, currency, {masked: privacyMode})}
+                    </span>
+                  </strong>
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Loans list */}
       {sortedLoans.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <Landmark className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -313,71 +362,122 @@ export const LoansView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {sortedLoans.map((loan, idx) => (
-            <div
-              key={loan.id}
-              className="surface-card rounded-[28px] p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                      {loan.name}
-                    </h3>
-                    {idx === 0 && sortMode === 'fee' && loan.remainingBalance > 0 && (
-                      <span className="text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
-                        · Priority #1
-                      </span>
-                    )}
+          {sortedLoans.map((loan, idx) => {
+            const providerSubtitle = `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;
+            return (
+              <div
+                key={loan.id}
+                className="surface-card rounded-[28px] p-4 sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <h3
+                        dir="auto"
+                        title={loan.name}
+                        className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                      >
+                        {loan.name}
+                      </h3>
+                      {idx === 0 && sortMode === 'fee' && loan.remainingBalance > 0 && (
+                        <span className="shrink-0 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
+                          · Priority #1
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      title={providerSubtitle}
+                      className="truncate tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    >
+                      {providerSubtitle}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {loan.provider || 'Lender'} · Due day {loan.dueDay} · {loan.monthlyFeePercent}%/mo fee
-                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => openModal(loan)}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Edit ${loan.name}`}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => openModal(loan)}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
-                  aria-label={`Edit ${loan.name}`}
-                >
-                  <Edit3 className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-4 flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Remaining</p>
-                  <p className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-                    {formatCurrency(loan.remainingBalance, loan.currency, {masked: privacyMode})}
-                  </p>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Remaining</p>
+                    <p
+                      className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                      title={
+                        privacyMode
+                          ? undefined
+                          : formatCurrency(loan.remainingBalance, loan.currency)
+                      }
+                    >
+                      <span className="sm:hidden">
+                        {formatCurrency(loan.remainingBalance, loan.currency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {formatCurrency(loan.remainingBalance, loan.currency, {
+                          masked: privacyMode,
+                        })}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="min-w-0 text-left sm:text-right">
+                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Installment</p>
+                    <p
+                      className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]"
+                      title={
+                        privacyMode
+                          ? undefined
+                          : formatCurrency(loan.monthlyInstallment, loan.currency)
+                      }
+                    >
+                      <span className="sm:hidden">
+                        {formatCurrency(loan.monthlyInstallment, loan.currency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {formatCurrency(loan.monthlyInstallment, loan.currency, {
+                          masked: privacyMode,
+                        })}
+                      </span>
+                      /mo · {loan.remainingMonths} mo left
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Installment</p>
-                  <p className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {formatCurrency(loan.monthlyInstallment, loan.currency, {masked: privacyMode})}/mo ·{' '}
-                    {loan.remainingMonths} mo left
+
+                <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                  <p
+                    dir="auto"
+                    title={loan.note || 'Installment plan'}
+                    className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                  >
+                    {loan.note || 'Installment plan'}
                   </p>
+                  <button
+                    type="button"
+                    disabled={loan.remainingBalance <= 0}
+                    onClick={() => {
+                      const ownedAccounts = accounts.filter((a) => !user || a.ownerId === user.uid);
+                      setPayLoan(loan);
+                      setPayAmount(String(loan.monthlyInstallment || loan.remainingBalance));
+                      setPayAccountId(ownedAccounts[0]?.id ?? '');
+                    }}
+                    className="btn-primary shrink-0 min-h-[42px] rounded-xl px-4 text-xs font-medium disabled:opacity-40"
+                  >
+                    {loan.remainingBalance <= 0 ? 'Paid Off' : 'Log Payment'}
+                  </button>
                 </div>
               </div>
-
-              <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
-                <p className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]">{loan.note || 'Installment plan'}</p>
-                <button
-                  type="button"
-                  disabled={loan.remainingBalance <= 0}
-                  onClick={() => {
-                    setPayLoan(loan);
-                    setPayAmount(String(loan.monthlyInstallment || loan.remainingBalance));
-                    setPayAccountId(accounts[0]?.id ?? '');
-                  }}
-                  className="btn-primary shrink-0 min-h-[42px] rounded-xl px-4 text-xs font-medium disabled:opacity-40"
-                >
-                  {loan.remainingBalance <= 0 ? 'Paid Off' : 'Log Payment'}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -388,22 +488,43 @@ export const LoansView: React.FC = () => {
         title={editing ? 'Edit Loan' : 'Add Loan or OLA'}
         subtitle="Tap a Philippine lending preset or enter custom loan terms"
         footer={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  setSaving(true);
-                  await deleteLoan(editing.id);
-                  setSaving(false);
-                  setModalOpen(false);
-                }}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteLoan(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
             )}
             <button
               type="submit"
@@ -465,7 +586,7 @@ export const LoansView: React.FC = () => {
               </label>
               <input
                 type="text"
-                maxLength={60}
+                maxLength={LIMITS.INSTITUTION_MAX}
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
@@ -483,6 +604,7 @@ export const LoansView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0"
+                max={LIMITS.AMOUNT_MAX}
                 required
                 value={remainingBalance}
                 onChange={(e) => setRemainingBalance(e.target.value)}
@@ -498,6 +620,7 @@ export const LoansView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0"
+                max={LIMITS.AMOUNT_MAX}
                 required
                 value={monthlyInstallment}
                 onChange={(e) => setMonthlyInstallment(e.target.value)}
@@ -555,6 +678,7 @@ export const LoansView: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="1"
                 max="31"
                 value={dueDay}
@@ -562,6 +686,20 @@ export const LoansView: React.FC = () => {
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Note (optional)
+            </label>
+            <input
+              type="text"
+              maxLength={LIMITS.SHORT_NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Auto-debit from payroll account"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            />
           </div>
         </form>
       </SheetModal>
@@ -592,6 +730,7 @@ export const LoansView: React.FC = () => {
               inputMode="decimal"
               step="any"
               min="0.01"
+              max={LIMITS.AMOUNT_MAX}
               required
               value={payAmount}
               onChange={(e) => setPayAmount(e.target.value)}
@@ -603,7 +742,7 @@ export const LoansView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPayAmount(String(payLoan.monthlyInstallment))}
-                    className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
+                    className="min-h-[34px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                   >
                     Monthly Due (
                     {formatCurrency(payLoan.monthlyInstallment, payLoan.currency, {
@@ -645,7 +784,9 @@ export const LoansView: React.FC = () => {
                   label: 'Do not deduct from an account',
                   sublabel: 'Record payment only',
                 },
-                ...accounts.map((acc) => ({
+                ...accounts
+                  .filter((acc) => !user || acc.ownerId === user.uid)
+                  .map((acc) => ({
                   value: acc.id,
                   label: acc.name,
                   meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),

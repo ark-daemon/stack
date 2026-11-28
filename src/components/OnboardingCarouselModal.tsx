@@ -588,7 +588,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                                   <span
                                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                                       isShared
-                                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                                         : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                                     }`}
                                   >
@@ -661,7 +661,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                               }}
                               className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#14121F] border border-[#15102A]/[0.06] dark:border-white/[0.07] p-3"
                             >
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                                 <Icon className="h-4 w-4" />
                               </span>
                               <div className="min-w-0">
@@ -707,7 +707,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                               type="button"
                               disabled={loadingSample}
                               onClick={handleSeedClick}
-                              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-semibold text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] disabled:opacity-60 transition"
+                              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] px-3.5 text-xs font-semibold text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2B2A4D] disabled:opacity-60 transition"
                             >
                               {loadingSample ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -773,7 +773,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                 <button
                   type="button"
                   onClick={onComplete}
-                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl px-3 text-xs font-semibold text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition whitespace-nowrap"
+                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl px-3 text-xs font-semibold text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition whitespace-nowrap"
                 >
                   <span>Enter App</span>
                   <ArrowRight className="h-3.5 w-3.5" />

@@ -130,7 +130,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
 
           <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-[#15102A]/[0.08] dark:border-white/[0.08]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -201,7 +201,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               {activeTab === 'privacy' && (
                 <>
                   <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink dark:text-[#C4B5FD]">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
                       Plain-English Summary
                     </p>
                     <p className="text-xs sm:text-sm text-[#2A263D] dark:text-[#E2E8F0]">
@@ -453,7 +453,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               {activeTab === 'refunds' && (
                 <>
                   <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink dark:text-[#C4B5FD]">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
                       Currently 100% Free (No Payments Collected)
                     </p>
                     <p className="text-xs sm:text-sm text-[#2A263D] dark:text-[#E2E8F0]">

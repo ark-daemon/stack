@@ -789,7 +789,7 @@ const StakdShell: React.FC = () => {
                 onClick={() => navigateTo(item.key)}
                 className={`relative w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
+                    ? 'bg-[#E6E6FA] dark:bg-[#21203B] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
@@ -833,7 +833,7 @@ const StakdShell: React.FC = () => {
                 onClick={() => navigateTo(modKey)}
                 className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
+                    ? 'bg-[#E6E6FA] dark:bg-[#21203B] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
@@ -861,7 +861,7 @@ const StakdShell: React.FC = () => {
               onClick={() => navigateTo('settings')}
               className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                 activeTab === 'settings'
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
+                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -923,7 +923,7 @@ const StakdShell: React.FC = () => {
                 title={togetherSpace.name}
                 onClick={() => setSpaceSwitcherOpen(true)}
                 aria-label="Switch shared space"
-                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-brand-ink/18 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-brand-ink transition"
+                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-brand-ink/18 bg-[#E6E6FA]/92 dark:bg-[#21203B]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-brand-ink transition"
               >
                 <Users className="h-3 w-3 shrink-0" />
                 <span className="truncate">{togetherSpace.name}</span>
@@ -993,14 +993,14 @@ const StakdShell: React.FC = () => {
                 }}
                 className="overflow-hidden"
               >
-                <div className="mb-6 rounded-3xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="mb-6 rounded-3xl bg-[#E6E6FA] dark:bg-[#21203B] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <Users className="h-5 w-5 shrink-0 text-brand-ink mt-0.5" />
                     <div>
                       <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                         You were invited to a shared space
                       </p>
-                      <p className="text-xs text-[#4C3F7D] dark:text-[#C4B5FD]">
+                      <p className="text-xs text-[#4B3F7D] dark:text-[#D4D4FC]">
                         Join to collaborate on shared accounts, goals, bills &amp; expenses while keeping personal accounts private.
                       </p>
                       {inviteError && (
@@ -1014,7 +1014,7 @@ const StakdShell: React.FC = () => {
                     <button
                       type="button"
                       onClick={dismissPendingInvite}
-                      className="min-h-[40px] rounded-xl px-3 text-xs font-medium text-[#534585] dark:text-[#C4B5FD]"
+                      className="min-h-[40px] rounded-xl px-3 text-xs font-medium text-[#534585] dark:text-[#D4D4FC]"
                     >
                       Dismiss
                     </button>
@@ -1132,7 +1132,7 @@ const StakdShell: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                     active
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(196,181,253,0.18)] text-brand-ink'
+                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(212,212,252,0.18)] text-brand-ink'
                       : 'text-[#5A6978] dark:text-[#8E9EAE]'
                   }`}
                 >
@@ -1155,7 +1155,7 @@ const StakdShell: React.FC = () => {
               aria-label="More workspaces and controls"
               className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                 isMoreTabActive
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(196,181,253,0.18)] text-brand-ink'
+                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(212,212,252,0.18)] text-brand-ink'
                   : 'text-[#5A6978] dark:text-[#8E9EAE]'
               }`}
             >
@@ -1207,15 +1207,16 @@ const StakdShell: React.FC = () => {
                     <button
                       key={sp.id}
                       type="button"
+                      title={sp.name}
                       onClick={() => void setActiveSpace(sp.id)}
-                      className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                      className={`inline-flex min-h-[42px] max-w-[240px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                         isSelected
-                          ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                          ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
                       <Users className="h-3.5 w-3.5 shrink-0" />
-                      <span>{sp.name}</span>
+                      <span className="truncate">{sp.name}</span>
                     </button>
                   );
                 })}
@@ -1246,13 +1247,13 @@ const StakdShell: React.FC = () => {
                         navigateTo(item.key);
                         setMobileMoreOpen(false);
                       }}
-                      className={`min-h-[50px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium transition ${
+                      className={`min-h-[50px] flex items-center justify-between gap-1.5 sm:gap-2 rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium transition ${
                         active
-                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink border border-brand-ink/22'
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/22'
                           : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                         <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
                         <span className="truncate">{item.label}</span>
                       </span>
@@ -1296,9 +1297,9 @@ const StakdShell: React.FC = () => {
                           navigateTo(modKey);
                           setMobileMoreOpen(false);
                         }}
-                        className={`min-h-[48px] flex items-center gap-2.5 rounded-2xl px-3.5 text-sm font-medium transition ${
+                        className={`min-h-[48px] flex items-center gap-1.5 sm:gap-2.5 rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium transition ${
                           active
-                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink border border-brand-ink/22'
+                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/22'
                             : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                         }`}
                       >
@@ -1342,7 +1343,7 @@ const StakdShell: React.FC = () => {
                   }}
                   className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-medium transition ${
                     activeTab === 'settings'
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
@@ -1375,7 +1376,7 @@ const StakdShell: React.FC = () => {
                   }}
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
-                      ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
+                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
