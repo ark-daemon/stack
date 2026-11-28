@@ -253,21 +253,28 @@ export const InsuranceView: React.FC = () => {
                     >
                       {pol.name}
                     </h3>
-                    <p
+                    <div
                       title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
                         isOverdue ? 'Overdue · ' : 'Renews '
                       }${formatShortDate(pol.renewalDate)}`}
-                      className="truncate tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] min-w-0"
                     >
-                      {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'} ·{' '}
+                      <span className="truncate min-w-0">
+                        {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
+                      </span>
+                      <span aria-hidden="true" className="hidden sm:inline shrink-0">
+                        ·
+                      </span>
                       {isOverdue ? (
-                        <span className="font-medium text-[#C84050] dark:text-[#F87D8A]">
+                        <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A]">
                           Overdue · {formatShortDate(pol.renewalDate)}
                         </span>
                       ) : (
-                        <>Renews {formatShortDate(pol.renewalDate)}</>
+                        <span className="shrink-0 tabular-nums">
+                          Renews {formatShortDate(pol.renewalDate)}
+                        </span>
                       )}
-                    </p>
+                    </div>
                   </div>
                   <button
                     type="button"

@@ -842,7 +842,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                             : 'text-[#111820] dark:text-[#F1F5F9]'
                         }`}
                       >
-                        {isIncome ? '+' : isTransfer ? '' : '−'}
+                        {privacyMode ? '' : isIncome ? '+' : isTransfer ? '' : '−'}
                         {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
                       </span>
                       {txCurr !== currency && !privacyMode && (

@@ -326,16 +326,16 @@ export const RecurringView: React.FC = () => {
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Monthly Bills Run Rate</p>
           <p
-            title={formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
+            className="mt-1.5 font-mono text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
           >
-            <span className="sm:hidden">
+            <span className="xl:hidden">
               {formatCurrency(summary.monthlyBills, currency, {
                 compact: Math.abs(summary.monthlyBills) >= 100_000,
                 masked: privacyMode,
               })}
             </span>
-            <span className="hidden sm:inline">
+            <span className="hidden xl:inline">
               {formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
             </span>
           </p>
@@ -343,16 +343,16 @@ export const RecurringView: React.FC = () => {
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">12-Month Commitment</p>
           <p
-            title={formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            title={privacyMode ? undefined : formatCurrency(summary.annualBills, currency)}
+            className="mt-1.5 font-mono text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
           >
-            <span className="sm:hidden">
+            <span className="xl:hidden">
               {formatCurrency(summary.annualBills, currency, {
                 compact: Math.abs(summary.annualBills) >= 100_000,
                 masked: privacyMode,
               })}
             </span>
-            <span className="hidden sm:inline">
+            <span className="hidden xl:inline">
               {formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
             </span>
           </p>
@@ -600,7 +600,7 @@ export const RecurringView: React.FC = () => {
                   <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                       {selectedDay !== null
-                        ? `${formatMonthLabel(monthKey, true)} ${selectedDay} (${itemsToShow.length})`
+                        ? `${new Date(`${monthKey}-${String(selectedDay).padStart(2, '0')}T00:00:00`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})} (${itemsToShow.length})`
                         : `All Scheduled in ${formatMonthLabel(monthKey, true)} (${itemsToShow.length})`}
                     </h3>
                     {selectedDay !== null && (
