@@ -1,3 +1,6 @@
+export const CHART_FONT_FAMILY =
+  'Figtree, -apple-system, BlinkMacSystemFont, sans-serif';
+
 function escapeTooltipHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -258,6 +261,7 @@ export function buildYAxisOption(opts: BuildYAxisOptions) {
     },
     axisLabel: {
       color: isDark ? '#8A99A8' : '#738291',
+      fontFamily: CHART_FONT_FAMILY,
       fontSize: 10,
       margin: 8,
       ...(tickFormatter ? {formatter: tickFormatter} : {}),

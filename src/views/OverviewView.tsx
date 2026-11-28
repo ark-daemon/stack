@@ -26,7 +26,7 @@ import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {buildAxisTooltipOption} from '../lib/chartHelpers';
+import {buildAxisTooltipOption, CHART_FONT_FAMILY} from '../lib/chartHelpers';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
@@ -284,6 +284,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
   const sparklineChartOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 4, right: 4, top: 8, bottom: 4},
       yAxis: {type: 'value', show: false, scale: true},
       tooltip: buildAxisTooltipOption({

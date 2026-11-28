@@ -219,7 +219,7 @@ export const GoalsView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Saved (Active)</p>
           <p
             title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">
               {formatCurrency(summary.saved, currency, {
@@ -236,7 +236,7 @@ export const GoalsView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Combined Target</p>
           <p
             title={formatCurrency(summary.target, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">
               {formatCurrency(summary.target, currency, {
@@ -377,17 +377,17 @@ export const GoalsView: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                       {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
                     </span>
                   </div>
 
                   <div>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
-                      <span className="font-mono text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      <span className="text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(goal.currentAmount, goal.currency, {masked: privacyMode})}
                       </span>
-                      <span className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                         of {formatCurrency(goal.targetAmount, goal.currency, {masked: privacyMode})}
                       </span>
                     </div>
@@ -406,7 +406,7 @@ export const GoalsView: React.FC = () => {
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
                       <AnimatePresence mode="popLayout" initial={false}>
                         {remaining > 0 ? (
-                          <span key="remaining" className="font-mono tabular-nums">
+                          <span key="remaining" className="tabular-nums">
                             {`${formatCurrency(remaining, goal.currency, {masked: privacyMode})} remaining`}
                           </span>
                         ) : (
@@ -431,7 +431,7 @@ export const GoalsView: React.FC = () => {
                             Past due
                           </span>
                         ) : (
-                          <span className="font-mono tabular-nums">
+                          <span className="tabular-nums">
                             {formatCurrency(monthlyPace.amount, goal.currency, {compact: true, masked: privacyMode})}/mo pace
                           </span>
                         )

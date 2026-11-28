@@ -3,7 +3,7 @@ import {
   EChartsAreaChart,
   type ChartConfig,
 } from '@/components/evilcharts/charts/echarts-area-chart';
-import {buildAxisTooltipOption} from '../lib/chartHelpers';
+import {buildAxisTooltipOption, CHART_FONT_FAMILY} from '../lib/chartHelpers';
 import {formatCurrency} from '../lib/format';
 import type {CurrencyCode} from '../types/finance';
 
@@ -32,6 +32,7 @@ const LandingSparkline: React.FC<LandingSparklineProps> = ({
 
   const sparklineChartOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 4, right: 4, top: 6, bottom: 2},
       yAxis: {type: 'value', show: false, scale: true},
       tooltip: buildAxisTooltipOption({

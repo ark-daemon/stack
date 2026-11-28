@@ -1,4 +1,4 @@
-import React, {useId} from 'react';
+import React, {useId, useState} from 'react';
 import {Banknote, Coins, CreditCard, Landmark, Smartphone, TrendingUp, Wallet} from 'lucide-react';
 import {
   CATEGORY_COLOR_META,
@@ -44,6 +44,11 @@ export type AccountBrandId =
   | 'coinsph'
   | 'pagibig'
   | 'atome'
+  | 'billease'
+  | 'tala'
+  | 'homecredit'
+  | 'juanhand'
+  | 'lazada'
   | 'cash';
 
 interface BrandMatcher {
@@ -90,7 +95,57 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'coinsph', label: 'Coins.ph', patterns: [/\bcoins\.?ph\b/]},
   {id: 'pagibig', label: 'Pag-IBIG', patterns: [/pag-?ibig/, /\bmp2\b/]},
   {id: 'atome', label: 'Atome', patterns: [/\batome\b/]},
+  {id: 'billease', label: 'BillEase', patterns: [/\bbillease\b/, /\bbill\s*ease\b/]},
+  {id: 'tala', label: 'Tala', patterns: [/\btala\b/]},
+  {id: 'homecredit', label: 'Home Credit', patterns: [/\bhome\s*credit\b/]},
+  {id: 'juanhand', label: 'JuanHand', patterns: [/\bjuanhand\b/, /\bjuan\s*hand\b/]},
+  {id: 'lazada', label: 'Lazada', patterns: [/\blazada\b/, /\blazpaylater\b/]},
 ];
+
+const BRAND_LOGO_FILES: Partial<Record<AccountBrandId, string>> = {
+  gotyme: '/logos/gotyme.webp',
+  maribank: '/logos/maribank.webp',
+  seabank: '/logos/seabank.webp',
+  gcash: '/logos/gcash.webp',
+  maya: '/logos/maya.webp',
+  bpi: '/logos/bpi.webp',
+  bdo: '/logos/bdo.webp',
+  unionbank: '/logos/unionbank.webp',
+  metrobank: '/logos/metrobank.webp',
+  rcbc: '/logos/rcbc.webp',
+  securitybank: '/logos/securitybank.webp',
+  landbank: '/logos/landbank.webp',
+  pnb: '/logos/pnb.webp',
+  chinabank: '/logos/chinabank.webp',
+  eastwest: '/logos/eastwest.webp',
+  psbank: '/logos/psbank.webp',
+  cimb: '/logos/cimb.webp',
+  tonik: '/logos/tonik.webp',
+  ownbank: '/logos/ownbank.webp',
+  komo: '/logos/komo.webp',
+  diskartech: '/logos/diskartech.webp',
+  unobank: '/logos/unobank.webp',
+  netbank: '/logos/netbank.webp',
+  shopeepay: '/logos/shopeepay.webp',
+  grabpay: '/logos/grabpay.webp',
+  wise: '/logos/wise.webp',
+  paypal: '/logos/paypal.webp',
+  revolut: '/logos/revolut.webp',
+  ibkr: '/logos/ibkr.webp',
+  gotrade: '/logos/gotrade.webp',
+  dragonfi: '/logos/dragonfi.webp',
+  col: '/logos/col.webp',
+  binance: '/logos/binance.webp',
+  coinbase: '/logos/coinbase.webp',
+  coinsph: '/logos/coinsph.webp',
+  pagibig: '/logos/pagibig.webp',
+  atome: '/logos/atome.webp',
+  billease: '/logos/billease.webp',
+  tala: '/logos/tala.webp',
+  homecredit: '/logos/homecredit.webp',
+  juanhand: '/logos/juanhand.webp',
+  lazada: '/logos/lazada.webp',
+};
 
 export function resolveAccountBrand(input: {
   name?: string;
@@ -812,6 +867,86 @@ const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => 
         </svg>
       );
 
+    case 'billease':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#2563EB" />
+          <text
+            x="20"
+            y="25.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="13.5"
+          >
+            BE
+          </text>
+        </svg>
+      );
+
+    case 'tala':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#11242E" />
+          <circle cx="20" cy="20" r="8" fill="#20BEC6" />
+        </svg>
+      );
+
+    case 'homecredit':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#E11931" />
+          <text
+            x="20"
+            y="25"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="12.5"
+          >
+            HC
+          </text>
+        </svg>
+      );
+
+    case 'juanhand':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#3B82F6" />
+          <text
+            x="20"
+            y="25"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="13"
+          >
+            JH
+          </text>
+        </svg>
+      );
+
+    case 'lazada':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#0F146D" />
+          <text
+            x="20"
+            y="25"
+            textAnchor="middle"
+            fill="#F36D00"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="13.5"
+          >
+            Laz
+          </text>
+        </svg>
+      );
+
     case 'cash':
       return (
         <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
@@ -854,15 +989,37 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const brand = resolveAccountBrand({name, institution, preset, accountType});
   const dims = SIZE_MAP[size];
+  const logoSrc = brand ? BRAND_LOGO_FILES[brand] : undefined;
 
   if (brand) {
+    const showOfficialImage = Boolean(logoSrc && failedSrc !== logoSrc);
     return (
       <span
         className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none ${dims.box} ${className}`}
       >
-        {renderBrandSvg(brand, uid)}
+        {showOfficialImage ? (
+          <>
+            <img
+              src={logoSrc}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              onError={() => setFailedSrc(logoSrc!)}
+              className="h-full w-full object-cover"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.09] dark:ring-white/[0.12]"
+            />
+          </>
+        ) : (
+          renderBrandSvg(brand, uid)
+        )}
       </span>
     );
   }

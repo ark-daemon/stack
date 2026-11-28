@@ -9,7 +9,12 @@ import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-char
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {buildAxisTooltipOption, buildPieTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
+import {
+  buildAxisTooltipOption,
+  buildPieTooltipOption,
+  buildYAxisOption,
+  CHART_FONT_FAMILY,
+} from '../lib/chartHelpers';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
   formatCurrency,
@@ -228,6 +233,7 @@ export const InsightsView: React.FC = () => {
 
   const spendingChartOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
@@ -257,6 +263,7 @@ export const InsightsView: React.FC = () => {
       labelMap[row.key] = row.name;
     }
     return {
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       tooltip: buildPieTooltipOption({
         colorMap,
         labelMap,
@@ -275,6 +282,7 @@ export const InsightsView: React.FC = () => {
 
   const incomeExpenseOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
@@ -304,6 +312,7 @@ export const InsightsView: React.FC = () => {
 
   const netCashflowOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
@@ -364,6 +373,7 @@ export const InsightsView: React.FC = () => {
 
   const savingsRateOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,

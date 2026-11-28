@@ -134,9 +134,9 @@
   --card-foreground: #141224;
   --popover: #FFFFFF;
   --popover-foreground: #141224;
-  --primary: #CCCCFF;
-  --primary-hover: #BFBFFB;
-  --primary-foreground: #141224;
+  --primary: #141224;
+  --primary-hover: #25213D;
+  --primary-foreground: #FFFFFF;
   --brand-ink: #5F5296;
   --brand-ink-hover: #4B3F7D;
   --brand-track: #7A73C4;
@@ -362,26 +362,26 @@ html.dark {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
 }
 
-/* Primary Mist Lavender + Periwinkle CTA with Dark Ink text + crisp hairline border */
+/* Primary Dark Ink CTA in Light mode; Soft Periwinkle CTA in Dark mode */
 .btn-primary {
-  background: linear-gradient(180deg, #DCDCFC 0%, #CCCCFF 100%);
-  color: #141224;
-  border: 1px solid rgba(95, 82, 150, 0.26);
+  background: linear-gradient(180deg, #24203B 0%, #141224 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(20, 18, 36, 0.92);
   box-shadow:
-    0 1px 2px rgba(21, 16, 42, 0.05),
-    0 6px 16px -6px rgba(122, 115, 196, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    0 1px 2px rgba(20, 18, 36, 0.16),
+    0 6px 16px -6px rgba(20, 18, 36, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #D1D1FC 0%, #BFBFFB 100%);
-    border-color: rgba(95, 82, 150, 0.36);
+    background: linear-gradient(180deg, #2F2A4D 0%, #1C1932 100%);
+    border-color: rgba(20, 18, 36, 0.96);
     transform: translateY(-0.5px);
     box-shadow:
-      0 2px 4px rgba(21, 16, 42, 0.08),
-      0 10px 22px -6px rgba(122, 115, 196, 0.36),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      0 2px 6px rgba(20, 18, 36, 0.2),
+      0 10px 22px -6px rgba(95, 82, 150, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 }
 

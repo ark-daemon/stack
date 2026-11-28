@@ -210,7 +210,7 @@ export const RecurringView: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 sm:shrink-0">
           <span
-            className={`font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${
+            className={`text-sm font-semibold tabular-nums whitespace-nowrap ${
               isIncome
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -327,7 +327,7 @@ export const RecurringView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Monthly Bills Run Rate</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
-            className="mt-1.5 font-mono text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
           >
             <span className="xl:hidden">
               {formatCurrency(summary.monthlyBills, currency, {
@@ -344,7 +344,7 @@ export const RecurringView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">12-Month Commitment</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.annualBills, currency)}
-            className="mt-1.5 font-mono text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
           >
             <span className="xl:hidden">
               {formatCurrency(summary.annualBills, currency, {

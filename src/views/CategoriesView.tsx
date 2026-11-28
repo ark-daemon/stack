@@ -96,7 +96,7 @@ export const CategoriesView: React.FC = () => {
                     : 'No monthly limit'
               }
               className={`text-xs ${
-                !isIncome && cat.monthlyLimit > 0 ? 'font-mono tabular-nums' : ''
+                !isIncome && cat.monthlyLimit > 0 ? 'tabular-nums' : ''
               } text-[#738291] dark:text-[#6E7E8F]`}
             >
               {isIncome ? (
@@ -247,14 +247,14 @@ export const CategoriesView: React.FC = () => {
                   >
                     {group.name}
                   </span>
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     · {items.length}
                   </span>
                 </button>
 
                 <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                   {group.groupType === 'expense' && totalLimit > 0 && (
-                    <span className="font-mono text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] mr-1">
+                    <span className="text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] mr-1">
                       <span className="sm:hidden">
                         {formatCurrency(totalLimit, currency, {compact: true, masked: privacyMode})}/mo
                       </span>
@@ -324,7 +324,7 @@ export const CategoriesView: React.FC = () => {
                 <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Other Categories
                 </span>
-                <span className="shrink-0 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   · {groupedSections.ungrouped.length}
                 </span>
               </div>

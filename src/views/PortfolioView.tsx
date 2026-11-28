@@ -16,7 +16,11 @@ import {
 } from 'lucide-react';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {useFinance} from '../context/FinanceContext';
-import {buildAxisTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
+import {
+  buildAxisTooltipOption,
+  buildYAxisOption,
+  CHART_FONT_FAMILY,
+} from '../lib/chartHelpers';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -431,6 +435,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   );
   const portfolioChartOptions = useMemo(
     () => ({
+      textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 6, right: 12, top: 12, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
