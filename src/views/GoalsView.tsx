@@ -1,6 +1,6 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Archive, CheckCircle2, Plus, Target} from 'lucide-react';
-import {motion, useReducedMotion} from 'motion/react';
+import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
 import {CategoryIcon} from '../components/CategoryIcon';
@@ -9,10 +9,12 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {formatCurrency, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   CATEGORY_COLOR_META,
+  LIMITS,
   type Goal,
   type GoalStatus,
   type ScopeFilter,
@@ -20,6 +22,7 @@ import {
 
 export const GoalsView: React.FC = () => {
   const {
+    user,
     goals,
     accounts,
     currency,
@@ -42,6 +45,17 @@ export const GoalsView: React.FC = () => {
   const [contribAmount, setContribAmount] = useState('');
   const [contribAccountId, setContribAccountId] = useState('');
   const [contribSaving, setContribSaving] = useState(false);
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+  const [completedTabPulse, setCompletedTabPulse] = useState(false);
+  const completionTimerRef = useRef<number | null>(null);
+  const completedTabTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (completionTimerRef.current !== null) window.clearTimeout(completionTimerRef.current);
+      if (completedTabTimerRef.current !== null) window.clearTimeout(completedTabTimerRef.current);
+    };
+  }, []);
 
   const scopedGoals = useMemo(() => {
     return goals.filter((g) => {
@@ -81,10 +95,24 @@ export const GoalsView: React.FC = () => {
     try {
       const targetGoal = contributingGoal;
       const sourceAcc = accounts.find((a) => a.id === contribAccountId);
+      const crossedComplete =
+        targetGoal.targetAmount > 0 &&
+        targetGoal.currentAmount < targetGoal.targetAmount &&
+        targetGoal.currentAmount + amt >= targetGoal.targetAmount;
       await contributeToGoal(targetGoal, amt, sourceAcc);
       setContributingGoal(null);
+      if (crossedComplete) {
+        triggerHaptic('success');
+        setJustCompletedId(targetGoal.id);
+        if (completionTimerRef.current !== null) window.clearTimeout(completionTimerRef.current);
+        completionTimerRef.current = window.setTimeout(() => setJustCompletedId(null), 1800);
+      }
       showToast(
-        `Added ${formatCurrency(amt, targetGoal.currency)} to ${targetGoal.name}`,
+        crossedComplete
+          ? `Goal reached: "${targetGoal.name}"!`
+          : privacyMode
+            ? `Added contribution to ${targetGoal.name}`
+            : `Added ${formatCurrency(amt, targetGoal.currency)} to ${targetGoal.name}`,
         {tone: 'success'}
       );
     } finally {
@@ -111,23 +139,33 @@ export const GoalsView: React.FC = () => {
       goal.id,
       goal.scope
     );
+    if (nextStatus === 'completed') {
+      triggerHaptic('success');
+      setCompletedTabPulse(true);
+      if (completedTabTimerRef.current !== null) window.clearTimeout(completedTabTimerRef.current);
+      completedTabTimerRef.current = window.setTimeout(() => setCompletedTabPulse(false), 900);
+    }
     showToast(
       nextStatus === 'completed' ? `Completed "${goal.name}"` : `Archived "${goal.name}"`,
       {tone: nextStatus === 'completed' ? 'success' : 'default'}
     );
   };
 
-  const getMonthlyPaceNeeded = (goal: Goal): number | null => {
+  const getMonthlyPaceNeeded = (goal: Goal): {amount: number; isPastDue: boolean} | null => {
     if (!goal.targetDate || goal.currentAmount >= goal.targetAmount) return null;
     const [y, m, d] = goal.targetDate.split('-').map(Number);
     if (!y || !m || !d) return null;
     const target = new Date(y, m - 1, d);
     const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (target < todayStart) {
+      return {amount: 0, isPastDue: true};
+    }
     const diffMonths = Math.max(
       1,
       (target.getFullYear() - now.getFullYear()) * 12 + (target.getMonth() - now.getMonth())
     );
-    return (goal.targetAmount - goal.currentAmount) / diffMonths;
+    return {amount: (goal.targetAmount - goal.currentAmount) / diffMonths, isPastDue: false};
   };
 
   return (
@@ -143,7 +181,7 @@ export const GoalsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           {togetherSpace && (
             <SelectDropdown
               variant="toolbar"
@@ -158,7 +196,7 @@ export const GoalsView: React.FC = () => {
                 {value: 'mine', label: 'Mine'},
                 {value: 'together', label: togetherSpace.name},
               ]}
-              className="min-h-[44px] flex-1 sm:flex-none rounded-2xl text-xs"
+              className="min-h-[44px] flex-1 min-w-0 sm:flex-none rounded-2xl text-xs"
             />
           )}
           <button
@@ -167,9 +205,9 @@ export const GoalsView: React.FC = () => {
               setEditing(null);
               setModalOpen(true);
             }}
-            className="btn-primary inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+            className="btn-primary inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             New Goal
           </button>
         </div>
@@ -179,19 +217,41 @@ export const GoalsView: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Saved (Active)</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] truncate">
-            <AnimatedCurrency value={summary.saved} currency={currency} masked={privacyMode} />
+          <p
+            title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.saved, currency, {
+                compact: Math.abs(summary.saved) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              <AnimatedCurrency value={summary.saved} currency={currency} masked={privacyMode} />
+            </span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Combined Target</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            <AnimatedCurrency value={summary.target} currency={currency} masked={privacyMode} />
+          <p
+            title={formatCurrency(summary.target, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.target, currency, {
+                compact: Math.abs(summary.target) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              <AnimatedCurrency value={summary.target} currency={currency} masked={privacyMode} />
+            </span>
           </p>
         </div>
         <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Overall Progress</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+          <p className="mt-1.5 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
             <AnimatedPercent value={summary.pct} masked={privacyMode} />
           </p>
         </div>
@@ -210,13 +270,21 @@ export const GoalsView: React.FC = () => {
                 triggerHaptic('selection');
                 setTab(status);
               }}
-              className={`relative min-h-[38px] rounded-xl px-2.5 sm:px-4 text-xs font-medium capitalize transition-colors duration-150 ${
+              className={`relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap transition-colors duration-150 ${
                 active
                   ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              <span className="relative z-10">
+              <span
+                className={`relative z-10 inline-flex items-center gap-1 transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                  status === 'completed' && completedTabPulse
+                    ? prefersReducedMotion
+                      ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'scale-[1.06] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                    : ''
+                }`}
+              >
                 {status} ({count})
               </span>
             </button>
@@ -227,7 +295,7 @@ export const GoalsView: React.FC = () => {
       {/* Goal Cards */}
       {visibleGoals.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 sm:p-12 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <Target className="h-5 w-5" />
           </div>
           <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -243,7 +311,7 @@ export const GoalsView: React.FC = () => {
                 setEditing(null);
                 setModalOpen(true);
               }}
-              className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+              className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium transition"
             >
               <Plus className="h-4 w-4" />
               New Goal
@@ -256,52 +324,66 @@ export const GoalsView: React.FC = () => {
             const tone = CATEGORY_COLOR_META[goal.color] ?? CATEGORY_COLOR_META.sage;
             const pct =
               goal.targetAmount > 0
-                ? Math.min(100, (goal.currentAmount / goal.targetAmount) * 100)
+                ? Math.max(0, Math.min(100, (goal.currentAmount / goal.targetAmount) * 100))
                 : 0;
             const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
             const monthlyPace = getMonthlyPaceNeeded(goal);
+            const goalMeta = [
+              goal.targetDate ? `Target ${formatShortDate(goal.targetDate)}` : 'No deadline',
+              goal.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
 
             return (
               <article
                 key={`${goal.scope ?? 'mine'}_${goal.id}`}
-                className="surface-card surface-interactive rounded-[28px] p-4 sm:p-6 space-y-4"
+                className="relative surface-card surface-interactive rounded-[28px] p-4 sm:p-6 space-y-4"
               >
+                {justCompletedId === goal.id && !prefersReducedMotion && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-[28px] ring-2 ring-[#1F7A5A] dark:ring-[#4ADEA8] animate-goal-ring-pulse"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     setEditing(goal);
                     setModalOpen(true);
                   }}
-                  className="no-press block w-full text-left space-y-4 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1]/40"
+                  className="no-press block w-full text-left space-y-4 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex items-start gap-3.5 min-w-0">
                       <div
-                        className={`icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone.bg} ${tone.text}`}
+                        className={`icon-squircle mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone.bg} ${tone.text}`}
                       >
                         <CategoryIcon icon={goal.icon} className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        <h3
+                          dir="auto"
+                          title={goal.name}
+                          className="line-clamp-2 break-words text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                        >
                           {goal.name}
                         </h3>
-                        <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                          {[
-                            goal.targetDate ? `Target ${formatShortDate(goal.targetDate)}` : 'No deadline',
-                            goal.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                        <p
+                          title={goalMeta}
+                          className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                        >
+                          {goalMeta}
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                      {pct.toFixed(0)}%
+                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
                     </span>
                   </div>
 
                   <div>
-                    <div className="flex items-baseline justify-between gap-2 mb-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
                       <span className="font-mono text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(goal.currentAmount, goal.currency, {masked: privacyMode})}
                       </span>
@@ -317,20 +399,42 @@ export const GoalsView: React.FC = () => {
                         transition={
                           prefersReducedMotion
                             ? {duration: 0}
-                            : {duration: 0.45, ease: [0.16, 1, 0.3, 1]}
+                            : {duration: 0.24, ease: MOTION_EASINGS.easeOut}
                         }
                       />
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-xs text-[#738291] dark:text-[#6E7E8F]">
-                      <span>
-                        {remaining > 0
-                          ? `${formatCurrency(remaining, goal.currency, {masked: privacyMode})} remaining`
-                          : 'Target reached'}
-                      </span>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {remaining > 0 ? (
+                          <span key="remaining" className="font-mono tabular-nums">
+                            {`${formatCurrency(remaining, goal.currency, {masked: privacyMode})} remaining`}
+                          </span>
+                        ) : (
+                          <motion.span
+                            key="reached"
+                            initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, scale: 0.92}}
+                            animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, scale: 1}}
+                            transition={{
+                              duration: prefersReducedMotion ? 0.16 : 0.24,
+                              ease: MOTION_EASINGS.easeOut,
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#EAF5F0] dark:bg-[#132C23] px-2 py-0.5 text-[11px] font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>Target reached</span>
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
                       {monthlyPace !== null && (
-                        <span className="font-mono tabular-nums">
-                          {formatCurrency(monthlyPace, goal.currency, {compact: true, masked: privacyMode})}/mo pace
-                        </span>
+                        monthlyPace.isPastDue ? (
+                          <span className="font-medium text-[#C84050] dark:text-[#F87D8A]">
+                            Past due
+                          </span>
+                        ) : (
+                          <span className="font-mono tabular-nums">
+                            {formatCurrency(monthlyPace.amount, goal.currency, {compact: true, masked: privacyMode})}/mo pace
+                          </span>
+                        )
                       )}
                     </div>
                   </div>
@@ -341,7 +445,7 @@ export const GoalsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="flex-1 min-h-[44px] rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] transition"
+                      className="flex-1 min-h-[44px] rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] transition"
                     >
                       + Contribute
                     </button>
@@ -350,7 +454,7 @@ export const GoalsView: React.FC = () => {
                       onClick={(e) => handleQuickStatus(goal, 'completed', e)}
                       title="Mark completed"
                       aria-label={`Mark ${goal.name} completed`}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#5B3FD1] dark:hover:text-[#A78BFA] transition"
+                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                     </button>
@@ -392,7 +496,7 @@ export const GoalsView: React.FC = () => {
             type="submit"
             form="goal-contribute-form"
             disabled={contribSaving}
-            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium text-white disabled:opacity-60 transition"
+            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
           >
             {contribSaving ? 'Saving…' : 'Add Contribution'}
           </button>
@@ -408,11 +512,12 @@ export const GoalsView: React.FC = () => {
               inputMode="decimal"
               step="any"
               min="0.01"
+              max={LIMITS.AMOUNT_MAX}
               required
               value={contribAmount}
               onChange={(e) => setContribAmount(e.target.value)}
               placeholder="2500"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             {contributingGoal && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -421,7 +526,7 @@ export const GoalsView: React.FC = () => {
                     key={preset}
                     type="button"
                     onClick={() => setContribAmount(String(preset))}
-                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 font-mono text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
                   >
                     +{preset.toLocaleString()}
                   </button>
@@ -438,7 +543,7 @@ export const GoalsView: React.FC = () => {
                         )
                       )
                     }
-                    className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:opacity-90 transition"
+                    className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                   >
                     Remaining (
                     {formatCurrency(
@@ -468,22 +573,24 @@ export const GoalsView: React.FC = () => {
                   label: 'Track goal progress only',
                   sublabel: 'No account debit',
                 },
-                ...accounts.map((acc) => ({
-                  value: acc.id,
-                  label: acc.name,
-                  meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),
-                  keywords: `${acc.name} ${acc.institution} ${acc.currency}`,
-                  icon: (
-                    <AccountLogo
-                      name={acc.name}
-                      institution={acc.institution}
-                      preset={acc.preset}
-                      accountType={acc.accountType}
-                      color={acc.color}
-                      size="xs"
-                    />
-                  ),
-                })),
+                ...accounts
+                  .filter((acc) => !user || acc.ownerId === user.uid)
+                  .map((acc) => ({
+                    value: acc.id,
+                    label: acc.name,
+                    meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),
+                    keywords: `${acc.name} ${acc.institution} ${acc.currency}`,
+                    icon: (
+                      <AccountLogo
+                        name={acc.name}
+                        institution={acc.institution}
+                        preset={acc.preset}
+                        accountType={acc.accountType}
+                        color={acc.color}
+                        size="xs"
+                      />
+                    ),
+                  })),
               ]}
             />
           </div>

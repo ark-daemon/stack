@@ -10,6 +10,7 @@ import {LIMITS, type CreditCard, type CurrencyCode} from '../types/finance';
 
 export const CreditCardsView: React.FC = () => {
   const {
+    user,
     creditCards,
     accounts,
     categories,
@@ -24,6 +25,7 @@ export const CreditCardsView: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CreditCard | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [name, setName] = useState('');
   const [issuer, setIssuer] = useState('');
@@ -56,7 +58,13 @@ export const CreditCardsView: React.FC = () => {
     return {totalBalance, totalLimit, utilization};
   }, [creditCards, convertToBase]);
 
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.categoryType !== 'income'),
+    [categories]
+  );
+
   const openModal = (card?: CreditCard) => {
+    setConfirmDelete(false);
     if (card) {
       setEditing(card);
       setName(card.name);
@@ -110,8 +118,9 @@ export const CreditCardsView: React.FC = () => {
     setActionMode(mode);
     setActionAmount(mode === 'pay' && card.statementBalance > 0 ? String(card.statementBalance) : '');
     setActionMerchant('');
-    setActionAccountId(accounts[0]?.id ?? '');
-    setActionCatId(categories[0]?.id ?? 'general');
+    const ownedAccounts = accounts.filter((a) => !user || a.ownerId === user.uid);
+    setActionAccountId(ownedAccounts[0]?.id ?? '');
+    setActionCatId(expenseCategories[0]?.id ?? 'general');
   };
 
   const handleActionSubmit = async (e: React.FormEvent) => {
@@ -156,7 +165,7 @@ export const CreditCardsView: React.FC = () => {
         <button
           type="button"
           onClick={() => openModal()}
-          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
         >
           <Plus className="h-4 w-4" />
           Add Credit Card
@@ -169,7 +178,7 @@ export const CreditCardsView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
             Statement Due ({currency})
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p className="mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
             {formatCurrency(summary.totalBalance, currency, {masked: privacyMode})}
           </p>
         </div>
@@ -178,7 +187,7 @@ export const CreditCardsView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
             Combined Limit
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p className="mt-2 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
             {formatCurrency(summary.totalLimit, currency, {masked: privacyMode})}
           </p>
         </div>
@@ -188,7 +197,7 @@ export const CreditCardsView: React.FC = () => {
             Overall Utilization
           </p>
           <p
-            className={`mt-2 font-mono text-xl sm:text-2xl font-semibold tabular-nums ${
+            className={`mt-2 text-xl sm:text-2xl font-semibold tabular-nums ${
               summary.utilization >= 50
                 ? 'text-[#C84050] dark:text-[#F87D8A]'
                 : summary.utilization >= 30
@@ -204,7 +213,7 @@ export const CreditCardsView: React.FC = () => {
 
       {creditCards.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <CreditCardIcon className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -216,7 +225,7 @@ export const CreditCardsView: React.FC = () => {
           <button
             type="button"
             onClick={() => openModal()}
-            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium transition"
           >
             <Plus className="h-4 w-4" />
             Add Credit Card
@@ -268,13 +277,13 @@ export const CreditCardsView: React.FC = () => {
                     <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
                       Statement Balance
                     </p>
-                    <p className="font-mono text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    <p className="text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                       {formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">Available</p>
-                    <p className="font-mono text-sm font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    <p className="text-sm font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
                       {formatCurrency(available, card.currency, {masked: privacyMode})}
                     </p>
                   </div>
@@ -283,7 +292,7 @@ export const CreditCardsView: React.FC = () => {
                 <div className="mt-3">
                   <div className="flex items-center justify-between text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                     <span>Utilization</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {pct}% of {formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
                     </span>
                   </div>
@@ -312,7 +321,7 @@ export const CreditCardsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openActionSheet(card, 'pay')}
-                    className="btn-primary flex-1 min-h-[44px] rounded-xl text-xs font-medium text-white transition"
+                    className="btn-primary flex-1 min-h-[44px] rounded-xl text-xs font-medium transition"
                   >
                     Pay Statement
                   </button>
@@ -329,28 +338,49 @@ export const CreditCardsView: React.FC = () => {
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Credit Card' : 'Add Credit Card'}
         footer={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  setSaving(true);
-                  await deleteCreditCard(editing.id);
-                  setSaving(false);
-                  setModalOpen(false);
-                }}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteCreditCard(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
             )}
             <button
               type="submit"
               form="credit-card-form"
               disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium text-white disabled:opacity-60 transition"
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
             >
               {saving ? 'Saving…' : editing ? 'Save Card' : 'Add Card'}
             </button>
@@ -370,7 +400,7 @@ export const CreditCardsView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. BPI Amore Cashback"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -383,7 +413,7 @@ export const CreditCardsView: React.FC = () => {
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
                 placeholder="e.g. BPI, UnionBank, BDO"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -401,7 +431,7 @@ export const CreditCardsView: React.FC = () => {
                 required
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -416,7 +446,7 @@ export const CreditCardsView: React.FC = () => {
                 required
                 value={statementBalance}
                 onChange={(e) => setStatementBalance(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -431,7 +461,7 @@ export const CreditCardsView: React.FC = () => {
                 align="right"
                 menuMinWidth={240}
                 searchPlaceholder="Search currency…"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
           </div>
@@ -447,7 +477,7 @@ export const CreditCardsView: React.FC = () => {
                 max="31"
                 value={statementDay}
                 onChange={(e) => setStatementDay(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -460,7 +490,7 @@ export const CreditCardsView: React.FC = () => {
                 max="31"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -481,7 +511,7 @@ export const CreditCardsView: React.FC = () => {
             type="submit"
             form="card-action-form"
             disabled={saving}
-            className="btn-primary w-full min-h-[46px] rounded-2xl text-sm font-medium text-white disabled:opacity-60 transition"
+            className="btn-primary w-full min-h-[46px] rounded-2xl text-sm font-medium disabled:opacity-60 transition"
           >
             {saving
               ? 'Recording…'
@@ -505,14 +535,14 @@ export const CreditCardsView: React.FC = () => {
               value={actionAmount}
               onChange={(e) => setActionAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             {actionMode === 'pay' && actionCard && actionCard.statementBalance > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setActionAmount(String(actionCard.statementBalance))}
-                  className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:opacity-90 transition"
+                  className="min-h-[34px] rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                 >
                   Full Statement (
                   {formatCurrency(actionCard.statementBalance, actionCard.currency, {
@@ -557,7 +587,7 @@ export const CreditCardsView: React.FC = () => {
                   value={actionMerchant}
                   onChange={(e) => setActionMerchant(e.target.value)}
                   placeholder="e.g. Power Mac, Landers, Uniqlo"
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
               <div>

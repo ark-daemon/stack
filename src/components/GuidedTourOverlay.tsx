@@ -440,7 +440,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 height: spotBox.height,
                 borderRadius: spotBox.radius,
               }}
-              className="pointer-events-none fixed top-0 left-0 z-[48] border-2 border-[#5B3FD1] dark:border-[#A78BFA] shadow-[0_0_0_5px_rgba(91,63,209,0.22),0_0_28px_rgba(91,63,209,0.28)] dark:shadow-[0_0_0_5px_rgba(167,139,250,0.26),0_0_28px_rgba(167,139,250,0.28)]"
+              className="pointer-events-none fixed top-0 left-0 z-[48] border-2 border-brand-ink shadow-[0_0_0_5px_rgba(139,109,240,0.22),0_0_28px_rgba(139,109,240,0.28)] dark:shadow-[0_0_0_5px_rgba(196,181,253,0.22),0_0_28px_rgba(196,181,253,0.26)]"
             />
           )}
 
@@ -483,27 +483,27 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             }
             style={{width: callout.width, transformOrigin: calloutOrigin.transformOrigin}}
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto fixed top-0 left-0 z-[50] rounded-[24px] bg-white dark:bg-[#14121F] border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
+            className="pointer-events-auto fixed top-0 left-0 z-[50] rounded-[24px] bg-white dark:bg-[#14121F] border border-brand-ink/25 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
           >
             {callout.placement === 'right' && (
               <span
                 aria-hidden="true"
                 style={{top: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -left-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-l border-b border-[#5B3FD1]/25 dark:border-[#A78BFA]/30"
+                className="pointer-events-none absolute -left-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-l border-b border-brand-ink/25"
               />
             )}
             {callout.placement === 'bottom' && (
               <span
                 aria-hidden="true"
                 style={{left: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -top-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-l border-t border-[#5B3FD1]/25 dark:border-[#A78BFA]/30"
+                className="pointer-events-none absolute -top-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-l border-t border-brand-ink/25"
               />
             )}
             {callout.placement === 'top' && (
               <span
                 aria-hidden="true"
                 style={{left: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -bottom-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-r border-b border-[#5B3FD1]/25 dark:border-[#A78BFA]/30"
+                className="pointer-events-none absolute -bottom-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#14121F] border-r border-b border-brand-ink/25"
               />
             )}
 
@@ -523,7 +523,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                       onClick={() => goToStep(idx)}
                       className={`h-1.5 flex-1 rounded-full transition-colors duration-150 ${
                         visited
-                          ? 'bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                          ? 'bg-brand-track'
                           : 'bg-[#ECE8F8] dark:bg-[#231E3A] hover:bg-[#D5CCF0] dark:hover:bg-[#322B50]'
                       }`}
                     />
@@ -535,7 +535,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 {/* Header Row */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
                       <StepIcon className="h-4.5 w-4.5" />
                     </span>
                     <div className="min-w-0">
@@ -544,7 +544,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           type="button"
                           onClick={() => setJumpOpen((v) => !v)}
                           aria-expanded={jumpOpen}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#F3F0FF] dark:bg-[#221B3D] px-2 py-0.5 text-[11px] font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#F3F0FF] dark:bg-[#221B3D] px-2 py-0.5 text-[11px] font-semibold text-brand-ink hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
                         >
                           <span className="tabular-nums">
                             Step {safeIdx + 1} of {LIVE_TOUR_STEPS.length}
@@ -599,7 +599,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                               onClick={() => goToStep(idx)}
                               className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium transition ${
                                 active
-                                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
                                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                               }`}
                             >
@@ -607,7 +607,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                                 <Icon className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate">{item.title}</span>
                               </span>
-                              <span className="font-mono text-[10px] tabular-nums opacity-70 shrink-0">
+                              <span className="text-[10px] tabular-nums opacity-70 shrink-0">
                                 {idx + 1}
                               </span>
                             </button>
@@ -633,7 +633,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                     </p>
 
                     <div className="flex items-start gap-2 rounded-xl bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2 text-xs text-[#514E66] dark:text-[#9AA8B6] leading-relaxed">
-                      <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                      <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-ink" />
                       <span>{step.tip}</span>
                     </div>
 
@@ -645,7 +645,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
                             actionDone
                               ? 'border-[#1F7A5A]/30 bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-[#F3F0FF] dark:bg-[#221B3D] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-[#5B3FD1] dark:text-[#A78BFA]'
+                              : 'border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-brand-ink'
                           }`}
                         >
                           {actionDone ? (

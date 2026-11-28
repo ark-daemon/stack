@@ -35,6 +35,7 @@ import {CURRENCIES, type NavTab} from '../types/finance';
 
 interface CommandPaletteModalProps {
   open: boolean;
+  instant?: boolean;
   onClose: () => void;
   onNavigate: (tab: NavTab) => void;
   onAddTransaction: () => void;
@@ -57,6 +58,7 @@ interface PaletteItem {
 
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   open,
+  instant = false,
   onClose,
   onNavigate,
   onAddTransaction,
@@ -90,15 +92,20 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     fallbackSelector: '[data-trigger="command-palette"]',
     enableDrag: true,
     pushBackCanvas: true,
+    instant,
   });
 
   useEffect(() => {
     if (!open) return;
     setQueryText('');
     setSelectedIndex(0);
+    if (instant) {
+      inputRef.current?.focus();
+      return;
+    }
     const timer = setTimeout(() => inputRef.current?.focus(), 20);
     return () => clearTimeout(timer);
-  }, [open]);
+  }, [open, instant]);
 
   const items = useMemo<PaletteItem[]>(() => {
     const q = queryText.trim().toLowerCase();
@@ -496,7 +503,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         <div
                           className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                             active
-                              ? 'bg-white dark:bg-[#2D2452] text-[#5B3FD1] dark:text-[#A78BFA]'
+                              ? 'bg-white dark:bg-[#2D2452] text-brand-ink'
                               : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                           }`}
                         >
@@ -513,7 +520,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       </div>
                     </div>
                     {item.rightText && (
-                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      <span className="shrink-0 text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
                         {item.rightText}
                       </span>
                     )}
@@ -526,7 +533,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
         <div className="hidden sm:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
           <span>↑↓ Navigate · Enter to select · N Quick Entry · H Privacy</span>
-          <span className="font-mono">ESC</span>
+          <span className="tabular-nums">ESC</span>
         </div>
       </motion.div>
     </motion.div>

@@ -162,7 +162,7 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Total Coverage ({currency})
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p className="mt-2 text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
             {formatCurrency(summary.totalCoverage, currency, {compact: true, masked: privacyMode})}
           </p>
         </div>
@@ -171,7 +171,7 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Monthly Equivalent
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p className="mt-2 text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
             {formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})}
           </p>
         </div>
@@ -180,7 +180,7 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Annual Run Rate
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#5B3FD1] dark:text-[#A78BFA] truncate">
+          <p className="mt-2 text-lg sm:text-2xl font-semibold tabular-nums text-brand-ink truncate">
             {formatCurrency(summary.annualCost, currency, {masked: privacyMode})}
           </p>
         </div>
@@ -188,7 +188,7 @@ export const InsuranceView: React.FC = () => {
 
       {insurancePolicies.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -236,13 +236,13 @@ export const InsuranceView: React.FC = () => {
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Coverage</p>
-                  <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+                  <p className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
                     {formatCurrency(pol.coverageAmount, pol.currency, {masked: privacyMode})}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Premium</p>
-                  <p className="font-mono text-xs sm:text-sm font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <p className="text-xs sm:text-sm font-medium tabular-nums text-brand-ink">
                     {formatCurrency(pol.premiumAmount, pol.currency, {masked: privacyMode})} / {pol.cycle}
                   </p>
                 </div>
@@ -285,7 +285,7 @@ export const InsuranceView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Health & Critical Illness"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -298,7 +298,7 @@ export const InsuranceView: React.FC = () => {
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 placeholder="e.g. AIA, Sun Life, Maxicare"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -349,7 +349,7 @@ export const InsuranceView: React.FC = () => {
                 required
                 value={coverageAmount}
                 onChange={(e) => setCoverageAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -364,7 +364,7 @@ export const InsuranceView: React.FC = () => {
                 required
                 value={premiumAmount}
                 onChange={(e) => setPremiumAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -379,7 +379,7 @@ export const InsuranceView: React.FC = () => {
                 align="right"
                 menuMinWidth={240}
                 searchPlaceholder="Search currency…"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
           </div>
@@ -403,7 +403,7 @@ export const InsuranceView: React.FC = () => {
                 maxLength={LIMITS.SHORT_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>

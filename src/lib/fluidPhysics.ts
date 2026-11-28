@@ -38,6 +38,25 @@ export function prefersReducedMotion(): boolean {
   );
 }
 
+/** Shared easing curves aligned with `--ease-*` tokens in `src/index.css` */
+export const MOTION_EASINGS = {
+  /** Strong ease-out for UI entrances, exits, and responsive confirmations */
+  easeOut: [0.23, 1, 0.32, 1] as const,
+  /** Strong ease-in-out for on-screen movement and morphing */
+  easeInOut: [0.77, 0, 0.175, 1] as const,
+  /** iOS-like drawer and sheet curve */
+  drawer: [0.32, 0.72, 0, 1] as const,
+} as const;
+
+/** Multi-touch guard: accepts a pointer drag only when no pointer is currently active */
+export function shouldAcceptDragPointerDown(
+  activePointerId: number | null,
+  enableDrag: boolean,
+  reducedMotion: boolean
+): boolean {
+  return enableDrag && !reducedMotion && activePointerId === null;
+}
+
 interface VelocitySample {
   x: number;
   y: number;

@@ -70,10 +70,10 @@ export const StakdMark: React.FC<{className?: string}> = ({className = 'h-8 w-8'
     className={className}
     aria-hidden="true"
   >
-    <rect width="64" height="64" rx="18" fill="#5B3FD1" />
-    <rect x="16" y="18" width="32" height="7.5" rx="3.75" fill="#FFFFFF" />
-    <rect x="16" y="28.5" width="26" height="7.5" rx="3.75" fill="#E4DCFF" />
-    <rect x="16" y="39" width="20" height="7.5" rx="3.75" fill="#C4B5FD" />
+    <rect width="64" height="64" rx="18" fill="#C4B5FD" stroke="rgba(107, 79, 224, 0.22)" strokeWidth="1.5" />
+    <rect x="16" y="18" width="32" height="7.5" rx="3.75" fill="#141224" />
+    <rect x="16" y="28.5" width="26" height="7.5" rx="3.75" fill="#3D2D7A" />
+    <rect x="16" y="39" width="20" height="7.5" rx="3.75" fill="#6B4FE0" />
   </svg>
 );
 

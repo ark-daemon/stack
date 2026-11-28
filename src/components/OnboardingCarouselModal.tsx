@@ -18,6 +18,7 @@ import {
 import {AnimatePresence, motion, type PanInfo, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency} from './AnimatedNumber';
 import {StakdMark} from './CategoryIcon';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
@@ -288,7 +289,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                         }
                         className={`h-full w-full origin-left rounded-full ${
                           done || active
-                            ? 'bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                            ? 'bg-brand-track'
                             : 'bg-transparent'
                         }`}
                       />
@@ -300,7 +301,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <StakdMark className="h-7 w-7 shrink-0" />
-                  <span className="text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] truncate">
+                  <span className="text-xs font-semibold text-brand-ink truncate">
                     Welcome, {firstName} · {slideIdx + 1} of {TOTAL_SLIDES}
                   </span>
                 </div>
@@ -334,9 +335,9 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                   {/* SLIDE 1: QUICK ENTRY */}
                   {slideIdx === 0 && (
                     <>
-                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-[#5B3FD1]/14 dark:border-[#A78BFA]/18 p-4 sm:p-5 space-y-3.5">
+                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-brand-ink/14 p-4 sm:p-5 space-y-3.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
                             <Zap className="h-3.5 w-3.5" />
                             Live Parser Preview
                           </span>
@@ -346,33 +347,44 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                         </div>
 
                         {/* Simulated Natural-Language Input Bar */}
-                        <div className="rounded-2xl bg-white dark:bg-[#0F0D18] border border-[#5B3FD1]/25 dark:border-[#A78BFA]/25 px-3.5 py-3 flex items-center justify-between gap-2 shadow-xs">
+                        <div className="rounded-2xl bg-white dark:bg-[#0F0D18] border border-brand-ink/25 px-3.5 py-3 flex items-center justify-between gap-2 shadow-xs">
                           <motion.span
                             key={activeSample.raw}
                             initial={prefersReduced ? false : {opacity: 0, y: 4}}
                             animate={{opacity: 1, y: 0}}
                             transition={{duration: 0.18}}
-                            className="font-mono text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate"
+                            className="tabular-nums text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate"
                           >
                             {activeSample.raw}
                           </motion.span>
                           <button
                             type="button"
                             onClick={handleSimulateQuickLog}
-                            className={`shrink-0 inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold text-white transition-colors ${
+                            className={`relative shrink-0 inline-flex h-8 min-w-[74px] items-center justify-center rounded-xl px-3 text-xs font-semibold transition-colors ${
                               simulatedLog
-                                ? 'bg-[#1F7A5A] dark:bg-[#22956C]'
-                                : 'bg-[#5B3FD1] hover:bg-[#4E33BE]'
+                                ? 'bg-[#1F7A5A] dark:bg-[#22956C] text-white'
+                                : 'bg-primary text-primary-foreground hover:bg-primary-hover'
                             }`}
                           >
-                            {simulatedLog ? (
-                              <>
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Logged</span>
-                              </>
-                            ) : (
-                              <span>Test</span>
-                            )}
+                            <AnimatePresence mode="popLayout" initial={false}>
+                              <motion.span
+                                key={simulatedLog ? 'logged' : 'test'}
+                                initial={prefersReduced ? {opacity: 0} : {opacity: 0, scale: 0.94}}
+                                animate={prefersReduced ? {opacity: 1} : {opacity: 1, scale: 1}}
+                                exit={prefersReduced ? {opacity: 0} : {opacity: 0, scale: 0.94}}
+                                transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
+                                className="inline-flex items-center gap-1"
+                              >
+                                {simulatedLog ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Logged</span>
+                                  </>
+                                ) : (
+                                  <span>Test</span>
+                                )}
+                              </motion.span>
+                            </AnimatePresence>
                           </button>
                         </div>
 
@@ -394,7 +406,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
+                            className={`shrink-0 text-sm font-semibold tabular-nums ${
                               activeSample.type === 'income'
                                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                                 : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -417,10 +429,10 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                                   setSampleIdx(idx);
                                   setSimulatedLog(false);
                                 }}
-                                className={`min-h-[32px] rounded-xl px-2.5 font-mono text-[11px] font-medium transition ${
+                                className={`min-h-[32px] rounded-xl px-2.5 tabular-nums text-[11px] font-medium transition ${
                                   selected
-                                    ? 'bg-[#5B3FD1] text-white'
-                                    : 'bg-white dark:bg-[#1A162C] border border-[#E2E0EC] dark:border-[#292442] text-[#514E66] dark:text-[#A39EB8] hover:border-[#5B3FD1]/40'
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-white dark:bg-[#1A162C] border border-[#E2E0EC] dark:border-[#292442] text-[#514E66] dark:text-[#A39EB8] hover:border-brand-ink/40'
                                 }`}
                               >
                                 {item.raw}
@@ -444,7 +456,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                   {/* SLIDE 2: PRIVACY MODE */}
                   {slideIdx === 1 && (
                     <>
-                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-[#5B3FD1]/14 dark:border-[#A78BFA]/18 p-4 sm:p-5 space-y-4">
+                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-brand-ink/14 p-4 sm:p-5 space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
                             Total Net Worth
@@ -458,7 +470,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                             }}
                             className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                               demoPrivacyMasked
-                                ? 'bg-[#5B3FD1] text-white'
+                                ? 'bg-primary text-primary-foreground'
                                 : 'bg-white dark:bg-[#1A162C] border border-[#E2E0EC] dark:border-[#2A2542] text-[#111820] dark:text-[#F1F5F9]'
                             }`}
                           >
@@ -476,7 +488,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                           </button>
                         </div>
 
-                        <p className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        <p className="text-3xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                           <AnimatedCurrency
                             value={428650}
                             currency="PHP"
@@ -496,7 +508,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                               <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
                                 {acc.label}
                               </p>
-                              <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${acc.color}`}>
+                              <p className={`mt-1 text-sm font-semibold tabular-nums ${acc.color}`}>
                                 <AnimatedCurrency
                                   value={acc.val}
                                   currency="PHP"
@@ -522,7 +534,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                   {/* SLIDE 3: SHARED SPACES */}
                   {slideIdx === 2 && (
                     <>
-                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-[#5B3FD1]/14 dark:border-[#A78BFA]/18 p-4 sm:p-5 space-y-3.5">
+                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-brand-ink/14 p-4 sm:p-5 space-y-3.5">
                         {/* Gliding 3-way lens switch */}
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="inline-flex rounded-xl bg-[#ECE8F8] dark:bg-[#231E3A] p-0.5">
@@ -554,7 +566,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                             })}
                           </div>
 
-                          <span className="font-mono text-sm font-semibold tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+                          <span className="text-sm font-semibold tabular-nums text-brand-ink">
                             <AnimatedCurrency value={visibleSharedTotal} currency="PHP" />
                           </span>
                         </div>
@@ -576,7 +588,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                                   <span
                                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                                       isShared
-                                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
                                         : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                                     }`}
                                   >
@@ -595,7 +607,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                                     </p>
                                   </div>
                                 </div>
-                                <span className="shrink-0 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                                <span className="shrink-0 text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                                   ₱{acc.amount.toLocaleString()}
                                 </span>
                               </motion.div>
@@ -618,7 +630,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                   {/* SLIDE 4: READY TO START */}
                   {slideIdx === 3 && (
                     <>
-                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-[#5B3FD1]/14 dark:border-[#A78BFA]/18 p-4 sm:p-5 space-y-3">
+                      <div className="rounded-[24px] bg-gradient-to-b from-[#F7F5FF] to-[#FBFAFF] dark:from-[#1B1630] dark:to-[#12101D] border border-brand-ink/14 p-4 sm:p-5 space-y-3">
                         {[
                           {
                             icon: Wallet,
@@ -649,7 +661,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                               }}
                               className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#14121F] border border-[#15102A]/[0.06] dark:border-white/[0.07] p-3"
                             >
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
                                 <Icon className="h-4 w-4" />
                               </span>
                               <div className="min-w-0">
@@ -695,7 +707,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                               type="button"
                               disabled={loadingSample}
                               onClick={handleSeedClick}
-                              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] disabled:opacity-60 transition"
+                              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-semibold text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] disabled:opacity-60 transition"
                             >
                               {loadingSample ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -741,7 +753,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                     key={idx}
                     className={`h-1.5 w-2 rounded-full transition-[transform,opacity,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                       idx === slideIdx
-                        ? 'scale-x-[2] opacity-100 bg-[#5B3FD1] dark:bg-[#A78BFA]'
+                        ? 'scale-x-[2] opacity-100 bg-brand-track'
                         : 'scale-x-100 opacity-60 bg-[#D4CFE6] dark:bg-[#312D46]'
                     }`}
                   />
@@ -761,7 +773,7 @@ export const OnboardingCarouselModal: React.FC<OnboardingCarouselModalProps> = (
                 <button
                   type="button"
                   onClick={onComplete}
-                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl px-3 text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition whitespace-nowrap"
+                  className="min-h-[40px] inline-flex items-center gap-1 rounded-xl px-3 text-xs font-semibold text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition whitespace-nowrap"
                 >
                   <span>Enter App</span>
                   <ArrowRight className="h-3.5 w-3.5" />

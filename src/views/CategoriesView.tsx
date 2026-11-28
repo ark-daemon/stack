@@ -80,22 +80,51 @@ export const CategoriesView: React.FC = () => {
             <CategoryIcon icon={cat.icon} className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+            <p
+              dir="auto"
+              title={cat.name}
+              className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+            >
               {cat.name}
             </p>
-            <p className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]">
-              {isIncome
-                ? 'Income category'
-                : cat.monthlyLimit > 0
-                  ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo`
-                  : 'No monthly limit'}
+            <p
+              title={
+                isIncome
+                  ? 'Income category'
+                  : cat.monthlyLimit > 0
+                    ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo`
+                    : 'No monthly limit'
+              }
+              className={`text-xs ${
+                !isIncome && cat.monthlyLimit > 0 ? 'font-mono tabular-nums' : ''
+              } text-[#738291] dark:text-[#6E7E8F]`}
+            >
+              {isIncome ? (
+                'Income category'
+              ) : cat.monthlyLimit > 0 ? (
+                <>
+                  <span className="sm:hidden">
+                    Limit{' '}
+                    {formatCurrency(cat.monthlyLimit, currency, {
+                      compact: cat.monthlyLimit >= 100_000,
+                      masked: privacyMode,
+                    })}
+                    /mo
+                  </span>
+                  <span className="hidden sm:inline">
+                    Limit {formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo
+                  </span>
+                </>
+              ) : (
+                'No monthly limit'
+              )}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
           {spent > 0 && (
-            <span className="font-mono text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <span className="text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
               {formatCurrency(spent, currency, {masked: privacyMode})}
               <span className="hidden sm:inline"> this mo</span>
             </span>
@@ -126,9 +155,9 @@ export const CategoriesView: React.FC = () => {
               setEditingGroup(null);
               setGroupModalOpen(true);
             }}
-            className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+            className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
           >
-            <FolderPlus className="h-4 w-4" />
+            <FolderPlus className="h-4 w-4 shrink-0" />
             Add Group
           </button>
           <button
@@ -139,15 +168,54 @@ export const CategoriesView: React.FC = () => {
               setDefaultCatType('expense');
               setCatModalOpen(true);
             }}
-            className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+            className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap transition"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             Add Category
           </button>
         </div>
       </div>
 
-      {/* Collapsible Groups */}
+      {/* Collapsible Groups / Empty State */}
+      {groupedSections.sections.length === 0 && groupedSections.ungrouped.length === 0 ? (
+        <div className="surface-card rounded-[28px] p-10 text-center">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
+            <FolderPlus className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+            No categories or groups yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Create collapsible category groups for Living Expenses, Bills, or Income to track monthly budgets.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingGroup(null);
+                setGroupModalOpen(true);
+              }}
+              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
+            >
+              <FolderPlus className="h-4 w-4" />
+              Add Group
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCat(null);
+                setDefaultGroupId(undefined);
+                setDefaultCatType('expense');
+                setCatModalOpen(true);
+              }}
+              className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" />
+              Add First Category
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-4">
         {groupedSections.sections.map(({group, items}) => {
           const isCollapsed = Boolean(collapsed[group.id]);
@@ -164,7 +232,7 @@ export const CategoriesView: React.FC = () => {
                   type="button"
                   onClick={() => toggleCollapse(group.id)}
                   aria-expanded={!isCollapsed}
-                  className="no-press flex flex-1 items-center gap-2.5 min-w-0 min-h-[40px] text-left"
+                  className="no-press flex flex-1 items-center gap-2 min-w-0 min-h-[40px] text-left"
                 >
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
@@ -172,15 +240,19 @@ export const CategoriesView: React.FC = () => {
                     }`}
                   />
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{backgroundColor: tone.hex}} />
-                  <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <span
+                    dir="auto"
+                    title={group.name}
+                    className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                  >
                     {group.name}
                   </span>
-                  <span className="shrink-0 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     · {items.length}
                   </span>
                 </button>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                   {group.groupType === 'expense' && totalLimit > 0 && (
                     <span className="font-mono text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] mr-1">
                       <span className="sm:hidden">
@@ -200,7 +272,8 @@ export const CategoriesView: React.FC = () => {
                       setCatModalOpen(true);
                     }}
                     title="Add category to group"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Add category to ${group.name}`}
+                    className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -211,7 +284,8 @@ export const CategoriesView: React.FC = () => {
                       setGroupModalOpen(true);
                     }}
                     title="Edit group"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Edit ${group.name}`}
+                    className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -241,16 +315,16 @@ export const CategoriesView: React.FC = () => {
               aria-expanded={!collapsed['__ungrouped__']}
               className="no-press flex w-full items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#111820]/[0.06] dark:border-white/[0.06] text-left"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <ChevronDown
-                  className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
+                  className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
                     collapsed['__ungrouped__'] ? '-rotate-90' : ''
                   }`}
                 />
-                <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Other Categories
                 </span>
-                <span className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                <span className="shrink-0 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   · {groupedSections.ungrouped.length}
                 </span>
               </div>
@@ -263,6 +337,7 @@ export const CategoriesView: React.FC = () => {
           </section>
         )}
       </div>
+      )}
 
       <CategoryGroupModal
         open={groupModalOpen}

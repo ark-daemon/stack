@@ -149,6 +149,17 @@ export const RecurringView: React.FC = () => {
   const renderRow = (item: RecurringItem) => {
     const overdue = item.status === 'active' && item.nextDueDate < todayISO;
     const isIncome = item.type === 'income';
+    const rowMeta = [
+      RECURRING_CADENCE_META[item.cadence].shortLabel,
+      overdue
+        ? `Overdue (${formatShortDate(item.nextDueDate)})`
+        : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
+      item.accountName,
+      item.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     return (
       <div
         key={`${item.scope ?? 'mine'}_${item.id}`}
@@ -160,10 +171,10 @@ export const RecurringView: React.FC = () => {
             setEditing(item);
             setModalOpen(true);
           }}
-          className="flex flex-1 items-center gap-3.5 min-w-0 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1]/40"
+          className="flex flex-1 items-start gap-3.5 min-w-0 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
         >
           <div
-            className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+            className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
               item.status === 'paused'
                 ? 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#738291] dark:text-[#6E7E8F]'
                 : overdue
@@ -181,27 +192,25 @@ export const RecurringView: React.FC = () => {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+            <p
+              dir="auto"
+              title={item.title}
+              className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+            >
               {item.title}
             </p>
-            <p className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F]">
-              {[
-                RECURRING_CADENCE_META[item.cadence].shortLabel,
-                overdue
-                  ? `Overdue (${formatShortDate(item.nextDueDate)})`
-                  : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
-                item.accountName,
-                item.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <p
+              title={rowMeta}
+              className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+            >
+              {rowMeta}
             </p>
           </div>
         </button>
 
-        <div className="flex items-center justify-between sm:justify-end gap-3 pl-[54px] sm:pl-0">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 sm:shrink-0">
           <span
-            className={`font-mono text-sm font-semibold tabular-nums ${
+            className={`font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${
               isIncome
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -216,7 +225,7 @@ export const RecurringView: React.FC = () => {
               type="button"
               disabled={payingId === item.id}
               onClick={(e) => handleMarkPaid(item, e)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F3F0FF] dark:bg-[#221B3D] px-3.5 text-xs font-medium text-brand-ink hover:bg-[#E8E2FF] dark:hover:bg-[#2D2452] disabled:opacity-50 transition whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}
@@ -250,7 +259,7 @@ export const RecurringView: React.FC = () => {
               }}
               className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 viewMode === 'list'
-                  ? 'bg-[#5B3FD1] text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -267,7 +276,7 @@ export const RecurringView: React.FC = () => {
               }}
               className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 viewMode === 'calendar'
-                  ? 'bg-[#5B3FD1] text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -278,7 +287,7 @@ export const RecurringView: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             {togetherSpace && (
               <SelectDropdown
                 variant="toolbar"
@@ -293,7 +302,7 @@ export const RecurringView: React.FC = () => {
                   {value: 'mine', label: 'Mine'},
                   {value: 'together', label: togetherSpace.name},
                 ]}
-                className="min-h-[44px] flex-1 sm:flex-none rounded-2xl text-xs"
+                className="min-h-[44px] flex-1 min-w-0 sm:flex-none rounded-2xl text-xs"
               />
             )}
 
@@ -303,9 +312,9 @@ export const RecurringView: React.FC = () => {
                 setEditing(null);
                 setModalOpen(true);
               }}
-              className="btn-primary inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+              className="btn-primary inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               Add Recurring
             </button>
           </div>
@@ -316,19 +325,41 @@ export const RecurringView: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Monthly Bills Run Rate</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.monthlyBills, currency, {
+                compact: Math.abs(summary.monthlyBills) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">12-Month Commitment</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
+            className="mt-1.5 font-mono text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.annualBills, currency, {
+                compact: Math.abs(summary.annualBills) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
         <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Due Within 7 Days</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+          <p className="mt-1.5 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-brand-ink">
             {summary.dueSoonCount}
           </p>
         </div>
@@ -336,7 +367,7 @@ export const RecurringView: React.FC = () => {
 
       {filtered.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 sm:p-12 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <Repeat className="h-6 w-6" />
           </div>
           <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -351,7 +382,7 @@ export const RecurringView: React.FC = () => {
               setEditing(null);
               setModalOpen(true);
             }}
-            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium transition"
           >
             <Plus className="h-4 w-4" />
             Add Recurring
@@ -454,9 +485,9 @@ export const RecurringView: React.FC = () => {
                     key={cell.day}
                     className={`min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
                       isSelected
-                        ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0F0D18]'
+                        ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0F0D18]'
                         : isToday
-                          ? 'border-[#5B3FD1]/55 dark:border-[#A78BFA]/55 bg-[#F8F6FF] dark:bg-[#1B1533]'
+                          ? 'border-brand-ink/55 bg-[#F8F6FF] dark:bg-[#1B1533]'
                           : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]'
                     }`}
                   >
@@ -469,9 +500,9 @@ export const RecurringView: React.FC = () => {
                       className="sm:hidden flex flex-1 flex-col items-center justify-between w-full py-0.5"
                     >
                       <span
-                        className={`font-mono text-[11px] font-medium ${
+                        className={`tabular-nums text-[11px] font-medium ${
                           isSelected || isToday
-                            ? 'text-[#5B3FD1] dark:text-[#A78BFA] font-semibold'
+                            ? 'text-brand-ink font-semibold'
                             : 'text-[#738291] dark:text-[#6E7E8F]'
                         }`}
                       >
@@ -482,14 +513,14 @@ export const RecurringView: React.FC = () => {
                         <div className="flex items-center justify-center gap-0.5 flex-wrap pb-0.5">
                           {cell.items.slice(0, 3).map((item) => (
                             <span
-                              key={item.id}
+                              key={`${item.scope ?? 'mine'}_${item.id}`}
                               className={`h-1.5 w-1.5 rounded-full ${
                                 item.type === 'income' ? 'bg-[#1F7A5A] dark:bg-[#4ADEA8]' : 'bg-[#C84050] dark:bg-[#F87D8A]'
                               }`}
                             />
                           ))}
                           {cell.items.length > 3 && (
-                            <span className="text-[8px] font-mono text-[#738291] dark:text-[#6E7E8F] leading-none">
+                            <span className="text-[8px] tabular-nums text-[#738291] dark:text-[#6E7E8F] leading-none">
                               +{cell.items.length - 3}
                             </span>
                           )}
@@ -498,19 +529,23 @@ export const RecurringView: React.FC = () => {
                     </button>
 
                     {/* Desktop day number + inline bill buttons */}
-                    <span
-                      className={`hidden sm:block font-mono text-[11px] font-medium text-left ${
-                        isToday ? 'text-[#5B3FD1] dark:text-[#A78BFA] font-semibold' : 'text-[#738291] dark:text-[#6E7E8F]'
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
+                      aria-label={`View items for ${formatMonthLabel(monthKey, true)} ${cell.day}`}
+                      className={`hidden sm:inline-block tabular-nums text-[11px] font-medium text-left hover:underline ${
+                        isSelected || isToday ? 'text-brand-ink font-semibold' : 'text-[#738291] dark:text-[#6E7E8F]'
                       }`}
                     >
                       {cell.day}
-                    </span>
+                    </button>
 
                     <div className="hidden sm:flex flex-col gap-1">
                       {cell.items.slice(0, 2).map((item) => (
                         <button
-                          key={item.id}
+                          key={`${item.scope ?? 'mine'}_${item.id}`}
                           type="button"
+                          title={item.title}
                           onClick={() => {
                             setEditing(item);
                             setModalOpen(true);
@@ -525,9 +560,13 @@ export const RecurringView: React.FC = () => {
                         </button>
                       ))}
                       {cell.items.length > 2 && (
-                        <span className="text-[10px] text-[#738291] dark:text-[#6E7E8F] pl-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
+                          className="text-left text-[10px] font-medium tabular-nums text-brand-ink hover:underline pl-1"
+                        >
                           +{cell.items.length - 2} more
-                        </span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -536,15 +575,26 @@ export const RecurringView: React.FC = () => {
             </div>
           </section>
 
-          {/* Mobile Selected Day / Month Scheduled List */}
-          <section className="sm:hidden surface-card rounded-[28px] overflow-hidden">
+          {/* Selected Day (mobile + desktop) / All Month Scheduled List (mobile) */}
+          <section
+            className={`${selectedDay !== null ? 'block' : 'sm:hidden'} surface-card rounded-[28px] overflow-hidden`}
+          >
             {(() => {
               const selectedCell =
                 selectedDay !== null
                   ? calendarCells.find((c) => c && c.day === selectedDay)
                   : null;
-              const monthItems = calendarCells.flatMap((c) => (c ? c.items : []));
-              const itemsToShow = selectedCell ? selectedCell.items : monthItems;
+              const dedupedMonthMap = new Map<string, RecurringItem>();
+              for (const cell of calendarCells) {
+                if (!cell) continue;
+                for (const item of cell.items) {
+                  const key = `${item.scope ?? 'mine'}_${item.id}`;
+                  if (!dedupedMonthMap.has(key)) dedupedMonthMap.set(key, item);
+                }
+              }
+              const itemsToShow = selectedCell
+                ? selectedCell.items
+                : Array.from(dedupedMonthMap.values());
               return (
                 <>
                   <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
@@ -557,9 +607,9 @@ export const RecurringView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedDay(null)}
-                        className="text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA]"
+                        className="text-xs font-medium text-brand-ink"
                       >
-                        Show all
+                        Close
                       </button>
                     )}
                   </div>

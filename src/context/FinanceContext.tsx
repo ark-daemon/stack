@@ -3781,6 +3781,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       togglePrivacyMode: async () => {
         setDevPrivacy((prev) => !prev);
       },
+      updatePreferences: async (patch) => {
+        if (patch.theme) setDevTheme(patch.theme);
+        if (typeof patch.privacyMode === 'boolean') setDevPrivacy(patch.privacyMode);
+      },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },

@@ -255,36 +255,36 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
       case 'toolbar':
         return `min-h-[40px] rounded-xl border px-3 text-[13px] ${
           open
-            ? 'border-[#5B3FD1] ring-2 ring-[#5B3FD1]/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
             : active
-              ? 'border-[#5B3FD1]/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-[#5B3FD1] dark:text-[#A78BFA]'
+              ? 'border-brand-ink/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-brand-ink'
               : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'sidebar':
         return `w-full min-h-[38px] rounded-xl border px-2.5 text-xs ${
           open
-            ? 'border-[#5B3FD1] ring-2 ring-[#5B3FD1]/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'compact':
         return `min-h-[36px] rounded-xl border px-2.5 text-xs ${
           open
-            ? 'border-[#5B3FD1] ring-2 ring-[#5B3FD1]/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
             : active
-              ? 'border-[#5B3FD1]/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-[#5B3FD1] dark:text-[#A78BFA]'
+              ? 'border-brand-ink/45 bg-[#F3F0FF]/75 dark:bg-[#221B3D]/75 text-brand-ink'
               : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'inline':
         return `min-h-[34px] rounded-lg px-2.5 text-xs ${
           open
-            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
             : 'bg-transparent text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
         }`;
       case 'field':
       default:
         return `w-full min-h-[46px] rounded-2xl border px-3.5 text-sm ${
           open
-            ? 'border-[#5B3FD1] ring-2 ring-[#5B3FD1]/20 bg-white dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
     }
@@ -336,9 +336,9 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         <ChevronDown
           className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
             open
-              ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]'
+              ? 'rotate-180 text-brand-ink'
               : active
-                ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                ? 'text-brand-ink'
                 : 'text-[#738291] dark:text-[#6E7E8F]'
           }`}
         />
@@ -365,7 +365,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[#0F0D18] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-[#5B3FD1]/45 transition"
+                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[#0F0D18] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-brand-ink/45 transition"
                 />
                 {query && (
                   <button
@@ -430,7 +430,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                           onClick={() => handleSelect(opt)}
                           className={`w-full min-h-[42px] sm:min-h-[36px] flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition outline-none disabled:opacity-45 disabled:cursor-not-allowed ${
                             isSelected
-                              ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] font-semibold'
+                              ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink font-semibold'
                               : isHighlighted
                                 ? 'bg-[#F4F3F9] dark:bg-[#1C192B] text-[#111820] dark:text-[#F1F5F9]'
                                 : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F4F3F9] dark:hover:bg-[#1C192B]'
@@ -450,7 +450,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                                 <span
                                   className={`block truncate text-[11px] font-normal leading-tight mt-0.5 ${
                                     isSelected
-                                      ? 'text-[#5B3FD1]/80 dark:text-[#A78BFA]/80'
+                                      ? 'text-brand-ink/80 dark:text-brand-ink/80'
                                       : 'text-[#738291] dark:text-[#6E7E8F]'
                                   }`}
                                 >
@@ -463,9 +463,9 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                           <span className="flex items-center gap-2 shrink-0">
                             {opt.meta && (
                               <span
-                                className={`text-[11px] font-mono tabular-nums ${
+                                className={`text-[11px] tabular-nums ${
                                   isSelected
-                                    ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                                    ? 'text-brand-ink'
                                     : 'text-[#738291] dark:text-[#6E7E8F]'
                                 }`}
                               >
@@ -473,7 +473,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                               </span>
                             )}
                             {isSelected && (
-                              <Check className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA] shrink-0" />
+                              <Check className="h-3.5 w-3.5 text-brand-ink shrink-0" />
                             )}
                           </span>
                         </button>

@@ -4,8 +4,8 @@ import {useReducedMotion, useSpring} from 'motion/react';
 import {CURRENCIES, type CurrencyCode} from '../types/finance';
 
 const NUMBER_FLOW_TIMING: EffectTiming = {
-  duration: 420,
-  easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  duration: 240,
+  easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
 };
 
 const INTL_CURRENCY_SUPPORT_CACHE = new Map<string, boolean>();

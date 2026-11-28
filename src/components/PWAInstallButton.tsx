@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
   if (isInstalled) {
     if (variant === 'card') {
       return (
-        <div className="rounded-[28px] bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/18 dark:border-[#A78BFA]/20 p-5 text-sm text-[#5B3FD1] dark:text-[#A78BFA]">
+        <div className="rounded-[28px] bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/18 p-5 text-sm text-brand-ink">
           <p className="font-medium">Installed on this device</p>
           <p className="mt-1 text-xs opacity-85">
             stakd is running in standalone app mode with offline support enabled.
@@ -58,7 +58,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
         <div className="surface-card rounded-[28px] p-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+              <div className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
                 <Smartphone className="h-5 w-5" />
               </div>
               <div>
@@ -90,7 +90,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
           onClick={handleClick}
           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-4 py-2 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
         >
-          <Download className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+          <Download className="h-4 w-4 text-brand-ink" />
           <span>{isInstallable ? 'Install App' : isIOS ? 'Install on iOS' : 'Install App'}</span>
         </button>
       )}
@@ -145,7 +145,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
             {isIOS ? (
               <ol className="mt-4 space-y-3.5 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
                 <li className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-brand-ink">
                     1
                   </span>
                   <span className="pt-0.5">
@@ -153,7 +153,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-brand-ink">
                     2
                   </span>
                   <span className="pt-0.5">
@@ -161,7 +161,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-xs font-semibold text-brand-ink">
                     3
                   </span>
                   <span className="pt-0.5">
@@ -173,7 +173,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               <div className="mt-4 space-y-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
                 <p>
                   <strong className="text-[#111820] dark:text-[#F1F5F9]">Android (Chrome):</strong> Open
-                  the browser menu (<span className="font-mono">⋮</span>) and tap{' '}
+                  the browser menu (<span className="tabular-nums">⋮</span>) and tap{' '}
                   <strong className="text-[#111820] dark:text-[#F1F5F9]">Install app</strong> or{' '}
                   <strong className="text-[#111820] dark:text-[#F1F5F9]">Add to Home screen</strong>.
                 </p>

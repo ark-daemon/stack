@@ -141,7 +141,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Type your first name or nickname"
-                  className="w-full min-h-[46px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-[#5B3FD1] dark:focus:border-[#A78BFA] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
 
                 {suggestedFirstName && name.trim().toLowerCase() !== suggestedFirstName.toLowerCase() && (
@@ -151,7 +151,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       triggerHaptic('selection');
                       setName(suggestedFirstName);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 py-1.5 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E9E2FF] dark:hover:bg-[#2D2452] transition"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Use &ldquo;{suggestedFirstName}&rdquo; from Google</span>
@@ -190,8 +190,8 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                         }}
                         className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold transition ${
                           active
-                            ? 'bg-[#5B3FD1] text-white'
-                            : 'border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#514E66] dark:text-[#A39EB8] hover:border-[#5B3FD1]/45'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#514E66] dark:text-[#A39EB8] hover:border-brand-ink/45'
                         }`}
                       >
                         {code}

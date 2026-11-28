@@ -16,7 +16,7 @@ import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
 import {PocketModal} from '../components/PocketModal';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency, formatShortDate} from '../lib/format';
+import {formatCurrency, formatPossessiveName, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   type Account,
@@ -96,10 +96,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
   const totals = useMemo(() => {
     let spendableBase = 0;
     let pocketsBase = 0;
+    let visiblePocketCount = 0;
     for (const acc of filteredAccounts) {
       spendableBase += convertToBase(acc.balance, acc.currency);
       if (acc.scope !== 'together') {
         const accPockets = pockets.filter((p) => p.accountId === acc.id);
+        visiblePocketCount += accPockets.length;
         for (const p of accPockets) {
           pocketsBase += convertToBase(p.balance, acc.currency);
         }
@@ -118,6 +120,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
     return {
       spendableBase,
       pocketsBase,
+      visiblePocketCount,
       combinedBase: spendableBase + pocketsBase,
       cardDebtBase,
       cardLimitBase,
@@ -177,22 +180,33 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <h3
+                    dir="auto"
+                    title={acc.name}
+                    className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                  >
                     {acc.name}
                   </h3>
                   {togetherSpace && acc.scope !== 'together' && (
                     <span
                       title={`Hidden from ${togetherSpace.name}`}
-                      className="text-[#738291] dark:text-[#6E7E8F]"
+                      className="shrink-0 text-[#738291] dark:text-[#6E7E8F]"
                     >
                       <EyeOff className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
-                <p className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p
+                  title={`${acc.institution || acc.accountType} · ${acc.currency}${
+                    acc.scope === 'together' && togetherSpace
+                      ? ` · ${togetherSpace.name}${!isOwner && acc.ownerName ? ` (${acc.ownerName})` : ''}`
+                      : ''
+                  }`}
+                  className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                >
                   {acc.institution || acc.accountType} · {acc.currency}
                   {acc.scope === 'together' && togetherSpace && (
-                    <span className="text-[#5B3FD1] dark:text-[#A78BFA]">
+                    <span className="text-brand-ink">
                       {' '}
                       · {togetherSpace.name}
                       {!isOwner && acc.ownerName ? ` (${acc.ownerName})` : ''}
@@ -227,22 +241,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">Spendable</p>
-              <p className="font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+              <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                 {formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}
               </p>
               {acc.currency !== currency && (
-                <p className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   ≈ {formatCurrency(convertToBase(acc.balance, acc.currency), currency, {masked: privacyMode})}
                 </p>
               )}
             </div>
 
             {pocketsSum > 0 && (
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
                   Total w/ Pockets
                 </p>
-                <p className="font-mono text-base font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+                <p className="text-base font-medium tabular-nums text-brand-ink">
                   {formatCurrency(acc.balance + pocketsSum, acc.currency, {masked: privacyMode})}
                 </p>
               </div>
@@ -250,7 +264,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           </div>
 
           {acc.note && (
-            <p className="mt-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">{acc.note}</p>
+            <p className="mt-2 break-words text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">{acc.note}</p>
           )}
 
           {/* Nested Pockets */}
@@ -265,7 +279,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   <button
                     type="button"
                     onClick={() => openNewPocket(acc)}
-                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] active:scale-[0.97] transition"
+                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] active:scale-[0.97] transition"
                   >
                     + Add Pocket
                   </button>
@@ -279,24 +293,29 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   {accPockets.map((pocket) => {
                     const pct =
                       pocket.targetAmount > 0
-                        ? Math.min(100, Math.round((pocket.balance / pocket.targetAmount) * 100))
+                        ? Math.round((pocket.balance / pocket.targetAmount) * 100)
                         : 0;
                     return (
                       <div
                         key={pocket.id}
                         className="surface-recessed rounded-2xl p-3"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              dir="auto"
+                              title={pocket.name}
+                              className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                            >
                               {pocket.name}
                             </p>
-                            <p className="font-mono text-xs tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                            <p className="text-xs tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
                               {formatCurrency(pocket.balance, acc.currency, {masked: privacyMode})}
                               {pocket.targetAmount > 0 && (
                                 <span>
                                   {' '}
-                                  / {formatCurrency(pocket.targetAmount, acc.currency, {masked: privacyMode})} ({pct}%)
+                                  / {formatCurrency(pocket.targetAmount, acc.currency, {masked: privacyMode})} (
+                                  {privacyMode ? '••%' : `${pct}%`})
                                 </span>
                               )}
                             </p>
@@ -306,7 +325,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
+                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
                             >
                               <ArrowLeftRight className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                               Move
@@ -325,7 +344,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                         {pocket.targetAmount > 0 && (
                           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
                             <div
-                              className="h-full w-full origin-left rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+                              className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
                               style={{transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`}}
                             />
                           </div>
@@ -356,7 +375,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           {isExpanded && (
             <div className="animate-origin-top mt-2.5 space-y-2">
               {accLedger.length === 0 ? (
-                <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">No transactions linked to {acc.name} yet.</p>
+                <p className="break-words text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  No transactions linked to {acc.name} yet.
+                </p>
               ) : (
                 accLedger.map((tx) => {
                   const isIncomingTransfer = tx.type === 'transfer' && tx.toAccountId === acc.id;
@@ -366,19 +387,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                     isIncomingTransfer && tx.toCurrency ? tx.toCurrency : tx.currency ?? currency;
                   return (
                     <div
-                      key={tx.id}
+                      key={`${tx.scope ?? 'mine'}_${tx.id}`}
                       className="flex items-center justify-between gap-2 text-xs py-1"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        <p
+                          dir="auto"
+                          title={tx.merchant}
+                          className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
                           {tx.merchant}
                         </p>
-                        <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                        <p
+                          title={`${formatShortDate(tx.date)} · ${tx.categoryName}`}
+                          className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
+                        >
                           {formatShortDate(tx.date)} · {tx.categoryName}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 font-mono font-medium tabular-nums ${
+                        className={`shrink-0 font-medium tabular-nums ${
                           isPositive
                             ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                             : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -400,7 +428,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
   const renderCreditCardItem = (card: CreditCard) => {
     const util =
-      card.creditLimit > 0 ? Math.min(100, Math.round((card.statementBalance / card.creditLimit) * 100)) : 0;
+      card.creditLimit > 0 ? Math.round((card.statementBalance / card.creditLimit) * 100) : 0;
     const available = Math.max(0, card.creditLimit - card.statementBalance);
     const cardTx = transactions
       .filter((t) => t.accountId === card.id || t.toAccountId === card.id)
@@ -424,19 +452,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <h3
+                    dir="auto"
+                    title={card.name}
+                    className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                  >
                     {card.name}
                   </h3>
                   {togetherSpace && (
                     <span
                       title={`Hidden from ${togetherSpace.name}`}
-                      className="text-[#738291] dark:text-[#6E7E8F]"
+                      className="shrink-0 text-[#738291] dark:text-[#6E7E8F]"
                     >
                       <EyeOff className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
-                <p className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p
+                  title={`${card.issuer || 'Credit Card'} · ${card.currency} · Due day ${card.dueDay}`}
+                  className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                >
                   {card.issuer || 'Credit Card'} · {card.currency} · Due day {card.dueDay}
                 </p>
               </div>
@@ -461,7 +496,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 Statement Owed
               </p>
               <p
-                className={`font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+                className={`text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
                   card.statementBalance > 0
                     ? 'text-[#C84050] dark:text-[#F87D8A]'
                     : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -470,17 +505,17 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 {formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
               </p>
               {card.currency !== currency && (
-                <p className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   ≈ {formatCurrency(convertToBase(card.statementBalance, card.currency), currency, {masked: privacyMode})}
                 </p>
               )}
             </div>
 
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
                 Available Credit
               </p>
-              <p className="font-mono text-base font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+              <p className="text-base font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
                 {formatCurrency(available, card.currency, {masked: privacyMode})}
               </p>
             </div>
@@ -502,16 +537,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-              <span className="font-mono tabular-nums">{util}% utilized</span>
-              <span className="font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+              <span className="tabular-nums">
+                {privacyMode ? '••% utilized' : `${util}% utilized`}
+              </span>
+              <span className="tabular-nums">
                 Limit {formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
               </span>
             </div>
           </div>
 
           {card.note && (
-            <p className="mt-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">{card.note}</p>
+            <p className="mt-2.5 break-words text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">{card.note}</p>
           )}
         </div>
 
@@ -521,7 +558,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
             <button
               type="button"
               onClick={() => setExpandedCardId(isExpanded ? null : card.id)}
-              className="flex items-center gap-1.5 py-1.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+              aria-expanded={isExpanded}
+              className="flex min-h-[38px] items-center gap-1.5 py-1.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
             >
               <span>Recent card activity ({cardTx.length})</span>
               <ChevronDown
@@ -542,7 +580,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                       currency: card.currency,
                     })
                   }
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-brand-ink hover:bg-[#F3F0FF] dark:hover:bg-[#221B3D] transition"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   Pay
@@ -552,7 +590,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           </div>
 
           {isExpanded && (
-            <div className="mt-1 pb-1.5 divide-y divide-[#111820]/[0.05] dark:divide-white/[0.05]">
+            <div className="animate-origin-top mt-1 pb-1.5 divide-y divide-[#111820]/[0.05] dark:divide-white/[0.05]">
               {cardTx.length === 0 ? (
                 <p className="py-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
                   No transactions linked to this card yet. Select it in Quick Entry or Transfer to log charges or payments.
@@ -573,15 +611,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                       className="flex items-center justify-between gap-2 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        <p
+                          dir="auto"
+                          title={tx.merchant}
+                          className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
                           {tx.merchant}
                         </p>
-                        <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                        <p
+                          title={`${formatShortDate(tx.date)} · ${tx.categoryName}`}
+                          className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
+                        >
                           {formatShortDate(tx.date)} · {tx.categoryName}
                         </p>
                       </div>
                       <span
-                        className={`font-mono font-medium tabular-nums shrink-0 ${
+                        className={`font-medium tabular-nums shrink-0 ${
                           reducesDebt
                             ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                             : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -624,7 +669,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 }}
                 className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'combined'
-                    ? 'bg-[#5B3FD1] text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -638,7 +683,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 }}
                 className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'mine'
-                    ? 'bg-[#5B3FD1] text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -648,17 +693,23 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 <button
                   key={m.uid}
                   type="button"
+                  title={m.name}
                   onClick={() => {
                     if (ownerFilter !== m.uid) triggerHaptic('selection');
                     setOwnerFilter(m.uid);
                   }}
                   className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     ownerFilter === m.uid
-                      ? 'bg-[#5B3FD1] text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  <span className="relative z-10">{m.name.split(' ')[0]}&apos;s</span>
+                  <span
+                    dir="auto"
+                    className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
+                  >
+                    {formatPossessiveName(m.name)}
+                  </span>
                 </button>
               ))}
             </div>
@@ -671,14 +722,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 onClick={() => onOpenTransfer()}
                 className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
               >
-                <ArrowLeftRight className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
                 Transfer
               </button>
             )}
             <button
               type="button"
               onClick={openNewAccount}
-              className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white active:scale-[0.98] transition whitespace-nowrap`}
+              className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap`}
             >
               <Plus className="h-4 w-4" />
               Add Account
@@ -690,39 +741,72 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       {/* Summary strip */}
       <div
         className={`grid grid-cols-2 ${
-          visibleCreditCards.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+          visibleCreditCards.length > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'
         } gap-3 sm:gap-4`}
       >
-        <div className="col-span-2 sm:col-span-1 surface-hero rounded-[28px] p-4 sm:p-5">
+        <div className="col-span-2 sm:col-span-1 surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
           <div className="flex items-baseline justify-between sm:block gap-2">
             <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Total Liquid ({currency})</p>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F] sm:hidden">
+            <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] sm:hidden">
               {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
             </p>
           </div>
-          <p className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
+            className="mt-1 text-[clamp(1.25rem,5.4vw,1.65rem)] sm:text-2xl xl:text-[26px] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.combinedBase, currency, {
+                compact: Math.abs(totals.combinedBase) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
+            </span>
           </p>
-          <p className="hidden sm:block mt-1 text-xs text-[#738291] dark:text-[#6E7E8F]">
+          <p className="hidden sm:block mt-1 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
             {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
           </p>
         </div>
 
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spendable</p>
-          <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
+            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.spendableBase, currency, {
+                compact: Math.abs(totals.spendableBase) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
+            </span>
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-[#738291] dark:text-[#6E7E8F] truncate">Everyday bills &amp; transfers</p>
         </div>
 
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Savings Pockets</p>
-          <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#5B3FD1] dark:text-[#A78BFA] truncate">
-            {formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
+          <p
+            title={formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
+            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-brand-ink"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.pocketsBase, currency, {
+                compact: Math.abs(totals.pocketsBase) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
+            </span>
           </p>
-          <p className="mt-1 text-[11px] sm:text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
-            {pockets.length} {pockets.length === 1 ? 'pocket' : 'pockets'}
+          <p className="mt-1 text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
+            {totals.visiblePocketCount} {totals.visiblePocketCount === 1 ? 'pocket' : 'pockets'}
           </p>
         </div>
 
@@ -730,16 +814,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
             <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Credit Card Debt</p>
             <p
-              className={`mt-1 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums truncate ${
+              title={formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})}
+              className={`mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
                 totals.cardDebtBase > 0
                   ? 'text-[#C84050] dark:text-[#F87D8A]'
                   : 'text-[#111820] dark:text-[#F1F5F9]'
               }`}
             >
-              {formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})}
+              <span className="sm:hidden">
+                {formatCurrency(totals.cardDebtBase, currency, {
+                  compact: Math.abs(totals.cardDebtBase) >= 100_000,
+                  masked: privacyMode,
+                })}
+              </span>
+              <span className="hidden sm:inline">
+                {formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})}
+              </span>
             </p>
-            <p className="mt-1 text-[11px] sm:text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
-              {visibleCreditCards.length} {visibleCreditCards.length === 1 ? 'card' : 'cards'} · {totals.cardUtilization}% used
+            <p className="mt-1 text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
+              {visibleCreditCards.length} {visibleCreditCards.length === 1 ? 'card' : 'cards'} ·{' '}
+              {privacyMode ? '••% used' : `${totals.cardUtilization}% used`}
             </p>
           </div>
         )}
@@ -748,7 +842,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       {/* Collapsible Account & Credit Card Groups */}
       {filteredAccounts.length === 0 && visibleCreditCards.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <Wallet className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -760,7 +854,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
           <button
             type="button"
             onClick={openNewAccount}
-            className="btn-primary mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-5 text-sm font-medium transition"
           >
             <Plus className="h-4 w-4" />
             Add First Account
@@ -777,16 +871,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 aria-expanded={!sharedCollapsed}
                 className="flex w-full items-center justify-between px-1 text-left"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <ChevronDown
-                    className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
                       sharedCollapsed ? '-rotate-90' : ''
                     }`}
                   />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#5B3FD1] dark:text-[#A78BFA]">
+                  <span
+                    title={`Shared · ${togetherSpace.name}`}
+                    className="truncate text-xs font-semibold uppercase tracking-wider text-brand-ink"
+                  >
                     Shared · {togetherSpace.name}
                   </span>
-                  <span className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     ({sharedGroupAccounts.length})
                   </span>
                 </div>
@@ -809,17 +906,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                 aria-expanded={!privateCollapsed}
                 className="flex w-full items-center justify-between px-1 text-left"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <ChevronDown
-                    className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
                       privateCollapsed ? '-rotate-90' : ''
                     }`}
                   />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                     My Accounts
                   </span>
                   {togetherSpace && (
-                    <span className="inline-flex items-center gap-1 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    <span
+                      title={`· ${personalGroupAccounts.length} hidden from ${togetherSpace.name}`}
+                      className="truncate text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]"
+                    >
                       · {personalGroupAccounts.length} hidden from {togetherSpace.name}
                     </span>
                   )}
@@ -842,18 +942,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   type="button"
                   onClick={() => setCardsCollapsed((v) => !v)}
                   aria-expanded={!cardsCollapsed}
-                  className="flex items-center gap-2 text-left"
+                  className="flex min-w-0 items-center gap-2 text-left"
                 >
                   <ChevronDown
-                    className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
                       cardsCollapsed ? '-rotate-90' : ''
                     }`}
                   />
-                  <CreditCardIcon className="h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <CreditCardIcon className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
+                  <span className="truncate text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                     Credit Cards
                   </span>
-                  <span className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     ({visibleCreditCards.length})
                   </span>
                 </button>
@@ -862,7 +962,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   <button
                     type="button"
                     onClick={() => onNavigate('credit_cards')}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-brand-ink hover:underline"
                   >
                     Manage cards
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -882,7 +982,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
       {!togetherSpace && (
         <div className="rounded-[24px] bg-[#F3F0FF] dark:bg-[#1D1633] border border-[#DDD5FE] dark:border-[#322659] p-4 flex items-center gap-3">
-          <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 dark:bg-[#261D45] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 dark:bg-[#261D45] text-brand-ink">
             <Users className="h-4.5 w-4.5" />
           </span>
           <p className="text-xs text-[#3B2A85] dark:text-[#D5C9FF]">

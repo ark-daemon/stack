@@ -130,7 +130,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
 
           <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-[#15102A]/[0.08] dark:border-white/[0.08]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -151,7 +151,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close legal and policy dialog"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] transition"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink transition"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -176,10 +176,10 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 aria-selected={selected}
                 aria-controls={`legal-panel-${tab.id}`}
                 onClick={() => onChangeTab(tab.id)}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink ${
                   selected
-                    ? 'bg-[#5B3FD1] text-white shadow-xs'
-                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#262338] hover:border-[#5B3FD1]/45'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#262338] hover:border-brand-ink/45'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -200,8 +200,8 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
             >
               {activeTab === 'privacy' && (
                 <>
-                  <div className="rounded-2xl border border-[#5B3FD1]/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#5B3FD1] dark:text-[#C4B5FD]">
+                  <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink dark:text-[#C4B5FD]">
                       Plain-English Summary
                     </p>
                     <p className="text-xs sm:text-sm text-[#2A263D] dark:text-[#E2E8F0]">
@@ -262,7 +262,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         <strong>Correction &amp; Erasure:</strong> Edit or delete individual records anytime, or clear your personal workspace data in <em>Settings</em>. For full authentication account removal or privacy inquiries, email{' '}
                         <a
                           href={`mailto:${BUSINESS_DETAILS.privacyEmail}`}
-                          className="font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                          className="font-semibold text-brand-ink underline"
                         >
                           {BUSINESS_DETAILS.privacyEmail}
                         </a>
@@ -385,22 +385,22 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         </thead>
                         <tbody className="divide-y divide-[#E2E0EC]/80 dark:divide-[#262338]">
                           <tr>
-                            <td className="px-3 py-2.5 font-mono text-[11px]">Supabase Auth (localStorage)</td>
+                            <td className="px-3 py-2.5 tabular-nums text-[11px]">Supabase Auth (localStorage)</td>
                             <td className="px-3 py-2.5 font-medium">Strictly Necessary</td>
                             <td className="px-3 py-2.5">Maintains your authenticated Google Sign-In session securely.</td>
                           </tr>
                           <tr>
-                            <td className="px-3 py-2.5 font-mono text-[11px]">stakd_fx_rates_v2</td>
+                            <td className="px-3 py-2.5 tabular-nums text-[11px]">stakd_fx_rates_v2</td>
                             <td className="px-3 py-2.5 font-medium">Functional</td>
                             <td className="px-3 py-2.5">Caches 160+ world FX rates locally for 6 hours for offline conversion.</td>
                           </tr>
                           <tr>
-                            <td className="px-3 py-2.5 font-mono text-[11px]">stakd_haptics / onboarding / notice</td>
+                            <td className="px-3 py-2.5 tabular-nums text-[11px]">stakd_haptics / onboarding / notice</td>
                             <td className="px-3 py-2.5 font-medium">Functional</td>
                             <td className="px-3 py-2.5">Remembers haptic preference, onboarding completion, and notice dismissal.</td>
                           </tr>
                           <tr>
-                            <td className="px-3 py-2.5 font-mono text-[11px]">PWA Service Worker Cache</td>
+                            <td className="px-3 py-2.5 tabular-nums text-[11px]">PWA Service Worker Cache</td>
                             <td className="px-3 py-2.5 font-medium">Functional</td>
                             <td className="px-3 py-2.5">Stores static app files so stakd opens reliably on slow or offline connections.</td>
                           </tr>
@@ -426,7 +426,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                           href="https://www.exchangerate-api.com"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                          className="inline-flex items-center gap-0.5 font-semibold text-brand-ink underline"
                         >
                           Rates By Exchange Rate API
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -434,7 +434,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         .
                       </li>
                       <li>
-                        <strong>Google Fonts (<code className="font-mono text-xs">fonts.googleapis.com</code>):</strong> Loads DM Sans, Plus Jakarta Sans, and JetBrains Mono typefaces. Standard browser font requests expose your IP address and user-agent string to Google&apos;s font CDN without setting marketing cookies.
+                        <strong>Google Fonts (<code className="font-mono text-xs">fonts.googleapis.com</code>):</strong> Loads Lexend and Figtree typefaces. Standard browser font requests expose your IP address and user-agent string to Google&apos;s font CDN without setting marketing cookies.
                       </li>
                     </ul>
                   </section>
@@ -452,8 +452,8 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
 
               {activeTab === 'refunds' && (
                 <>
-                  <div className="rounded-2xl border border-[#5B3FD1]/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#5B3FD1] dark:text-[#C4B5FD]">
+                  <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink dark:text-[#C4B5FD]">
                       Currently 100% Free (No Payments Collected)
                     </p>
                     <p className="text-xs sm:text-sm text-[#2A263D] dark:text-[#E2E8F0]">
@@ -520,7 +520,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                         <dd className="sm:col-span-2">
                           <a
                             href={`mailto:${BUSINESS_DETAILS.supportEmail}`}
-                            className="font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                            className="font-semibold text-brand-ink underline"
                           >
                             {BUSINESS_DETAILS.supportEmail}
                           </a>
@@ -536,7 +536,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                           </span>
                           <a
                             href={`mailto:${BUSINESS_DETAILS.privacyEmail}`}
-                            className="font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                            className="font-semibold text-brand-ink underline"
                           >
                             {BUSINESS_DETAILS.privacyEmail}
                           </a>
@@ -556,7 +556,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                           href="https://www.exchangerate-api.com"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                          className="font-semibold text-brand-ink underline"
                         >
                           ExchangeRate-API
                         </a>{' '}
@@ -580,7 +580,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 Questions? Email{' '}
                 <a
                   href={`mailto:${BUSINESS_DETAILS.supportEmail}`}
-                  className="font-semibold text-[#5B3FD1] dark:text-[#A78BFA] underline"
+                  className="font-semibold text-brand-ink underline"
                 >
                   {BUSINESS_DETAILS.supportEmail}
                 </a>
@@ -588,7 +588,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1] focus-visible:ring-offset-2"
+                className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2"
               >
                 Done
               </button>

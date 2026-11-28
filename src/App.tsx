@@ -32,10 +32,10 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
-import {AnimatePresence, motion, MotionConfig} from 'motion/react';
+import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/react';
 import {FinanceProvider, useFinance} from './context/FinanceContext';
 import {ToastProvider, useToast} from './context/ToastContext';
-import {FLUID_SPRINGS, registerAppCanvas} from './lib/fluidPhysics';
+import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
 import {
@@ -301,12 +301,14 @@ const StakdShell: React.FC = () => {
     updatePreferences,
   } = useFinance();
   const {showToast} = useToast();
+  const prefersReduced = useReducedMotion();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
 
   // Modals & sheets
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+  const [quickEntryInstant, setQuickEntryInstant] = useState(false);
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [defaultTxType, setDefaultTxType] = useState<TransactionType>('expense');
@@ -323,6 +325,7 @@ const StakdShell: React.FC = () => {
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteInstant, setPaletteInstant] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -455,6 +458,7 @@ const StakdShell: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setPaletteInstant(true);
         setPaletteOpen((prev) => !prev);
         return;
       }
@@ -485,6 +489,7 @@ const StakdShell: React.FC = () => {
         const key = e.key.toLowerCase();
         if (key === 'n') {
           e.preventDefault();
+          setQuickEntryInstant(true);
           setQuickEntryOpen(true);
         } else if (key === 'h') {
           e.preventDefault();
@@ -543,12 +548,14 @@ const StakdShell: React.FC = () => {
     setTourOpen(false);
     if (type === 'quick-entry') {
       triggerHaptic('impact');
+      setQuickEntryInstant(false);
       setQuickEntryOpen(true);
     } else if (type === 'add-account') {
       setAccountModalOpen(true);
     } else if (type === 'track-more') {
       setTrackMoreOpen(true);
     } else if (type === 'command-palette') {
+      setPaletteInstant(false);
       setPaletteOpen(true);
     }
   };
@@ -568,6 +575,7 @@ const StakdShell: React.FC = () => {
       return;
     }
     triggerHaptic('impact');
+    setQuickEntryInstant(false);
     setQuickEntryOpen(true);
   };
 
@@ -697,7 +705,7 @@ const StakdShell: React.FC = () => {
     <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] text-[#111820] dark:text-[#F1F5F9]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-[#5B3FD1] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
       >
         Skip to main content
       </a>
@@ -727,7 +735,7 @@ const StakdShell: React.FC = () => {
           <div className="mt-2.5">
             {spaces.length === 1 ? (
               <div className="flex min-h-[38px] items-center gap-2 rounded-2xl surface-recessed px-3 py-1.5">
-                <Users className="h-3.5 w-3.5 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
                 <span className="truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
                   {spaces[0].name}
                 </span>
@@ -739,7 +747,7 @@ const StakdShell: React.FC = () => {
                 value={activeSpaceId}
                 onChange={(val) => void setActiveSpace(val)}
                 leadingIcon={
-                  <Users className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                  <Users className="h-3.5 w-3.5 text-brand-ink" />
                 }
                 options={spaces.map((sp) => ({
                   value: sp.id,
@@ -755,7 +763,10 @@ const StakdShell: React.FC = () => {
           type="button"
           data-trigger="command-palette"
           data-tour="command-palette"
-          onClick={() => setPaletteOpen(true)}
+          onClick={() => {
+            setPaletteInstant(false);
+            setPaletteOpen(true);
+          }}
           className="mt-2 w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 text-xs text-[#647484] dark:text-[#8A99A8] hover:border-[#CCC6E2] dark:hover:border-[#342F4D] transition"
         >
           <span className="inline-flex items-center gap-2">
@@ -778,7 +789,7 @@ const StakdShell: React.FC = () => {
                 onClick={() => navigateTo(item.key)}
                 className={`relative w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
@@ -787,7 +798,7 @@ const StakdShell: React.FC = () => {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {showDueBadge && (
-                  <span className="relative z-10 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                  <span className="relative z-10 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                     {dueSoonRecurringCount}
                   </span>
                 )}
@@ -805,7 +816,7 @@ const StakdShell: React.FC = () => {
             <button
               type="button"
               onClick={openTrackMore}
-              className="text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
+              className="text-[11px] font-medium text-brand-ink hover:underline"
             >
               Manage
             </button>
@@ -822,7 +833,7 @@ const StakdShell: React.FC = () => {
                 onClick={() => navigateTo(modKey)}
                 className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
@@ -850,7 +861,7 @@ const StakdShell: React.FC = () => {
               onClick={() => navigateTo('settings')}
               className={`relative w-full min-h-[38px] flex items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                 activeTab === 'settings'
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#5B3FD1]/[0.12] dark:border-[#A78BFA]/[0.18] text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] border border-brand-ink/[0.12] dark:border-brand-ink/[0.18] text-brand-ink'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -868,7 +879,7 @@ const StakdShell: React.FC = () => {
                   ? 'Your Workspace'
                   : profile?.displayName || 'Your Workspace'}
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
+              <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
                 USD/PHP ₱{usdToPhp.toFixed(2)}
               </p>
             </div>
@@ -912,7 +923,7 @@ const StakdShell: React.FC = () => {
                 title={togetherSpace.name}
                 onClick={() => setSpaceSwitcherOpen(true)}
                 aria-label="Switch shared space"
-                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-[#5B3FD1]/18 dark:border-[#A78BFA]/22 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition"
+                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-brand-ink/18 bg-[#F3F0FF]/92 dark:bg-[#221B3D]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-brand-ink transition"
               >
                 <Users className="h-3 w-3 shrink-0" />
                 <span className="truncate">{togetherSpace.name}</span>
@@ -935,7 +946,10 @@ const StakdShell: React.FC = () => {
               type="button"
               data-trigger="command-palette"
               data-tour="mobile-command-palette"
-              onClick={() => setPaletteOpen(true)}
+              onClick={() => {
+                setPaletteInstant(false);
+                setPaletteOpen(true);
+              }}
               aria-label="Open quick search"
               className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
             >
@@ -966,43 +980,57 @@ const StakdShell: React.FC = () => {
           className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] lg:py-8 focus:outline-none"
         >
           {/* Pending Shared Space Invite Banner */}
-          {pendingInvite && !alreadyInPendingSpace && (
-            <div className="mb-6 rounded-3xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <Users className="h-5 w-5 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA] mt-0.5" />
-                <div>
-                  <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    You were invited to a shared space
-                  </p>
-                  <p className="text-xs text-[#4C3F7D] dark:text-[#C4B5FD]">
-                    Join to collaborate on shared accounts, goals, bills &amp; expenses while keeping personal accounts private.
-                  </p>
-                  {inviteError && (
-                    <p className="mt-1 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-                      {inviteError}
-                    </p>
-                  )}
+          <AnimatePresence initial={false}>
+            {pendingInvite && !alreadyInPendingSpace && (
+              <motion.div
+                key="pending-invite-banner"
+                initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
+                animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
+                exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0}}
+                transition={{
+                  duration: prefersReduced ? 0.16 : 0.22,
+                  ease: MOTION_EASINGS.easeOut,
+                }}
+                className="overflow-hidden"
+              >
+                <div className="mb-6 rounded-3xl bg-[#F3F0FF] dark:bg-[#221B3D] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <Users className="h-5 w-5 shrink-0 text-brand-ink mt-0.5" />
+                    <div>
+                      <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        You were invited to a shared space
+                      </p>
+                      <p className="text-xs text-[#4C3F7D] dark:text-[#C4B5FD]">
+                        Join to collaborate on shared accounts, goals, bills &amp; expenses while keeping personal accounts private.
+                      </p>
+                      {inviteError && (
+                        <p className="mt-1 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                          {inviteError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={dismissPendingInvite}
+                      className="min-h-[40px] rounded-xl px-3 text-xs font-medium text-[#534585] dark:text-[#C4B5FD]"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      disabled={joiningInvite}
+                      onClick={handleAcceptInvite}
+                      className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium disabled:opacity-60 transition"
+                    >
+                      {joiningInvite ? 'Joining…' : 'Join Space'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={dismissPendingInvite}
-                  className="min-h-[40px] rounded-xl px-3 text-xs font-medium text-[#534585] dark:text-[#C4B5FD]"
-                >
-                  Dismiss
-                </button>
-                <button
-                  type="button"
-                  disabled={joiningInvite}
-                  onClick={handleAcceptInvite}
-                  className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium text-white disabled:opacity-60 transition"
-                >
-                  {joiningInvite ? 'Joining…' : 'Join Space'}
-                </button>
-              </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {!VIEWS_WITH_SELF_HEADER.has(activeTab) && (
             <div className="hidden lg:flex items-center justify-between gap-6 mb-6">
@@ -1016,7 +1044,7 @@ const StakdShell: React.FC = () => {
             <WorkspaceSkeleton />
           ) : (
             <Suspense fallback={<WorkspaceSkeleton />}>
-              <div key={activeTab} className="animate-view-enter">
+              <div key={activeTab}>
                 {activeTab === 'overview' && (
                   <OverviewView
                     selectedMonth={selectedMonth}
@@ -1104,7 +1132,7 @@ const StakdShell: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                     active
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(196,181,253,0.18)] text-brand-ink'
                       : 'text-[#5A6978] dark:text-[#8E9EAE]'
                   }`}
                 >
@@ -1127,7 +1155,7 @@ const StakdShell: React.FC = () => {
               aria-label="More workspaces and controls"
               className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                 isMoreTabActive
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(167,139,250,0.16)] text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(196,181,253,0.18)] text-brand-ink'
                   : 'text-[#5A6978] dark:text-[#8E9EAE]'
               }`}
             >
@@ -1182,7 +1210,7 @@ const StakdShell: React.FC = () => {
                       onClick={() => void setActiveSpace(sp.id)}
                       className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                         isSelected
-                          ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                          ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
@@ -1220,16 +1248,16 @@ const StakdShell: React.FC = () => {
                       }}
                       className={`min-h-[50px] flex items-center justify-between gap-2 rounded-2xl px-3.5 text-sm font-medium transition ${
                         active
-                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] border border-[#5B3FD1]/22 dark:border-[#A78BFA]/25'
+                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink border border-brand-ink/22'
                           : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="h-4 w-4 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
                         <span className="truncate">{item.label}</span>
                       </span>
                       {showDueBadge && (
-                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                           {dueSoonRecurringCount}
                         </span>
                       )}
@@ -1249,7 +1277,7 @@ const StakdShell: React.FC = () => {
                     setMobileMoreOpen(false);
                     setTrackMoreOpen(true);
                   }}
-                  className="min-h-[36px] px-1 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
+                  className="min-h-[36px] px-1 text-xs font-medium text-brand-ink hover:underline"
                 >
                   Manage
                 </button>
@@ -1270,11 +1298,11 @@ const StakdShell: React.FC = () => {
                         }}
                         className={`min-h-[48px] flex items-center gap-2.5 rounded-2xl px-3.5 text-sm font-medium transition ${
                           active
-                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] border border-[#5B3FD1]/22 dark:border-[#A78BFA]/25'
+                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink border border-brand-ink/22'
                             : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
                         <span className="truncate">{meta.label}</span>
                       </button>
                     );
@@ -1287,7 +1315,7 @@ const StakdShell: React.FC = () => {
                     setMobileMoreOpen(false);
                     setTrackMoreOpen(true);
                   }}
-                  className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-sm font-medium text-[#5B3FD1] dark:text-[#A78BFA] transition"
+                  className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-sm font-medium text-brand-ink transition"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Add Cards, Loans, Insurance or Forex</span>
@@ -1314,7 +1342,7 @@ const StakdShell: React.FC = () => {
                   }}
                   className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-medium transition ${
                     activeTab === 'settings'
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
                       : 'bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
@@ -1347,7 +1375,7 @@ const StakdShell: React.FC = () => {
                   }}
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
-                      ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'border-brand-ink bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
@@ -1378,6 +1406,7 @@ const StakdShell: React.FC = () => {
         <LazyModalGate open={quickEntryOpen}>
           <QuickEntryModal
             open={quickEntryOpen}
+            instant={quickEntryInstant}
             onClose={() => setQuickEntryOpen(false)}
             onOpenManualForm={openManualTransaction}
           />
@@ -1419,6 +1448,7 @@ const StakdShell: React.FC = () => {
         <LazyModalGate open={paletteOpen}>
           <CommandPaletteModal
             open={paletteOpen}
+            instant={paletteInstant}
             onClose={() => setPaletteOpen(false)}
             onNavigate={navigateTo}
             onAddTransaction={openQuickEntry}
@@ -1462,9 +1492,9 @@ const StakdShell: React.FC = () => {
               exit={{opacity: 0, y: -10, scale: 0.95}}
               transition={FLUID_SPRINGS.disclosure}
               style={{transformOrigin: 'top center'}}
-              className="fixed top-3 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-[#5B3FD1]/25 dark:border-[#A78BFA]/30 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+              className="fixed top-3 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >
-              <Compass className="h-4 w-4 text-[#5B3FD1] dark:text-[#A78BFA] shrink-0" />
+              <Compass className="h-4 w-4 text-brand-ink shrink-0" />
               <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">
                 Tour paused · Next: Step {pausedTour.resumeStepIdx + 1} of {LIVE_TOUR_STEPS.length}
               </span>

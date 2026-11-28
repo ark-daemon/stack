@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {computePopoverPosition, type PopoverLayout} from '../lib/popoverPosition';
 
 export {computePopoverPosition, type PopoverLayout};
@@ -159,7 +160,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
                   y: activeCoords.fromY * 0.7,
                 }
           }
-          transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+          transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
           style={{
             position: 'fixed',
             top: activeCoords.top,

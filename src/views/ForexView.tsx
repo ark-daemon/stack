@@ -114,7 +114,7 @@ export const ForexView: React.FC = () => {
         <button
           type="button"
           onClick={() => openModal()}
-          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition"
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
         >
           <Plus className="h-4 w-4" />
           Add Position
@@ -126,7 +126,7 @@ export const ForexView: React.FC = () => {
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
             Foreign Holdings ({currency})
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p className="mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
             {formatCurrency(totals.totalBaseValue, currency, {masked: privacyMode})}
           </p>
         </div>
@@ -136,7 +136,7 @@ export const ForexView: React.FC = () => {
             Unrealized FX P&L
           </p>
           <p
-            className={`mt-2 font-mono text-lg sm:text-3xl font-semibold tracking-[-0.02em] tabular-nums truncate ${
+            className={`mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.02em] tabular-nums truncate ${
               totals.totalBasePnl >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -150,7 +150,7 @@ export const ForexView: React.FC = () => {
 
       {enriched.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
             <Globe2 className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -162,7 +162,7 @@ export const ForexView: React.FC = () => {
           <button
             type="button"
             onClick={() => openModal()}
-            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium text-white transition"
+            className="btn-primary mt-5 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-medium transition"
           >
             <Plus className="h-4 w-4" />
             Add Position
@@ -198,17 +198,17 @@ export const ForexView: React.FC = () => {
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Holding</p>
-                  <p className="font-mono text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  <p className="text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                     {formatCurrency(row.amount, row.foreignCurrency, {masked: privacyMode})}
                   </p>
-                  <p className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     Now {formatCurrency(row.currentInQuote, row.quoteCurrency, {masked: privacyMode})}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">FX P&L</p>
                   <p
-                    className={`font-mono text-base font-semibold tabular-nums ${
+                    className={`text-base font-semibold tabular-nums ${
                       row.pnlQuote >= 0
                         ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                         : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -217,7 +217,7 @@ export const ForexView: React.FC = () => {
                     {row.pnlQuote >= 0 ? '+' : ''}
                     {formatCurrency(row.pnlQuote, row.quoteCurrency, {masked: privacyMode})}
                   </p>
-                  <p className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     {formatPercent(row.pnlPct, true)}
                   </p>
                 </div>
@@ -257,7 +257,7 @@ export const ForexView: React.FC = () => {
                 }}
                 options={buildCurrencyOptions(false)}
                 searchPlaceholder="Search currency…"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
             <div>
@@ -279,7 +279,7 @@ export const ForexView: React.FC = () => {
                 align="right"
                 menuMinWidth={240}
                 searchPlaceholder="Search currency…"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
           </div>
@@ -298,7 +298,7 @@ export const ForexView: React.FC = () => {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="e.g. 50000"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -313,7 +313,7 @@ export const ForexView: React.FC = () => {
                 required
                 value={entryRate}
                 onChange={(e) => setEntryRate(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -329,7 +329,7 @@ export const ForexView: React.FC = () => {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="e.g. Travel Envelope, Wise"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -341,7 +341,7 @@ export const ForexView: React.FC = () => {
                 maxLength={LIMITS.SHORT_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -366,7 +366,7 @@ export const ForexView: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium text-white disabled:opacity-60 transition"
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
             >
               {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
             </button>
