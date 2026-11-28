@@ -445,7 +445,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/75 px-4 py-3 shrink-0">
+        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/75 focus-within:border-brand-ink/40 transition-colors px-4 py-3 shrink-0">
           <Search className="h-4.5 w-4.5 shrink-0 text-[#4E5D6C] dark:text-[#9AA8B6]" />
           <input
             ref={inputRef}
@@ -453,7 +453,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
             placeholder="Jump to view, space, or transaction…"
-            className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
+            className="focus-ring-none flex-1 min-w-0 bg-transparent text-base sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
           />
           <button
             type="button"

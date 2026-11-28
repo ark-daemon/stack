@@ -100,7 +100,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
       : null;
 
   return (
-    <div className="surface-card rounded-[28px] p-3.5 sm:p-4">
+    <div className="surface-card rounded-[28px] p-3.5 sm:p-4 focus-within:border-brand-ink/40 transition-colors">
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <div className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-brand-ink">
           <Sparkles className="h-4 w-4" />
@@ -119,7 +119,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           }}
           placeholder={placeholder}
           aria-label="Quick entry transaction"
-          className="flex-1 min-w-0 bg-transparent py-2 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
+          className="focus-ring-none flex-1 min-w-0 bg-transparent py-2 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
         />
 
         {togetherSpace && (
