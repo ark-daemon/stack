@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {formatCalendarCompact, getInitials} from './format';
+import {formatCalendarCompact, formatFxRate, formatPossessiveName, getInitials} from './format';
 
 test('getInitials handles accents, suffixes, emojis, CJK, RTL, and whitespace safely', () => {
   assert.equal(getInitials('Aleksandra Wiśniewska-Kowalczyk'), 'AW');
@@ -30,4 +30,18 @@ test('formatCalendarCompact formats tight signed calendar labels without clippin
   assert.equal(formatCalendarCompact(-1_350, 'PHP', {signed: true}), '-₱1.4K');
   assert.equal(formatCalendarCompact(250, 'PHP', {signed: true}), '+₱250');
   assert.equal(formatCalendarCompact(1250, 'PHP', {masked: true}), '•••');
+});
+
+test('formatPossessiveName skips leading whitespace and emoji-only tokens', () => {
+  assert.equal(formatPossessiveName('  Sam   Lee '), "Sam's");
+  assert.equal(formatPossessiveName('🦊 Fox'), "Fox's");
+  assert.equal(formatPossessiveName('👩🏽‍💻 Priya'), "Priya's");
+  assert.equal(formatPossessiveName('   '), "Member's");
+});
+
+test('formatFxRate preserves significant digits on tiny exchange rates', () => {
+  assert.equal(formatFxRate(62.4), '62.40');
+  assert.equal(formatFxRate(0.37), '0.3700');
+  assert.equal(formatFxRate(0.0000394), '0.0000394');
+  assert.equal(formatFxRate(0.0000631), '0.0000631');
 });

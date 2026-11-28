@@ -1,6 +1,7 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
@@ -9,12 +10,10 @@ import {
   Search,
   Target,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {QuickEntryBar} from '../components/QuickEntryBar';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {useFinance} from '../context/FinanceContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -26,11 +25,14 @@ import {
 import {triggerHaptic} from '../lib/haptics';
 import {
   CATEGORY_COLOR_META,
+  LIMITS,
   type BudgetCategory,
   type SavingsTargetMode,
   type ScopeFilter,
   type Transaction,
 } from '../types/finance';
+
+const BUDGET_PAGE_SIZE = 60;
 
 interface BudgetViewProps {
   selectedMonth: string;
@@ -65,6 +67,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [search, setSearch] = useState('');
   const [targetModalOpen, setTargetModalOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(BUDGET_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(BUDGET_PAGE_SIZE);
+  }, [selectedMonth, scope, typeFilter, search]);
 
   const monthTransactions = useMemo(() => {
     return transactions.filter((t) => {
@@ -91,8 +98,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       }
     }
 
-    const budgeted = categories.reduce((sum, c) => sum + c.monthlyLimit, 0);
-    const rows = categories.map((cat) => {
+    const expenseCategories = categories.filter((c) => c.categoryType !== 'income');
+    const budgeted = expenseCategories.reduce((sum, c) => sum + c.monthlyLimit, 0);
+    const rows = expenseCategories.map((cat) => {
       const catSpent = spentByCat[cat.id] || 0;
       const remaining = cat.monthlyLimit - catSpent;
       const ratio = cat.monthlyLimit > 0 ? (catSpent / cat.monthlyLimit) * 100 : 0;
@@ -196,7 +204,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     return {day, daysInMonth, pct};
   }, [selectedMonth]);
 
-  const fmt = (val: number, opts?: {signed?: boolean}) =>
+  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean}) =>
     formatCurrency(val, currency, {...opts, masked: privacyMode});
 
   return (
@@ -231,30 +239,29 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </div>
 
           {togetherSpace && (
-            <div className="surface-recessed inline-flex rounded-2xl p-1">
+            <div className="surface-recessed inline-flex max-w-full overflow-x-auto no-scrollbar rounded-2xl p-1">
               {(['all', 'mine', 'together'] as ScopeFilter[]).map((opt) => (
                 <button
                   key={opt}
                   type="button"
+                  title={opt === 'together' ? togetherSpace.name : undefined}
                   onClick={() => {
                     if (scope !== opt) triggerHaptic('selection');
                     setScope(opt);
                   }}
-                  className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors ${
+                  className={`relative min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                     scope === opt
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {scope === opt && (
-                    <motion.span
-                      layoutId="budget-scope-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
-                  <span className="relative z-10">
+                  <span
+                    className={`relative z-10 ${
+                      opt === 'together'
+                        ? 'inline-block max-w-[140px] sm:max-w-[200px] truncate align-bottom'
+                        : ''
+                    }`}
+                  >
                     {opt === 'all' ? 'Combined' : opt === 'mine' ? 'Mine' : togetherSpace.name}
                   </span>
                 </button>
@@ -275,7 +282,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           <button
             type="button"
             onClick={onOpenAddTransaction}
-            className="btn-primary hidden lg:inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-medium text-white active:scale-[0.98] transition whitespace-nowrap"
+            className="btn-primary hidden lg:inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
           >
             <Plus className="h-4 w-4 shrink-0" />
             Log Transaction
@@ -287,20 +294,32 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Monthly Income</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] truncate">
-            {fmt(totalIncome)}
+          <p
+            title={fmt(totalIncome)}
+            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+          >
+            <span className="sm:hidden">{fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})}</span>
+            <span className="hidden sm:inline">{fmt(totalIncome)}</span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budgeted</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {fmt(totalBudgeted)}
+          <p
+            title={fmt(totalBudgeted)}
+            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">{fmt(totalBudgeted, {compact: Math.abs(totalBudgeted) >= 100_000})}</span>
+            <span className="hidden sm:inline">{fmt(totalBudgeted)}</span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spent This Month</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {fmt(totalSpent)}
+          <p
+            title={fmt(totalSpent)}
+            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">{fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})}</span>
+            <span className="hidden sm:inline">{fmt(totalSpent)}</span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
@@ -308,13 +327,17 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             {remainingBudget >= 0 ? 'Remaining Allowance' : 'Over Budget'}
           </p>
           <p
-            className={`mt-1.5 font-mono text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums truncate ${
+            title={fmt(Math.abs(remainingBudget))}
+            className={`mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
               remainingBudget >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
             }`}
           >
-            {fmt(Math.abs(remainingBudget))}
+            <span className="sm:hidden">
+              {fmt(Math.abs(remainingBudget), {compact: Math.abs(remainingBudget) >= 100_000})}
+            </span>
+            <span className="hidden sm:inline">{fmt(Math.abs(remainingBudget))}</span>
           </p>
         </div>
       </div>
@@ -323,7 +346,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       <section className="surface-hero rounded-[28px] p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <span className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+            <span className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
               <Target className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -352,7 +375,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-medium transition whitespace-nowrap shrink-0 ${
               savingsGoal.hasTarget
                 ? 'border border-[#E2E0EC] dark:border-[#262338] bg-white/80 dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
-                : 'btn-primary text-white'
+                : 'btn-primary'
             }`}
           >
             {savingsGoal.hasTarget ? (
@@ -376,7 +399,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                   Current Net Saved (Income − Expenses)
                 </p>
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-mono tabular-nums">
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
                   <span
                     className={`text-2xl sm:text-3xl font-semibold tracking-[-0.03em] ${
                       savingsGoal.netSaved >= 0
@@ -420,7 +443,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   </p>
                 )}
                 {totalIncome > 0 && (
-                  <p className="mt-0.5 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  <p className="mt-0.5 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                     {formatPercent(savingsGoal.savingsRate)} savings rate this month
                   </p>
                 )}
@@ -429,7 +452,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
               <div
-                className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   savingsGoal.netSaved < 0
                     ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                     : savingsGoal.progressPct >= 50
@@ -437,13 +460,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       : 'bg-[#B87318] dark:bg-[#F0B95B]'
                 }`}
                 style={{
-                  width: `${
-                    savingsGoal.needsIncome
+                  transform: `scaleX(${
+                    (savingsGoal.needsIncome
                       ? 0
                       : savingsGoal.netSaved < 0
                         ? 100
-                        : savingsGoal.clampedProgress
-                  }%`,
+                        : savingsGoal.clampedProgress) / 100
+                  })`,
                 }}
               />
             </div>
@@ -451,28 +474,32 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-4">
               {totalIncome > 0 && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                     <span>Income Allocation</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       Expenses {formatPercent(savingsGoal.expenseShare)} · Saved{' '}
                       {formatPercent(Math.max(0, savingsGoal.savingsRate))}
                     </span>
                   </div>
-                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                    {savingsGoal.savedShare > 0 && (
+                      <div
+                        className="absolute inset-0 origin-left bg-[#1F7A5A] dark:bg-[#4ADEA8] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+                        style={{
+                          transform: `scaleX(${Math.min(100, savingsGoal.expenseShare + savingsGoal.savedShare) / 100})`,
+                        }}
+                      />
+                    )}
                     <div
-                      className={`h-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      className={`absolute inset-0 origin-left transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                         totalSpent > totalIncome
                           ? 'bg-[#C84050] dark:bg-[#F87D8A]'
                           : 'bg-[#738291] dark:bg-[#5E6E7E]'
                       }`}
-                      style={{width: `${savingsGoal.expenseShare}%`}}
+                      style={{
+                        transform: `scaleX(${Math.min(100, Math.max(0, savingsGoal.expenseShare)) / 100})`,
+                      }}
                     />
-                    {savingsGoal.savedShare > 0 && (
-                      <div
-                        className="h-full bg-[#1F7A5A] dark:bg-[#4ADEA8] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                        style={{width: `${savingsGoal.savedShare}%`}}
-                      />
-                    )}
                   </div>
                 </div>
               )}
@@ -480,14 +507,22 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
                 <div className="min-w-0">
                   <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Total Income</p>
-                  <p className="mt-0.5 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] truncate">
-                    {fmt(totalIncome)}
+                  <p
+                    title={fmt(totalIncome)}
+                    className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+                  >
+                    <span className="sm:hidden">{fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})}</span>
+                    <span className="hidden sm:inline">{fmt(totalIncome)}</span>
                   </p>
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Total Expenses</p>
-                  <p className="mt-0.5 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-                    {fmt(totalSpent)}
+                  <p
+                    title={fmt(totalSpent)}
+                    className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                  >
+                    <span className="sm:hidden">{fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})}</span>
+                    <span className="hidden sm:inline">{fmt(totalSpent)}</span>
                   </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1 min-w-0">
@@ -499,7 +534,14 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                         : 'Gap to Goal'}
                   </p>
                   <p
-                    className={`mt-0.5 font-mono text-sm sm:text-base font-semibold tabular-nums truncate ${
+                    title={
+                      savingsGoal.needsIncome
+                        ? `${savingsGoal.rawValue}%`
+                        : savingsGoal.gapOrSurplus >= 0
+                          ? fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})
+                          : fmt(Math.abs(savingsGoal.gapOrSurplus))
+                    }
+                    className={`mt-0.5 text-sm sm:text-base font-semibold tabular-nums ${
                       savingsGoal.needsIncome
                         ? 'text-[#111820] dark:text-[#F1F5F9]'
                         : savingsGoal.gapOrSurplus >= 0
@@ -510,7 +552,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     {savingsGoal.needsIncome
                       ? `${savingsGoal.rawValue}%`
                       : savingsGoal.gapOrSurplus >= 0
-                        ? `+${fmt(savingsGoal.gapOrSurplus)}`
+                        ? fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})
                         : fmt(Math.abs(savingsGoal.gapOrSurplus))}
                   </p>
                 </div>
@@ -521,11 +563,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           <div className="surface-recessed mt-5 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
             <span>
               Net saved in {formatMonthLabel(selectedMonth)}:{' '}
-              <strong className="font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+              <strong className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                 {fmt(savingsGoal.netSaved, {signed: savingsGoal.netSaved < 0})}
               </strong>
             </span>
-            <span className="font-mono text-xs tabular-nums">
+            <span className="text-xs tabular-nums">
               Income {fmt(totalIncome)} · Expenses {fmt(totalSpent)}
             </span>
           </div>
@@ -569,53 +611,65 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   onClick={() => onEditCategory(cat)}
                   className="group w-full text-left rounded-2xl border border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 hover:border-[#111820]/[0.12] dark:hover:border-white/[0.12] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] active:scale-[0.99] transition"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
                       <span
-                        className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${colorMeta.bg} ${colorMeta.text}`}
+                        className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${colorMeta.bg} ${colorMeta.text}`}
                       >
                         <CategoryIcon icon={cat.icon} className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate">
+                          <span
+                            dir="auto"
+                            title={cat.name}
+                            className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate"
+                          >
                             {cat.name}
                           </span>
                           <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-60 text-[#4E5D6C] dark:text-[#9AA8B6] shrink-0 transition" />
                         </div>
                         <p
-                          className={`text-xs ${
-                            isOver
-                              ? 'text-[#C84050] dark:text-[#F87D8A] font-medium'
-                              : isNear
-                                ? 'text-[#B87318] dark:text-[#F0B95B] font-medium'
-                                : 'text-[#738291] dark:text-[#6E7E8F]'
+                          className={`text-xs tabular-nums ${
+                            cat.monthlyLimit <= 0
+                              ? 'text-[#738291] dark:text-[#6E7E8F]'
+                              : isOver
+                                ? 'text-[#C84050] dark:text-[#F87D8A] font-medium'
+                                : isNear
+                                  ? 'text-[#B87318] dark:text-[#F0B95B] font-medium'
+                                  : 'text-[#738291] dark:text-[#6E7E8F]'
                           }`}
                         >
-                          {isOver
-                            ? `Over budget by ${fmt(Math.abs(cat.remaining))}`
-                            : isNear
-                              ? `Near limit · ${fmt(cat.remaining)} left`
-                              : `${fmt(Math.max(0, cat.remaining))} left`}
+                          {cat.monthlyLimit <= 0
+                            ? 'No monthly limit'
+                            : isOver
+                              ? `Over budget by ${fmt(Math.abs(cat.remaining))}`
+                              : isNear
+                                ? `Near limit · ${fmt(cat.remaining)} left`
+                                : `${fmt(Math.max(0, cat.remaining))} left`}
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-right font-mono tabular-nums shrink-0">
+                    <div className="text-right tabular-nums shrink-0">
                       <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                         {fmt(cat.spent)}
                       </p>
-                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                        / {fmt(cat.monthlyLimit)}
-                      </p>
+                      {cat.monthlyLimit > 0 && (
+                        <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                          / {fmt(cat.monthlyLimit)}
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
-                    <div
-                      className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${barClass}`}
-                      style={{width: `${Math.min(100, cat.ratio)}%`}}
-                    />
+                    <div className="h-full w-full overflow-hidden rounded-full">
+                      <div
+                        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${barClass}`}
+                        style={{transform: `scaleX(${Math.min(100, Math.max(0, cat.ratio)) / 100})`}}
+                      />
+                    </div>
                     {monthPace && cat.monthlyLimit > 0 && (
                       <span
                         title={`Month pace: Day ${monthPace.day} of ${monthPace.daysInMonth}`}
@@ -630,7 +684,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </div>
         ) : (
           <div className="surface-recessed rounded-2xl py-10 px-6 text-center">
-            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
               <Target className="h-5 w-5" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -642,7 +696,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <button
               type="button"
               onClick={onOpenAddCategory}
-              className="btn-primary mt-4 min-h-[44px] rounded-2xl px-5 py-2 text-sm font-medium text-white transition"
+              className="btn-primary mt-4 min-h-[44px] rounded-2xl px-5 py-2 text-sm font-medium transition"
             >
               Add First Category
             </button>
@@ -657,8 +711,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Cashflow Ledger
             </h2>
-            <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mt-0.5">
-              {filteredTransactions.length} entries in {formatMonthLabel(selectedMonth)}
+            <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mt-0.5 tabular-nums">
+              {filteredTransactions.length}{' '}
+              {filteredTransactions.length === 1 ? 'entry' : 'entries'} in{' '}
+              {formatMonthLabel(selectedMonth)}
             </p>
           </div>
 
@@ -667,10 +723,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738291] dark:text-[#6E7E8F]" />
               <input
                 type="text"
+                maxLength={LIMITS.MERCHANT_MAX}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search merchant, account, #tag…"
-                className="w-full sm:w-60 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full sm:w-60 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
 
@@ -683,20 +740,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     if (typeFilter !== tab) triggerHaptic('selection');
                     setTypeFilter(tab);
                   }}
-                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                     typeFilter === tab
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  {typeFilter === tab && (
-                    <motion.span
-                      layoutId="budget-type-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10">
                     {tab === 'all' ? 'All' : tab === 'expense' ? 'Expenses' : 'Income'}
                   </span>
@@ -707,85 +756,124 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         </div>
 
         {filteredTransactions.length > 0 ? (
-          <div className="list-inset border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
-            {filteredTransactions.map((tx) => {
-              const actor =
-                tx.scope === 'together'
-                  ? user && tx.ownerId === user.uid
-                    ? 'by You'
-                    : `by ${tx.loggedByName || 'Member'}`
-                  : null;
-              const txCurr = tx.currency ?? currency;
+          <>
+            <div className="list-inset border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
+              {filteredTransactions.slice(0, visibleLimit).map((tx) => {
+                const actor =
+                  tx.scope === 'together'
+                    ? user && tx.ownerId === user.uid
+                      ? 'by You'
+                      : `by ${tx.loggedByName || 'Member'}`
+                    : null;
+                const txCurr = tx.currency ?? currency;
+                const isTransfer = tx.type === 'transfer';
+                const isIncome = tx.type === 'income';
+                const tagText =
+                  tx.tags && tx.tags.length > 0
+                    ? tx.tags.map((tag) => `#${tag}`).join(' ')
+                    : null;
+                const metaTitle = [
+                  tx.categoryName,
+                  formatShortDate(tx.date),
+                  tx.accountName,
+                  actor ? `${togetherSpace?.name || 'Shared'} (${actor})` : null,
+                  tagText,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
 
-              return (
-                <button
-                  key={`${tx.scope ?? 'mine'}_${tx.id}`}
-                  type="button"
-                  onClick={() => onEditTransaction(tx)}
-                  className="w-full min-h-[64px] py-3.5 px-4 sm:px-6 flex items-center justify-between gap-4 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <span
-                      className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                        tx.type === 'income'
-                          ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                          : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                      }`}
-                    >
-                      {tx.type === 'income' ? (
-                        <ArrowDownLeft className="h-4 w-4" />
-                      ) : (
-                        <ArrowUpRight className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate">
-                        {tx.merchant}
-                      </p>
-                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
-                        {tx.categoryName} · {formatShortDate(tx.date)}
-                        {tx.accountName ? ` · ${tx.accountName}` : ''}
-                        {actor ? (
-                          <span className="text-[#5B3FD1] dark:text-[#A78BFA]">
-                            {' '}
-                            · {togetherSpace?.name || 'Shared'} ({actor})
-                          </span>
-                        ) : null}
-                        {tx.tags && tx.tags.length > 0 && (
-                          <span className="font-mono text-[11px]">
-                            {' '}
-                            · {tx.tags.map((tag) => `#${tag}`).join(' ')}
-                          </span>
+                return (
+                  <button
+                    key={`${tx.scope ?? 'mine'}_${tx.id}`}
+                    type="button"
+                    onClick={() => onEditTransaction(tx)}
+                    className="w-full min-h-[64px] py-3.5 px-4 sm:px-6 flex items-start justify-between gap-3 sm:gap-4 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+                  >
+                    <div className="flex flex-1 items-start gap-3.5 min-w-0 overflow-hidden">
+                      <span
+                        className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                          isTransfer
+                            ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+                            : isIncome
+                              ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                              : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        }`}
+                      >
+                        {isTransfer ? (
+                          <ArrowLeftRight className="h-4 w-4" />
+                        ) : isIncome ? (
+                          <ArrowDownLeft className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpRight className="h-4 w-4" />
                         )}
-                      </p>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          dir="auto"
+                          title={tx.merchant}
+                          className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words"
+                        >
+                          {tx.merchant}
+                        </p>
+                        <p
+                          title={metaTitle}
+                          className="block mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F] truncate"
+                        >
+                          {tx.categoryName} · {formatShortDate(tx.date)}
+                          {tx.accountName ? ` · ${tx.accountName}` : ''}
+                          {actor ? (
+                            <span className="text-brand-ink">
+                              {' '}
+                              · {togetherSpace?.name || 'Shared'} ({actor})
+                            </span>
+                          ) : null}
+                          {tagText && (
+                            <span className="tabular-nums text-[11px]"> · {tagText}</span>
+                          )}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="text-right shrink-0">
-                    <span
-                      className={`font-mono text-sm sm:text-base font-medium tabular-nums ${
-                        tx.type === 'income'
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                          : 'text-[#111820] dark:text-[#F1F5F9]'
-                      }`}
-                    >
-                      {tx.type === 'income' ? '+' : '−'}
-                      {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
-                    </span>
-                    {txCurr !== currency && !privacyMode && (
-                      <p className="font-mono text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                        ≈ {formatCurrency(convertToBase(tx.amount, txCurr), currency)}
-                      </p>
-                    )}
-                  </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`text-sm sm:text-base font-medium tabular-nums ${
+                          isIncome
+                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                            : 'text-[#111820] dark:text-[#F1F5F9]'
+                        }`}
+                      >
+                        {privacyMode ? '' : isIncome ? '+' : isTransfer ? '' : '−'}
+                        {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                      </span>
+                      {txCurr !== currency && !privacyMode && (
+                        <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                          ≈ {formatCurrency(convertToBase(tx.amount, txCurr), currency)}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {filteredTransactions.length > visibleLimit && (
+              <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#F8F7FC] dark:bg-[#0F0D18]">
+                <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  Showing {visibleLimit} of {filteredTransactions.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((prev) => prev + BUDGET_PAGE_SIZE)}
+                  className="btn-primary inline-flex min-h-[38px] items-center justify-center rounded-xl px-4 text-xs font-medium transition"
+                >
+                  Show {Math.min(BUDGET_PAGE_SIZE, filteredTransactions.length - visibleLimit)} more
                 </button>
-              );
-            })}
-          </div>
+              </div>
+            )}
+          </>
         ) : (
           <div className="px-4 sm:px-6 pb-6">
             <div className="surface-recessed rounded-2xl py-10 px-6 text-center">
-              <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+              <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <ArrowUpRight className="h-5 w-5" />
               </div>
               <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -800,7 +888,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddTransaction}
-                  className="btn-primary mt-4 min-h-[44px] rounded-2xl px-5 py-2 text-sm font-medium text-white transition"
+                  className="btn-primary mt-4 min-h-[44px] rounded-2xl px-5 py-2 text-sm font-medium transition"
                 >
                   Log Transaction
                 </button>

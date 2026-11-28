@@ -59,7 +59,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                 <div
                   className={`mt-0.5 icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                     isActive
-                      ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'bg-white dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -71,7 +71,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                       {mod.label}
                     </p>
                     {count > 0 && (
-                      <span className="text-xs font-mono tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                         · {count} tracked
                       </span>
                     )}
@@ -86,7 +86,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                         onNavigate(mod.key);
                         onClose();
                       }}
-                      className="mt-2 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline"
+                      className="mt-2 text-xs font-medium text-brand-ink hover:underline"
                     >
                       Open {mod.label} →
                     </button>

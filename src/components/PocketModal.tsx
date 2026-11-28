@@ -169,7 +169,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
           <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">Current Pocket Balance</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                 {formatCurrency(editing.balance, parentAccount.currency, {masked: privacyMode})}
               </p>
             </div>
@@ -185,7 +185,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
             </button>
           </div>
 
-          <p className="text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA]">
+          <p className="text-xs font-medium text-brand-ink">
             {direction === 'to_pocket'
               ? `Move from ${parentAccount.name} Spendable → ${editing.name}`
               : `Move from ${editing.name} → ${parentAccount.name} Spendable`}
@@ -204,7 +204,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
               value={transferAmount}
               onChange={(e) => setTransferAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -235,7 +235,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Emergency Fund, Japan Trip"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -252,7 +252,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
                 required
                 value={balance}
                 onChange={(e) => setBalance(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
 
@@ -268,7 +268,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
                 required
                 value={targetAmount}
                 onChange={(e) => setTargetAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -283,7 +283,7 @@ export const PocketModal: React.FC<PocketModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. 6 months essential expenses"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 

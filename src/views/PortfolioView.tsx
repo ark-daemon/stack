@@ -14,11 +14,9 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {useFinance} from '../context/FinanceContext';
 import {buildAxisTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -497,20 +495,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (ownerFilter !== 'combined') triggerHaptic('selection');
                   setOwnerFilter('combined');
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'combined'
-                    ? 'text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
-                {ownerFilter === 'combined' && (
-                  <motion.span
-                    layoutId="portfolio-owner-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">Combined</span>
               </button>
               <button
@@ -519,20 +509,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (ownerFilter !== 'mine') triggerHaptic('selection');
                   setOwnerFilter('mine');
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                   ownerFilter === 'mine'
-                    ? 'text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
-                {ownerFilter === 'mine' && (
-                  <motion.span
-                    layoutId="portfolio-owner-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">Mine</span>
               </button>
               {otherMembers.map((m) => {
@@ -548,20 +530,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       if (ownerFilter !== m.uid) triggerHaptic('selection');
                       setOwnerFilter(m.uid);
                     }}
-                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                       ownerFilter === m.uid
-                        ? 'text-white'
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
-                    {ownerFilter === m.uid && (
-                      <motion.span
-                        layoutId="portfolio-owner-pill"
-                        transition={FLUID_SPRINGS.indicator}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                      />
-                    )}
                     <span
                       dir="auto"
                       className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
@@ -583,12 +557,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
               Total Net Worth · {TIMEFRAME_LABELS[timeframe]}
             </p>
-            <p className="mt-1 font-mono text-[clamp(1.75rem,7.8vw,3rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
+            <p className="mt-1 text-[clamp(1.75rem,7.8vw,3rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
               <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
             {!privacyMode && (
               <div
-                className={`mt-2 inline-flex flex-wrap items-center gap-1.5 font-mono text-xs sm:text-sm font-medium tabular-nums ${
+                className={`mt-2 inline-flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-medium tabular-nums ${
                   periodStats.isPositive
                     ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                     : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -621,20 +595,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (timeframe !== tf) triggerHaptic('selection');
                   setTimeframe(tf);
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-2 sm:px-3 font-mono text-xs font-medium transition-colors ${
+                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-2 sm:px-3 tabular-nums text-xs font-medium transition-colors duration-150 ${
                   timeframe === tf
-                    ? 'text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                {timeframe === tf && (
-                  <motion.span
-                    layoutId="portfolio-tf-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">{tf}</span>
               </button>
             ))}
@@ -675,7 +641,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </p>
             <p
               title={fmt(periodStats.startValue)}
-              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
+              className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
             >
               {fmt(periodStats.startValue, {compact: true})}
             </p>
@@ -686,7 +652,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </p>
             <p
               title={fmt(periodStats.high)}
-              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
+              className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
             >
               {fmt(periodStats.high, {compact: true})}
             </p>
@@ -697,7 +663,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </p>
             <p
               title={fmt(periodStats.low)}
-              className="mt-0.5 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap"
+              className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap"
             >
               {fmt(periodStats.low, {compact: true})}
             </p>
@@ -710,7 +676,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <div className="surface-card rounded-[24px] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <Landmark className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -722,7 +688,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 </p>
               </div>
             </div>
-            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-brand-ink">
               {formatPercent(breakdown.liquidPct)}
             </span>
           </div>
@@ -730,7 +696,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <p
               title={fmt(breakdown.liquidAssets)}
-              className="font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
+              className="text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
             >
               {fmt(breakdown.liquidAssets)}
             </p>
@@ -742,8 +708,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C192B]">
             <div
-              className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{width: `${Math.min(100, Math.max(0, breakdown.liquidPct))}%`}}
+              className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.liquidPct)) / 100})`}}
             />
           </div>
         </div>
@@ -763,7 +729,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 </p>
               </div>
             </div>
-            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#2563A8] dark:text-[#75B4F8]">
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-[#2563A8] dark:text-[#75B4F8]">
               {formatPercent(breakdown.investedPct)}
             </span>
           </div>
@@ -771,7 +737,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <p
               title={fmt(breakdown.investedAssets)}
-              className="font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
+              className="text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
             >
               {fmt(breakdown.investedAssets)}
             </p>
@@ -783,8 +749,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C192B]">
             <div
-              className="h-full rounded-full bg-[#2563A8] dark:bg-[#75B4F8] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{width: `${Math.min(100, Math.max(0, breakdown.investedPct))}%`}}
+              className="h-full w-full origin-left rounded-full bg-[#2563A8] dark:bg-[#75B4F8] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.investedPct)) / 100})`}}
             />
           </div>
         </div>
@@ -798,7 +764,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <div className="surface-card rounded-[28px] overflow-hidden">
           <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">Assets</span>
-            <span className="font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+            <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
               {fmt(breakdown.totalAssets)}
             </span>
           </div>
@@ -809,7 +775,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               breakdown.assetRows.map((row) => (
                 <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+                    <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                       <Wallet className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
@@ -825,7 +791,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  <span className="shrink-0 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                     {fmt(row.amount)}
                   </span>
                 </div>
@@ -837,7 +803,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Liabilities
             </span>
-            <span className="font-mono text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+            <span className="text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
               {breakdown.totalLiabilities > 0 ? `−${fmt(breakdown.totalLiabilities)}` : fmt(0)}
             </span>
           </div>
@@ -861,7 +827,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       {row.sub}
                     </p>
                   </div>
-                  <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                  <span className="shrink-0 text-sm font-medium tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                     −{fmt(row.amount)}
                   </span>
                 </div>
@@ -885,20 +851,12 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     if (activeFilter !== tab.key) triggerHaptic('selection');
                     setActiveFilter(tab.key);
                   }}
-                  className={`relative min-h-[38px] rounded-2xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[38px] rounded-2xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-white dark:text-[#0C0B12]'
+                      ? 'bg-[#111820] dark:bg-[#F1F5F9] text-white dark:text-[#0C0B12]'
                       : 'bg-[#F1F0F6] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="portfolio-holdings-filter-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-2xl bg-[#111820] dark:bg-[#F1F5F9]"
-                    />
-                  )}
                   <span className="relative z-10">{tab.label}</span>
                 </button>
               );
@@ -913,7 +871,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search holdings…"
-                className="w-full sm:w-52 min-h-[44px] sm:min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] dark:focus:border-[#A78BFA] focus:ring-2 focus:ring-[#5B3FD1]/20 focus:outline-none"
+                className="w-full sm:w-52 min-h-[44px] sm:min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none"
               />
             </div>
 
@@ -935,7 +893,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             {filteredHoldings.length}{' '}
             {filteredHoldings.length === 1 ? 'investment position' : 'investment positions'} · Tap to update
           </span>
-          <span className="font-mono tabular-nums font-medium text-[#111820] dark:text-[#F1F5F9]">
+          <span className="tabular-nums font-medium text-[#111820] dark:text-[#F1F5F9]">
             Subtotal:{' '}
             {activeFilter === 'debt' ? `−${fmt(filteredSubtotal)}` : fmt(filteredSubtotal)}
           </span>
@@ -995,7 +953,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="text-right font-mono tabular-nums shrink-0">
+                    <div className="text-right tabular-nums shrink-0">
                       <p
                         className={`text-sm sm:text-base font-semibold ${
                           meta.isLiability

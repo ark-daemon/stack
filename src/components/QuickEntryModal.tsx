@@ -21,7 +21,7 @@ import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {formatCurrency, formatShortDate} from '../lib/format';
 import {convertAmount} from '../lib/fx';
 import {triggerHaptic} from '../lib/haptics';
@@ -41,6 +41,7 @@ import {
 
 interface QuickEntryModalProps {
   open: boolean;
+  instant?: boolean;
   defaultScope?: 'mine' | 'together';
   onClose: () => void;
   onOpenManualForm?: () => void;
@@ -64,6 +65,7 @@ type ActivePopover = 'currency' | 'category' | 'account' | 'toAccount' | 'cadenc
 
 export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   open,
+  instant = false,
   defaultScope = 'mine',
   onClose,
   onOpenManualForm,
@@ -114,6 +116,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     fallbackSelector: '[data-trigger="quick-entry"]',
     enableDrag: true,
     pushBackCanvas: true,
+    instant,
   });
 
   useEffect(() => {
@@ -136,9 +139,13 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setCurrencySearch('');
     setError('');
     setJustSaved(false);
+    if (instant) {
+      inputRef.current?.focus();
+      return;
+    }
     const t = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(t);
-  }, [open, defaultScope, togetherSpace]);
+  }, [open, instant, defaultScope, togetherSpace]);
 
   useEffect(() => {
     if (!open) return;
@@ -436,10 +443,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         >
           <div className="pt-2.5 pb-1 sm:hidden flex justify-center">
             <div
-              className={`h-1.5 rounded-full transition-[width,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                 isDragging
-                  ? 'w-12 bg-[#A78BFA] dark:bg-[#6D56B8]'
-                  : 'w-10 bg-[#D5D1E4] dark:bg-[#383350]'
+                  ? 'scale-x-[1.2] bg-primary dark:bg-[#6D56B8]'
+                  : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
               }`}
             />
           </div>
@@ -510,9 +517,9 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       setRawInput(chip.text);
                       inputRef.current?.focus();
                     }}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2 text-xs hover:border-[#5B3FD1]/50 hover:bg-[#F3F0FF]/70 dark:hover:bg-[#221B3D]/70 active:scale-[0.98] transition text-left whitespace-nowrap"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2 text-xs hover:border-brand-ink/50 hover:bg-[#E6E6FA]/70 dark:hover:bg-[#21203B]/70 active:scale-[0.98] transition text-left whitespace-nowrap"
                   >
-                    <span className="font-mono font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    <span className="tabular-nums font-medium text-[#111820] dark:text-[#F1F5F9]">
                       {chip.text}
                     </span>
                     <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
@@ -570,9 +577,9 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         type="button"
                         onClick={() => togglePopover('currency')}
                         aria-expanded={activePopover === 'currency'}
-                        className={`inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-full border px-3 text-xs font-mono font-medium ${
+                        className={`inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-full border px-3 text-xs tabular-nums font-medium ${
                           activePopover === 'currency'
-                            ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                            ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : parsed.currencyAmbiguous && !currencyOverride
                               ? 'border-[#B87318]/50 bg-[#FDF4E5] dark:bg-[#2F2312] text-[#B87318] dark:text-[#F0B95B]'
                               : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -597,7 +604,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         }}
                         className={`inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${
                           scope === 'together'
-                            ? 'border-[#5B3FD1]/40 bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                            ? 'border-brand-ink/40 bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6]'
                         }`}
                       >
@@ -615,7 +622,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         initial={{opacity: 0, height: 0, scale: 0.97}}
                         animate={{opacity: 1, height: 'auto', scale: 1}}
                         exit={{opacity: 0, height: 0, scale: 0.97}}
-                        transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+                        transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
                         style={{transformOrigin: 'top left'}}
                         className="overflow-hidden"
                       >
@@ -638,9 +645,9 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                                         setCurrencyOverride(code);
                                         setActivePopover(null);
                                       }}
-                                      className={`min-h-[38px] rounded-xl px-2 text-xs font-mono font-medium transition ${
+                                      className={`min-h-[38px] rounded-xl px-2 text-xs tabular-nums font-medium transition ${
                                         active
-                                          ? 'bg-[#5B3FD1] text-white'
+                                          ? 'bg-primary text-primary-foreground'
                                           : 'bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] border border-[#E2E0EC] dark:border-[#262338]'
                                       }`}
                                     >
@@ -663,7 +670,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                               value={currencySearch}
                               onChange={(e) => setCurrencySearch(e.target.value)}
                               placeholder="Search code or country (e.g. CHF, INR, Peso)…"
-                              className="mb-2 w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#6B6682] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20"
+                              className="mb-2 w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#6B6682] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
                             />
                             <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-44 overflow-y-auto">
                               {CURRENCIES.filter((c) => {
@@ -687,10 +694,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                                       setCurrencySearch('');
                                       setActivePopover(null);
                                     }}
-                                    className={`min-h-[38px] rounded-xl px-2 text-xs font-mono font-medium transition ${
+                                    className={`min-h-[38px] rounded-xl px-2 text-xs tabular-nums font-medium transition ${
                                       active
-                                        ? 'bg-[#5B3FD1] text-white'
-                                        : 'bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] border border-[#E2E0EC] dark:border-[#262338] hover:border-[#5B3FD1]/50'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] border border-[#E2E0EC] dark:border-[#262338] hover:border-brand-ink/50'
                                     }`}
                                   >
                                     {c.code}
@@ -708,7 +715,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 {/* Large live parsed amount & merchant */}
                 <div>
                   <p
-                    className={`font-mono text-2xl sm:text-3xl font-semibold tabular-nums tracking-[-0.03em] ${
+                    className={`text-2xl sm:text-3xl font-semibold tabular-nums tracking-[-0.03em] ${
                       effectiveType === 'income'
                         ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                         : effectiveType === 'transfer'
@@ -727,7 +734,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       : parsed.merchant}
                   </p>
                   {effectiveCurrency !== currency && (
-                    <p className="mt-0.5 font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                    <p className="mt-0.5 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                       ≈{' '}
                       {formatCurrency(
                         convertAmount(parsed.amount, effectiveCurrency, currency, fxRates),
@@ -758,7 +765,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'account'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'account'
-                            ? 'border-[#5B3FD1] bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-[#5B3FD1]/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -783,7 +790,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                            activePopover === 'account' ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]' : ''
+                            activePopover === 'account' ? 'rotate-180 text-brand-ink' : ''
                           }`}
                         />
                       </button>
@@ -795,7 +802,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'toAccount'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'toAccount'
-                            ? 'border-[#5B3FD1] bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-[#5B3FD1]/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -820,7 +827,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                            activePopover === 'toAccount' ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]' : ''
+                            activePopover === 'toAccount' ? 'rotate-180 text-brand-ink' : ''
                           }`}
                         />
                       </button>
@@ -844,7 +851,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'category'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'category'
-                            ? 'border-[#5B3FD1] bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-[#5B3FD1]/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -867,7 +874,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                            activePopover === 'category' ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]' : ''
+                            activePopover === 'category' ? 'rotate-180 text-brand-ink' : ''
                           }`}
                         />
                       </button>
@@ -879,7 +886,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         aria-expanded={activePopover === 'account'}
                         className={`flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                           activePopover === 'account'
-                            ? 'border-[#5B3FD1] bg-[#F3F0FF]/65 dark:bg-[#221B3D]/60 ring-2 ring-[#5B3FD1]/20'
+                            ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                         }`}
                       >
@@ -908,7 +915,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                            activePopover === 'account' ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]' : ''
+                            activePopover === 'account' ? 'rotate-180 text-brand-ink' : ''
                           }`}
                         />
                       </button>
@@ -916,18 +923,18 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   )}
 
                   {effectiveType === 'transfer' && isCrossCurrencyTransfer && effectiveToAccount && (
-                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 focus-within:border-[#5B3FD1] focus-within:ring-2 focus-within:ring-[#5B3FD1]/20 transition">
+                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                           Received in {effectiveToAccount.currency}
                         </span>
-                        <span className="font-mono text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                        <span className="tabular-nums text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                           Auto FX:{' '}
                           {formatCurrency(computedConvertedToAmount, effectiveToAccount.currency)}
                         </span>
                       </div>
                       <div className="mt-1.5 flex items-center gap-2">
-                        <span className="font-mono text-sm text-[#738291] dark:text-[#6E7E8F]">
+                        <span className="tabular-nums text-sm text-[#738291] dark:text-[#6E7E8F]">
                           {toCurrencyMeta?.symbol ?? effectiveToAccount.currency}
                         </span>
                         <input
@@ -937,7 +944,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           value={receivedAmountOverride}
                           onChange={(e) => setReceivedAmountOverride(e.target.value)}
                           placeholder={String(computedConvertedToAmount)}
-                          className="focus-ring-none w-full bg-transparent font-mono text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none"
+                          className="focus-ring-none w-full bg-transparent text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none"
                         />
                       </div>
                       <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
@@ -949,17 +956,17 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </div>
 
                 {/* Tags input */}
-                <div className="flex items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 focus-within:border-[#5B3FD1] focus-within:ring-2 focus-within:ring-[#5B3FD1]/20 transition">
+                <div className="flex items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                   <Hash className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
                   <input
                     type="text"
                     value={extraTagsRaw}
                     onChange={(e) => setExtraTagsRaw(e.target.value)}
                     placeholder="Add tags (e.g. #vietnam2026 #date)"
-                    className="focus-ring-none flex-1 bg-transparent text-xs font-mono text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
+                    className="focus-ring-none flex-1 bg-transparent text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
                   />
                   {parsed.tags.length > 0 && (
-                    <span className="text-[11px] font-mono text-[#5B3FD1] dark:text-[#A78BFA]">
+                    <span className="text-[11px] tabular-nums text-brand-ink">
                       {parsed.tags.map((t) => `#${t}`).join(' ')}
                     </span>
                   )}
@@ -981,7 +988,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       }}
                       className={`no-press w-full min-h-[46px] rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition ${
                         isRecurring
-                          ? 'border-[#5B3FD1]/60 bg-[#F3F0FF]/60 dark:bg-[#221B3D]/50'
+                          ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/50'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                       }`}
                     >
@@ -989,7 +996,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         <Repeat
                           className={`h-3.5 w-3.5 shrink-0 ${
                             isRecurring
-                              ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                              ? 'text-brand-ink'
                               : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                           }`}
                         />
@@ -1002,16 +1009,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       </div>
                       <span
                         aria-hidden="true"
-                        className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-1 transition-colors duration-200 ${
+                        className={`relative inline-flex h-6 w-10 shrink-0 items-center justify-start rounded-full p-1 transition-colors duration-200 ${
                           isRecurring
-                            ? 'bg-[#5B3FD1] justify-end'
-                            : 'bg-[#D2CFE0] dark:bg-[#312D46] justify-start'
+                            ? 'bg-brand-track'
+                            : 'bg-[#D2CFE0] dark:bg-[#312D46]'
                         }`}
                       >
-                        <motion.span
-                          layout
-                          transition={FLUID_SPRINGS.indicator}
-                          className="inline-block h-4 w-4 rounded-full bg-white shadow-xs"
+                        <span
+                          className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141224] shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                            isRecurring ? 'translate-x-4' : 'translate-x-0'
+                          }`}
                         />
                       </span>
                     </button>
@@ -1023,7 +1030,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           initial={{opacity: 0, height: 0}}
                           animate={{opacity: 1, height: 'auto'}}
                           exit={{opacity: 0, height: 0}}
-                          transition={{duration: 0.16, ease: 'easeOut'}}
+                          transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
                           style={{transformOrigin: 'top center'}}
                           className="overflow-hidden"
                         >
@@ -1038,7 +1045,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                               aria-expanded={activePopover === 'cadence'}
                               className={`w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl border px-3.5 text-xs font-medium transition ${
                                 activePopover === 'cadence'
-                                  ? 'border-[#5B3FD1] ring-2 ring-[#5B3FD1]/20 bg-white dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+                                  ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
                                   : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
                               }`}
                             >
@@ -1046,7 +1053,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                               <ChevronDown
                                 className={`h-4 w-4 text-[#738291] transition-transform duration-150 ${
                                   activePopover === 'cadence'
-                                    ? 'rotate-180 text-[#5B3FD1] dark:text-[#A78BFA]'
+                                    ? 'rotate-180 text-brand-ink'
                                     : ''
                                 }`}
                               />
@@ -1114,7 +1121,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         maxWidth={290}
         className="p-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-2 focus-within:border-[#5B3FD1] focus-within:ring-2 focus-within:ring-[#5B3FD1]/20 transition">
+        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
           <input
             ref={categorySearchRef}
@@ -1160,7 +1167,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       }}
                       className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                         active
-                          ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                       }`}
                     >
@@ -1192,7 +1199,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         maxWidth={290}
         className="p-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-2 focus-within:border-[#5B3FD1] focus-within:ring-2 focus-within:ring-[#5B3FD1]/20 transition">
+        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
           <input
             ref={accountSearchRef}
@@ -1224,7 +1231,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               }}
               className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                 !effectiveFromAccount
-                  ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
               }`}
             >
@@ -1263,7 +1270,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1279,7 +1286,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       <span className="truncate">{acc.name}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-mono text-[10px] text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="tabular-nums text-[10px] text-[#738291] dark:text-[#6E7E8F]">
                         {acc.currency}
                       </span>
                       {active && <Check className="h-3.5 w-3.5" />}
@@ -1315,7 +1322,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1331,7 +1338,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       <span className="truncate">{acc.name}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-mono text-[10px] text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="tabular-nums text-[10px] text-[#738291] dark:text-[#6E7E8F]">
                         {acc.currency}
                       </span>
                       {active && <Check className="h-3.5 w-3.5" />}
@@ -1367,7 +1374,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     }}
                     className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                     }`}
                   >
@@ -1382,7 +1389,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       <span className="truncate">{card.name}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-mono text-[10px] text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="tabular-nums text-[10px] text-[#738291] dark:text-[#6E7E8F]">
                         {card.currency}
                       </span>
                       {active && <Check className="h-3.5 w-3.5" />}
@@ -1427,7 +1434,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 }}
                 className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                   active
-                    ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                    ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                     : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                 }`}
               >

@@ -12,10 +12,12 @@ import {
   clamp,
   clearSheetDepth,
   FLUID_SPRINGS,
+  MOTION_EASINGS,
   prefersReducedMotion,
   project,
   rubberband,
   setSheetDepth,
+  shouldAcceptDragPointerDown,
   VelocityTracker,
 } from './fluidPhysics';
 import {triggerHaptic} from './haptics';
@@ -185,7 +187,7 @@ export function useTriggerOriginAnimation(
     if (!panelEl) return;
 
     if (prefersReducedMotion()) {
-      const ctrl = animate(panelEl, {opacity: [0, 1]}, {duration: 0.18, ease: 'easeOut'});
+      const ctrl = animate(panelEl, {opacity: [0, 1]}, {duration: 0.18, ease: MOTION_EASINGS.easeOut});
       animControlsRef.current = ctrl;
       return () => ctrl.stop();
     }
@@ -231,6 +233,8 @@ export interface UseFluidSheetOptions {
   enableDrag?: boolean;
   /** Coordinates iOS-style background canvas push-back while open */
   pushBackCanvas?: boolean;
+  /** Skip enter/exit springs for high-frequency keyboard shortcuts (0ms open/close) */
+  instant?: boolean;
 }
 
 /**
@@ -249,6 +253,7 @@ export function useFluidSheet({
   fallbackSelector,
   enableDrag = true,
   pushBackCanvas = true,
+  instant = false,
 }: UseFluidSheetOptions) {
   const [rendered, setRendered] = useState(open);
   const [isDragging, setIsDragging] = useState(false);
@@ -298,10 +303,13 @@ export function useFluidSheet({
     controlsRef.current = [];
   }, []);
 
-  // Sync live backdropProgress (0..1) into the root `--sheet-depth` CSS variable
+  // Sync live backdropProgress (0..1) into direct `.app-canvas` transform
   useEffect(() => {
-    if (!pushBackCanvas) return;
     const token = depthTokenRef.current;
+    if (!pushBackCanvas || instant) {
+      clearSheetDepth(token);
+      return;
+    }
     const unsub = backdropProgress.on('change', (val) => {
       if (prefersReducedMotion()) {
         clearSheetDepth(token);
@@ -313,7 +321,7 @@ export function useFluidSheet({
       unsub();
       clearSheetDepth(token);
     };
-  }, [backdropProgress, pushBackCanvas]);
+  }, [backdropProgress, pushBackCanvas, instant]);
 
   // Mount immediately when opening
   useEffect(() => {
@@ -336,13 +344,24 @@ export function useFluidSheet({
       dismissedByDragRef.current = false;
       stopAnimations();
 
+      if (instant) {
+        clearSheetDepth(depthTokenRef.current);
+        panelEl.style.transformOrigin = '50% 50%';
+        x.set(0);
+        y.set(0);
+        scale.set(1);
+        opacity.set(1);
+        backdropProgress.set(1);
+        return;
+      }
+
       if (reduced) {
         x.set(0);
         y.set(0);
         scale.set(1);
         controlsRef.current = [
-          animate(opacity, 1, {duration: 0.18, ease: 'easeOut'}),
-          animate(backdropProgress, 1, {duration: 0.18, ease: 'easeOut'}),
+          animate(opacity, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
+          animate(backdropProgress, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
         ];
         return;
       }
@@ -372,7 +391,7 @@ export function useFluidSheet({
         animate(x, 0, FLUID_SPRINGS.sheetEnter),
         animate(y, 0, FLUID_SPRINGS.sheetEnter),
         animate(scale, 1, FLUID_SPRINGS.sheetEnter),
-        animate(opacity, 1, {duration: 0.18, ease: [0.16, 1, 0.3, 1]}),
+        animate(opacity, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
         animate(backdropProgress, 1, FLUID_SPRINGS.sheetEnter),
       ];
       return;
@@ -384,12 +403,22 @@ export function useFluidSheet({
       return;
     }
 
-    isExitingRef.current = true;
     stopAnimations();
 
+    if (instant) {
+      clearSheetDepth(depthTokenRef.current);
+      isExitingRef.current = false;
+      opacity.set(0);
+      backdropProgress.set(0);
+      setRendered(false);
+      return;
+    }
+
+    isExitingRef.current = true;
+
     if (reduced) {
-      const fadeOut = animate(opacity, 0, {duration: 0.15, ease: 'easeIn'});
-      const scrimOut = animate(backdropProgress, 0, {duration: 0.15, ease: 'easeIn'});
+      const fadeOut = animate(opacity, 0, {duration: 0.16, ease: MOTION_EASINGS.easeOut});
+      const scrimOut = animate(backdropProgress, 0, {duration: 0.16, ease: MOTION_EASINGS.easeOut});
       controlsRef.current = [fadeOut, scrimOut];
       void Promise.all([fadeOut.finished, scrimOut.finished]).then(() => {
         if (isExitingRef.current) {
@@ -405,8 +434,8 @@ export function useFluidSheet({
     const exitX = animate(x, fromX * 0.68, FLUID_SPRINGS.sheetExit);
     const exitY = animate(y, fromY * 0.68, FLUID_SPRINGS.sheetExit);
     const exitScale = animate(scale, 0.9, FLUID_SPRINGS.sheetExit);
-    const exitOpacity = animate(opacity, 0, {duration: 0.17, ease: [0.4, 0, 1, 1]});
-    const exitBackdrop = animate(backdropProgress, 0, {duration: 0.19, ease: 'easeOut'});
+    const exitOpacity = animate(opacity, 0, {duration: 0.17, ease: MOTION_EASINGS.easeOut});
+    const exitBackdrop = animate(backdropProgress, 0, {duration: 0.19, ease: MOTION_EASINGS.easeOut});
 
     controlsRef.current = [exitX, exitY, exitScale, exitOpacity, exitBackdrop];
 
@@ -416,7 +445,7 @@ export function useFluidSheet({
         setRendered(false);
       }
     });
-  }, [open, rendered, triggerRef, fallbackSelector, stopAnimations, x, y, scale, opacity, backdropProgress]);
+  }, [open, rendered, instant, triggerRef, fallbackSelector, stopAnimations, x, y, scale, opacity, backdropProgress]);
 
   // Clean up on unmount
   useEffect(() => {
@@ -430,7 +459,9 @@ export function useFluidSheet({
   // Direct-manipulation Pointer Events drag handlers (1:1 tracking, rubber-band, momentum projection)
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (!enableDrag || prefersReducedMotion()) return;
+      if (!shouldAcceptDragPointerDown(dragStateRef.current.pointerId, enableDrag, prefersReducedMotion())) {
+        return;
+      }
       // Ignore secondary mouse buttons
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       // Never swallow taps on header buttons/inputs
@@ -544,8 +575,8 @@ export function useFluidSheet({
           ...FLUID_SPRINGS.sheetExit,
           velocity: vy, // Exact velocity handoff, zero seam!
         });
-        const opacityAnim = animate(opacity, 0, {duration: 0.2, ease: 'easeOut'});
-        const backdropAnim = animate(backdropProgress, 0, {duration: 0.2, ease: 'easeOut'});
+        const opacityAnim = animate(opacity, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
+        const backdropAnim = animate(backdropProgress, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
         controlsRef.current = [yAnim, opacityAnim, backdropAnim];
 
         // Notify parent immediately so state stays responsive & never blocks re-opening

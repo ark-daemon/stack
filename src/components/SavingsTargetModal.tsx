@@ -212,7 +212,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
           </label>
           <div className="relative">
             {mode === 'fixed' && (
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-lg text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-lg text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {currencySymbol}
               </span>
             )}
@@ -226,12 +226,12 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               value={valueInput}
               onChange={(e) => setValueInput(e.target.value)}
               placeholder={mode === 'percent' ? '25' : '2000'}
-              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] font-mono text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition ${
+              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition ${
                 mode === 'fixed' ? 'pl-11 pr-4' : 'pl-4 pr-11'
               }`}
             />
             {mode === 'percent' && (
-              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-lg text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 tabular-nums text-lg text-[#4E5D6C] dark:text-[#9AA8B6]">
                 %
               </span>
             )}
@@ -246,9 +246,9 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                     key={pct}
                     type="button"
                     onClick={() => setValueInput(String(pct))}
-                    className={`min-h-[40px] rounded-xl font-mono text-xs font-medium tabular-nums transition ${
+                    className={`min-h-[40px] rounded-xl text-xs font-medium tabular-nums transition ${
                       active
-                        ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA] border border-[#5B3FD1]/40'
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/40'
                         : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
@@ -266,7 +266,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
             <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
               {monthLabel} Goal
             </span>
-            <span className="font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+            <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
               {mode === 'percent' && monthIncome <= 0
                 ? `${validNumeric}% of income`
                 : formatCurrency(resolvedAmount, currency)}
@@ -277,7 +277,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               Current Net Saved (Income − Expenses)
             </span>
             <span
-              className={`font-mono font-medium tabular-nums ${
+              className={`font-medium tabular-nums ${
                 currentNetSaved >= 0
                   ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                   : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -292,7 +292,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                 {previewDiff >= 0 ? 'Ahead of Goal' : 'Remaining to Goal'}
               </span>
               <span
-                className={`font-mono font-semibold tabular-nums ${
+                className={`font-semibold tabular-nums ${
                   previewDiff >= 0
                     ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                     : 'text-[#B87318] dark:text-[#F0B95B]'

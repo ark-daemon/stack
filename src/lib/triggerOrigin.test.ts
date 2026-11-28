@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {computePopoverPosition} from './popoverPosition';
 import {computeTriggerOriginGeometry} from './triggerGeometry';
+import {shouldAcceptDragPointerDown} from './fluidPhysics';
 
 test('computeTriggerOriginGeometry anchors dialog to all four quadrant triggers instead of center', () => {
   const panelRect = {left: 420, top: 150, width: 600, height: 600};
@@ -121,4 +122,11 @@ test('computePopoverPosition never overlaps trigger on 768x1024 tablet or 360x78
   assert.equal(overlapsMobile, false);
   // Trigger center is 219, clamped left is 12 -> originX = 207 (tracks right-offset trigger)
   assert.equal(mobile.originX, 207);
+});
+
+test('shouldAcceptDragPointerDown ignores secondary pointers during an active drag', () => {
+  assert.equal(shouldAcceptDragPointerDown(null, true, false), true);
+  assert.equal(shouldAcceptDragPointerDown(1, true, false), false);
+  assert.equal(shouldAcceptDragPointerDown(null, false, false), false);
+  assert.equal(shouldAcceptDragPointerDown(null, true, true), false);
 });

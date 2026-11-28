@@ -186,7 +186,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   onClick={() => applyPreset(p.id)}
                   className={`inline-flex items-center gap-1.5 rounded-xl pl-2 pr-3 py-1.5 text-xs font-medium transition ${
                     preset === p.id
-                      ? 'bg-[#5B3FD1] text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338]'
                   }`}
                 >
@@ -214,7 +214,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 onClick={() => setScope(opt)}
                 className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
                   scope === opt
-                    ? 'bg-white dark:bg-[#262338] text-[#5B3FD1] dark:text-[#A78BFA] shadow-xs'
+                    ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -236,7 +236,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. GoTyme Bank or Travel Ipon"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -250,7 +250,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               placeholder="e.g. MariBank, BPI, GCash, Wise"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>
@@ -280,7 +280,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={balance}
               onChange={(e) => setBalance(e.target.value)}
               placeholder="0.00"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 font-mono text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -296,7 +296,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="font-mono"
+              className="tabular-nums"
             />
           </div>
         </div>
@@ -316,7 +316,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   aria-label={meta.label}
                   className={`h-8 w-8 rounded-xl transition ${
                     color === key
-                      ? 'ring-2 ring-offset-2 ring-[#5B3FD1] dark:ring-offset-[#14121F]'
+                      ? 'ring-2 ring-offset-2 ring-brand-ink dark:ring-offset-[#14121F]'
                       : 'opacity-75 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}
@@ -336,7 +336,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="e.g. Payroll account, daily spending"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 

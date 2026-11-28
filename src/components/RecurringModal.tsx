@@ -209,7 +209,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 onClick={() => setScope(opt)}
                 className={`min-h-[38px] rounded-xl text-xs font-medium transition truncate px-2 ${
                   scope === opt
-                    ? 'bg-white dark:bg-[#262338] text-[#5B3FD1] dark:text-[#A78BFA] shadow-xs'
+                    ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -231,7 +231,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={type === 'income' ? 'e.g. Monthly Salary, Retainer' : 'e.g. Spotify Duo, Condo Rent, Converge Fiber'}
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -241,7 +241,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               Amount
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-base text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-base text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {currencySymbol}
               </span>
               <input
@@ -255,7 +255,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-11 pr-4 font-mono text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-11 pr-4 text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -272,7 +272,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="min-h-[48px] font-mono"
+              className="min-h-[48px] tabular-nums"
             />
           </div>
         </div>
@@ -369,7 +369,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Auto-debit, account number, or billing memo"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 

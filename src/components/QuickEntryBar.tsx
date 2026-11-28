@@ -100,9 +100,9 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
       : null;
 
   return (
-    <div className="surface-card rounded-[28px] p-3.5 sm:p-4">
+    <div className="surface-card rounded-[28px] p-3.5 sm:p-4 focus-within:border-brand-ink/40 transition-colors">
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
-        <div className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+        <div className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
           <Sparkles className="h-4 w-4" />
         </div>
         <input
@@ -119,7 +119,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           }}
           placeholder={placeholder}
           aria-label="Quick entry transaction"
-          className="flex-1 min-w-0 bg-transparent py-2 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
+          className="focus-ring-none flex-1 min-w-0 bg-transparent py-2 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
         />
 
         {togetherSpace && (
@@ -128,7 +128,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             onClick={() => setScope((s) => (s === 'mine' ? 'together' : 'mine'))}
             className={`hidden sm:inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
               effectiveScope === 'together'
-                ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                 : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
             }`}
             title={`Switch between Mine and ${togetherSpace.name}`}
@@ -161,7 +161,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         <div className="animate-origin-top mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] pt-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
-              className={`font-mono font-semibold tabular-nums ${
+              className={`font-semibold tabular-nums ${
                 parsed.type === 'income'
                   ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                   : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -171,7 +171,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               {formatCurrency(parsed.amount, parsed.currency)}
             </span>
             {convertedPreview !== null && (
-              <span className="font-mono tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+              <span className="tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                 (≈ {formatCurrency(convertedPreview, currency)})
               </span>
             )}
@@ -184,7 +184,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             {parsed.matchedAccount && (
               <>
                 <span>·</span>
-                <span className="text-[#5B3FD1] dark:text-[#A78BFA]">
+                <span className="text-brand-ink">
                   {parsed.type === 'transfer' && parsed.matchedToAccount
                     ? `${parsed.matchedAccount.name} → ${parsed.matchedToAccount.name}`
                     : parsed.matchedAccount.name}
@@ -194,7 +194,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             {parsed.tags.length > 0 && (
               <>
                 <span>·</span>
-                <span className="font-mono text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                <span className="tabular-nums text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                   {parsed.tags.map((t) => `#${t}`).join(' ')}
                 </span>
               </>
@@ -204,7 +204,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <button
               type="button"
               onClick={() => setScope((s) => (s === 'mine' ? 'together' : 'mine'))}
-              className="sm:hidden text-[11px] font-medium text-[#5B3FD1] dark:text-[#A78BFA]"
+              className="sm:hidden text-[11px] font-medium text-brand-ink"
             >
               {effectiveScope === 'together' ? togetherSpace.name : 'Mine'}
             </button>
@@ -213,7 +213,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
       )}
 
       {!parsed.valid && justLogged && (
-        <p className="animate-origin-top mt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] pt-2 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA]">
+        <p className="animate-origin-top mt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] pt-2 text-xs font-medium text-brand-ink">
           Logged {justLogged}
         </p>
       )}

@@ -170,7 +170,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 onClick={() => setScope(opt)}
                 className={`min-h-[38px] rounded-xl text-xs font-medium transition truncate px-2 ${
                   scope === opt
-                    ? 'bg-white dark:bg-[#262338] text-[#5B3FD1] dark:text-[#A78BFA] shadow-xs'
+                    ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -192,7 +192,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Emergency Fund, Japan Autumn Trip, House Downpayment"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -202,7 +202,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               Target
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {currencySymbol}
               </span>
               <input
@@ -216,7 +216,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 value={targetAmount}
                 onChange={(e) => setTargetAmount(e.target.value)}
                 placeholder="100000"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-8 pr-3 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -225,7 +225,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               Saved so far
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {currencySymbol}
               </span>
               <input
@@ -238,7 +238,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 value={currentAmount}
                 onChange={(e) => setCurrentAmount(e.target.value)}
                 placeholder="0"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-8 pr-3 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -255,7 +255,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="font-mono"
+              className="tabular-nums"
             />
           </div>
         </div>
@@ -359,7 +359,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                   aria-label={opt.label}
                   className={`flex min-h-[42px] items-center justify-center rounded-2xl border transition ${
                     active
-                      ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
                   }`}
                 >
@@ -381,7 +381,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Target breakdown or motivation"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 

@@ -13,7 +13,6 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -24,7 +23,6 @@ import {
   buildAccountSelectGroups,
   buildCategorySelectOptions,
 } from '../lib/selectOptions';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {
   exportTransactionsCsv,
   formatCalendarCompact,
@@ -240,7 +238,7 @@ const HighlightText: React.FC<{text: string; tokens: string[]; active: boolean}>
         uniqueTokens.some((tok) => tok.toLowerCase() === part.toLowerCase()) ? (
           <mark
             key={idx}
-            className="rounded bg-[#EAE4FF] dark:bg-[#2E2452] px-0.5 text-[#492DB8] dark:text-[#C4B5FD]"
+            className="rounded bg-[#E6E6FA] dark:bg-[#21203B] px-0.5 text-brand-ink"
           >
             {part}
           </mark>
@@ -719,7 +717,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <button
             type="button"
             onClick={() => setSelectedDate(null)}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#F3F0FF] dark:bg-[#221B3D] px-2.5 py-1 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-2.5 py-1 text-xs font-medium text-brand-ink whitespace-nowrap shrink-0"
           >
             {formatDayHeading(selectedDate)}
             <X className="h-3 w-3" />
@@ -770,9 +768,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               }}
               className={`flex h-14 flex-col items-center justify-between rounded-xl border px-0.5 py-1 sm:px-1 sm:py-1.5 text-center transition ${
                 isSelected
-                  ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D]'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
                   : isToday
-                    ? 'border-[#5B3FD1]/50 dark:border-[#A78BFA]/50 bg-[#F8F6FF] dark:bg-[#1B1533]'
+                    ? 'border-brand-ink/50 bg-[#F8F6FF] dark:bg-[#1B1533]'
                     : hasActivity
                       ? 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#111820]/[0.14] dark:hover:border-white/[0.14]'
                       : 'border-transparent hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
@@ -780,9 +778,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             >
               <div className="flex w-full items-center justify-between px-0.5">
                 <span
-                  className={`font-mono text-[11px] font-medium tabular-nums ${
+                  className={`text-[11px] font-medium tabular-nums ${
                     isSelected || isToday
-                      ? 'text-[#5B3FD1] dark:text-[#A78BFA] font-semibold'
+                      ? 'text-brand-ink font-semibold'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -793,7 +791,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
               {hasActivity && cell.net !== 0 ? (
                 <span
-                  className={`font-mono text-[9px] font-semibold tracking-tighter tabular-nums truncate w-full leading-tight ${
+                  className={`text-[9px] font-semibold tracking-tighter tabular-nums truncate w-full leading-tight ${
                     cell.net > 0
                       ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                       : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -805,7 +803,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   })}
                 </span>
               ) : hasActivity ? (
-                <span className="font-mono text-[10px] text-[#738291] dark:text-[#6E7E8F]">⇄</span>
+                <span className="tabular-nums text-[10px] text-[#738291] dark:text-[#6E7E8F]">⇄</span>
               ) : (
                 <span className="h-3" />
               )}
@@ -828,7 +826,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           </span>
         </div>
         {calendarData.avgDailyExpense > 0 && (
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             Avg{' '}
             {formatCurrency(calendarData.avgDailyExpense, currency, {
               compact: true,
@@ -873,7 +871,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             aria-expanded={showMobileCalendar}
             className={`lg:hidden inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
               showMobileCalendar
-                ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                 : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
             }`}
           >
@@ -883,7 +881,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <button
             type="button"
             onClick={onOpenQuickEntry}
-            className="btn-primary hidden lg:inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-white transition whitespace-nowrap shrink-0"
+            className="btn-primary hidden lg:inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
             New Transaction
@@ -920,7 +918,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                 placeholder={activeSearchOption.placeholder}
                 className={`surface-card w-full min-h-[46px] sm:min-h-[44px] rounded-2xl ps-10 ${
                   searchQuery ? 'pe-20 sm:pe-28' : 'pe-12 sm:pe-24'
-                } text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus-visible:border-[#5B3FD1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD1]/20 transition`}
+                } text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus-visible:border-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/20 transition`}
               />
               <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {searchQuery ? (
@@ -978,7 +976,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     aria-hidden="true"
                     className={`h-3.5 w-3.5 ${
                       sortBy !== 'newest'
-                        ? 'text-[#5B3FD1] dark:text-[#A78BFA]'
+                        ? 'text-brand-ink'
                         : 'text-[#738291] dark:text-[#6E7E8F]'
                     }`}
                   />
@@ -1010,20 +1008,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     searchInputRef.current?.focus();
                   }}
                   aria-pressed={active}
-                  className={`relative min-h-[36px] lg:min-h-[34px] rounded-xl px-2.5 lg:px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[36px] lg:min-h-[34px] rounded-xl px-2.5 lg:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="tx-search-scope-pill"
-                      transition={FLUID_SPRINGS.indicator}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#262338] shadow-xs"
-                    />
-                  )}
                   <span className="relative z-10">{opt.label}</span>
                 </button>
               );
@@ -1074,7 +1064,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               aria-pressed={dateRangeMode === 'all'}
               className={`min-h-[44px] lg:min-h-[42px] rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
                 dateRangeMode === 'all'
-                  ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
               }`}
             >
@@ -1103,20 +1093,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                       setTypeFilter(chip.id);
                     }}
                     aria-pressed={active}
-                    className={`relative min-h-[40px] shrink-0 rounded-2xl border px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`relative min-h-[40px] shrink-0 rounded-2xl border px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                       active
-                        ? 'border-transparent text-white'
+                        ? 'border-brand-ink/35 bg-primary text-primary-foreground'
                         : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="tx-mobile-type-pill"
-                        transition={FLUID_SPRINGS.indicator}
-                        aria-hidden="true"
-                        className="absolute -inset-px rounded-2xl bg-[#5B3FD1]"
-                      />
-                    )}
                     <span className="relative z-10">{chip.label}</span>
                   </button>
                 );
@@ -1128,14 +1110,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               onClick={() => setMobileFiltersOpen(true)}
               className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                 secondaryFilterCount > 0
-                  ? 'border-[#5B3FD1] bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                   : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Filters
               {secondaryFilterCount > 0 && (
-                <span className="inline-flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#5B3FD1] px-1 font-mono text-[10px] font-semibold text-white">
+                <span className="inline-flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-primary px-1 tabular-nums text-[10px] font-semibold text-primary-foreground">
                   {secondaryFilterCount}
                 </span>
               )}
@@ -1238,7 +1220,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-[#738291] dark:text-[#6E7E8F]"
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-mono tabular-nums font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <span className="tabular-nums font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
               {visibleTransactions.length}
               {visibleTransactions.length !== baseRangeCount ? ` of ${baseRangeCount}` : ''}{' '}
               {visibleTransactions.length === 1 ? 'transaction' : 'transactions'}
@@ -1263,7 +1245,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             <button
               type="button"
               onClick={clearAllFilters}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2 text-xs font-medium text-[#5B3FD1] dark:text-[#A78BFA] hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2 text-xs font-medium text-brand-ink hover:underline whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3 w-3" />
               Clear filters
@@ -1278,7 +1260,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Net Cash Flow</p>
           <p
             title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
-            className={`mt-1.5 font-mono text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums break-words ${
+            className={`mt-1.5 text-[clamp(1.125rem,5.4vw,1.5rem)] sm:text-2xl font-semibold tracking-[-0.025em] tabular-nums break-words ${
               kpis.net >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -1292,7 +1274,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Income</p>
           <p
             title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className="mt-1.5 text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">
               {formatCurrency(kpis.income, currency, {
@@ -1310,7 +1292,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Expenses</p>
           <p
             title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
-            className="mt-1.5 font-mono text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#C84050] dark:text-[#F87D8A]"
+            className="mt-1.5 text-[clamp(1rem,4.8vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#C84050] dark:text-[#F87D8A]"
           >
             <span className="sm:hidden">
               {formatCurrency(kpis.expenses, currency, {
@@ -1337,7 +1319,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         <div className="lg:col-span-7 space-y-4">
           {sortedTransactions.length === 0 ? (
             <div className="surface-card rounded-[28px] p-10 text-center">
-              <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+              <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                 <Search className="h-5 w-5" />
               </div>
               <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -1358,7 +1340,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                       setSelectedDate(null);
                       setDateRangeMode('all');
                     }}
-                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium text-white transition whitespace-nowrap shrink-0"
+                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium transition whitespace-nowrap shrink-0"
                   >
                     Show {allDatesFiltered.length}{' '}
                     {allDatesFiltered.length === 1 ? 'match' : 'matches'} across all dates
@@ -1378,7 +1360,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   <button
                     type="button"
                     onClick={onOpenQuickEntry}
-                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium text-white transition whitespace-nowrap shrink-0"
+                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium transition whitespace-nowrap shrink-0"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     New Transaction
@@ -1537,7 +1519,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
 
                   <div className="shrink-0 text-right">
                     <p
-                      className={`font-mono text-sm font-semibold tabular-nums ${
+                      className={`text-sm font-semibold tabular-nums ${
                         isIncome
                           ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                           : isTransfer
@@ -1577,13 +1559,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             const remainingCount = sortedTransactions.length - paginatedTransactions.length;
             const loadMoreFooter = remainingCount > 0 && (
               <div className="surface-card rounded-[24px] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   Showing {paginatedTransactions.length} of {sortedTransactions.length}
                 </span>
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + TX_PAGE_SIZE)}
-                  className="btn-primary inline-flex min-h-[38px] items-center justify-center rounded-xl px-4 text-xs font-medium text-white transition"
+                  className="btn-primary inline-flex min-h-[38px] items-center justify-center rounded-xl px-4 text-xs font-medium transition"
                 >
                   Show {Math.min(TX_PAGE_SIZE, remainingCount)} more
                 </button>
@@ -1596,12 +1578,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   <div className="surface-card rounded-[28px] overflow-hidden">
                     <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
-                        <ArrowUpDown className="h-3.5 w-3.5 text-[#5B3FD1] dark:text-[#A78BFA]" />
+                        <ArrowUpDown className="h-3.5 w-3.5 text-brand-ink" />
                         {sortBy === 'amount_desc'
                           ? 'Sorted by Highest Amount'
                           : 'Sorted by Lowest Amount'}
                       </span>
-                      <span className="font-mono text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                         {sortedTransactions.length}{' '}
                         {sortedTransactions.length === 1 ? 'item' : 'items'}
                       </span>
@@ -1632,7 +1614,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                           />
                         </span>
                         {highlightDate && (
-                          <span className="font-mono text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] shrink-0">
+                          <span className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] shrink-0">
                             <HighlightText
                               text={group.date}
                               tokens={queryTokens}
@@ -1642,7 +1624,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                         )}
                       </div>
                       <span
-                        className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
+                        className={`text-xs font-semibold tabular-nums shrink-0 ${
                           group.net > 0
                             ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                             : group.net < 0
@@ -1694,7 +1676,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium text-white transition"
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium transition"
             >
               Show {visibleTransactions.length}{' '}
               {visibleTransactions.length === 1 ? 'transaction' : 'transactions'}

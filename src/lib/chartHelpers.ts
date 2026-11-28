@@ -155,7 +155,7 @@ export function buildAxisTooltipOption(opts: BuildAxisTooltipOptions) {
             `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${escapeTooltipHtml(dotColor)}"></span>` +
             `<span class="text-[11px] font-medium truncate ${labelColorClass}">${escapeTooltipHtml(labelText)}</span>` +
             `</div>` +
-            `<span class="font-mono text-xs font-semibold tabular-nums ${valueColorClass}">${escapeTooltipHtml(valueText)}</span>` +
+            `<span class="text-xs font-semibold tabular-nums ${valueColorClass}">${escapeTooltipHtml(valueText)}</span>` +
             `</div>`,
         );
       }
@@ -171,7 +171,7 @@ export function buildAxisTooltipOption(opts: BuildAxisTooltipOptions) {
             : titleColorClass;
 
       const footerHtml = footer
-        ? `<p class="mt-0.5 font-mono text-[11px] font-medium tabular-nums ${footerToneClass}">${escapeTooltipHtml(footer.text)}</p>`
+        ? `<p class="mt-0.5 text-[11px] font-medium tabular-nums ${footerToneClass}">${escapeTooltipHtml(footer.text)}</p>`
         : '';
 
       const styleAttr = shellInlineStyle ? ` style="${shellInlineStyle}"` : '';
@@ -212,7 +212,7 @@ export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
       const numeric = extractNumericValue(p.value) ?? 0;
       const pct = typeof p.percent === 'number' ? `${p.percent.toFixed(0)}%` : '';
       const dotColor =
-        colorMap?.[rawKey] ?? extractColorString(p.color, '#5B3FD1');
+        colorMap?.[rawKey] ?? extractColorString(p.color, '#5F5296');
 
       return (
         `<div class="chart-tooltip rounded-2xl px-3 py-2 min-w-[140px]">` +
@@ -221,9 +221,9 @@ export function buildPieTooltipOption(opts: BuildPieTooltipOptions) {
         `<span class="text-[11px] font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">${escapeTooltipHtml(displayName)}</span>` +
         `</div>` +
         `<div class="mt-0.5 flex items-baseline justify-between gap-3">` +
-        `<span class="font-mono text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">${escapeTooltipHtml(formatValue(numeric))}</span>` +
+        `<span class="text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">${escapeTooltipHtml(formatValue(numeric))}</span>` +
         (pct
-          ? `<span class="font-mono text-[11px] font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">${escapeTooltipHtml(pct)}</span>`
+          ? `<span class="text-[11px] font-medium tabular-nums text-brand-ink">${escapeTooltipHtml(pct)}</span>`
           : '') +
         `</div>` +
         `</div>`

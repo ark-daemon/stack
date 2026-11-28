@@ -62,7 +62,7 @@ const StakdToastCard: React.FC<StakdToastCardProps> = ({
           type="button"
           disabled={actionBusy}
           onClick={handleAction}
-          className="ml-1 inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl bg-white/15 hover:bg-white/25 px-3 text-xs font-semibold text-[#C4B5FD] disabled:opacity-50"
+          className="ml-1 inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl bg-white/15 hover:bg-white/25 px-3 text-xs font-semibold text-[#D4D4FC] disabled:opacity-50"
         >
           <RotateCcw className="h-3 w-3" />
           {actionBusy ? 'Undoing…' : actionLabel}

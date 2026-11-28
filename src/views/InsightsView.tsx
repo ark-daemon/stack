@@ -7,11 +7,9 @@ import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart'
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
 import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
-import {motion} from 'motion/react';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {buildAxisTooltipOption, buildPieTooltipOption, buildYAxisOption} from '../lib/chartHelpers';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
   formatCurrency,
@@ -33,7 +31,7 @@ const PERIOD_MONTHS: Record<PeriodWindow, number> = {
   '1Y': 12,
 };
 
-const PALETTE = ['#5B3FD1', '#2E7FB5', '#C48228', '#7C5CE8', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
+const PALETTE = ['#7A73C4', '#2E7FB5', '#C48228', '#B4B4F2', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
 
 export const InsightsView: React.FC = () => {
   const {
@@ -405,20 +403,12 @@ export const InsightsView: React.FC = () => {
                   if (period !== p) triggerHaptic('selection');
                   setPeriod(p);
                 }}
-                className={`relative min-h-[38px] rounded-xl px-3 font-mono text-xs font-medium transition-colors ${
+                className={`relative min-h-[38px] rounded-xl px-3 tabular-nums text-xs font-medium transition-colors duration-150 ${
                   period === p
-                    ? 'text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
-                {period === p && (
-                  <motion.span
-                    layoutId="insights-period-pill"
-                    transition={FLUID_SPRINGS.indicator}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                  />
-                )}
                 <span className="relative z-10">{p}</span>
               </button>
             ))}
@@ -486,7 +476,7 @@ export const InsightsView: React.FC = () => {
       </div>
 
       {/* Mobile sticky section switcher (keeps charts scannable without endless scrolling) */}
-      <div className="lg:hidden sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F7F7FA]/86 dark:bg-[#0C0B12]/86 backdrop-blur-xl">
+      <div className="lg:hidden sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F7F7FA]/86 dark:bg-[#0C0B12]/86 backdrop-blur-lg">
         <div className="grid grid-cols-3 rounded-2xl surface-card p-1">
           {(
             [
@@ -502,20 +492,12 @@ export const InsightsView: React.FC = () => {
                 if (mobileSection !== sec.id) triggerHaptic('selection');
                 setMobileSection(sec.id);
               }}
-              className={`relative min-h-[38px] rounded-xl px-2 text-xs font-medium transition-colors ${
+              className={`relative min-h-[38px] rounded-xl px-2 text-xs font-medium transition-colors duration-150 ${
                 mobileSection === sec.id
-                  ? 'text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              {mobileSection === sec.id && (
-                <motion.span
-                  layoutId="insights-mobile-sec-pill"
-                  transition={FLUID_SPRINGS.indicator}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-[#5B3FD1]"
-                />
-              )}
               <span className="relative z-10">{sec.label}</span>
             </button>
           ))}
@@ -535,7 +517,7 @@ export const InsightsView: React.FC = () => {
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Cumulative expense curve · {period}</p>
             </div>
-            <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+            <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
               {formatCurrency(categoryBreakdown.totalSpend, currency, {masked: privacyMode})}
             </span>
           </div>
@@ -642,7 +624,7 @@ export const InsightsView: React.FC = () => {
                     <span className="max-w-[96px] truncate text-[10px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                       {activeSlice ? activeSlice.name : 'Total'}
                     </span>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                       {formatCurrency(
                         activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
                         currency,
@@ -650,7 +632,7 @@ export const InsightsView: React.FC = () => {
                       )}
                     </span>
                     {activeSlice && (
-                      <span className="font-mono text-[10px] font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
+                      <span className="text-[10px] font-medium tabular-nums text-brand-ink">
                         {activeSlice.pct.toFixed(0)}%
                       </span>
                     )}
@@ -671,7 +653,7 @@ export const InsightsView: React.FC = () => {
                         aria-pressed={isSelected}
                         className={`no-press flex w-full min-h-[38px] items-center justify-between gap-2 rounded-xl px-2.5 text-left text-xs transition ${
                           isSelected
-                            ? 'bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]'
+                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                             : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
                         }`}
                       >
@@ -684,14 +666,14 @@ export const InsightsView: React.FC = () => {
                             dir="auto"
                             className={`truncate ${
                               isSelected
-                                ? 'font-semibold text-[#5B3FD1] dark:text-[#A78BFA]'
+                                ? 'font-semibold text-brand-ink'
                                 : 'text-[#4E5D6C] dark:text-[#CBD5E1]'
                             }`}
                           >
                             {row.name}
                           </span>
                         </div>
-                        <span className="shrink-0 font-mono tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        <span className="shrink-0 tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
                           {row.pct.toFixed(0)}%
                         </span>
                       </button>
@@ -744,13 +726,13 @@ export const InsightsView: React.FC = () => {
                           · {m.count}×
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      <span className="shrink-0 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(m.amount, currency, {masked: privacyMode})}
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA]"
+                        className="h-full rounded-full bg-brand-track"
                         style={{width: `${widthPct}%`}}
                       />
                     </div>
@@ -910,7 +892,7 @@ export const InsightsView: React.FC = () => {
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Scheduled bills & paychecks due soon</p>
             </div>
-            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
               Bills {formatCurrency(upcomingRecurring.totalBills, currency, {masked: privacyMode})}
             </span>
           </div>
@@ -945,7 +927,7 @@ export const InsightsView: React.FC = () => {
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
+                      className={`shrink-0 text-sm font-semibold tabular-nums ${
                         item.type === 'income'
                           ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                           : 'text-[#111820] dark:text-[#F1F5F9]'
@@ -988,7 +970,7 @@ export const InsightsView: React.FC = () => {
                         <span
                           dir="auto"
                           title={`#${row.tag}`}
-                          className="truncate font-mono font-medium text-[#5B3FD1] dark:text-[#A78BFA]"
+                          className="truncate tabular-nums font-medium text-brand-ink"
                         >
                           #{row.tag}
                         </span>
@@ -996,13 +978,13 @@ export const InsightsView: React.FC = () => {
                           · {row.count} {row.count === 1 ? 'entry' : 'entries'}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      <span className="shrink-0 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                         {formatCurrency(row.amount, currency, {masked: privacyMode})}
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#5B3FD1] dark:bg-[#A78BFA]"
+                        className="h-full rounded-full bg-brand-track"
                         style={{width: `${widthPct}%`}}
                       />
                     </div>

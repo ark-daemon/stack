@@ -274,6 +274,22 @@ export function getInitials(name?: string): string {
   return firstGrapheme(parts[0] ?? 'Y') || 'Y';
 }
 
+/** Builds a clean possessive short label ("Sam's", "Fox's") from a member name. */
+export function formatPossessiveName(name?: string): string {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  const first = words.find((w) => LETTER_OR_DIGIT_RE.test(w)) ?? words[0] ?? 'Member';
+  return `${first}'s`;
+}
+
+/** Formats FX exchange rates cleanly even for tiny ratios such as VND/USD. */
+export function formatFxRate(rate: number): string {
+  if (!Number.isFinite(rate) || rate <= 0) return '0';
+  if (rate >= 1) return rate.toFixed(2);
+  if (rate >= 0.01) return rate.toFixed(4);
+  const decimals = Math.min(8, Math.max(4, -Math.floor(Math.log10(rate)) + 3));
+  return rate.toFixed(decimals).replace(/0+$/, '').replace(/\.$/, '');
+}
+
 export function getGreeting(now = new Date()): string {
   const hour = now.getHours();
   if (hour < 12) return 'Good morning';
@@ -282,7 +298,7 @@ export function getGreeting(now = new Date()): string {
 }
 
 const AVATAR_PALETTE = [
-  'bg-[#5B3FD1] text-white',
+  'bg-[#CCCCFF] text-[#141224]',
   'bg-[#4A63B8] text-white',
   'bg-[#B86E2E] text-white',
   'bg-[#A4486A] text-white',

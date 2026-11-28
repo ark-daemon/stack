@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {computePopoverPosition, type PopoverLayout} from '../lib/popoverPosition';
 
 export {computePopoverPosition, type PopoverLayout};
@@ -55,9 +56,24 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
 
   const updatePosition = useCallback(() => {
     const next = calculateLayout();
-    if (next) {
-      setCoords(next);
-    }
+    if (!next) return;
+    setCoords((prev) => {
+      if (
+        prev &&
+        prev.top === next.top &&
+        prev.left === next.left &&
+        prev.width === next.width &&
+        prev.maxHeight === next.maxHeight &&
+        prev.placement === next.placement &&
+        prev.originX === next.originX &&
+        prev.originY === next.originY &&
+        prev.fromX === next.fromX &&
+        prev.fromY === next.fromY
+      ) {
+        return prev;
+      }
+      return next;
+    });
   }, [calculateLayout]);
 
   useLayoutEffect(() => {
@@ -88,14 +104,22 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       }
     };
 
-    const handleReposition = () => updatePosition();
+    let rafId = 0;
+    const handleReposition = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updatePosition();
+      });
+    };
 
     document.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('scroll', handleReposition, {capture: true, passive: true});
 
     return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       document.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', handleReposition);
@@ -136,7 +160,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
                   y: activeCoords.fromY * 0.7,
                 }
           }
-          transition={{duration: 0.16, ease: [0.16, 1, 0.3, 1]}}
+          transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
           style={{
             position: 'fixed',
             top: activeCoords.top,

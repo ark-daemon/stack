@@ -577,20 +577,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, []);
 
-  // Apply theme class to document root with gentle brightness cross-fade on toggle
-  const hasAppliedInitialThemeRef = useRef(false);
+  // Apply theme class to document root without DOM-wide CSS transition repaints
   useEffect(() => {
     const root = document.documentElement;
-    let timer: number | undefined;
-    if (hasAppliedInitialThemeRef.current) {
-      root.classList.add('theme-transitioning');
-      timer = window.setTimeout(() => {
-        root.classList.remove('theme-transitioning');
-      }, 260);
-    } else {
-      hasAppliedInitialThemeRef.current = true;
-    }
-
     if (effectiveTheme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
     window.localStorage.setItem(LOCAL_THEME_KEY, effectiveTheme);
@@ -602,13 +591,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       document.head.appendChild(meta);
     }
     meta.content = effectiveTheme === 'dark' ? '#0C0B12' : '#F7F7FA';
-
-    return () => {
-      if (timer !== undefined) {
-        window.clearTimeout(timer);
-        root.classList.remove('theme-transitioning');
-      }
-    };
   }, [effectiveTheme]);
 
   useEffect(() => {
@@ -3798,6 +3780,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       },
       togglePrivacyMode: async () => {
         setDevPrivacy((prev) => !prev);
+      },
+      updatePreferences: async (patch) => {
+        if (patch.theme) setDevTheme(patch.theme);
+        if (typeof patch.privacyMode === 'boolean') setDevPrivacy(patch.privacyMode);
       },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);

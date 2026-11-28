@@ -24,7 +24,7 @@ const LandingSparkline: React.FC<LandingSparklineProps> = ({
     () => ({
       value: {
         label: 'Sample Net Worth',
-        colors: {light: ['#5B3FD1'], dark: ['#5B3FD1']},
+        colors: {light: ['#7A73C4'], dark: ['#7A73C4']},
       },
     }),
     []
@@ -36,7 +36,7 @@ const LandingSparkline: React.FC<LandingSparklineProps> = ({
       yAxis: {type: 'value', show: false, scale: true},
       tooltip: buildAxisTooltipOption({
         forceLight: true,
-        colorMap: {value: '#5B3FD1'},
+        colorMap: {value: '#7A73C4'},
         formatValue: (val) =>
           formatCurrency(val, heroCurrency, {masked: privacyMasked}),
       }),

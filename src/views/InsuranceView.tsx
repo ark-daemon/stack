@@ -23,6 +23,13 @@ const POLICY_LABELS: Record<InsurancePolicyType, string> = {
   travel: 'Travel',
 };
 
+const CYCLE_LABELS: Record<BillingCycle, string> = {
+  monthly: 'Monthly',
+  quarterly: 'Quarterly',
+  semiannual: 'Semi-annual',
+  yearly: 'Yearly',
+};
+
 function toMonthlyEquivalent(amount: number, cycle: BillingCycle): number {
   if (cycle === 'yearly') return amount / 12;
   if (cycle === 'semiannual') return amount / 6;
@@ -32,6 +39,7 @@ function toMonthlyEquivalent(amount: number, cycle: BillingCycle): number {
 
 export const InsuranceView: React.FC = () => {
   const {
+    user,
     insurancePolicies,
     accounts,
     currency,
@@ -44,6 +52,7 @@ export const InsuranceView: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InsurancePolicy | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
   const [policyType, setPolicyType] = useState<InsurancePolicyType>('health');
@@ -71,6 +80,7 @@ export const InsuranceView: React.FC = () => {
   }, [insurancePolicies, convertToBase]);
 
   const openModal = (pol?: InsurancePolicy) => {
+    setConfirmDelete(false);
     if (pol) {
       setEditing(pol);
       setName(pol.name);
@@ -162,7 +172,10 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Total Coverage ({currency})
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
+          <p
+            className="mt-2 text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            title={privacyMode ? undefined : formatCurrency(summary.totalCoverage, currency)}
+          >
             {formatCurrency(summary.totalCoverage, currency, {compact: true, masked: privacyMode})}
           </p>
         </div>
@@ -171,8 +184,16 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Monthly Equivalent
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-            {formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})}
+          <p
+            className="mt-2 text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            title={privacyMode ? undefined : formatCurrency(summary.monthlyCost, currency)}
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.monthlyCost, currency, {compact: true, masked: privacyMode})}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
 
@@ -180,15 +201,23 @@ export const InsuranceView: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
             Annual Run Rate
           </p>
-          <p className="mt-2 font-mono text-lg sm:text-2xl font-semibold tabular-nums text-[#5B3FD1] dark:text-[#A78BFA] truncate">
-            {formatCurrency(summary.annualCost, currency, {masked: privacyMode})}
+          <p
+            className="mt-2 text-lg sm:text-2xl font-semibold tabular-nums text-brand-ink"
+            title={privacyMode ? undefined : formatCurrency(summary.annualCost, currency)}
+          >
+            <span className="sm:hidden">
+              {formatCurrency(summary.annualCost, currency, {compact: true, masked: privacyMode})}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCurrency(summary.annualCost, currency, {masked: privacyMode})}
+            </span>
           </p>
         </div>
       </div>
 
       {insurancePolicies.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3F0FF] dark:bg-[#221B3D] text-[#5B3FD1] dark:text-[#A78BFA]">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -208,61 +237,127 @@ export const InsuranceView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {insurancePolicies.map((pol) => (
-            <div
-              key={pol.id}
-              className="surface-card rounded-[28px] p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    {pol.name}
-                  </h3>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'} · Renews{' '}
-                    {formatShortDate(pol.renewalDate)}
-                  </p>
+          {insurancePolicies.map((pol) => {
+            const isOverdue = Boolean(pol.renewalDate && pol.renewalDate < getTodayISO());
+            return (
+              <div
+                key={pol.id}
+                className="surface-card rounded-[28px] p-4 sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3
+                      dir="auto"
+                      title={pol.name}
+                      className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                    >
+                      {pol.name}
+                    </h3>
+                    <div
+                      title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
+                        isOverdue ? 'Overdue · ' : 'Renews '
+                      }${formatShortDate(pol.renewalDate)}`}
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] min-w-0"
+                    >
+                      <span className="truncate min-w-0">
+                        {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
+                      </span>
+                      <span aria-hidden="true" className="hidden sm:inline shrink-0">
+                        ·
+                      </span>
+                      {isOverdue ? (
+                        <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A]">
+                          Overdue · {formatShortDate(pol.renewalDate)}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 tabular-nums">
+                          Renews {formatShortDate(pol.renewalDate)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openModal(pol)}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Edit ${pol.name}`}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openModal(pol)}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
-                  aria-label={`Edit ${pol.name}`}
-                >
-                  <Edit3 className="h-4 w-4" />
-                </button>
-              </div>
 
-              <div className="mt-4 flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Coverage</p>
-                  <p className="font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
-                    {formatCurrency(pol.coverageAmount, pol.currency, {masked: privacyMode})}
-                  </p>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Coverage</p>
+                    <p
+                      className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                      title={
+                        privacyMode
+                          ? undefined
+                          : formatCurrency(pol.coverageAmount, pol.currency)
+                      }
+                    >
+                      <span className="sm:hidden">
+                        {formatCurrency(pol.coverageAmount, pol.currency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {formatCurrency(pol.coverageAmount, pol.currency, {
+                          masked: privacyMode,
+                        })}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="min-w-0 text-left sm:text-right">
+                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Premium</p>
+                    <p
+                      className="text-xs sm:text-sm font-medium tabular-nums text-brand-ink"
+                      title={
+                        privacyMode
+                          ? undefined
+                          : `${formatCurrency(pol.premiumAmount, pol.currency)} / ${CYCLE_LABELS[pol.cycle]}`
+                      }
+                    >
+                      <span className="sm:hidden">
+                        {formatCurrency(pol.premiumAmount, pol.currency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {formatCurrency(pol.premiumAmount, pol.currency, {masked: privacyMode})}
+                      </span>{' '}
+                      / {CYCLE_LABELS[pol.cycle]}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Premium</p>
-                  <p className="font-mono text-xs sm:text-sm font-medium tabular-nums text-[#5B3FD1] dark:text-[#A78BFA]">
-                    {formatCurrency(pol.premiumAmount, pol.currency, {masked: privacyMode})} / {pol.cycle}
-                  </p>
-                </div>
-              </div>
 
-              <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
-                <p className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]">{pol.note || 'Active coverage'}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayingPolicy(pol);
-                    setPayAccountId(accounts[0]?.id ?? '');
-                  }}
-                  className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
-                >
-                  Log Premium
-                </button>
+                <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                  <p
+                    dir="auto"
+                    title={pol.note || 'Active coverage'}
+                    className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                  >
+                    {pol.note || 'Active coverage'}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={pol.premiumAmount <= 0}
+                    onClick={() => {
+                      const ownedAccounts = accounts.filter((a) => !user || a.ownerId === user.uid);
+                      setPayingPolicy(pol);
+                      setPayAccountId(ownedAccounts[0]?.id ?? '');
+                    }}
+                    className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] disabled:opacity-40 transition"
+                  >
+                    Log Premium
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -285,7 +380,7 @@ export const InsuranceView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Health & Critical Illness"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -294,11 +389,11 @@ export const InsuranceView: React.FC = () => {
               </label>
               <input
                 type="text"
-                maxLength={60}
+                maxLength={LIMITS.INSTITUTION_MAX}
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 placeholder="e.g. AIA, Sun Life, Maxicare"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -346,10 +441,11 @@ export const InsuranceView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0"
+                max={LIMITS.UNIT_PRICE_MAX}
                 required
                 value={coverageAmount}
                 onChange={(e) => setCoverageAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -361,10 +457,11 @@ export const InsuranceView: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0"
+                max={LIMITS.AMOUNT_MAX}
                 required
                 value={premiumAmount}
                 onChange={(e) => setPremiumAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -379,7 +476,7 @@ export const InsuranceView: React.FC = () => {
                 align="right"
                 menuMinWidth={240}
                 searchPlaceholder="Search currency…"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
           </div>
@@ -403,27 +500,48 @@ export const InsuranceView: React.FC = () => {
                 maxLength={LIMITS.SHORT_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-[#5B3FD1] focus:outline-none focus:ring-2 focus:ring-[#5B3FD1]/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  setSaving(true);
-                  await deleteInsurancePolicy(editing.id);
-                  setSaving(false);
-                  setModalOpen(false);
-                }}
-                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteInsurancePolicy(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
             )}
             <button
               type="submit"
@@ -443,7 +561,7 @@ export const InsuranceView: React.FC = () => {
         title={`Log Premium: ${payingPolicy?.name ?? ''}`}
         subtitle={
           payingPolicy
-            ? `${formatCurrency(payingPolicy.premiumAmount, payingPolicy.currency)} (${payingPolicy.cycle})`
+            ? `${formatCurrency(payingPolicy.premiumAmount, payingPolicy.currency, {masked: privacyMode})} (${CYCLE_LABELS[payingPolicy.cycle]})`
             : undefined
         }
       >
@@ -463,7 +581,9 @@ export const InsuranceView: React.FC = () => {
                   label: 'Log expense without deducting',
                   sublabel: 'No account balance change',
                 },
-                ...accounts.map((acc) => ({
+                ...accounts
+                  .filter((acc) => !user || acc.ownerId === user.uid)
+                  .map((acc) => ({
                   value: acc.id,
                   label: acc.name,
                   meta: formatCurrency(acc.balance, acc.currency, {masked: privacyMode}),
