@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
-import {Check, ChevronDown, Search, X} from 'lucide-react';
+import {Check, ChevronDown, Search, X} from './icons';
 import {triggerHaptic} from '../lib/haptics';
 import {FloatingPopover} from './FloatingPopover';
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import {Check, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from 'lucide-react';
+import {type AppIcon, Check, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {TRACK_MODULES, type NavTab, type TrackModuleKey} from '../types/finance';
 import {SheetModal} from './SheetModal';
@@ -10,7 +10,7 @@ interface TrackMoreModalProps {
   onNavigate?: (tab: NavTab) => void;
 }
 
-const MODULE_ICONS: Record<TrackModuleKey, React.FC<{className?: string}>> = {
+const MODULE_ICONS: Record<TrackModuleKey, AppIcon> = {
   investments: TrendingUp,
   credit_cards: CreditCard,
   loans: Landmark,
@@ -69,7 +69,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                       : 'bg-white dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-5 w-5" weight="duotone" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">

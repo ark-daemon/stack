@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {RotateCcw} from 'lucide-react';
+import {RotateCcw} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency, formatMonthLabel} from '../lib/format';
 import {

@@ -261,6 +261,18 @@ export interface PendingInvite {
   code: string;
 }
 
+export interface BulkImportOptions {
+  updateBalances?: boolean;
+  newCategories?: CategoryInput[];
+  onProgress?: (progress: {completed: number; total: number; stage: string}) => void;
+}
+
+export interface BulkImportResult {
+  importedCount: number;
+  createdCategoriesCount: number;
+  updatedAccountsCount: number;
+}
+
 interface FinanceContextValue {
   user: AppUser | null;
   authLoading: boolean;
@@ -337,6 +349,10 @@ interface FinanceContextValue {
     existingId?: string,
     existingScope?: 'mine' | 'together'
   ) => Promise<void>;
+  importTransactionsBatch: (
+    inputs: TransactionInput[],
+    options?: BulkImportOptions
+  ) => Promise<BulkImportResult>;
   deleteTransaction: (tx: Transaction) => Promise<void>;
   saveRecurringItem: (
     input: RecurringItemInput,
@@ -492,6 +508,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devDisabledModulesOverride, setDevDisabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
   const [devPaydayScheduleOverride, setDevPaydayScheduleOverride] = useState<PaydaySchedule | null>(null);
   const [devAccountsOverride, setDevAccountsOverride] = useState<Account[] | null>(null);
+  const [devCategoriesOverride, setDevCategoriesOverride] = useState<BudgetCategory[] | null>(null);
   const [devTransactionsOverride, setDevTransactionsOverride] = useState<Transaction[] | null>(null);
 
   const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
@@ -503,6 +520,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevDisabledModulesOverride(null);
     setDevPaydayScheduleOverride(null);
     setDevAccountsOverride(null);
+    setDevCategoriesOverride(null);
     setDevTransactionsOverride(null);
   }, []);
 
@@ -2246,6 +2264,382 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, togetherSpace, currency, profile?.displayName, accounts, creditCards, fxRates]
   );
 
+  const importTransactionsBatch = useCallback(
+    async (inputs: TransactionInput[], options?: BulkImportOptions): Promise<BulkImportResult> => {
+      if (!user || inputs.length === 0) {
+        return {importedCount: 0, createdCategoriesCount: 0, updatedAccountsCount: 0};
+      }
+
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+      const createdCatMap = new Map<string, {id: string; name: string}>();
+      let createdCategoriesCount = 0;
+
+      // 1. Optional batch-create missing categories before saving transactions
+      const requestedNewCats = options?.newCategories ?? [];
+      if (requestedNewCats.length > 0) {
+        const existingLower = new Map<string, BudgetCategory>();
+        for (const cat of categories) {
+          existingLower.set(cat.name.trim().toLowerCase(), cat);
+        }
+
+        const catBatch = writeBatch(db);
+        let catOps = 0;
+        for (const catInput of requestedNewCats) {
+          const cleanName = clampString(catInput.name, LIMITS.CATEGORY_NAME_MAX);
+          if (!cleanName) continue;
+          const lower = cleanName.toLowerCase();
+          const already = existingLower.get(lower);
+          if (already) {
+            createdCatMap.set(lower, {id: already.id, name: already.name});
+            continue;
+          }
+          if (createdCatMap.has(lower)) continue;
+
+          const catId = makeSafeDocId('cat');
+          const catRef = doc(db, 'users', user.uid, 'budgetCategories', catId);
+          const cleanLimit = clampNumber(catInput.monthlyLimit ?? 0, 0, LIMITS.AMOUNT_MAX);
+          catBatch.set(catRef, {
+            ownerId: user.uid,
+            name: cleanName,
+            monthlyLimit: cleanLimit,
+            color: catInput.color,
+            icon: catInput.icon,
+            categoryType: catInput.categoryType ?? 'expense',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          createdCatMap.set(lower, {id: catId, name: cleanName});
+          catOps += 1;
+        }
+        if (catOps > 0) {
+          options?.onProgress?.({
+            completed: 0,
+            total: inputs.length,
+            stage: `Creating ${catOps} ${catOps === 1 ? 'category' : 'categories'}…`,
+          });
+          try {
+            await catBatch.commit();
+            createdCategoriesCount = catOps;
+          } catch (error) {
+            handleCloudError(error, OperationType.CREATE, `users/${user.uid}/budgetCategories`);
+          }
+        }
+      }
+
+      // 2. Write transactions in chunks of 150 and aggregate optional account deltas
+      const CHUNK_SIZE = 150;
+      const accountDeltas = new Map<string, number>();
+      const cardDeltas = new Map<string, number>();
+      let importedCount = 0;
+
+      for (let start = 0; start < inputs.length; start += CHUNK_SIZE) {
+        const slice = inputs.slice(start, start + CHUNK_SIZE);
+        const batch = writeBatch(db);
+
+        for (const input of slice) {
+          const docId = makeSafeDocId('tx');
+          const safeDate = LIMITS.DATE_PATTERN.test(input.date)
+            ? input.date
+            : `${getCurrentMonthKey()}-01`;
+          const monthKey = safeDate.slice(0, 7);
+
+          const rawCatName = clampString(input.categoryName || '', LIMITS.CATEGORY_NAME_MAX);
+          const createdMatch = rawCatName ? createdCatMap.get(rawCatName.toLowerCase()) : undefined;
+
+          const safeCategoryId =
+            input.type === 'transfer'
+              ? 'transfer'
+              : createdMatch
+                ? createdMatch.id
+                : LIMITS.ID_PATTERN.test(input.categoryId)
+                  ? input.categoryId.slice(0, LIMITS.ID_MAX)
+                  : input.type === 'income'
+                    ? 'income'
+                    : 'general';
+          const safeCategoryName =
+            input.type === 'transfer'
+              ? 'Transfer'
+              : createdMatch
+                ? createdMatch.name
+                : input.type === 'income'
+                  ? rawCatName || 'Salary'
+                  : rawCatName || 'General';
+
+          const linkedAccount = input.accountId
+            ? accounts.find((a) => a.id === input.accountId)
+            : undefined;
+          const linkedCard =
+            !linkedAccount && input.accountId
+              ? creditCards.find((c) => c.id === input.accountId)
+              : undefined;
+          const linkedToAccount = input.toAccountId
+            ? accounts.find((a) => a.id === input.toAccountId)
+            : undefined;
+          const linkedToCard =
+            !linkedToAccount && input.toAccountId
+              ? creditCards.find((c) => c.id === input.toAccountId)
+              : undefined;
+
+          const safeAccountId = linkedAccount?.id ?? linkedCard?.id ?? '';
+          const safeAccountName = linkedAccount
+            ? clampString(linkedAccount.name, LIMITS.ACCOUNT_NAME_MAX)
+            : linkedCard
+              ? clampString(linkedCard.name, LIMITS.ACCOUNT_NAME_MAX)
+              : clampString(input.accountName || '', LIMITS.ACCOUNT_NAME_MAX);
+          const safeToAccountId = linkedToAccount?.id ?? linkedToCard?.id ?? '';
+          const safeToAccountName = linkedToAccount
+            ? clampString(linkedToAccount.name, LIMITS.ACCOUNT_NAME_MAX)
+            : linkedToCard
+              ? clampString(linkedToCard.name, LIMITS.ACCOUNT_NAME_MAX)
+              : clampString(input.toAccountName || '', LIMITS.ACCOUNT_NAME_MAX);
+
+          const safeAmount = clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX);
+          const safeCurrency: CurrencyCode =
+            input.currency ?? linkedAccount?.currency ?? linkedCard?.currency ?? currency;
+          const safeToCurrency: CurrencyCode | undefined =
+            input.type === 'transfer'
+              ? input.toCurrency ?? linkedToAccount?.currency ?? linkedToCard?.currency ?? safeCurrency
+              : undefined;
+          const safeToAmount: number | undefined =
+            input.type === 'transfer'
+              ? clampNumber(
+                  input.toAmount && input.toAmount > 0
+                    ? input.toAmount
+                    : convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates),
+                  0,
+                  LIMITS.AMOUNT_MAX
+                )
+              : undefined;
+          const safeTransferFee: number | undefined =
+            input.type === 'transfer' &&
+            typeof input.transferFee === 'number' &&
+            Number.isFinite(input.transferFee) &&
+            input.transferFee > 0
+              ? clampNumber(Math.round(input.transferFee * 100) / 100, 0, LIMITS.AMOUNT_MAX)
+              : undefined;
+          const safeExpenseFee: number | undefined =
+            input.type === 'expense' &&
+            typeof input.fee === 'number' &&
+            Number.isFinite(input.fee) &&
+            input.fee > 0
+              ? clampNumber(Math.round(input.fee * 100) / 100, 0, LIMITS.AMOUNT_MAX)
+              : undefined;
+
+          const defaultMerchant =
+            input.type === 'transfer'
+              ? 'Account Transfer'
+              : input.type === 'income'
+                ? 'Income Deposit'
+                : 'Expense';
+          const safeMerchant = clampString(input.merchant, LIMITS.MERCHANT_MAX) || defaultMerchant;
+          const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+          const safeTags = cleanTags(input.tags);
+
+          const isShared = input.scope === 'together' && Boolean(togetherSpace);
+          const txRef =
+            isShared && togetherSpace
+              ? doc(db, 'spaces', togetherSpace.id, 'transactions', docId)
+              : doc(db, 'users', user.uid, 'transactions', docId);
+
+          const optionalFields: Record<string, unknown> = {
+            currency: safeCurrency,
+            tags: safeTags,
+            loggedByName,
+          };
+          if (safeAccountId) optionalFields.accountId = safeAccountId;
+          if (safeAccountName) optionalFields.accountName = safeAccountName;
+          if (input.isReconciliation) optionalFields.isReconciliation = true;
+          if (input.type === 'expense' && safeExpenseFee !== undefined) {
+            optionalFields.fee = safeExpenseFee;
+          }
+          if (input.type === 'transfer') {
+            if (safeToAccountId) optionalFields.toAccountId = safeToAccountId;
+            if (safeToAccountName) optionalFields.toAccountName = safeToAccountName;
+            if (safeToAmount !== undefined) optionalFields.toAmount = safeToAmount;
+            if (safeToCurrency) optionalFields.toCurrency = safeToCurrency;
+            if (safeTransferFee !== undefined) optionalFields.transferFee = safeTransferFee;
+          }
+
+          if (isShared && togetherSpace) {
+            batch.set(txRef, {
+              ownerId: user.uid,
+              memberIds: togetherSpace.memberIds,
+              type: input.type,
+              amount: safeAmount,
+              categoryId: safeCategoryId,
+              categoryName: safeCategoryName,
+              merchant: safeMerchant,
+              note: safeNote,
+              date: safeDate,
+              monthKey,
+              ...optionalFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(txRef, {
+              ownerId: user.uid,
+              type: input.type,
+              amount: safeAmount,
+              categoryId: safeCategoryId,
+              categoryName: safeCategoryName,
+              merchant: safeMerchant,
+              note: safeNote,
+              date: safeDate,
+              monthKey,
+              ...optionalFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          if (options?.updateBalances) {
+            const sourceTotal = getTransactionSourceDeduction({
+              type: input.type,
+              amount: safeAmount,
+              fee: safeExpenseFee,
+              transferFee: safeTransferFee,
+            });
+            if (linkedAccount && linkedAccount.ownerId === user.uid) {
+              const deltaInAccCurrency = convertAmount(
+                sourceTotal,
+                safeCurrency,
+                linkedAccount.currency,
+                fxRates
+              );
+              const signedDelta =
+                input.type === 'income' ? deltaInAccCurrency : -deltaInAccCurrency;
+              accountDeltas.set(
+                linkedAccount.id,
+                (accountDeltas.get(linkedAccount.id) ?? 0) + signedDelta
+              );
+            } else if (linkedCard && linkedCard.ownerId === user.uid) {
+              const deltaInCardCurrency = convertAmount(
+                sourceTotal,
+                safeCurrency,
+                linkedCard.currency,
+                fxRates
+              );
+              const signedCardDelta =
+                input.type === 'income' ? -deltaInCardCurrency : deltaInCardCurrency;
+              cardDeltas.set(
+                linkedCard.id,
+                (cardDeltas.get(linkedCard.id) ?? 0) + signedCardDelta
+              );
+            }
+
+            if (
+              input.type === 'transfer' &&
+              linkedToAccount &&
+              linkedToAccount.ownerId === user.uid &&
+              linkedToAccount.id !== safeAccountId
+            ) {
+              const creditInDestCurrency =
+                safeToAmount !== undefined
+                  ? convertAmount(
+                      safeToAmount,
+                      safeToCurrency ?? linkedToAccount.currency,
+                      linkedToAccount.currency,
+                      fxRates
+                    )
+                  : convertAmount(safeAmount, safeCurrency, linkedToAccount.currency, fxRates);
+              accountDeltas.set(
+                linkedToAccount.id,
+                (accountDeltas.get(linkedToAccount.id) ?? 0) + creditInDestCurrency
+              );
+            } else if (
+              input.type === 'transfer' &&
+              linkedToCard &&
+              linkedToCard.ownerId === user.uid &&
+              linkedToCard.id !== safeAccountId
+            ) {
+              const paymentInCardCurrency =
+                safeToAmount !== undefined
+                  ? convertAmount(
+                      safeToAmount,
+                      safeToCurrency ?? linkedToCard.currency,
+                      linkedToCard.currency,
+                      fxRates
+                    )
+                  : convertAmount(safeAmount, safeCurrency, linkedToCard.currency, fxRates);
+              cardDeltas.set(
+                linkedToCard.id,
+                (cardDeltas.get(linkedToCard.id) ?? 0) - paymentInCardCurrency
+              );
+            }
+          }
+        }
+
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleCloudError(error, OperationType.CREATE, `users/${user.uid}/transactions`);
+        }
+
+        importedCount += slice.length;
+        options?.onProgress?.({
+          completed: importedCount,
+          total: inputs.length,
+          stage: `Importing transactions (${importedCount} / ${inputs.length})…`,
+        });
+      }
+
+      // 3. Apply single net balance update per affected account or credit card when opted in
+      let updatedAccountsCount = 0;
+      if (options?.updateBalances && (accountDeltas.size > 0 || cardDeltas.size > 0)) {
+        options?.onProgress?.({
+          completed: importedCount,
+          total: inputs.length,
+          stage: 'Updating account balances…',
+        });
+        const balBatch = writeBatch(db);
+        for (const [accId, delta] of accountDeltas.entries()) {
+          if (Math.abs(delta) < 0.005) continue;
+          const acc = accounts.find((a) => a.id === accId);
+          if (!acc || acc.ownerId !== user.uid) continue;
+          const nextBal = clampNumber(
+            Math.round((acc.balance + delta) * 100) / 100,
+            -LIMITS.QUANTITY_MAX,
+            LIMITS.QUANTITY_MAX
+          );
+          const accRef =
+            acc.scope === 'together' && togetherSpace
+              ? doc(db, 'spaces', togetherSpace.id, 'accounts', acc.id)
+              : doc(db, 'users', user.uid, 'accounts', acc.id);
+          balBatch.update(accRef, {balance: nextBal, updatedAt: serverTimestamp()});
+          updatedAccountsCount += 1;
+        }
+        for (const [cardId, delta] of cardDeltas.entries()) {
+          if (Math.abs(delta) < 0.005) continue;
+          const card = creditCards.find((c) => c.id === cardId);
+          if (!card || card.ownerId !== user.uid) continue;
+          const nextCardBal = clampNumber(
+            Math.round((card.statementBalance + delta) * 100) / 100,
+            0,
+            LIMITS.UNIT_PRICE_MAX
+          );
+          balBatch.update(doc(db, 'users', user.uid, 'creditCards', card.id), {
+            statementBalance: nextCardBal,
+            updatedAt: serverTimestamp(),
+          });
+          updatedAccountsCount += 1;
+        }
+        if (updatedAccountsCount > 0) {
+          try {
+            await balBatch.commit();
+          } catch (error) {
+            handleCloudError(error, OperationType.UPDATE, `users/${user.uid}/accounts`);
+          }
+        }
+      }
+
+      return {importedCount, createdCategoriesCount, updatedAccountsCount};
+    },
+    [user, profile?.displayName, categories, accounts, creditCards, togetherSpace, currency, fxRates]
+  );
+
   const deleteTransaction = useCallback(
     async (tx: Transaction) => {
       if (!user) return;
@@ -3832,6 +4226,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveCategory,
       deleteCategory,
       saveTransaction,
+      importTransactionsBatch,
       deleteTransaction,
       saveRecurringItem,
       deleteRecurringItem,
@@ -3929,6 +4324,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveCategory,
       deleteCategory,
       saveTransaction,
+      importTransactionsBatch,
       deleteTransaction,
       saveRecurringItem,
       deleteRecurringItem,
@@ -3994,6 +4390,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
     const effectiveAccounts = devAccountsOverride ?? devFixture.accounts;
+    const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
     const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
     const effectiveDisabledMods = devDisabledModulesOverride ?? (devFixture.profile.disabledModules ?? []);
@@ -4030,7 +4427,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       sharedAccounts: effectiveAccounts.filter((a) => a.scope === 'together'),
       pockets: devFixture.pockets,
       categoryGroups: devFixture.categoryGroups,
-      categories: devFixture.categories,
+      categories: effectiveCategories,
       transactions: effectiveTransactions,
       personalTransactions: effectiveTransactions.filter((t) => t.scope !== 'together'),
       sharedTransactions: effectiveTransactions.filter((t) => t.scope === 'together'),
@@ -4230,6 +4627,127 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           );
         }
       },
+      importTransactionsBatch: async (inputs, options) => {
+        if (inputs.length === 0) {
+          return {importedCount: 0, createdCategoriesCount: 0, updatedAccountsCount: 0};
+        }
+        const createdCatMap = new Map<string, {id: string; name: string}>();
+        const nextCategories = [...effectiveCategories];
+        let createdCategoriesCount = 0;
+
+        for (const catInput of options?.newCategories ?? []) {
+          const cleanName = clampString(catInput.name, LIMITS.CATEGORY_NAME_MAX);
+          if (!cleanName) continue;
+          const lower = cleanName.toLowerCase();
+          const existing = nextCategories.find((c) => c.name.trim().toLowerCase() === lower);
+          if (existing) {
+            createdCatMap.set(lower, {id: existing.id, name: existing.name});
+            continue;
+          }
+          const catId = makeSafeDocId('cat');
+          const createdCat: BudgetCategory = {
+            id: catId,
+            ownerId: devFixture.user.uid,
+            name: cleanName,
+            monthlyLimit: clampNumber(catInput.monthlyLimit ?? 0, 0, LIMITS.AMOUNT_MAX),
+            color: catInput.color,
+            icon: catInput.icon,
+            categoryType: catInput.categoryType ?? 'expense',
+          };
+          nextCategories.push(createdCat);
+          createdCatMap.set(lower, {id: catId, name: cleanName});
+          createdCategoriesCount += 1;
+        }
+        if (createdCategoriesCount > 0) {
+          setDevCategoriesOverride(nextCategories);
+        }
+
+        const accountDeltas = new Map<string, number>();
+        const newTxs: Transaction[] = inputs.map((input) => {
+          const matchedCreated = input.categoryName
+            ? createdCatMap.get(input.categoryName.trim().toLowerCase())
+            : undefined;
+          const feeDeduct =
+            input.type === 'expense'
+              ? input.fee && input.fee > 0
+                ? input.fee
+                : 0
+              : input.type === 'transfer' && input.transferFee && input.transferFee > 0
+                ? input.transferFee
+                : 0;
+          const txCurrency = input.currency ?? devFixture.currency;
+
+          if (options?.updateBalances && input.accountId) {
+            const acc = effectiveAccounts.find((a) => a.id === input.accountId);
+            if (acc) {
+              const sourceTotal = input.amount + feeDeduct;
+              const converted = convertAmount(sourceTotal, txCurrency, acc.currency, fxRates);
+              const signedDelta = input.type === 'income' ? converted : -converted;
+              accountDeltas.set(acc.id, (accountDeltas.get(acc.id) ?? 0) + signedDelta);
+            }
+            if (input.type === 'transfer' && input.toAccountId) {
+              const destAcc = effectiveAccounts.find((a) => a.id === input.toAccountId);
+              if (destAcc) {
+                const credit = convertAmount(
+                  input.toAmount ?? input.amount,
+                  input.toCurrency ?? txCurrency,
+                  destAcc.currency,
+                  fxRates
+                );
+                accountDeltas.set(destAcc.id, (accountDeltas.get(destAcc.id) ?? 0) + credit);
+              }
+            }
+          }
+
+          return {
+            id: makeSafeDocId('tx'),
+            ownerId: devFixture.user.uid,
+            type: input.type,
+            amount: input.amount,
+            ...(input.type === 'expense' && input.fee && input.fee > 0 ? {fee: input.fee} : {}),
+            ...(input.type === 'transfer' && input.transferFee && input.transferFee > 0
+              ? {transferFee: input.transferFee}
+              : {}),
+            ...(input.isReconciliation ? {isReconciliation: true} : {}),
+            categoryId: matchedCreated?.id ?? input.categoryId,
+            categoryName: matchedCreated?.name ?? input.categoryName,
+            merchant: input.merchant,
+            note: input.note,
+            date: input.date,
+            monthKey: input.date.slice(0, 7),
+            accountId: input.accountId,
+            accountName: input.accountName,
+            toAccountId: input.toAccountId,
+            toAccountName: input.toAccountName,
+            currency: txCurrency,
+            tags: input.tags,
+            scope: input.scope ?? 'mine',
+          };
+        });
+
+        setDevTransactionsOverride([...newTxs.reverse(), ...effectiveTransactions]);
+        let updatedAccountsCount = 0;
+        if (options?.updateBalances && accountDeltas.size > 0) {
+          setDevAccountsOverride(
+            effectiveAccounts.map((a) => {
+              const d = accountDeltas.get(a.id) ?? 0;
+              if (Math.abs(d) < 0.005) return a;
+              updatedAccountsCount += 1;
+              return {...a, balance: Math.round((a.balance + d) * 100) / 100};
+            })
+          );
+        }
+        options?.onProgress?.({
+          completed: inputs.length,
+          total: inputs.length,
+          stage: `Imported ${inputs.length} transactions`,
+        });
+        return {
+          importedCount: inputs.length,
+          createdCategoriesCount,
+          updatedAccountsCount,
+        };
+      },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },
@@ -4244,6 +4762,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devDisabledModulesOverride,
     devPaydayScheduleOverride,
     devAccountsOverride,
+    devCategoriesOverride,
     devTransactionsOverride,
     fxRates,
     effectiveTheme,

@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Trash2} from 'lucide-react';
+import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {getTodayISO} from '../lib/format';
 import {

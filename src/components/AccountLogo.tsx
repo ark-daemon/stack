@@ -1,5 +1,5 @@
 import React, {useId, useState} from 'react';
-import {Banknote, Coins, CreditCard, Landmark, Smartphone, TrendingUp, Wallet} from 'lucide-react';
+import {Banknote, Coins, CreditCard, Landmark, Smartphone, TrendingUp, Wallet} from './icons';
 import {
   CATEGORY_COLOR_META,
   type AccountType,

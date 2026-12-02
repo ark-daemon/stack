@@ -21,7 +21,7 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
-} from 'lucide-react';
+} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
 import {CategoryIcon} from '../components/CategoryIcon';
@@ -703,7 +703,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]">
-                  <TrendingUp className="h-4 w-4" />
+                  <TrendingUp className="h-4 w-4" weight="duotone" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Income</span>
               </div>
@@ -715,7 +715,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEEEF] dark:bg-[#341A20] text-[#C84050] dark:text-[#F87D8A]">
-                  <TrendingDown className="h-4 w-4" />
+                  <TrendingDown className="h-4 w-4" weight="duotone" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Expenses</span>
               </div>
@@ -727,7 +727,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <ArrowLeftRight className="h-4 w-4" weight="duotone" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Net cash flow</span>
               </div>
@@ -750,7 +750,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                  <Percent className="h-3.5 w-3.5" />
+                  <Percent className="h-3.5 w-3.5" weight="duotone" />
                 </span>
                 <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Savings rate</span>
               </div>
@@ -972,9 +972,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         }`}
                       >
                         {isReconciliation ? (
-                          <Scale className="h-4.5 w-4.5" />
+                          <Scale className="h-4.5 w-4.5" weight="duotone" />
                         ) : isTransfer ? (
-                          <ArrowLeftRight className="h-4.5 w-4.5" />
+                          <ArrowLeftRight className="h-4.5 w-4.5" weight="duotone" />
                         ) : (
                           <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
                         )}

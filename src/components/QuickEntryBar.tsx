@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {CornerDownLeft, Sparkles, User, Users} from 'lucide-react';
+import {CornerDownLeft, Sparkles, User, Users} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency} from '../lib/format';
 import {convertAmount} from '../lib/fx';

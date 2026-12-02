@@ -14,7 +14,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
-} from 'lucide-react';
+} from '../components/icons';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {useFinance} from '../context/FinanceContext';
 import {
@@ -82,15 +82,15 @@ const AssetClassIcon: React.FC<{assetClass: AssetClass; className?: string}> = (
 }) => {
   switch (assetClass) {
     case 'stocks':
-      return <TrendingUp className={className} />;
+      return <TrendingUp className={className} weight="duotone" />;
     case 'crypto':
-      return <Bitcoin className={className} />;
+      return <Bitcoin className={className} weight="duotone" />;
     case 'cash':
-      return <Landmark className={className} />;
+      return <Landmark className={className} weight="duotone" />;
     case 'real_estate':
-      return <Building2 className={className} />;
+      return <Building2 className={className} weight="duotone" />;
     case 'debt':
-      return <CreditCard className={className} />;
+      return <CreditCard className={className} weight="duotone" />;
   }
 };
 
@@ -727,7 +727,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                <Landmark className="h-4 w-4" />
+                <Landmark className="h-4 w-4" weight="duotone" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -769,7 +769,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]">
-                  <TrendingUp className="h-4 w-4" />
+                  <TrendingUp className="h-4 w-4" weight="duotone" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -811,7 +811,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E5] dark:bg-[#2F2312] text-[#B87318] dark:text-[#F0B95B]">
-                <Lock className="h-4 w-4" />
+                <Lock className="h-4 w-4" weight="duotone" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -869,7 +869,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                      <Wallet className="h-4 w-4" />
+                      <Wallet className="h-4 w-4" weight="duotone" />
                     </span>
                     <div className="min-w-0">
                       <p

@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Edit3, Landmark, Plus, Sparkles, Trash2} from 'lucide-react';
+import {Edit3, Landmark, Plus, Sparkles, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';

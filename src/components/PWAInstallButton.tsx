@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Download, Monitor, PlusSquare, Share, Smartphone, WifiOff, X} from 'lucide-react';
+import {Download, Monitor, PlusSquare, Share, Smartphone, WifiOff, X} from './icons';
 import {motion} from 'motion/react';
 import {useOnlineStatus, usePWAInstall} from '../hooks/usePWAInstall';
 import {lockPageScroll} from '../lib/scrollLock';

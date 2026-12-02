@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {ArrowLeftRight, RotateCcw} from 'lucide-react';
+import {ArrowLeftRight, RotateCcw} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency} from '../lib/format';
 import {LIMITS, type Account, type Pocket} from '../types/finance';

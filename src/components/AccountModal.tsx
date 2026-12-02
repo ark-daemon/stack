@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Check, ChevronDown, Scale, Search, Trash2, X} from 'lucide-react';
+import {Check, ChevronDown, Scale, Search, Trash2, X} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {

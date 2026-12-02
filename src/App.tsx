@@ -12,6 +12,7 @@ import {
   EyeOff,
   Globe2,
   Home,
+  IconContext,
   Landmark,
   Menu,
   Moon,
@@ -27,7 +28,8 @@ import {
   Target,
   Users,
   Wallet,
-} from 'lucide-react';
+  type AppIcon,
+} from './components/icons';
 import {StakdMark} from './components/CategoryIcon';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
@@ -64,6 +66,9 @@ const CategoryModal = lazy(() =>
 );
 const CommandPaletteModal = lazy(() =>
   import('./components/CommandPaletteModal').then((m) => ({default: m.CommandPaletteModal}))
+);
+const CsvImportModal = lazy(() =>
+  import('./components/CsvImportModal').then((m) => ({default: m.CsvImportModal}))
 );
 const GuidedTourOverlay = lazy(() =>
   import('./components/GuidedTourOverlay').then((m) => ({default: m.GuidedTourOverlay}))
@@ -142,7 +147,7 @@ const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({op
 const CORE_NAV_ITEMS: {
   key: NavTab;
   label: string;
-  icon: React.ComponentType<{className?: string}>;
+  icon: AppIcon;
 }[] = [
   {key: 'overview', label: 'Home', icon: Home},
   {key: 'portfolio', label: 'Net Worth', icon: PieChart},
@@ -159,7 +164,7 @@ type SidebarModuleKey = Exclude<TrackModuleKey, 'investments'>;
 
 const MODULE_NAV_META: Record<
   SidebarModuleKey,
-  {label: string; icon: React.ComponentType<{className?: string}>}
+  {label: string; icon: AppIcon}
 > = {
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
   loans: {label: 'Loans & OLA', icon: Landmark},
@@ -330,6 +335,7 @@ const StakdShell: React.FC = () => {
   const [defaultHoldingClass, setDefaultHoldingClass] = useState<AssetClass>('stocks');
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInstant, setPaletteInstant] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
@@ -479,6 +485,7 @@ const StakdShell: React.FC = () => {
         !catModalOpen &&
         !holdingModalOpen &&
         !accountModalOpen &&
+        !csvImportOpen &&
         !trackMoreOpen &&
         !tourOpen &&
         !onboardingCarouselOpen
@@ -794,7 +801,7 @@ const StakdShell: React.FC = () => {
                 }`}
               >
                 <span className="relative z-10 flex items-center gap-3 min-w-0">
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" weight={active ? 'fill' : 'regular'} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {showDueBadge && (
@@ -837,7 +844,10 @@ const StakdShell: React.FC = () => {
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                <Icon
+                  className="relative z-10 h-4 w-4 shrink-0"
+                  weight={active ? 'fill' : 'regular'}
+                />
                 <span className="relative z-10">{meta.label}</span>
               </button>
             );
@@ -865,7 +875,10 @@ const StakdShell: React.FC = () => {
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6]/80 dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
-              <Settings className="relative z-10 h-4 w-4 shrink-0" />
+              <Settings
+                className="relative z-10 h-4 w-4 shrink-0"
+                weight={activeTab === 'settings' ? 'fill' : 'regular'}
+              />
               <span className="relative z-10">Settings</span>
             </button>
           </div>
@@ -1078,7 +1091,10 @@ const StakdShell: React.FC = () => {
                 )}
                 {activeTab === 'goals' && <GoalsView />}
                 {activeTab === 'transactions' && (
-                  <TransactionsView onOpenQuickEntry={openQuickEntry} />
+                  <TransactionsView
+                    onOpenQuickEntry={openQuickEntry}
+                    onOpenCsvImport={() => setCsvImportOpen(true)}
+                  />
                 )}
                 {activeTab === 'recurring' && <RecurringView />}
                 {activeTab === 'insights' && <InsightsView />}
@@ -1090,6 +1106,7 @@ const StakdShell: React.FC = () => {
                 {activeTab === 'settings' && (
                   <SettingsView
                     onOpenTrackMore={() => setTrackMoreOpen(true)}
+                    onOpenCsvImport={() => setCsvImportOpen(true)}
                     onStartTour={startTour}
                     onOpenWelcomeCarousel={() => {
                       triggerHaptic('selection');
@@ -1136,7 +1153,10 @@ const StakdShell: React.FC = () => {
                       : 'text-[#5A6978] dark:text-[#8E9EAE]'
                   }`}
                 >
-                  <Icon className="relative z-10 h-[19px] w-[19px]" />
+                  <Icon
+                    className="relative z-10 h-[19px] w-[19px]"
+                    weight={active ? 'fill' : 'regular'}
+                  />
                   <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
                     {item.label}
                   </span>
@@ -1183,7 +1203,7 @@ const StakdShell: React.FC = () => {
             aria-label="New transaction"
             className="pointer-events-auto btn-primary flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full"
           >
-            <Plus className="h-6 w-6 stroke-[2.25]" />
+            <Plus className="h-6 w-6" weight="bold" />
           </button>
         </div>
       </nav>
@@ -1472,7 +1492,18 @@ const StakdShell: React.FC = () => {
             onAddTransaction={openQuickEntry}
             onAddAccount={() => setAccountModalOpen(true)}
             onOpenTrackMore={() => setTrackMoreOpen(true)}
+            onOpenCsvImport={() => setCsvImportOpen(true)}
             onStartTour={() => startTour()}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={csvImportOpen}>
+          <CsvImportModal
+            open={csvImportOpen}
+            onClose={() => setCsvImportOpen(false)}
+            onViewTransactions={() => {
+              setCsvImportOpen(false);
+              navigateTo('transactions');
+            }}
           />
         </LazyModalGate>
         <LazyModalGate open={trackMoreOpen}>
@@ -1595,13 +1626,15 @@ const StakdShell: React.FC = () => {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <FinanceProvider>
-          <ToastProvider>
-            <StakdShell />
-          </ToastProvider>
-        </FinanceProvider>
-      </ErrorBoundary>
+      <IconContext.Provider value={{weight: 'regular'}}>
+        <ErrorBoundary>
+          <FinanceProvider>
+            <ToastProvider>
+              <StakdShell />
+            </ToastProvider>
+          </FinanceProvider>
+        </ErrorBoundary>
+      </IconContext.Provider>
     </MotionConfig>
   );
 }

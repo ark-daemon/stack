@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {ArrowRight, Check, Compass, Sparkles} from 'lucide-react';
+import {ArrowRight, Check, Compass, Sparkles} from './icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {StakdMark} from './CategoryIcon';
 import {SelectDropdown} from './SelectDropdown';

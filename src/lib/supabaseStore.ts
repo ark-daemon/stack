@@ -993,8 +993,17 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
           data: Record<string, unknown>;
           updated_at: string;
         }> = [];
+        const bulkSpaceUpserts: Array<{
+          space_id: string;
+          collection: string;
+          id: string;
+          owner_id: string;
+          data: Record<string, unknown>;
+          updated_at: string;
+        }> = [];
         const bulkUserDeletes = new Map<string, {uid: string; col: string; ids: string[]}>();
         const remainingOps: typeof preparedOps = [];
+        let fallbackSpaceOwnerId: string | null = null;
 
         for (const op of preparedOps) {
           if (op.type === 'set' && op.ref.target.kind === 'user_doc') {
@@ -1002,6 +1011,25 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
               owner_id: op.ref.target.uid,
               collection: op.ref.target.col,
               id: op.ref.target.id,
+              data: op.clean,
+              updated_at: nowIso,
+            });
+          } else if (op.type === 'set' && op.ref.target.kind === 'space_doc_record') {
+            let ownerId =
+              typeof op.clean.ownerId === 'string' && op.clean.ownerId
+                ? op.clean.ownerId
+                : currentRealtimeUserId || '';
+            if (!ownerId) {
+              if (fallbackSpaceOwnerId === null) {
+                fallbackSpaceOwnerId = (await client.auth.getUser()).data.user?.id || '';
+              }
+              ownerId = fallbackSpaceOwnerId;
+            }
+            bulkSpaceUpserts.push({
+              space_id: op.ref.target.spaceId,
+              collection: op.ref.target.col,
+              id: op.ref.target.id,
+              owner_id: ownerId,
               data: op.clean,
               updated_at: nowIso,
             });
@@ -1023,6 +1051,13 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
           const {error} = await client
             .from('user_records')
             .upsert(bulkUserUpserts, {onConflict: 'owner_id,collection,id'});
+          if (error) throw error;
+        }
+
+        if (bulkSpaceUpserts.length > 0) {
+          const {error} = await client
+            .from('space_records')
+            .upsert(bulkSpaceUpserts, {onConflict: 'space_id,collection,id'});
           if (error) throw error;
         }
 
