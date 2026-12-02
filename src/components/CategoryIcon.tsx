@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Heart,
   Home,
+  type IconWeight,
   Landmark,
   Layers,
   Music,
@@ -40,7 +41,7 @@ import {
   Wifi,
   Wrench,
   Zap,
-} from 'lucide-react';
+} from './icons';
 import type {CategoryIconKey} from '../types/finance';
 
 export const CATEGORY_ICON_OPTIONS: {key: CategoryIconKey; label: string}[] = [
@@ -89,88 +90,89 @@ export const CATEGORY_ICON_OPTIONS: {key: CategoryIconKey; label: string}[] = [
 export const CategoryIcon: React.FC<{
   icon: CategoryIconKey;
   className?: string;
-}> = ({icon, className = 'h-4 w-4'}) => {
+  weight?: IconWeight;
+}> = ({icon, className = 'h-4 w-4', weight = 'duotone'}) => {
   switch (icon) {
     case 'home':
-      return <Home className={className} />;
+      return <Home className={className} weight={weight} />;
     case 'utensils':
-      return <Utensils className={className} />;
+      return <Utensils className={className} weight={weight} />;
     case 'shopping-cart':
-      return <ShoppingCart className={className} />;
+      return <ShoppingCart className={className} weight={weight} />;
     case 'coffee':
-      return <Coffee className={className} />;
+      return <Coffee className={className} weight={weight} />;
     case 'pizza':
-      return <Pizza className={className} />;
+      return <Pizza className={className} weight={weight} />;
     case 'car':
-      return <Car className={className} />;
+      return <Car className={className} weight={weight} />;
     case 'bus':
-      return <Bus className={className} />;
+      return <Bus className={className} weight={weight} />;
     case 'fuel':
-      return <Fuel className={className} />;
+      return <Fuel className={className} weight={weight} />;
     case 'shopping-bag':
-      return <ShoppingBag className={className} />;
+      return <ShoppingBag className={className} weight={weight} />;
     case 'shirt':
-      return <Shirt className={className} />;
+      return <Shirt className={className} weight={weight} />;
     case 'zap':
-      return <Zap className={className} />;
+      return <Zap className={className} weight={weight} />;
     case 'wifi':
-      return <Wifi className={className} />;
+      return <Wifi className={className} weight={weight} />;
     case 'smartphone':
-      return <Smartphone className={className} />;
+      return <Smartphone className={className} weight={weight} />;
     case 'tv':
-      return <Tv className={className} />;
+      return <Tv className={className} weight={weight} />;
     case 'gamepad-2':
-      return <Gamepad2 className={className} />;
+      return <Gamepad2 className={className} weight={weight} />;
     case 'music':
-      return <Music className={className} />;
+      return <Music className={className} weight={weight} />;
     case 'ticket':
-      return <Ticket className={className} />;
+      return <Ticket className={className} weight={weight} />;
     case 'camera':
-      return <Camera className={className} />;
+      return <Camera className={className} weight={weight} />;
     case 'heart':
-      return <Heart className={className} />;
+      return <Heart className={className} weight={weight} />;
     case 'stethoscope':
-      return <Stethoscope className={className} />;
+      return <Stethoscope className={className} weight={weight} />;
     case 'pill':
-      return <Pill className={className} />;
+      return <Pill className={className} weight={weight} />;
     case 'dumbbell':
-      return <Dumbbell className={className} />;
+      return <Dumbbell className={className} weight={weight} />;
     case 'scissors':
-      return <Scissors className={className} />;
+      return <Scissors className={className} weight={weight} />;
     case 'plane':
-      return <Plane className={className} />;
+      return <Plane className={className} weight={weight} />;
     case 'building-2':
-      return <Building2 className={className} />;
+      return <Building2 className={className} weight={weight} />;
     case 'wrench':
-      return <Wrench className={className} />;
+      return <Wrench className={className} weight={weight} />;
     case 'graduation-cap':
-      return <GraduationCap className={className} />;
+      return <GraduationCap className={className} weight={weight} />;
     case 'book-open':
-      return <BookOpen className={className} />;
+      return <BookOpen className={className} weight={weight} />;
     case 'paw-print':
-      return <PawPrint className={className} />;
+      return <PawPrint className={className} weight={weight} />;
     case 'baby':
-      return <Baby className={className} />;
+      return <Baby className={className} weight={weight} />;
     case 'briefcase':
-      return <Briefcase className={className} />;
+      return <Briefcase className={className} weight={weight} />;
     case 'landmark':
-      return <Landmark className={className} />;
+      return <Landmark className={className} weight={weight} />;
     case 'credit-card':
-      return <CreditCard className={className} />;
+      return <CreditCard className={className} weight={weight} />;
     case 'piggy-bank':
-      return <PiggyBank className={className} />;
+      return <PiggyBank className={className} weight={weight} />;
     case 'trending-up':
-      return <TrendingUp className={className} />;
+      return <TrendingUp className={className} weight={weight} />;
     case 'shield':
-      return <Shield className={className} />;
+      return <Shield className={className} weight={weight} />;
     case 'wallet':
-      return <Wallet className={className} />;
+      return <Wallet className={className} weight={weight} />;
     case 'gift':
-      return <Gift className={className} />;
+      return <Gift className={className} weight={weight} />;
     case 'sparkles':
-      return <Sparkles className={className} />;
+      return <Sparkles className={className} weight={weight} />;
     default:
-      return <Layers className={className} />;
+      return <Layers className={className} weight={weight} />;
   }
 };
 

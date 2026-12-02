@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Archive, CheckCircle2, Plus, Target} from 'lucide-react';
+import {Archive, CheckCircle2, Plus, Target} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';

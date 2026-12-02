@@ -1,5 +1,5 @@
 import React, {useMemo, useRef, useState} from 'react';
-import {Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, X} from 'lucide-react';
+import {Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, X} from './icons';
 import {formatShortDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {FloatingPopover} from './FloatingPopover';

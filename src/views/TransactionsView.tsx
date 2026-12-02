@@ -12,8 +12,9 @@ import {
   Scale,
   Search,
   SlidersHorizontal,
+  Upload,
   X,
-} from 'lucide-react';
+} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -50,6 +51,7 @@ import {
 
 interface TransactionsViewProps {
   onOpenQuickEntry: () => void;
+  onOpenCsvImport?: () => void;
 }
 
 type SearchField = 'all' | 'merchant' | 'category' | 'date';
@@ -252,7 +254,10 @@ const HighlightText: React.FC<{text: string; tokens: string[]; active: boolean}>
   );
 };
 
-export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEntry}) => {
+export const TransactionsView: React.FC<TransactionsViewProps> = ({
+  onOpenQuickEntry,
+  onOpenCsvImport,
+}) => {
   const {
     user,
     transactions,
@@ -853,7 +858,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2.5 sm:gap-3">
         <div className="min-w-0">
           <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
             Transactions
@@ -864,6 +869,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenCsvImport && (
+            <button
+              type="button"
+              onClick={onOpenCsvImport}
+              aria-label="Import CSV"
+              title="Import CSV"
+              className="surface-card inline-flex h-11 w-11 sm:w-auto sm:min-h-[42px] sm:px-3.5 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
+            >
+              <Upload className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Import CSV</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => exportTransactionsCsv(sortedTransactions, currency)}
@@ -1452,9 +1469,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                       }`}
                     >
                       {isReconciliation ? (
-                        <Scale className="h-4.5 w-4.5" />
+                        <Scale className="h-4.5 w-4.5" weight="duotone" />
                       ) : isTransfer ? (
-                        <ArrowLeftRight className="h-4.5 w-4.5" />
+                        <ArrowLeftRight className="h-4.5 w-4.5" weight="duotone" />
                       ) : (
                         <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
                       )}

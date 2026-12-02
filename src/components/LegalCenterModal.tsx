@@ -8,7 +8,7 @@ import {
   Scale,
   ShieldCheck,
   X,
-} from 'lucide-react';
+} from './icons';
 import {motion} from 'motion/react';
 import {useFluidSheet} from '../lib/triggerOrigin';
 

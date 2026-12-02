@@ -6,8 +6,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Wallet,
-  type LucideIcon,
-} from 'lucide-react';
+  type AppIcon,
+} from '../components/icons';
 import type {NavTab} from '../types/finance';
 
 export type TourActionType =
@@ -31,7 +31,7 @@ export interface LiveTourStep {
   actionLabel?: string;
   actionType?: TourActionType;
   pausesTourOnAction?: boolean;
-  icon: LucideIcon;
+  icon: AppIcon;
 }
 
 export const LIVE_TOUR_STEPS: LiveTourStep[] = [

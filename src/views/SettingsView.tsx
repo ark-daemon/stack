@@ -22,11 +22,12 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Upload,
   User,
   Users,
   Vibrate,
   VibrateOff,
-} from 'lucide-react';
+} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
 import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
@@ -59,12 +60,14 @@ import {LIMITS, type CurrencyCode, type PaydaySchedulePreset} from '../types/fin
 
 interface SettingsViewProps {
   onOpenTrackMore?: () => void;
+  onOpenCsvImport?: () => void;
   onStartTour?: (stepId?: string) => void;
   onOpenWelcomeCarousel?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenTrackMore,
+  onOpenCsvImport,
   onStartTour,
   onOpenWelcomeCarousel,
 }) => {
@@ -1176,6 +1179,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Download your transactions and portfolio holdings as a CSV spreadsheet, or save a full JSON backup.
               </p>
             </div>
+
+            {onOpenCsvImport && (
+              <div className="surface-recessed rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] flex items-center justify-center shrink-0">
+                    <Upload className="h-5 w-5 text-brand-ink" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      Import Data (CSV)
+                    </p>
+                    <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      Import from Spendee, Wallet, Money Manager, Cashew, Monarch, YNAB, or bank sheets
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenCsvImport}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-4 py-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
+                >
+                  <Upload className="h-4 w-4 text-brand-ink" />
+                  Import CSV
+                </button>
+              </div>
+            )}
 
             <div className="surface-recessed rounded-2xl p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

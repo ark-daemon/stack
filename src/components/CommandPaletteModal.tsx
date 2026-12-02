@@ -22,10 +22,11 @@ import {
   Sun,
   Tag,
   Target,
+  Upload,
   Users,
   Wallet,
   X,
-} from 'lucide-react';
+} from './icons';
 import {motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {useFinance} from '../context/FinanceContext';
@@ -42,6 +43,7 @@ interface CommandPaletteModalProps {
   onAddTransaction: () => void;
   onAddAccount: () => void;
   onOpenTrackMore: () => void;
+  onOpenCsvImport?: () => void;
   onStartTour?: () => void;
 }
 
@@ -65,6 +67,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onAddTransaction,
   onAddAccount,
   onOpenTrackMore,
+  onOpenCsvImport,
   onStartTour,
 }) => {
   const {
@@ -187,6 +190,22 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           onOpenTrackMore();
         },
       },
+      ...(onOpenCsvImport
+        ? [
+            {
+              id: 'act_import_csv',
+              group: 'Quick Actions',
+              label: 'Import CSV Data',
+              subtitle: 'Bulk upload from Spendee, Wallet, Monarch, YNAB, or bank CSV',
+              keywords: 'import csv upload migrate spendee wallet monarch ynab cashew spreadsheet',
+              icon: <Upload className="h-4 w-4" />,
+              action: () => {
+                onClose();
+                onOpenCsvImport();
+              },
+            },
+          ]
+        : []),
       ...(onStartTour
         ? [
             {

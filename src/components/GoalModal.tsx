@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Search, Trash2} from 'lucide-react';
+import {Search, Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {buildAccountSelectGroups, buildCurrencyOptions} from '../lib/selectOptions';
 import {

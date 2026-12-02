@@ -8,7 +8,7 @@ import {
   PauseCircle,
   Plus,
   Repeat,
-} from 'lucide-react';
+} from '../components/icons';
 import {RecurringModal} from '../components/RecurringModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';

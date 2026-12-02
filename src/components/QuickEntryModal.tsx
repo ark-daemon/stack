@@ -14,7 +14,7 @@ import {
   Users,
   Wallet,
   X,
-} from 'lucide-react';
+} from './icons';
 import {AnimatePresence, motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {CategoryIcon, StakdMark} from './CategoryIcon';
@@ -1814,7 +1814,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     transition={{type: 'spring', stiffness: 520, damping: 24}}
                     className="inline-flex items-center gap-1.5"
                   >
-                    <Check className="h-4 w-4 stroke-[2.5]" />
+                    <Check className="h-4 w-4" weight="bold" />
                     <span>Saved</span>
                   </motion.span>
                 ) : (

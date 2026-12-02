@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
-} from 'lucide-react';
+} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {CategoryIcon, StakdMark} from '../components/CategoryIcon';
@@ -1127,7 +1127,11 @@ export const SignInView: React.FC = () => {
                     Keep your sidebar minimal until you need more
                   </h3>
                 </div>
-                <Sparkles className="h-5 w-5 text-[#5F5296] shrink-0 mt-0.5" aria-hidden="true" />
+                <Sparkles
+                  className="h-5 w-5 text-[#5F5296] shrink-0 mt-0.5"
+                  weight="duotone"
+                  aria-hidden="true"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1154,7 +1158,7 @@ export const SignInView: React.FC = () => {
                               : 'bg-[#F0EEF8] text-[#45415C]'
                           }`}
                         >
-                          <Icon className="h-4 w-4" aria-hidden="true" />
+                          <Icon className="h-4 w-4" weight="duotone" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-[#14121F] truncate">

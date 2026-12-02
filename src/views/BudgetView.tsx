@@ -9,7 +9,7 @@ import {
   Plus,
   Search,
   Target,
-} from 'lucide-react';
+} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {QuickEntryBar} from '../components/QuickEntryBar';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';

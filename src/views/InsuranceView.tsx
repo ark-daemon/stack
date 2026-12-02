@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Edit3, Plus, ShieldCheck, Trash2} from 'lucide-react';
+import {Edit3, Plus, ShieldCheck, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';

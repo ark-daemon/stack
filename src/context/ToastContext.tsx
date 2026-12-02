@@ -1,5 +1,5 @@
 import React, {createContext, useCallback, useContext, useState} from 'react';
-import {CheckCircle2, Info, RotateCcw, X} from 'lucide-react';
+import {CheckCircle2, Info, RotateCcw, X} from '../components/icons';
 import {Toaster, toast as sonnerToast} from 'sonner';
 import {triggerHaptic} from '../lib/haptics';
 

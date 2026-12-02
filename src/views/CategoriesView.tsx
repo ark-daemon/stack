@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {ChevronDown, FolderPlus, Pencil, Plus} from 'lucide-react';
+import {ChevronDown, FolderPlus, Pencil, Plus} from '../components/icons';
 import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';

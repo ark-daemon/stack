@@ -12,7 +12,7 @@ import {
   Scale,
   Users,
   Wallet,
-} from 'lucide-react';
+} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
 import {PocketModal} from '../components/PocketModal';

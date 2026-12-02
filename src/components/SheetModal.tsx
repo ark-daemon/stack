@@ -1,5 +1,5 @@
 import React, {useEffect} from 'react';
-import {X} from 'lucide-react';
+import {X} from './icons';
 import {motion} from 'motion/react';
 import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
@@ -8,6 +8,7 @@ interface SheetModalProps {
   open: boolean;
   title: string;
   subtitle?: string;
+  maxWidthClass?: string;
   onClose: () => void;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -17,6 +18,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   open,
   title,
   subtitle,
+  maxWidthClass = 'sm:max-w-lg',
   onClose,
   footer,
   children,
@@ -59,7 +61,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
       <motion.div
         ref={panelRef}
         style={panelStyle}
-        className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden"
+        className={`w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}

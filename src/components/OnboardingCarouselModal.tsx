@@ -14,7 +14,7 @@ import {
   Wallet,
   X,
   Zap,
-} from 'lucide-react';
+} from './icons';
 import {AnimatePresence, motion, type PanInfo, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency} from './AnimatedNumber';
 import {StakdMark} from './CategoryIcon';

@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Trash2} from 'lucide-react';
+import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {
   CATEGORY_COLOR_META,

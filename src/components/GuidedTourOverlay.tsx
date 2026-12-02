@@ -6,7 +6,7 @@ import {
   ChevronDown,
   Compass,
   X,
-} from 'lucide-react';
+} from './icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {FLUID_SPRINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
