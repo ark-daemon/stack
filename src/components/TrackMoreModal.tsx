@@ -1,5 +1,5 @@
 import React from 'react';
-import {Check, CreditCard, Globe2, Landmark, ShieldCheck} from 'lucide-react';
+import {Check, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from 'lucide-react';
 import {useFinance} from '../context/FinanceContext';
 import {TRACK_MODULES, type NavTab, type TrackModuleKey} from '../types/finance';
 import {SheetModal} from './SheetModal';
@@ -11,6 +11,7 @@ interface TrackMoreModalProps {
 }
 
 const MODULE_ICONS: Record<TrackModuleKey, React.FC<{className?: string}>> = {
+  investments: TrendingUp,
   credit_cards: CreditCard,
   loans: Landmark,
   insurance: ShieldCheck,
@@ -25,6 +26,8 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
   const {
     activeModules,
     toggleModule,
+    holdings,
+    accounts,
     creditCards,
     loans,
     insurancePolicies,
@@ -32,6 +35,9 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
   } = useFinance();
 
   const countByModule: Record<TrackModuleKey, number> = {
+    investments:
+      holdings.filter((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto').length +
+      accounts.filter((a) => a.accountType === 'stocks' || a.accountType === 'crypto').length,
     credit_cards: creditCards.length,
     loans: loans.length,
     insurance: insurancePolicies.length,
@@ -83,12 +89,12 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        onNavigate(mod.key);
+                        onNavigate(mod.key === 'investments' ? 'portfolio' : mod.key);
                         onClose();
                       }}
                       className="mt-2 text-xs font-medium text-brand-ink hover:underline"
                     >
-                      Open {mod.label} →
+                      {mod.key === 'investments' ? 'Open in Net Worth →' : `Open ${mod.label} →`}
                     </button>
                   )}
                 </div>

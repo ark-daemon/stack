@@ -59,8 +59,11 @@ interface BrandMatcher {
 
 const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'gotyme', label: 'GoTyme Bank', patterns: [/\bgotyme\b/, /\bgo\s*tyme\b/]},
-  {id: 'maribank', label: 'MariBank', patterns: [/\bmaribank\b/, /\bmari\s*bank\b/]},
-  {id: 'seabank', label: 'SeaBank', patterns: [/\bseabank\b/, /\bsea\s*bank\b/]},
+  {
+    id: 'maribank',
+    label: 'MariBank (SeaBank)',
+    patterns: [/\bmaribank\b/, /\bmari\s*bank\b/, /\bseabank\b/, /\bsea\s*bank\b/],
+  },
   {id: 'gcash', label: 'GCash', patterns: [/\bgcash\b/, /\bg-?cash\b/, /\bgloan\b/, /\bggives\b/, /\bgcredit\b/]},
   {id: 'maya', label: 'Maya', patterns: [/\bmaya\b/, /\bpaymaya\b/]},
   {id: 'bpi', label: 'BPI', patterns: [/\bbpi\b/, /bank of the philippine islands/, /\bvybe\b/]},

@@ -14,6 +14,7 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {QuickEntryBar} from '../components/QuickEntryBar';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {useFinance} from '../context/FinanceContext';
+import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -88,7 +89,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     let income = 0;
 
     for (const t of monthTransactions) {
-      if (t.type === 'transfer') continue;
+      if (isExcludedFromCashflow(t)) continue;
       const amt = convertToBase(t.amount, t.currency ?? currency);
       if (t.type === 'income') {
         income += amt;

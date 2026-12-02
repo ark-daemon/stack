@@ -9,6 +9,7 @@ import {
   Lock,
   PiggyBank,
   Plus,
+  Scale,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -16,6 +17,10 @@ import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
 import {PocketModal} from '../components/PocketModal';
 import {useFinance} from '../context/FinanceContext';
+import {
+  LIQUIDITY_TIER_META,
+  resolveAccountLiquidityTier,
+} from '../lib/financeMetrics';
 import {formatCurrency, formatPossessiveName, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -56,6 +61,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
   const [cardsCollapsed, setCardsCollapsed] = useState(false);
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountModalMode, setAccountModalMode] = useState<'details' | 'reconcile'>('details');
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
 
   const [pocketModalOpen, setPocketModalOpen] = useState(false);
@@ -130,11 +136,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
   const openNewAccount = () => {
     setEditingAccount(null);
+    setAccountModalMode('details');
     setAccountModalOpen(true);
   };
 
   const openEditAccount = (acc: Account) => {
     setEditingAccount(acc);
+    setAccountModalMode('details');
+    setAccountModalOpen(true);
+  };
+
+  const openReconcileAccount = (acc: Account) => {
+    setEditingAccount(acc);
+    setAccountModalMode('reconcile');
     setAccountModalOpen(true);
   };
 
@@ -205,6 +219,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
                 >
                   {acc.institution || acc.accountType} · {acc.currency}
+                  {resolveAccountLiquidityTier(acc) !== 'liquid' && (
+                    <span> · {LIQUIDITY_TIER_META[resolveAccountLiquidityTier(acc)].shortLabel}</span>
+                  )}
                   {acc.scope === 'together' && togetherSpace && (
                     <span className="text-brand-ink">
                       {' '}
@@ -218,14 +235,25 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
             <div className="flex items-center gap-1 shrink-0">
               {isOwner ? (
-                <button
-                  type="button"
-                  onClick={() => openEditAccount(acc)}
-                  className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
-                  aria-label={`Edit ${acc.name}`}
-                >
-                  <Edit3 className="h-4 w-4" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openReconcileAccount(acc)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
+                    aria-label={`Update balance for ${acc.name}`}
+                  >
+                    <Scale className="h-3.5 w-3.5" />
+                    <span>Update balance</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditAccount(acc)}
+                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    aria-label={`Edit ${acc.name}`}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+                </>
               ) : (
                 <span
                   className="inline-flex items-center gap-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]"
@@ -995,6 +1023,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       <AccountModal
         open={accountModalOpen}
         editing={editingAccount}
+        initialMode={accountModalMode}
         defaultScope="mine"
         onClose={() => setAccountModalOpen(false)}
       />

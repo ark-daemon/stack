@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -16,10 +17,10 @@ import {
   Plus,
   Receipt,
   Repeat,
+  Scale,
   Sparkles,
   TrendingDown,
   TrendingUp,
-  Zap,
 } from 'lucide-react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
@@ -27,7 +28,13 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {buildAxisTooltipOption, CHART_FONT_FAMILY} from '../lib/chartHelpers';
+import {
+  computeSafeToSpend,
+  formatPaydayScheduleLabel,
+  isExcludedFromCashflow,
+} from '../lib/financeMetrics';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
+import {triggerHaptic} from '../lib/haptics';
 import {
   formatCurrency,
   formatFullTodayLabel,
@@ -89,6 +96,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     currency,
     theme,
     privacyMode,
+    paydaySchedule,
     togglePrivacyMode,
     convertToBase,
     markRecurringPaid,
@@ -100,6 +108,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const [seeding, setSeeding] = useState(false);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
+  const [safeToSpendOpen, setSafeToSpendOpen] = useState(false);
 
   const isEmptyWorkspace =
     accounts.length === 0 &&
@@ -175,7 +184,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
     const monthlyCashflow = new Map<string, number>();
     for (const tx of transactions) {
-      if (tx.type === 'transfer') continue;
+      if (isExcludedFromCashflow(tx)) continue;
       const amt = convertToBase(tx.amount, tx.currency ?? currency);
       const signed = tx.type === 'income' ? amt : -amt;
       monthlyCashflow.set(tx.monthKey, (monthlyCashflow.get(tx.monthKey) ?? 0) + signed);
@@ -209,12 +218,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return {diff, pct};
   }, [trendData, snapshots.length]);
 
-  // This Month summary (transfers excluded)
+  // This Month summary (transfers and reconciliation adjustments excluded)
   const monthSummary = useMemo(() => {
     let income = 0;
     let expenses = 0;
     for (const t of transactions) {
-      if (t.monthKey !== selectedMonth || t.type === 'transfer') continue;
+      if (t.monthKey !== selectedMonth || isExcludedFromCashflow(t)) continue;
       const amt = convertToBase(t.amount, t.currency ?? currency);
       if (t.type === 'income') income += amt;
       else if (t.type === 'expense') expenses += amt;
@@ -228,6 +237,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const currentMonthKey = getCurrentMonthKey();
   const todayISO = getTodayISO();
+
+  const safeToSpend = useMemo(
+    () =>
+      computeSafeToSpend({
+        accounts,
+        holdings,
+        recurringItems,
+        todayISO,
+        schedule: paydaySchedule,
+        convertToBase,
+        baseCurrency: currency,
+      }),
+    [accounts, holdings, recurringItems, todayISO, paydaySchedule, convertToBase, currency]
+  );
 
   const dueSoonBills = useMemo(() => {
     const cutoff = new Date();
@@ -400,6 +423,171 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Safe-to-Spend Top Card with Tap-to-Expand Math */}
+      <section className="surface-card rounded-[28px] p-5 sm:p-6">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('selection');
+            setSafeToSpendOpen((v) => !v);
+          }}
+          aria-expanded={safeToSpendOpen}
+          className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
+                Safe to Spend
+              </span>
+              <span className="rounded-full bg-[#E6E6FA]/80 dark:bg-[#21203B] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-brand-ink">
+                Until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d
+              </span>
+            </div>
+
+            <p
+              className={`mt-1.5 text-[clamp(1.65rem,7vw,2.25rem)] sm:text-[34px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums break-words ${
+                safeToSpend.safeToSpend < 0
+                  ? 'text-[#C84050] dark:text-[#F87D8A]'
+                  : 'text-[#111820] dark:text-[#F1F5F9]'
+              }`}
+            >
+              <AnimatedCurrency value={safeToSpend.safeToSpend} currency={currency} masked={privacyMode} />
+            </p>
+
+            <p className="mt-1 text-xs tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Liquid cash {fmt(safeToSpend.liquidTotal)} − {safeToSpend.upcomingBills.length} scheduled{' '}
+              {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} {fmt(safeToSpend.billsTotal)}
+            </p>
+          </div>
+
+          <span className="inline-flex min-h-[36px] self-start sm:self-center shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-brand-ink whitespace-nowrap">
+            <span>{safeToSpendOpen ? 'Hide math' : 'See math'}</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                safeToSpendOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </span>
+        </button>
+
+        <AnimatePresence initial={false}>
+          {safeToSpendOpen && (
+            <motion.div
+              key="safe-to-spend-breakdown"
+              initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
+              animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, height: 'auto'}}
+              exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
+              transition={{
+                duration: prefersReducedMotion ? 0.14 : 0.22,
+                ease: MOTION_EASINGS.easeOut,
+              }}
+              className="overflow-hidden"
+            >
+              <div className="pt-4 mt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Liquid Cash Sources */}
+                  <div className="rounded-2xl surface-recessed p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        Liquid Cash Sources
+                      </span>
+                      <span className="text-xs font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                        +{fmt(safeToSpend.liquidTotal)}
+                      </span>
+                    </div>
+                    {safeToSpend.liquidSources.length === 0 ? (
+                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                        Add a liquid bank, e-wallet, or cash account to see spendable cash.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {safeToSpend.liquidSources.map((src) => (
+                          <div
+                            key={src.id}
+                            className="flex items-center justify-between gap-3 text-xs"
+                          >
+                            <span className="truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
+                              {src.name}
+                            </span>
+                            <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                              {fmt(src.amountBase)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Scheduled Bills due on or before next payday */}
+                  <div className="rounded-2xl surface-recessed p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        Bills due by {formatShortDate(safeToSpend.nextPaydayISO)}
+                      </span>
+                      <span className="text-xs font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                        −{fmt(safeToSpend.billsTotal)}
+                      </span>
+                    </div>
+                    {safeToSpend.upcomingBills.length === 0 ? (
+                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                        No unpaid bills scheduled before your next payday.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {safeToSpend.upcomingBills.map((bill) => (
+                          <div
+                            key={bill.id}
+                            className="flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
+                                {bill.title}
+                              </span>
+                              {bill.isOverdue ? (
+                                <span className="shrink-0 rounded-md bg-[#FCEEEF] dark:bg-[#32171D] px-1.5 py-0.5 text-[10px] font-medium text-[#C84050] dark:text-[#F87D8A]">
+                                  Overdue
+                                </span>
+                              ) : (
+                                <span className="shrink-0 text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                                  · {formatShortDate(bill.dueDate)}
+                                </span>
+                              )}
+                            </div>
+                            <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                              −{fmt(bill.amountBase)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                  <span>Payday schedule: {formatPaydayScheduleLabel(paydaySchedule)}</span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('settings')}
+                      className="font-medium text-brand-ink hover:underline"
+                    >
+                      Edit payday →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('recurring')}
+                      className="font-medium text-brand-ink hover:underline"
+                    >
+                      Manage bills →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
 
       {/* 2-Card Hero Row: Spotlight Net Worth · 6M  +  This Month */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
@@ -613,11 +801,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         className="surface-card surface-interactive hidden sm:flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left group"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
-            <Zap className="h-4 w-4" />
+          <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+            <Sparkles className="h-4 w-4" />
           </span>
           <span className="truncate text-sm text-[#738291] dark:text-[#8A99A8] group-hover:text-[#111820] dark:group-hover:text-[#F1F5F9] transition">
-            Quick Entry: try &ldquo;378 grab yesterday&rdquo; or &ldquo;5k transfer from GoTyme to Cash&rdquo;
+            New Entry: try &ldquo;245 coffee gotyme&rdquo;, &ldquo;145+85 lunch&rdquo;, or &ldquo;3k transfer bpi to gotyme&rdquo;
           </span>
         </div>
         <kbd className="inline-flex shrink-0 items-center rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -670,7 +858,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 disabled={payingBillId === nextBill.id}
                 onClick={handleMarkNextBillPaid}
-                className="flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] disabled:opacity-50 transition whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4C4E63] dark:text-[#DDDCEB] hover:bg-[#E7E5F2] dark:hover:bg-[#262338] disabled:opacity-50 transition whitespace-nowrap"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {payingBillId === nextBill.id
@@ -736,7 +924,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 const tone = cat ? CATEGORY_COLOR_META[cat.color] : CATEGORY_COLOR_META.slate;
                 const txCurr = tx.currency ?? currency;
                 const isTransfer = tx.type === 'transfer';
+                const isReconciliation = Boolean(tx.isReconciliation);
                 const isIncome = tx.type === 'income';
+                const txFee =
+                  tx.type === 'expense'
+                    ? tx.fee && tx.fee > 0
+                      ? tx.fee
+                      : 0
+                    : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
+                      ? tx.transferFee
+                      : 0;
                 const actorName =
                   tx.loggedByName || (user && tx.ownerId === user.uid ? firstName : 'Member');
 
@@ -760,14 +957,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <div className="flex items-start gap-3.5 min-w-0">
                       <div
                         className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                          isTransfer
-                            ? 'bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]'
-                            : isIncome
-                              ? 'bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : `${tone.bg} ${tone.text}`
+                          isReconciliation
+                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                            : isTransfer
+                              ? 'bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]'
+                              : isIncome
+                                ? 'bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                : `${tone.bg} ${tone.text}`
                         }`}
                       >
-                        {isTransfer ? (
+                        {isReconciliation ? (
+                          <Scale className="h-4.5 w-4.5" />
+                        ) : isTransfer ? (
                           <ArrowLeftRight className="h-4.5 w-4.5" />
                         ) : (
                           <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
@@ -775,13 +976,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </div>
 
                       <div className="min-w-0">
-                        <p
-                          dir="auto"
-                          title={tx.merchant}
-                          className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                        >
-                          {tx.merchant}
-                        </p>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p
+                            dir="auto"
+                            title={tx.merchant}
+                            className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                          >
+                            {tx.merchant}
+                          </p>
+                          {isReconciliation && (
+                            <span className="shrink-0 rounded-md bg-[#E6E6FA] dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
+                              Adjustment
+                            </span>
+                          )}
+                        </div>
                         <p
                           title={rowMeta}
                           className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
@@ -794,16 +1002,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <div className="shrink-0 text-right">
                       <p
                         className={`text-sm font-semibold tabular-nums ${
-                          isIncome
-                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                            : isTransfer
-                              ? 'text-[#111820] dark:text-[#F1F5F9]'
-                              : 'text-[#C84050] dark:text-[#F87D8A]'
+                          isReconciliation
+                            ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                            : isIncome
+                              ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                              : isTransfer
+                                ? 'text-[#111820] dark:text-[#F1F5F9]'
+                                : 'text-[#C84050] dark:text-[#F87D8A]'
                         }`}
                       >
                         {isIncome ? '+' : isTransfer ? '' : '−'}
                         {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
                       </p>
+                      {txFee > 0 && (
+                        <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                          + {formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
+                        </p>
+                      )}
                       <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                         {showMemberAvatar && (
                           <span

@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  computeNextPaydayDate,
+  computeSafeToSpend,
+  getTransactionSourceDeduction,
+  isExcludedFromCashflow,
+  resolveAccountLiquidityTier,
+  resolveHoldingLiquidityTier,
+} from './financeMetrics';
+import type {Account, CurrencyCode, Holding, RecurringItem} from '../types/finance';
+
+const identityConvert = (amount: number, _from: CurrencyCode) => amount;
+
+test('resolveAccountLiquidityTier infers smart defaults and honors manual override', () => {
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'bank',
+      name: 'SeaBank',
+      institution: 'SeaBank PH',
+      preset: 'seabank',
+    }),
+    'liquid'
+  );
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'ewallet',
+      name: 'GCash',
+      institution: 'GCash',
+      preset: 'gcash',
+    }),
+    'liquid'
+  );
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'stocks',
+      name: 'COL Financial',
+      institution: 'COL',
+      preset: 'custom',
+    }),
+    'marketable'
+  );
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'crypto',
+      name: 'Ledger BTC',
+      institution: 'Ledger',
+      preset: 'custom',
+    }),
+    'marketable'
+  );
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'bank',
+      name: 'BPI Time Deposit',
+      institution: 'BPI',
+      preset: 'bpi',
+    }),
+    'locked'
+  );
+  assert.equal(
+    resolveAccountLiquidityTier({
+      accountType: 'bank',
+      name: 'BPI Time Deposit',
+      institution: 'BPI',
+      preset: 'bpi',
+      liquidityTier: 'liquid',
+    }),
+    'liquid'
+  );
+});
+
+test('resolveHoldingLiquidityTier separates liquid, marketable, and locked instruments', () => {
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'stocks',
+      name: 'VOO',
+      symbol: 'VOO',
+      institution: 'IBKR',
+    }),
+    'marketable'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'cash',
+      name: 'Pag-IBIG MP2 Savings',
+      symbol: 'MP2',
+      institution: 'Pag-IBIG Fund',
+    }),
+    'locked'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'cash',
+      name: 'USD Treasury Reserve',
+      symbol: 'USD',
+      institution: 'HSBC',
+    }),
+    'locked'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'cash',
+      name: 'Emergency Cash Stash',
+      symbol: 'PHP',
+      institution: 'Home Safe',
+    }),
+    'liquid'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'real_estate',
+      name: 'Condo Unit',
+      symbol: '',
+      institution: '',
+    }),
+    'locked'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'cash',
+      name: 'Pag-IBIG MP2 Savings',
+      symbol: 'MP2',
+      institution: 'Pag-IBIG Fund',
+      liquidityTier: 'liquid',
+    }),
+    'liquid'
+  );
+});
+
+test('computeNextPaydayDate handles mid-month, month-end clamping, leap years, and rollover', () => {
+  assert.deepEqual(computeNextPaydayDate('2026-11-10', {preset: '15_30'}), {
+    nextPaydayISO: '2026-11-15',
+    daysUntil: 5,
+  });
+  // On payday itself, looks ahead to the next payday
+  assert.deepEqual(computeNextPaydayDate('2026-11-15', {preset: '15_30'}), {
+    nextPaydayISO: '2026-11-30',
+    daysUntil: 15,
+  });
+  // Year rollover after Dec 30 -> Jan 15 next year
+  assert.deepEqual(computeNextPaydayDate('2026-12-30', {preset: '15_30'}), {
+    nextPaydayISO: '2027-01-15',
+    daysUntil: 16,
+  });
+  // Feb non-leap clamps 30 -> 28
+  assert.deepEqual(computeNextPaydayDate('2026-02-16', {preset: '15_30'}), {
+    nextPaydayISO: '2026-02-28',
+    daysUntil: 12,
+  });
+  // Feb leap year clamps 30 -> 29
+  assert.deepEqual(computeNextPaydayDate('2024-02-16', {preset: '15_30'}), {
+    nextPaydayISO: '2024-02-29',
+    daysUntil: 13,
+  });
+  // Custom monthly day 31 clamps cleanly in 30-day April
+  assert.deepEqual(computeNextPaydayDate('2026-04-02', {preset: 'monthly', dayOfMonth: 31}), {
+    nextPaydayISO: '2026-04-30',
+    daysUntil: 28,
+  });
+  // 1st & 15th preset
+  assert.deepEqual(computeNextPaydayDate('2026-11-16', {preset: '1_15'}), {
+    nextPaydayISO: '2026-12-01',
+    daysUntil: 15,
+  });
+});
+
+test('computeSafeToSpend sums liquid cash and deducts unpaid bills due on or before next payday', () => {
+  const accounts: Account[] = [
+    {
+      id: 'a1',
+      ownerId: 'u1',
+      name: 'SeaBank',
+      preset: 'seabank',
+      accountType: 'bank',
+      currency: 'PHP',
+      balance: 30000,
+      institution: 'SeaBank PH',
+      color: 'amber',
+      note: '',
+    },
+    {
+      id: 'a2',
+      ownerId: 'u1',
+      name: 'BPI Time Deposit',
+      preset: 'bpi',
+      accountType: 'bank',
+      currency: 'PHP',
+      balance: 100000,
+      institution: 'BPI',
+      color: 'rose',
+      note: '',
+    },
+    {
+      id: 'a3',
+      ownerId: 'u1',
+      name: 'COL Stocks',
+      preset: 'custom',
+      accountType: 'stocks',
+      currency: 'PHP',
+      balance: 50000,
+      institution: 'COL',
+      color: 'sage',
+      note: '',
+    },
+  ];
+  const holdings: Holding[] = [
+    {
+      id: 'h1',
+      ownerId: 'u1',
+      assetClass: 'cash',
+      name: 'Pag-IBIG MP2',
+      symbol: 'MP2',
+      quantity: 1,
+      unitPrice: 145000,
+      costBasis: 145000,
+      apr: 7,
+      institution: 'Pag-IBIG',
+      note: '',
+    },
+    {
+      id: 'h2',
+      ownerId: 'u1',
+      assetClass: 'cash',
+      name: 'Petty Cash Envelope',
+      symbol: 'PHP',
+      quantity: 1,
+      unitPrice: 2500,
+      costBasis: 2500,
+      apr: 0,
+      institution: 'Wallet',
+      note: '',
+    },
+  ];
+  const recurringItems: RecurringItem[] = [
+    {
+      id: 'r_overdue',
+      ownerId: 'u1',
+      title: 'Water Bill',
+      type: 'expense',
+      amount: 800,
+      currency: 'PHP',
+      cadence: 'monthly',
+      nextDueDate: '2026-11-08',
+      categoryId: 'bills',
+      categoryName: 'Bills',
+      status: 'active',
+      note: '',
+    },
+    {
+      id: 'r_on_payday',
+      ownerId: 'u1',
+      title: 'Internet',
+      type: 'expense',
+      amount: 1700,
+      currency: 'PHP',
+      cadence: 'monthly',
+      nextDueDate: '2026-11-15',
+      categoryId: 'bills',
+      categoryName: 'Bills',
+      status: 'active',
+      note: '',
+    },
+    {
+      id: 'r_after_payday',
+      ownerId: 'u1',
+      title: 'Rent Next Cycle',
+      type: 'expense',
+      amount: 15000,
+      currency: 'PHP',
+      cadence: 'monthly',
+      nextDueDate: '2026-11-20',
+      categoryId: 'bills',
+      categoryName: 'Bills',
+      status: 'active',
+      note: '',
+    },
+    {
+      id: 'r_paused',
+      ownerId: 'u1',
+      title: 'Paused Gym',
+      type: 'expense',
+      amount: 2000,
+      currency: 'PHP',
+      cadence: 'monthly',
+      nextDueDate: '2026-11-12',
+      categoryId: 'health',
+      categoryName: 'Health',
+      status: 'paused',
+      note: '',
+    },
+    {
+      id: 'r_income',
+      ownerId: 'u1',
+      title: 'Payroll',
+      type: 'income',
+      amount: 45000,
+      currency: 'PHP',
+      cadence: 'twice_monthly',
+      nextDueDate: '2026-11-15',
+      categoryId: 'income',
+      categoryName: 'Income',
+      status: 'active',
+      note: '',
+    },
+  ];
+
+  const result = computeSafeToSpend({
+    accounts,
+    holdings,
+    recurringItems,
+    todayISO: '2026-11-10',
+    schedule: {preset: '15_30'},
+    convertToBase: identityConvert,
+    baseCurrency: 'PHP',
+  });
+
+  assert.equal(result.liquidTotal, 32500);
+  assert.equal(result.billsTotal, 2500);
+  assert.equal(result.safeToSpend, 30000);
+  assert.equal(result.nextPaydayISO, '2026-11-15');
+  assert.equal(result.upcomingBills.length, 2);
+  assert.equal(result.upcomingBills[0].isOverdue, true);
+  assert.equal(result.upcomingBills[1].isOverdue, false);
+});
+
+test('isExcludedFromCashflow excludes transfers and reconciliation entries', () => {
+  assert.equal(isExcludedFromCashflow({type: 'transfer'}), true);
+  assert.equal(isExcludedFromCashflow({type: 'income', isReconciliation: true}), true);
+  assert.equal(isExcludedFromCashflow({type: 'expense', isReconciliation: true}), true);
+  assert.equal(isExcludedFromCashflow({type: 'expense'}), false);
+  assert.equal(isExcludedFromCashflow({type: 'income'}), false);
+});
+
+test('getTransactionSourceDeduction includes fees on expenses and transfers', () => {
+  assert.equal(getTransactionSourceDeduction({type: 'expense', amount: 1000, fee: 18}), 1018);
+  assert.equal(getTransactionSourceDeduction({type: 'expense', amount: 1000, fee: 0}), 1000);
+  assert.equal(getTransactionSourceDeduction({type: 'transfer', amount: 5000, transferFee: 15}), 5015);
+  assert.equal(getTransactionSourceDeduction({type: 'income', amount: 5000, fee: 20}), 5000);
+});

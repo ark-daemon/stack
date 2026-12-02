@@ -1,6 +1,7 @@
 import React, {useEffect} from 'react';
 import {X} from 'lucide-react';
 import {motion} from 'motion/react';
+import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
 interface SheetModalProps {
@@ -32,10 +33,10 @@ export const SheetModal: React.FC<SheetModalProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     window.addEventListener('keydown', handleKey);
     return () => {
-      document.body.style.overflow = '';
+      unlock();
       window.removeEventListener('keydown', handleKey);
     };
   }, [open, onClose]);

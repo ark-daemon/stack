@@ -45,6 +45,10 @@ import {
 } from '../lib/format';
 import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
 import {
+  DEFAULT_PAYDAY_SCHEDULE,
+  getTransactionSourceDeduction,
+} from '../lib/financeMetrics';
+import {
   buildHistoricalSnapshots,
   SAMPLE_ACCOUNTS,
   SAMPLE_CATEGORIES,
@@ -77,8 +81,10 @@ import {
   type Holding,
   type InsurancePolicy,
   type InsurancePolicyType,
+  type LiquidityTier,
   type Loan,
   type NetWorthSnapshot,
+  type PaydaySchedule,
   type Pocket,
   type RecurringCadence,
   type RecurringItem,
@@ -125,6 +131,9 @@ export interface TransactionInput {
   toAccountName?: string;
   toAmount?: number;
   toCurrency?: CurrencyCode;
+  transferFee?: number;
+  fee?: number;
+  isReconciliation?: boolean;
   currency?: CurrencyCode;
   tags?: string[];
   scope?: 'mine' | 'together';
@@ -170,6 +179,7 @@ export interface SpaceMemberInfo {
 
 export interface HoldingInput {
   assetClass: AssetClass;
+  liquidityTier?: LiquidityTier | null;
   name: string;
   symbol: string;
   quantity: number;
@@ -184,6 +194,7 @@ export interface AccountInput {
   name: string;
   preset: string;
   accountType: AccountType;
+  liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
   institution: string;
@@ -284,10 +295,14 @@ interface FinanceContextValue {
   pendingInvite: PendingInvite | null;
   dismissPendingInvite: () => void;
   currency: CurrencyCode;
-  theme: ThemeMode;
+  theme: 'light' | 'dark';
+  themePreference: ThemeMode;
   privacyMode: boolean;
   enabledModules: TrackModuleKey[];
+  disabledModules: TrackModuleKey[];
   activeModules: TrackModuleKey[];
+  investmentsEnabled: boolean;
+  paydaySchedule: PaydaySchedule;
   fxRates: FxRatesMap;
   usdToPhp: number;
   fxIsLive: boolean;
@@ -306,6 +321,8 @@ interface FinanceContextValue {
     onboardingComplete?: boolean;
     privacyMode?: boolean;
     enabledModules?: TrackModuleKey[];
+    disabledModules?: TrackModuleKey[];
+    paydaySchedule?: PaydaySchedule;
   }) => Promise<void>;
   saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
   saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
@@ -339,6 +356,11 @@ interface FinanceContextValue {
     existingId?: string,
     existingScope?: 'mine' | 'together'
   ) => Promise<void>;
+  reconcileAccountBalance: (
+    account: Account,
+    actualBalance: number,
+    note?: string
+  ) => Promise<{delta: number}>;
   deleteAccount: (account: Account) => Promise<void>;
   savePocket: (input: PocketInput, existingId?: string) => Promise<void>;
   transferPocketFunds: (
@@ -382,10 +404,15 @@ const LOCAL_THEME_KEY = 'stakd_theme_pref';
 const LOCAL_PRIVACY_KEY = 'stakd_privacy_pref';
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'system';
   const stored = window.localStorage.getItem(LOCAL_THEME_KEY) || window.localStorage.getItem('vela_theme_pref');
-  if (stored === 'dark' || stored === 'light') return stored;
-  return 'light';
+  if (stored === 'dark' || stored === 'light' || stored === 'system') return stored;
+  return 'system';
+}
+
+function getSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
 function getInitialPrivacy(): boolean {
@@ -452,6 +479,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(readPendingInviteFromUrl);
 
   const [localTheme, setLocalTheme] = useState<ThemeMode>(getInitialTheme);
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
   const [breakUiMode, setBreakUiMode] = useState<BreakUiMode | null>(() =>
     import.meta.env.DEV ? readBreakUiModeFromUrl() : null
@@ -459,33 +487,88 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
   const [devPrivacy, setDevPrivacy] = useState<boolean>(false);
   const [devActiveSpaceId, setDevActiveSpaceId] = useState<string>('');
+  const [devEnabledModulesOverride, setDevEnabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
+  const [devDisabledModulesOverride, setDevDisabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
+  const [devPaydayScheduleOverride, setDevPaydayScheduleOverride] = useState<PaydaySchedule | null>(null);
+  const [devAccountsOverride, setDevAccountsOverride] = useState<Account[] | null>(null);
+  const [devTransactionsOverride, setDevTransactionsOverride] = useState<Transaction[] | null>(null);
 
   const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
     writeBreakUiModeToUrl(next);
     setBreakUiMode(next);
     setDevActiveSpaceId('');
     setDevPrivacy(false);
+    setDevEnabledModulesOverride(null);
+    setDevDisabledModulesOverride(null);
+    setDevPaydayScheduleOverride(null);
+    setDevAccountsOverride(null);
+    setDevTransactionsOverride(null);
   }, []);
 
   const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
 
-  const theme: ThemeMode = profile?.theme ?? localTheme;
-  const effectiveTheme: ThemeMode = import.meta.env.DEV && breakUiMode ? devTheme : theme;
+  const themePreference: ThemeMode = profile?.theme ?? localTheme;
+  const effectiveThemePreference: ThemeMode =
+    import.meta.env.DEV && breakUiMode ? devTheme : themePreference;
+  const effectiveTheme: 'light' | 'dark' =
+    effectiveThemePreference === 'system'
+      ? systemPrefersDark
+        ? 'dark'
+        : 'light'
+      : effectiveThemePreference;
+  const theme: 'light' | 'dark' =
+    themePreference === 'system'
+      ? systemPrefersDark
+        ? 'dark'
+        : 'light'
+      : themePreference;
   const currency: CurrencyCode = profile?.currency ?? 'PHP';
   const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
   const enabledModules: TrackModuleKey[] = useMemo(
     () => profile?.enabledModules ?? [],
     [profile?.enabledModules]
   );
+  const disabledModules: TrackModuleKey[] = useMemo(
+    () => profile?.disabledModules ?? [],
+    [profile?.disabledModules]
+  );
+  const paydaySchedule: PaydaySchedule = useMemo(
+    () => profile?.paydaySchedule ?? DEFAULT_PAYDAY_SCHEDULE,
+    [profile?.paydaySchedule]
+  );
+
+  const hasInvestmentData = useMemo(
+    () =>
+      holdings.some((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto') ||
+      personalAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto') ||
+      sharedAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto'),
+    [holdings, personalAccounts, sharedAccounts]
+  );
+
+  const investmentsEnabled = useMemo(
+    () =>
+      enabledModules.includes('investments') ||
+      (hasInvestmentData && !disabledModules.includes('investments')),
+    [enabledModules, hasInvestmentData, disabledModules]
+  );
 
   const activeModules: TrackModuleKey[] = useMemo(() => {
     const set = new Set<TrackModuleKey>(enabledModules);
+    if (!investmentsEnabled) set.delete('investments');
+    else set.add('investments');
     if (creditCards.length > 0) set.add('credit_cards');
     if (loans.length > 0) set.add('loans');
     if (insurancePolicies.length > 0) set.add('insurance');
     if (forexPositions.length > 0) set.add('forex');
     return Array.from(set);
-  }, [enabledModules, creditCards.length, loans.length, insurancePolicies.length, forexPositions.length]);
+  }, [
+    enabledModules,
+    investmentsEnabled,
+    creditCards.length,
+    loans.length,
+    insurancePolicies.length,
+    forexPositions.length,
+  ]);
 
   const convertToBase = useCallback(
     (amount: number, from: CurrencyCode) => convertAmount(amount, from, currency, fxRates),
@@ -577,12 +660,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   // Apply theme class to document root without DOM-wide CSS transition repaints
   useEffect(() => {
     const root = document.documentElement;
     if (effectiveTheme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    window.localStorage.setItem(LOCAL_THEME_KEY, effectiveTheme);
+    if (!(import.meta.env.DEV && breakUiMode)) {
+      window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
+    }
 
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) {
@@ -591,7 +684,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       document.head.appendChild(meta);
     }
     meta.content = effectiveTheme === 'dark' ? '#0C0B12' : '#F7F7FA';
-  }, [effectiveTheme]);
+  }, [effectiveTheme, themePreference, breakUiMode]);
 
   useEffect(() => {
     window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(privacyMode));
@@ -1146,6 +1239,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onboardingComplete?: boolean;
       privacyMode?: boolean;
       enabledModules?: TrackModuleKey[];
+      disabledModules?: TrackModuleKey[];
+      paydaySchedule?: PaydaySchedule;
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
@@ -1171,6 +1266,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (patch.enabledModules !== undefined) {
           payload.enabledModules = Array.from(new Set(patch.enabledModules));
         }
+        if (patch.disabledModules !== undefined) {
+          payload.disabledModules = Array.from(new Set(patch.disabledModules));
+        }
+        if (patch.paydaySchedule !== undefined) {
+          payload.paydaySchedule = patch.paydaySchedule;
+        }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, path);
@@ -1192,12 +1293,29 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const toggleModule = useCallback(
     async (moduleKey: TrackModuleKey) => {
-      const current = profile?.enabledModules ?? [];
-      const exists = current.includes(moduleKey);
-      const next = exists ? current.filter((m) => m !== moduleKey) : [...current, moduleKey];
+      const currentEnabled = profile?.enabledModules ?? [];
+      const currentDisabled = profile?.disabledModules ?? [];
+      if (moduleKey === 'investments') {
+        if (investmentsEnabled) {
+          await updatePreferences({
+            enabledModules: currentEnabled.filter((m) => m !== 'investments'),
+            disabledModules: Array.from(new Set([...currentDisabled, 'investments'])),
+          });
+        } else {
+          await updatePreferences({
+            enabledModules: Array.from(new Set([...currentEnabled, 'investments'])),
+            disabledModules: currentDisabled.filter((m) => m !== 'investments'),
+          });
+        }
+        return;
+      }
+      const exists = currentEnabled.includes(moduleKey);
+      const next = exists
+        ? currentEnabled.filter((m) => m !== moduleKey)
+        : [...currentEnabled, moduleKey];
       await updatePreferences({enabledModules: next});
     },
-    [profile?.enabledModules, updatePreferences]
+    [profile?.enabledModules, profile?.disabledModules, investmentsEnabled, updatePreferences]
   );
 
   const saveDefaultSavingsTarget = useCallback(
@@ -1474,6 +1592,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const cleanInstitution = clampString(input.institution || '', LIMITS.INSTITUTION_MAX);
       const cleanNote = clampString(input.note || '', LIMITS.NOTE_MAX);
       const cleanBalance = clampNumber(input.balance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+      const tierField =
+        input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {};
 
       if (targetScope === 'together' && togetherSpace) {
         const path = `spaces/${togetherSpace.id}/accounts/${docId}`;
@@ -1487,6 +1607,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               name: cleanName,
               preset: cleanPreset,
               accountType: input.accountType,
+              ...tierField,
               currency: input.currency,
               balance: cleanBalance,
               institution: cleanInstitution,
@@ -1503,6 +1624,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               name: cleanName,
               preset: cleanPreset,
               accountType: input.accountType,
+              ...tierField,
               currency: input.currency,
               balance: cleanBalance,
               institution: cleanInstitution,
@@ -1530,6 +1652,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             name: cleanName,
             preset: cleanPreset,
             accountType: input.accountType,
+            ...tierField,
             currency: input.currency,
             balance: cleanBalance,
             institution: cleanInstitution,
@@ -1543,6 +1666,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             name: cleanName,
             preset: cleanPreset,
             accountType: input.accountType,
+            ...tierField,
             currency: input.currency,
             balance: cleanBalance,
             institution: cleanInstitution,
@@ -1559,6 +1683,75 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           path
         );
       }
+    },
+    [user, togetherSpace, profile?.displayName]
+  );
+
+  const reconcileAccountBalance = useCallback(
+    async (account: Account, actualBalance: number, note?: string): Promise<{delta: number}> => {
+      const cleanActual = clampNumber(actualBalance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+      const delta = Math.round((cleanActual - account.balance) * 100) / 100;
+      if (!user || account.ownerId !== user.uid || Math.abs(delta) < 0.005) {
+        return {delta: 0};
+      }
+
+      const isShared = account.scope === 'together' && Boolean(togetherSpace);
+      const txId = makeSafeDocId('recadj');
+      const today = getTodayISO();
+      const monthKey = today.slice(0, 7);
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+      const safeNote = clampString(
+        note?.trim() || 'Reconciled balance to match reality',
+        LIMITS.NOTE_MAX
+      );
+
+      const accRef =
+        isShared && togetherSpace
+          ? doc(db, 'spaces', togetherSpace.id, 'accounts', account.id)
+          : doc(db, 'users', user.uid, 'accounts', account.id);
+      const txRef =
+        isShared && togetherSpace
+          ? doc(db, 'spaces', togetherSpace.id, 'transactions', txId)
+          : doc(db, 'users', user.uid, 'transactions', txId);
+
+      const batch = writeBatch(db);
+      batch.update(accRef, {
+        balance: cleanActual,
+        updatedAt: serverTimestamp(),
+      });
+
+      const txPayload: Record<string, unknown> = {
+        ownerId: user.uid,
+        type: delta > 0 ? 'income' : 'expense',
+        isReconciliation: true,
+        amount: Math.abs(delta),
+        categoryId: 'reconciliation',
+        categoryName: 'Balance Adjustment',
+        merchant: clampString(`Balance update · ${account.name}`, LIMITS.MERCHANT_MAX),
+        note: safeNote,
+        date: today,
+        monthKey,
+        accountId: account.id,
+        accountName: clampString(account.name, LIMITS.ACCOUNT_NAME_MAX),
+        currency: account.currency,
+        tags: ['reconciliation'],
+        loggedByName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (isShared && togetherSpace) {
+        txPayload.memberIds = togetherSpace.memberIds;
+      }
+      batch.set(txRef, txPayload);
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `accounts/${account.id}/reconcile`);
+      }
+      return {delta};
     },
     [user, togetherSpace, profile?.displayName]
   );
@@ -1771,6 +1964,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               LIMITS.AMOUNT_MAX
             )
           : undefined;
+      const safeTransferFee: number | undefined =
+        input.type === 'transfer' &&
+        typeof input.transferFee === 'number' &&
+        Number.isFinite(input.transferFee) &&
+        input.transferFee > 0
+          ? clampNumber(Math.round(input.transferFee * 100) / 100, 0, LIMITS.AMOUNT_MAX)
+          : undefined;
+      const safeExpenseFee: number | undefined =
+        input.type === 'expense' &&
+        typeof input.fee === 'number' &&
+        Number.isFinite(input.fee) &&
+        input.fee > 0
+          ? clampNumber(Math.round(input.fee * 100) / 100, 0, LIMITS.AMOUNT_MAX)
+          : undefined;
 
       const defaultMerchant =
         input.type === 'transfer'
@@ -1806,11 +2013,24 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         };
         if (safeAccountId) optionalFields.accountId = safeAccountId;
         if (safeAccountName) optionalFields.accountName = safeAccountName;
+        if (input.isReconciliation) optionalFields.isReconciliation = true;
+        if (input.type === 'expense') {
+          if (existingId) {
+            optionalFields.fee = safeExpenseFee ?? 0;
+          } else if (safeExpenseFee !== undefined) {
+            optionalFields.fee = safeExpenseFee;
+          }
+        }
         if (input.type === 'transfer') {
           if (safeToAccountId) optionalFields.toAccountId = safeToAccountId;
           if (safeToAccountName) optionalFields.toAccountName = safeToAccountName;
           if (safeToAmount !== undefined) optionalFields.toAmount = safeToAmount;
           if (safeToCurrency) optionalFields.toCurrency = safeToCurrency;
+          if (existingId) {
+            optionalFields.transferFee = safeTransferFee ?? 0;
+          } else if (safeTransferFee !== undefined) {
+            optionalFields.transferFee = safeTransferFee;
+          }
         }
 
         if (existingId) {
@@ -1861,9 +2081,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           }
 
           // Atomically adjust source account or credit card balance if owned by current user
+          const sourceTotal = getTransactionSourceDeduction({
+            type: input.type,
+            amount: safeAmount,
+            fee: safeExpenseFee,
+            transferFee: safeTransferFee,
+          });
           if (linkedAccount && linkedAccount.ownerId === user.uid) {
             const deltaInAccCurrency = convertAmount(
-              safeAmount,
+              sourceTotal,
               safeCurrency,
               linkedAccount.currency,
               fxRates
@@ -1884,7 +2110,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             });
           } else if (linkedCard && linkedCard.ownerId === user.uid) {
             const deltaInCardCurrency = convertAmount(
-              safeAmount,
+              sourceTotal,
               safeCurrency,
               linkedCard.currency,
               fxRates
@@ -2025,9 +2251,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           const linkedCard = !linkedAccount
             ? creditCards.find((c) => c.id === tx.accountId)
             : undefined;
+          const sourceTotal = getTransactionSourceDeduction(tx);
           if (linkedAccount && linkedAccount.ownerId === user.uid) {
             const deltaInAccCurrency = convertAmount(
-              tx.amount,
+              sourceTotal,
               tx.currency ?? currency,
               linkedAccount.currency,
               fxRates
@@ -2049,7 +2276,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             });
           } else if (linkedCard && linkedCard.ownerId === user.uid) {
             const deltaInCardCurrency = convertAmount(
-              tx.amount,
+              sourceTotal,
               tx.currency ?? currency,
               linkedCard.currency,
               fxRates
@@ -2479,11 +2706,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const safeApr = clampNumber(input.apr, 0, LIMITS.APR_MAX);
       const safeInstitution = clampString(input.institution || '', LIMITS.INSTITUTION_MAX);
       const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
+      const tierField =
+        input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {};
 
       try {
         if (existingId) {
           await updateDoc(ref, {
             assetClass: input.assetClass,
+            ...tierField,
             name: safeName,
             symbol: safeSymbol,
             quantity: safeQuantity,
@@ -2498,6 +2728,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           await setDoc(ref, {
             ownerId: user.uid,
             assetClass: input.assetClass,
+            ...tierField,
             name: safeName,
             symbol: safeSymbol,
             quantity: safeQuantity,
@@ -2515,6 +2746,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           id: docId,
           ownerId: user.uid,
           assetClass: input.assetClass,
+          ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
           name: safeName,
           symbol: safeSymbol,
           quantity: safeQuantity,
@@ -3558,9 +3790,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       dismissPendingInvite,
       currency,
       theme,
+      themePreference,
       privacyMode,
       enabledModules,
+      disabledModules,
       activeModules,
+      investmentsEnabled,
+      paydaySchedule,
       fxRates,
       usdToPhp,
       fxIsLive,
@@ -3588,6 +3824,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       deleteGoal,
       contributeToGoal,
       saveAccount,
+      reconcileAccountBalance,
       deleteAccount,
       savePocket,
       transferPocketFunds,
@@ -3650,9 +3887,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       dismissPendingInvite,
       currency,
       theme,
+      themePreference,
       privacyMode,
       enabledModules,
+      disabledModules,
       activeModules,
+      investmentsEnabled,
+      paydaySchedule,
       fxRates,
       usdToPhp,
       fxIsLive,
@@ -3680,6 +3921,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       deleteGoal,
       contributeToGoal,
       saveAccount,
+      reconcileAccountBalance,
       deleteAccount,
       savePocket,
       transferPocketFunds,
@@ -3735,21 +3977,47 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const computedPartner =
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
+    const effectiveAccounts = devAccountsOverride ?? devFixture.accounts;
+    const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
+    const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
+    const effectiveDisabledMods = devDisabledModulesOverride ?? (devFixture.profile.disabledModules ?? []);
+    const devHasInvestments =
+      devFixture.holdings.some((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto') ||
+      effectiveAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto');
+    const devInvestmentsEnabled =
+      effectiveEnabledMods.includes('investments') ||
+      (devHasInvestments && !effectiveDisabledMods.includes('investments'));
+    const effectiveActiveMods = Array.from(
+      new Set<TrackModuleKey>([
+        ...devFixture.activeModules.filter((m) => m !== 'investments'),
+        ...effectiveEnabledMods.filter((m) => m !== 'investments'),
+        ...(devInvestmentsEnabled ? (['investments'] as TrackModuleKey[]) : []),
+      ])
+    );
+    const effectivePayday = devPaydayScheduleOverride ?? devFixture.profile.paydaySchedule ?? DEFAULT_PAYDAY_SCHEDULE;
+
     return {
       ...value,
       user: devFixture.user,
       authLoading: false,
       dataLoading: false,
-      profile: {...devFixture.profile, theme: devTheme, privacyMode: devPrivacy},
-      accounts: devFixture.accounts,
-      personalAccounts: devFixture.personalAccounts,
-      sharedAccounts: devFixture.sharedAccounts,
+      profile: {
+        ...devFixture.profile,
+        theme: devTheme,
+        privacyMode: devPrivacy,
+        enabledModules: effectiveEnabledMods,
+        disabledModules: effectiveDisabledMods,
+        paydaySchedule: effectivePayday,
+      },
+      accounts: effectiveAccounts,
+      personalAccounts: effectiveAccounts.filter((a) => a.scope !== 'together'),
+      sharedAccounts: effectiveAccounts.filter((a) => a.scope === 'together'),
       pockets: devFixture.pockets,
       categoryGroups: devFixture.categoryGroups,
       categories: devFixture.categories,
-      transactions: devFixture.transactions,
-      personalTransactions: devFixture.personalTransactions,
-      sharedTransactions: devFixture.sharedTransactions,
+      transactions: effectiveTransactions,
+      personalTransactions: effectiveTransactions.filter((t) => t.scope !== 'together'),
+      sharedTransactions: effectiveTransactions.filter((t) => t.scope === 'together'),
       recurringItems: devFixture.recurringItems,
       personalRecurringItems: devFixture.personalRecurringItems,
       sharedRecurringItems: devFixture.sharedRecurringItems,
@@ -3769,27 +4037,190 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       spaceMembers: chosenMembers,
       partnerName: computedPartner,
       currency: devFixture.currency,
-      theme: devTheme,
+      theme: effectiveTheme,
+      themePreference: effectiveThemePreference,
       privacyMode: devPrivacy,
-      enabledModules: devFixture.enabledModules,
-      activeModules: devFixture.activeModules,
+      enabledModules: effectiveEnabledMods,
+      disabledModules: effectiveDisabledMods,
+      activeModules: effectiveActiveMods,
+      investmentsEnabled: devInvestmentsEnabled,
+      paydaySchedule: effectivePayday,
       convertToBase: (amount: number, from: CurrencyCode) =>
         convertAmount(amount, from, devFixture.currency, fxRates),
       toggleTheme: async () => {
-        setDevTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+        setDevTheme(effectiveTheme === 'dark' ? 'light' : 'dark');
       },
       togglePrivacyMode: async () => {
         setDevPrivacy((prev) => !prev);
       },
+      toggleModule: async (moduleKey) => {
+        if (moduleKey === 'investments') {
+          if (devInvestmentsEnabled) {
+            setDevEnabledModulesOverride(effectiveEnabledMods.filter((m) => m !== 'investments'));
+            setDevDisabledModulesOverride(Array.from(new Set([...effectiveDisabledMods, 'investments'])));
+          } else {
+            setDevEnabledModulesOverride(Array.from(new Set([...effectiveEnabledMods, 'investments'])));
+            setDevDisabledModulesOverride(effectiveDisabledMods.filter((m) => m !== 'investments'));
+          }
+          return;
+        }
+        const exists = effectiveEnabledMods.includes(moduleKey);
+        setDevEnabledModulesOverride(
+          exists
+            ? effectiveEnabledMods.filter((m) => m !== moduleKey)
+            : [...effectiveEnabledMods, moduleKey]
+        );
+      },
       updatePreferences: async (patch) => {
         if (patch.theme) setDevTheme(patch.theme);
         if (typeof patch.privacyMode === 'boolean') setDevPrivacy(patch.privacyMode);
+        if (patch.enabledModules) setDevEnabledModulesOverride(patch.enabledModules);
+        if (patch.disabledModules) setDevDisabledModulesOverride(patch.disabledModules);
+        if (patch.paydaySchedule) setDevPaydayScheduleOverride(patch.paydaySchedule);
+      },
+      saveAccount: async (input, existingId) => {
+        const list = [...effectiveAccounts];
+        if (existingId) {
+          setDevAccountsOverride(
+            list.map((a) =>
+              a.id === existingId
+                ? {
+                    ...a,
+                    name: input.name,
+                    preset: input.preset,
+                    accountType: input.accountType,
+                    ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
+                    currency: input.currency,
+                    balance: input.balance,
+                    institution: input.institution,
+                    color: input.color,
+                    note: input.note,
+                  }
+                : a
+            )
+          );
+        } else {
+          setDevAccountsOverride([
+            ...list,
+            {
+              id: makeSafeDocId('acc'),
+              ownerId: devFixture.user.uid,
+              name: input.name,
+              preset: input.preset,
+              accountType: input.accountType,
+              ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
+              currency: input.currency,
+              balance: input.balance,
+              institution: input.institution,
+              color: input.color,
+              note: input.note,
+              scope: input.scope ?? 'mine',
+            },
+          ]);
+        }
+      },
+      reconcileAccountBalance: async (account, actualBalance, note) => {
+        const delta = Math.round((actualBalance - account.balance) * 100) / 100;
+        if (Math.abs(delta) < 0.005) return {delta: 0};
+        const today = getTodayISO();
+        setDevAccountsOverride(
+          effectiveAccounts.map((a) => (a.id === account.id ? {...a, balance: actualBalance} : a))
+        );
+        setDevTransactionsOverride([
+          {
+            id: makeSafeDocId('recadj'),
+            ownerId: devFixture.user.uid,
+            type: delta > 0 ? 'income' : 'expense',
+            isReconciliation: true,
+            amount: Math.abs(delta),
+            categoryId: 'reconciliation',
+            categoryName: 'Balance Adjustment',
+            merchant: `Balance update · ${account.name}`,
+            note: note?.trim() || 'Reconciled balance to match reality',
+            date: today,
+            monthKey: today.slice(0, 7),
+            accountId: account.id,
+            accountName: account.name,
+            currency: account.currency,
+            tags: ['reconciliation'],
+            scope: account.scope ?? 'mine',
+          },
+          ...effectiveTransactions,
+        ]);
+        return {delta};
+      },
+      saveTransaction: async (input) => {
+        const feeDeduct =
+          input.type === 'expense'
+            ? input.fee && input.fee > 0
+              ? input.fee
+              : 0
+            : input.type === 'transfer' && input.transferFee && input.transferFee > 0
+              ? input.transferFee
+              : 0;
+        const nextTx: Transaction = {
+          id: makeSafeDocId('tx'),
+          ownerId: devFixture.user.uid,
+          type: input.type,
+          amount: input.amount,
+          ...(input.type === 'expense' && input.fee && input.fee > 0 ? {fee: input.fee} : {}),
+          ...(input.type === 'transfer' && input.transferFee && input.transferFee > 0
+            ? {transferFee: input.transferFee}
+            : {}),
+          ...(input.isReconciliation ? {isReconciliation: true} : {}),
+          categoryId: input.categoryId,
+          categoryName: input.categoryName,
+          merchant: input.merchant,
+          note: input.note,
+          date: input.date,
+          monthKey: input.date.slice(0, 7),
+          accountId: input.accountId,
+          accountName: input.accountName,
+          toAccountId: input.toAccountId,
+          toAccountName: input.toAccountName,
+          currency: input.currency ?? devFixture.currency,
+          tags: input.tags,
+          scope: input.scope ?? 'mine',
+        };
+        setDevTransactionsOverride([nextTx, ...effectiveTransactions]);
+        if (input.accountId) {
+          setDevAccountsOverride(
+            effectiveAccounts.map((a) => {
+              if (a.id === input.accountId) {
+                const delta =
+                  input.type === 'income' ? input.amount : -(input.amount + feeDeduct);
+                return {...a, balance: Math.round((a.balance + delta) * 100) / 100};
+              }
+              if (input.type === 'transfer' && input.toAccountId && a.id === input.toAccountId) {
+                return {
+                  ...a,
+                  balance: Math.round((a.balance + (input.toAmount ?? input.amount)) * 100) / 100,
+                };
+              }
+              return a;
+            })
+          );
+        }
       },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },
     };
-  }, [value, devFixture, devTheme, devPrivacy, devActiveSpaceId, fxRates]);
+  }, [
+    value,
+    devFixture,
+    devTheme,
+    devPrivacy,
+    devActiveSpaceId,
+    devEnabledModulesOverride,
+    devDisabledModulesOverride,
+    devPaydayScheduleOverride,
+    devAccountsOverride,
+    devTransactionsOverride,
+    fxRates,
+    effectiveTheme,
+    effectiveThemePreference,
+  ]);
 
   return (
     <FinanceContext.Provider value={effectiveValue}>

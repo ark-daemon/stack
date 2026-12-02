@@ -2,12 +2,18 @@ export type Timestamp = string;
 
 export type CurrencyCode = (typeof CURRENCIES)[number]['code'];
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'system' | 'light' | 'dark';
 export type TransactionType = 'income' | 'expense' | 'transfer';
 export type AssetClass = 'stocks' | 'crypto' | 'cash' | 'real_estate' | 'debt';
 export type SavingsTargetMode = 'fixed' | 'percent';
 export type AccountType = 'bank' | 'ewallet' | 'cash' | 'crypto' | 'stocks';
-export type TrackModuleKey = 'credit_cards' | 'loans' | 'insurance' | 'forex';
+export type LiquidityTier = 'liquid' | 'marketable' | 'locked';
+export type PaydaySchedulePreset = '15_30' | '1_15' | 'monthly';
+export interface PaydaySchedule {
+  preset: PaydaySchedulePreset;
+  dayOfMonth?: number; // 1..31, used when preset === 'monthly'
+}
+export type TrackModuleKey = 'investments' | 'credit_cards' | 'loans' | 'insurance' | 'forex';
 export type ScopeFilter = 'all' | 'mine' | 'together';
 export type InsurancePolicyType = 'life' | 'health' | 'auto' | 'property' | 'travel';
 export type BillingCycle = 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
@@ -31,7 +37,15 @@ export type CategoryColor =
   | 'indigo'
   | 'teal'
   | 'slate'
-  | 'plum';
+  | 'plum'
+  | 'coral'
+  | 'emerald'
+  | 'cyan'
+  | 'violet'
+  | 'magenta'
+  | 'ochre'
+  | 'olive'
+  | 'cobalt';
 
 export type CategoryIconKey =
   | 'home'
@@ -45,7 +59,35 @@ export type CategoryIconKey =
   | 'coffee'
   | 'briefcase'
   | 'gift'
-  | 'layers';
+  | 'layers'
+  | 'shopping-cart'
+  | 'pizza'
+  | 'bus'
+  | 'fuel'
+  | 'smartphone'
+  | 'wifi'
+  | 'tv'
+  | 'gamepad-2'
+  | 'music'
+  | 'dumbbell'
+  | 'stethoscope'
+  | 'pill'
+  | 'graduation-cap'
+  | 'book-open'
+  | 'paw-print'
+  | 'baby'
+  | 'shirt'
+  | 'scissors'
+  | 'wrench'
+  | 'building-2'
+  | 'credit-card'
+  | 'landmark'
+  | 'piggy-bank'
+  | 'trending-up'
+  | 'shield'
+  | 'ticket'
+  | 'camera'
+  | 'wallet';
 
 export type NavTab =
   | 'overview'
@@ -74,6 +116,8 @@ export interface UserProfile {
   defaultSavingsTargetValue?: number;
   privacyMode?: boolean;
   enabledModules?: TrackModuleKey[];
+  disabledModules?: TrackModuleKey[];
+  paydaySchedule?: PaydaySchedule;
   togetherSpaceId?: string;
   joinedSpaceIds?: string[];
   activeSpaceId?: string;
@@ -87,6 +131,7 @@ export interface Account {
   name: string;
   preset: string;
   accountType: AccountType;
+  liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
   institution: string;
@@ -154,6 +199,9 @@ export interface Transaction {
   toAccountName?: string;
   toAmount?: number;
   toCurrency?: CurrencyCode;
+  transferFee?: number;
+  fee?: number;
+  isReconciliation?: boolean;
   currency?: CurrencyCode;
   tags?: string[];
   loggedByName?: string;
@@ -213,6 +261,7 @@ export interface Holding {
   id: string;
   ownerId: string;
   assetClass: AssetClass;
+  liquidityTier?: LiquidityTier | null;
   name: string;
   symbol: string;
   quantity: number;
@@ -581,14 +630,6 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     keywords: ['gotyme', 'go tyme'],
   },
   {
-    id: 'maya',
-    name: 'Maya',
-    institution: 'Maya Bank',
-    accountType: 'ewallet',
-    color: 'sage',
-    keywords: ['maya', 'paymaya'],
-  },
-  {
     id: 'gcash',
     name: 'GCash',
     institution: 'GCash',
@@ -597,20 +638,20 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     keywords: ['gcash', 'g-cash'],
   },
   {
-    id: 'maribank',
-    name: 'MariBank',
-    institution: 'MariBank PH',
-    accountType: 'bank',
-    color: 'amber',
-    keywords: ['maribank', 'mari bank'],
+    id: 'maya',
+    name: 'Maya',
+    institution: 'Maya Bank',
+    accountType: 'ewallet',
+    color: 'sage',
+    keywords: ['maya', 'paymaya'],
   },
   {
-    id: 'seabank',
-    name: 'SeaBank',
-    institution: 'SeaBank PH',
+    id: 'maribank',
+    name: 'MariBank',
+    institution: 'MariBank (formerly SeaBank)',
     accountType: 'bank',
     color: 'amber',
-    keywords: ['seabank', 'sea bank'],
+    keywords: ['maribank', 'mari bank', 'seabank', 'sea bank'],
   },
   {
     id: 'bpi',
@@ -621,44 +662,12 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     keywords: ['bpi'],
   },
   {
-    id: 'unionbank',
-    name: 'UnionBank',
-    institution: 'UnionBank PH',
-    accountType: 'bank',
-    color: 'amber',
-    keywords: ['unionbank', 'ub'],
-  },
-  {
     id: 'bdo',
     name: 'BDO',
     institution: 'BDO Unibank',
     accountType: 'bank',
     color: 'indigo',
     keywords: ['bdo'],
-  },
-  {
-    id: 'metrobank',
-    name: 'Metrobank',
-    institution: 'Metrobank',
-    accountType: 'bank',
-    color: 'sky',
-    keywords: ['metrobank', 'mbtc'],
-  },
-  {
-    id: 'rcbc',
-    name: 'RCBC',
-    institution: 'RCBC',
-    accountType: 'bank',
-    color: 'sky',
-    keywords: ['rcbc'],
-  },
-  {
-    id: 'securitybank',
-    name: 'Security Bank',
-    institution: 'Security Bank',
-    accountType: 'bank',
-    color: 'teal',
-    keywords: ['security bank', 'secbank'],
   },
   {
     id: 'wise',
@@ -676,21 +685,529 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     color: 'slate',
     keywords: ['cash', 'wallet'],
   },
+];
+
+export type InstitutionDirectoryGroup =
+  | 'PH Digital & E-Wallets'
+  | 'PH Banks'
+  | 'Global Banks & Wallets'
+  | 'Brokerages, Crypto & Funds'
+  | 'Cash';
+
+export interface InstitutionDirectoryItem {
+  id: string;
+  name: string;
+  institution: string;
+  group: InstitutionDirectoryGroup;
+  accountType: AccountType;
+  color: CategoryColor;
+  keywords: string[];
+}
+
+export const INSTITUTION_DIRECTORY: InstitutionDirectoryItem[] = [
+  // PH Digital & E-Wallets
   {
-    id: 'crypto',
-    name: 'Crypto Portfolio',
-    institution: 'Exchange / Cold Vault',
-    accountType: 'crypto',
-    color: 'indigo',
-    keywords: ['crypto', 'binance', 'coins'],
+    id: 'gotyme',
+    name: 'GoTyme Bank',
+    institution: 'GoTyme Bank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'teal',
+    keywords: ['gotyme', 'go tyme', 'robinsons'],
   },
   {
-    id: 'stocks',
-    name: 'Stock Equities',
-    institution: 'Brokerage',
-    accountType: 'stocks',
+    id: 'maribank',
+    name: 'MariBank (SeaBank)',
+    institution: 'MariBank (formerly SeaBank)',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'amber',
+    keywords: ['maribank', 'mari bank', 'seabank', 'sea bank', 'shopee'],
+  },
+  {
+    id: 'gcash',
+    name: 'GCash',
+    institution: 'GCash',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'ewallet',
+    color: 'sky',
+    keywords: ['gcash', 'g-cash', 'gsave'],
+  },
+  {
+    id: 'maya',
+    name: 'Maya',
+    institution: 'Maya Bank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'ewallet',
+    color: 'sage',
+    keywords: ['maya', 'paymaya'],
+  },
+  {
+    id: 'cimb',
+    name: 'CIMB Bank PH',
+    institution: 'CIMB Bank Philippines',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['cimb', 'gsave', 'upsave'],
+  },
+  {
+    id: 'tonik',
+    name: 'Tonik',
+    institution: 'Tonik Digital Bank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
     color: 'plum',
-    keywords: ['stocks', 'equities', 'col', 'dragonfi', 'ibkr'],
+    keywords: ['tonik', 'stash'],
+  },
+  {
+    id: 'ownbank',
+    name: 'OwnBank',
+    institution: 'OwnBank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'cobalt',
+    keywords: ['ownbank', 'own bank'],
+  },
+  {
+    id: 'komo',
+    name: 'Komo',
+    institution: 'Komo by EastWest',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'violet',
+    keywords: ['komo', 'eastwest'],
+  },
+  {
+    id: 'diskartech',
+    name: 'DiskarTech',
+    institution: 'DiskarTech by RCBC',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'cyan',
+    keywords: ['diskartech', 'rcbc'],
+  },
+  {
+    id: 'unobank',
+    name: 'UNO Digital Bank',
+    institution: 'UNObank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'coral',
+    keywords: ['uno', 'unobank', 'uno digital'],
+  },
+  {
+    id: 'netbank',
+    name: 'Netbank Mobile',
+    institution: 'Netbank',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'bank',
+    color: 'sky',
+    keywords: ['netbank'],
+  },
+  {
+    id: 'shopeepay',
+    name: 'ShopeePay',
+    institution: 'ShopeePay',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'ewallet',
+    color: 'coral',
+    keywords: ['shopeepay', 'shopee'],
+  },
+  {
+    id: 'grabpay',
+    name: 'GrabPay',
+    institution: 'GrabPay',
+    group: 'PH Digital & E-Wallets',
+    accountType: 'ewallet',
+    color: 'emerald',
+    keywords: ['grabpay', 'grab pay'],
+  },
+
+  // PH Traditional Banks
+  {
+    id: 'bpi',
+    name: 'BPI',
+    institution: 'Bank of the Philippine Islands',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['bpi', 'vybe'],
+  },
+  {
+    id: 'bdo',
+    name: 'BDO',
+    institution: 'BDO Unibank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'indigo',
+    keywords: ['bdo', 'unibank'],
+  },
+  {
+    id: 'unionbank',
+    name: 'UnionBank',
+    institution: 'UnionBank of the Philippines',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'amber',
+    keywords: ['unionbank', 'ub', 'ubp'],
+  },
+  {
+    id: 'metrobank',
+    name: 'Metrobank',
+    institution: 'Metrobank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'sky',
+    keywords: ['metrobank', 'mbtc'],
+  },
+  {
+    id: 'rcbc',
+    name: 'RCBC',
+    institution: 'RCBC',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'cobalt',
+    keywords: ['rcbc', 'pulz'],
+  },
+  {
+    id: 'securitybank',
+    name: 'Security Bank',
+    institution: 'Security Bank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'teal',
+    keywords: ['security bank', 'secbank'],
+  },
+  {
+    id: 'landbank',
+    name: 'LandBank',
+    institution: 'Land Bank of the Philippines',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'emerald',
+    keywords: ['landbank', 'lbp'],
+  },
+  {
+    id: 'pnb',
+    name: 'PNB',
+    institution: 'Philippine National Bank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'indigo',
+    keywords: ['pnb', 'philippine national bank'],
+  },
+  {
+    id: 'chinabank',
+    name: 'Chinabank',
+    institution: 'China Banking Corporation',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['chinabank', 'cbc'],
+  },
+  {
+    id: 'eastwest',
+    name: 'EastWest Bank',
+    institution: 'EastWest Bank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'plum',
+    keywords: ['eastwest', 'east west'],
+  },
+  {
+    id: 'psbank',
+    name: 'PSBank',
+    institution: 'Philippine Savings Bank',
+    group: 'PH Banks',
+    accountType: 'bank',
+    color: 'cobalt',
+    keywords: ['psbank', 'ps bank'],
+  },
+
+  // Global Banks & Wallets
+  {
+    id: 'wise',
+    name: 'Wise',
+    institution: 'Wise',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'sage',
+    keywords: ['wise', 'transferwise'],
+  },
+  {
+    id: 'paypal',
+    name: 'PayPal',
+    institution: 'PayPal',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'cobalt',
+    keywords: ['paypal'],
+  },
+  {
+    id: 'revolut',
+    name: 'Revolut',
+    institution: 'Revolut',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'slate',
+    keywords: ['revolut'],
+  },
+  {
+    id: 'chase',
+    name: 'Chase',
+    institution: 'JPMorgan Chase',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'cobalt',
+    keywords: ['chase', 'jpmorgan', 'usa', 'us bank'],
+  },
+  {
+    id: 'bofa',
+    name: 'Bank of America',
+    institution: 'Bank of America',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['bank of america', 'bofa'],
+  },
+  {
+    id: 'wells_fargo',
+    name: 'Wells Fargo',
+    institution: 'Wells Fargo',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'amber',
+    keywords: ['wells fargo'],
+  },
+  {
+    id: 'citibank',
+    name: 'Citibank',
+    institution: 'Citibank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'sky',
+    keywords: ['citi', 'citibank'],
+  },
+  {
+    id: 'hsbc',
+    name: 'HSBC',
+    institution: 'HSBC',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['hsbc'],
+  },
+  {
+    id: 'scb',
+    name: 'Standard Chartered',
+    institution: 'Standard Chartered',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'teal',
+    keywords: ['standard chartered', 'scb'],
+  },
+  {
+    id: 'dbs',
+    name: 'DBS / POSB',
+    institution: 'DBS Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'rose',
+    keywords: ['dbs', 'posb', 'singapore'],
+  },
+  {
+    id: 'ocbc',
+    name: 'OCBC',
+    institution: 'OCBC Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'coral',
+    keywords: ['ocbc', 'singapore'],
+  },
+  {
+    id: 'uob',
+    name: 'UOB',
+    institution: 'United Overseas Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'indigo',
+    keywords: ['uob', 'singapore'],
+  },
+  {
+    id: 'monzo',
+    name: 'Monzo',
+    institution: 'Monzo Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'coral',
+    keywords: ['monzo', 'uk'],
+  },
+  {
+    id: 'starling',
+    name: 'Starling Bank',
+    institution: 'Starling Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'teal',
+    keywords: ['starling', 'uk'],
+  },
+  {
+    id: 'n26',
+    name: 'N26',
+    institution: 'N26 Bank',
+    group: 'Global Banks & Wallets',
+    accountType: 'bank',
+    color: 'cyan',
+    keywords: ['n26', 'europe', 'eu'],
+  },
+  {
+    id: 'cashapp',
+    name: 'Cash App',
+    institution: 'Cash App',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'emerald',
+    keywords: ['cashapp', 'cash app'],
+  },
+  {
+    id: 'venmo',
+    name: 'Venmo',
+    institution: 'Venmo',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'sky',
+    keywords: ['venmo'],
+  },
+  {
+    id: 'alipay',
+    name: 'Alipay',
+    institution: 'Alipay',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'sky',
+    keywords: ['alipay'],
+  },
+  {
+    id: 'wechatpay',
+    name: 'WeChat Pay',
+    institution: 'WeChat Pay',
+    group: 'Global Banks & Wallets',
+    accountType: 'ewallet',
+    color: 'emerald',
+    keywords: ['wechat', 'wechat pay'],
+  },
+
+  // Brokerages, Crypto & Funds
+  {
+    id: 'pagibig',
+    name: 'Pag-IBIG MP2',
+    institution: 'Pag-IBIG Fund',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'bank',
+    color: 'ochre',
+    keywords: ['pagibig', 'pag-ibig', 'mp2'],
+  },
+  {
+    id: 'col',
+    name: 'COL Financial',
+    institution: 'COL Financial',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'emerald',
+    keywords: ['col', 'col financial', 'pse'],
+  },
+  {
+    id: 'dragonfi',
+    name: 'DragonFi',
+    institution: 'DragonFi Securities',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'rose',
+    keywords: ['dragonfi', 'pse'],
+  },
+  {
+    id: 'gotrade',
+    name: 'GoTrade',
+    institution: 'GoTrade',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'violet',
+    keywords: ['gotrade', 'us stocks'],
+  },
+  {
+    id: 'ibkr',
+    name: 'Interactive Brokers',
+    institution: 'Interactive Brokers (IBKR)',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'rose',
+    keywords: ['ibkr', 'interactive brokers'],
+  },
+  {
+    id: 'schwab',
+    name: 'Charles Schwab',
+    institution: 'Charles Schwab',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'sky',
+    keywords: ['schwab', 'charles schwab'],
+  },
+  {
+    id: 'fidelity',
+    name: 'Fidelity',
+    institution: 'Fidelity Investments',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'olive',
+    keywords: ['fidelity'],
+  },
+  {
+    id: 'vanguard',
+    name: 'Vanguard',
+    institution: 'Vanguard',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'stocks',
+    color: 'rose',
+    keywords: ['vanguard'],
+  },
+  {
+    id: 'coinsph',
+    name: 'Coins.ph',
+    institution: 'Coins.ph',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'crypto',
+    color: 'cobalt',
+    keywords: ['coins', 'coins.ph'],
+  },
+  {
+    id: 'binance',
+    name: 'Binance',
+    institution: 'Binance',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'crypto',
+    color: 'amber',
+    keywords: ['binance', 'crypto'],
+  },
+  {
+    id: 'coinbase',
+    name: 'Coinbase',
+    institution: 'Coinbase',
+    group: 'Brokerages, Crypto & Funds',
+    accountType: 'crypto',
+    color: 'cobalt',
+    keywords: ['coinbase', 'crypto'],
+  },
+
+  // Cash
+  {
+    id: 'cash',
+    name: 'Physical Cash',
+    institution: 'Cash Wallet',
+    group: 'Cash',
+    accountType: 'cash',
+    color: 'slate',
+    keywords: ['cash', 'wallet', 'petty cash'],
   },
 ];
 
@@ -718,6 +1235,11 @@ export const TRACK_MODULES: {
   label: string;
   description: string;
 }[] = [
+  {
+    key: 'investments',
+    label: 'Investments & Crypto',
+    description: 'Track stocks, ETFs, crypto & marketable holdings inside Net Worth.',
+  },
   {
     key: 'credit_cards',
     label: 'Credit Cards',
@@ -858,6 +1380,62 @@ export const CATEGORY_COLOR_META: Record<
     text: 'text-[#81499E] dark:text-[#CFA0E8]',
     bar: 'bg-[#8E56AC] dark:bg-[#B884D4]',
     hex: '#8E56AC',
+  },
+  coral: {
+    label: 'Coral',
+    bg: 'bg-[#FDEEE9] dark:bg-[#362018]',
+    text: 'text-[#C65232] dark:text-[#F49477]',
+    bar: 'bg-[#D96444] dark:bg-[#EE8265]',
+    hex: '#D96444',
+  },
+  emerald: {
+    label: 'Emerald',
+    bg: 'bg-[#E6F6EF] dark:bg-[#102E22]',
+    text: 'text-[#147A50] dark:text-[#4AE09E]',
+    bar: 'bg-[#198E5E] dark:bg-[#3FCF91]',
+    hex: '#198E5E',
+  },
+  cyan: {
+    label: 'Cyan',
+    bg: 'bg-[#E6F5FA] dark:bg-[#112C35]',
+    text: 'text-[#0E7490] dark:text-[#67D4F0]',
+    bar: 'bg-[#1488A8] dark:bg-[#49C2E2]',
+    hex: '#1488A8',
+  },
+  violet: {
+    label: 'Violet',
+    bg: 'bg-[#F1EDFD] dark:bg-[#241E3F]',
+    text: 'text-[#6646C4] dark:text-[#B9A4FA]',
+    bar: 'bg-[#7353D4] dark:bg-[#9E87F0]',
+    hex: '#7353D4',
+  },
+  magenta: {
+    label: 'Magenta',
+    bg: 'bg-[#FCECF5] dark:bg-[#35182B]',
+    text: 'text-[#B53478] dark:text-[#F28BC1]',
+    bar: 'bg-[#C44589] dark:bg-[#E46DAC]',
+    hex: '#C44589',
+  },
+  ochre: {
+    label: 'Ochre',
+    bg: 'bg-[#F8F1E3] dark:bg-[#302514]',
+    text: 'text-[#9C6316] dark:text-[#E5AE58]',
+    bar: 'bg-[#AF7320] dark:bg-[#D89B42]',
+    hex: '#AF7320',
+  },
+  olive: {
+    label: 'Olive',
+    bg: 'bg-[#EFF3E6] dark:bg-[#232A16]',
+    text: 'text-[#5A7026] dark:text-[#B5D169]',
+    bar: 'bg-[#69822E] dark:bg-[#9EBA54]',
+    hex: '#69822E',
+  },
+  cobalt: {
+    label: 'Cobalt',
+    bg: 'bg-[#EBF0FC] dark:bg-[#19223B]',
+    text: 'text-[#2B57B8] dark:text-[#7DA8FA]',
+    bar: 'bg-[#3666CE] dark:bg-[#6191F2]',
+    hex: '#3666CE',
   },
 };
 

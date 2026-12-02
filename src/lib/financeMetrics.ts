@@ -1,0 +1,284 @@
+import {
+  getHoldingMarketValue,
+  type Account,
+  type CurrencyCode,
+  type Holding,
+  type LiquidityTier,
+  type PaydaySchedule,
+  type RecurringItem,
+  type Transaction,
+} from '../types/finance';
+
+export const DEFAULT_PAYDAY_SCHEDULE: PaydaySchedule = {preset: '15_30'};
+
+export const LIQUIDITY_TIER_META: Record<
+  LiquidityTier,
+  {label: string; shortLabel: string; description: string}
+> = {
+  liquid: {
+    label: 'Liquid Cash',
+    shortLabel: 'Liquid',
+    description: 'Banks, e-wallets, cash & forex available right away',
+  },
+  marketable: {
+    label: 'Marketable Assets',
+    shortLabel: 'Marketable',
+    description: 'Stocks, ETFs & crypto tradable within days',
+  },
+  locked: {
+    label: 'Locked & Long-Term',
+    shortLabel: 'Locked',
+    description: 'MP2, time deposits, property & policy cash value',
+  },
+};
+
+const LOCKED_INSTRUMENT_REGEX =
+  /\bmp2\b|pag-?ibig|time\s*deposit|fixed\s*deposit|\btd\b|\brtb\b|treasury|bond|retirement|pension|\bsss\b|\bgsis\b|insurance|cash\s*value|locked|trust\s*fund/i;
+
+export function isExcludedFromCashflow(
+  tx: Pick<Transaction, 'type' | 'isReconciliation'>
+): boolean {
+  return tx.type === 'transfer' || Boolean(tx.isReconciliation);
+}
+
+export function getTransactionSourceDeduction(
+  tx: Pick<Transaction, 'type' | 'amount' | 'fee' | 'transferFee'>
+): number {
+  const base = Number.isFinite(tx.amount) && tx.amount > 0 ? tx.amount : 0;
+  if (tx.type === 'transfer') {
+    const fee = tx.transferFee && Number.isFinite(tx.transferFee) && tx.transferFee > 0 ? tx.transferFee : 0;
+    return base + fee;
+  }
+  if (tx.type === 'expense') {
+    const fee = tx.fee && Number.isFinite(tx.fee) && tx.fee > 0 ? tx.fee : 0;
+    return base + fee;
+  }
+  return base;
+}
+
+export function inferAccountLiquidityTier(
+  acc: Pick<Account, 'accountType' | 'name' | 'institution' | 'preset'>
+): LiquidityTier {
+  if (acc.accountType === 'stocks' || acc.accountType === 'crypto') {
+    return 'marketable';
+  }
+  const haystack = `${acc.name ?? ''} ${acc.institution ?? ''} ${acc.preset ?? ''}`;
+  if (LOCKED_INSTRUMENT_REGEX.test(haystack)) {
+    return 'locked';
+  }
+  return 'liquid';
+}
+
+export function resolveAccountLiquidityTier(
+  acc: Pick<Account, 'liquidityTier' | 'accountType' | 'name' | 'institution' | 'preset'>
+): LiquidityTier {
+  return acc.liquidityTier ?? inferAccountLiquidityTier(acc);
+}
+
+export function inferHoldingLiquidityTier(
+  h: Pick<Holding, 'assetClass' | 'name' | 'symbol' | 'institution'>
+): LiquidityTier {
+  if (h.assetClass === 'stocks' || h.assetClass === 'crypto') {
+    return 'marketable';
+  }
+  if (h.assetClass === 'real_estate' || h.assetClass === 'debt') {
+    return 'locked';
+  }
+  const haystack = `${h.name ?? ''} ${h.symbol ?? ''} ${h.institution ?? ''}`;
+  if (LOCKED_INSTRUMENT_REGEX.test(haystack)) {
+    return 'locked';
+  }
+  return 'liquid';
+}
+
+export function resolveHoldingLiquidityTier(
+  h: Pick<Holding, 'liquidityTier' | 'assetClass' | 'name' | 'symbol' | 'institution'>
+): LiquidityTier {
+  return h.liquidityTier ?? inferHoldingLiquidityTier(h);
+}
+
+export function formatPaydayScheduleLabel(schedule?: PaydaySchedule): string {
+  const resolved = schedule ?? DEFAULT_PAYDAY_SCHEDULE;
+  if (resolved.preset === '1_15') return '1st & 15th';
+  if (resolved.preset === 'monthly') {
+    const day = Math.min(31, Math.max(1, Math.round(resolved.dayOfMonth ?? 30)));
+    return `Monthly (${ordinalDay(day)})`;
+  }
+  return '15th & 30th';
+}
+
+function ordinalDay(day: number): string {
+  const mod100 = day % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1:
+      return `${day}st`;
+    case 2:
+      return `${day}nd`;
+    case 3:
+      return `${day}rd`;
+    default:
+      return `${day}th`;
+  }
+}
+
+function daysInMonth(year: number, month1To12: number): number {
+  return new Date(Date.UTC(year, month1To12, 0)).getUTCDate();
+}
+
+function toIsoDate(year: number, month1To12: number, day: number): string {
+  return `${year}-${String(month1To12).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function parseIsoDate(iso: string): {year: number; month: number; day: number} | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!Number.isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return {year, month, day};
+}
+
+function getCandidateDaysForMonth(
+  year: number,
+  month: number,
+  schedule: PaydaySchedule
+): number[] {
+  const maxDay = daysInMonth(year, month);
+  if (schedule.preset === '1_15') {
+    return [1, Math.min(15, maxDay)];
+  }
+  if (schedule.preset === 'monthly') {
+    const rawDay = Math.min(31, Math.max(1, Math.round(schedule.dayOfMonth ?? 30)));
+    return [Math.min(rawDay, maxDay)];
+  }
+  return [Math.min(15, maxDay), Math.min(30, maxDay)];
+}
+
+export function computeNextPaydayDate(
+  todayISO: string,
+  schedule?: PaydaySchedule
+): {nextPaydayISO: string; daysUntil: number} {
+  const resolved = schedule ?? DEFAULT_PAYDAY_SCHEDULE;
+  const parsed = parseIsoDate(todayISO);
+  if (!parsed) {
+    return {nextPaydayISO: todayISO, daysUntil: 0};
+  }
+
+  const curCandidates = getCandidateDaysForMonth(parsed.year, parsed.month, resolved).map((d) =>
+    toIsoDate(parsed.year, parsed.month, d)
+  );
+  const nextInCurrent = curCandidates.find((iso) => iso > todayISO);
+
+  let nextPaydayISO = nextInCurrent;
+  if (!nextPaydayISO) {
+    const nextMonth = parsed.month === 12 ? 1 : parsed.month + 1;
+    const nextYear = parsed.month === 12 ? parsed.year + 1 : parsed.year;
+    const nextCandidates = getCandidateDaysForMonth(nextYear, nextMonth, resolved);
+    nextPaydayISO = toIsoDate(nextYear, nextMonth, nextCandidates[0]);
+  }
+
+  const parsedNext = parseIsoDate(nextPaydayISO)!;
+  const msToday = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
+  const msNext = Date.UTC(parsedNext.year, parsedNext.month - 1, parsedNext.day);
+  const daysUntil = Math.max(0, Math.round((msNext - msToday) / 86_400_000));
+  return {nextPaydayISO, daysUntil};
+}
+
+export interface SafeToSpendSourceRow {
+  id: string;
+  name: string;
+  subtitle: string;
+  amountBase: number;
+}
+
+export interface SafeToSpendBillRow {
+  id: string;
+  title: string;
+  dueDate: string;
+  amountBase: number;
+  isOverdue: boolean;
+}
+
+export interface SafeToSpendResult {
+  safeToSpend: number;
+  liquidTotal: number;
+  billsTotal: number;
+  nextPaydayISO: string;
+  daysUntilPayday: number;
+  liquidSources: SafeToSpendSourceRow[];
+  upcomingBills: SafeToSpendBillRow[];
+}
+
+export function computeSafeToSpend(params: {
+  accounts: Account[];
+  holdings: Holding[];
+  recurringItems: RecurringItem[];
+  todayISO: string;
+  schedule?: PaydaySchedule;
+  convertToBase: (amount: number, from: CurrencyCode) => number;
+  baseCurrency: CurrencyCode;
+}): SafeToSpendResult {
+  const {accounts, holdings, recurringItems, todayISO, schedule, convertToBase, baseCurrency} =
+    params;
+  const {nextPaydayISO, daysUntil} = computeNextPaydayDate(todayISO, schedule);
+
+  const liquidSources: SafeToSpendSourceRow[] = [];
+
+  for (const acc of accounts) {
+    if (resolveAccountLiquidityTier(acc) !== 'liquid') continue;
+    const amountBase = convertToBase(acc.balance, acc.currency);
+    liquidSources.push({
+      id: `acc_${acc.id}`,
+      name: acc.name,
+      subtitle: acc.institution || acc.currency,
+      amountBase,
+    });
+  }
+
+  for (const h of holdings) {
+    if (h.assetClass !== 'cash') continue;
+    if (resolveHoldingLiquidityTier(h) !== 'liquid') continue;
+    const amountBase = getHoldingMarketValue(h);
+    if (amountBase <= 0) continue;
+    liquidSources.push({
+      id: `hold_${h.id}`,
+      name: h.name,
+      subtitle: h.institution || baseCurrency,
+      amountBase,
+    });
+  }
+
+  liquidSources.sort((a, b) => b.amountBase - a.amountBase);
+
+  const upcomingBills: SafeToSpendBillRow[] = recurringItems
+    .filter(
+      (item) =>
+        item.status === 'active' &&
+        item.type === 'expense' &&
+        item.nextDueDate <= nextPaydayISO
+    )
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      dueDate: item.nextDueDate,
+      amountBase: convertToBase(item.amount, item.currency),
+      isOverdue: item.nextDueDate < todayISO,
+    }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const liquidTotal = Math.round(liquidSources.reduce((s, r) => s + r.amountBase, 0) * 100) / 100;
+  const billsTotal = Math.round(upcomingBills.reduce((s, r) => s + r.amountBase, 0) * 100) / 100;
+  const safeToSpend = Math.round((liquidTotal - billsTotal) * 100) / 100;
+
+  return {
+    safeToSpend,
+    liquidTotal,
+    billsTotal,
+    nextPaydayISO,
+    daysUntilPayday: daysUntil,
+    liquidSources,
+    upcomingBills,
+  };
+}

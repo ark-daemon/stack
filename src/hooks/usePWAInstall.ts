@@ -1,4 +1,5 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
+import {detectDevicePlatform} from '../lib/deviceDetect';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -8,7 +9,17 @@ interface BeforeInstallPromptEvent extends Event {
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+
+  const platform = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return detectDevicePlatform('');
+    }
+    return detectDevicePlatform(
+      window.navigator.userAgent || '',
+      window.navigator.platform || '',
+      window.navigator.maxTouchPoints || 0
+    );
+  }, []);
 
   useEffect(() => {
     const checkStandalone = () =>
@@ -16,12 +27,6 @@ export function usePWAInstall() {
       (window.navigator as unknown as {standalone?: boolean}).standalone === true;
 
     setIsInstalled(checkStandalone());
-
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isIOSDevice =
-      /iphone|ipad|ipod/.test(ua) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    setIsIOS(isIOSDevice);
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -57,7 +62,11 @@ export function usePWAInstall() {
   return {
     isInstallable: !!deferredPrompt,
     isInstalled,
-    isIOS,
+    isIOS: platform.isIOS,
+    os: platform.os,
+    browser: platform.browser,
+    deviceLabel: platform.deviceLabel,
+    isMobile: platform.isMobile,
     install,
   };
 }

@@ -1,6 +1,7 @@
 import {
   ACCOUNT_PRESETS,
   CURRENCY_CODES,
+  LIMITS,
   type Account,
   type AccountType,
   type BudgetCategory,
@@ -29,6 +30,7 @@ export interface ParsedQuickEntry {
   valid: boolean;
   type: TransactionType;
   amount: number;
+  amountExpression?: string;
   currency: CurrencyCode;
   currencyAmbiguous?: boolean;
   merchant: string;
@@ -38,6 +40,174 @@ export interface ParsedQuickEntry {
   matchedToAccount?: QuickEntryAccountOption;
   matchedCategory?: BudgetCategory;
   inferredCategoryLabel: string;
+}
+
+const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MATH_MULTIPLY_X_REGEX = /(\d(?:\.\d+)?\s*[km]?|\))\s*x\s*(\d|\()/gi;
+
+type MathToken =
+  | {kind: 'num'; value: number}
+  | {kind: 'op'; value: '+' | '-' | '*' | '/'}
+  | {kind: 'paren'; value: '(' | ')'};
+
+function normalizeMathExpression(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[×]/g, '*')
+    .replace(/[÷]/g, '/')
+    .replace(/[−–]/g, '-')
+    .replace(MATH_MULTIPLY_X_REGEX, '$1*$2');
+}
+
+/**
+ * Checks whether an amount string contains an inline binary arithmetic operator
+ * without misclassifying ISO dates such as 2026-11-29.
+ */
+export function hasMathOperator(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || ISO_DATE_ONLY_REGEX.test(trimmed)) return false;
+  const normalized = normalizeMathExpression(trimmed).replace(/^[+-]\s*/, '');
+  return /(\d(?:\.\d+)?\s*[km]?|\))\s*[+\-*/]\s*(\(?\d)/i.test(normalized);
+}
+
+function tokenizeMathExpression(expr: string): MathToken[] | null {
+  const tokens: MathToken[] = [];
+  let i = 0;
+  while (i < expr.length) {
+    const ch = expr[i];
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    if (ch === '+' || ch === '-' || ch === '*' || ch === '/') {
+      tokens.push({kind: 'op', value: ch});
+      i += 1;
+      continue;
+    }
+    if (ch === '(' || ch === ')') {
+      tokens.push({kind: 'paren', value: ch});
+      i += 1;
+      continue;
+    }
+    if (/\d|\./.test(ch)) {
+      let end = i;
+      let sawDigit = false;
+      let sawDot = false;
+      while (end < expr.length) {
+        const c = expr[end];
+        if (/\d/.test(c)) {
+          sawDigit = true;
+          end += 1;
+        } else if (c === ',' && sawDigit && !sawDot) {
+          end += 1;
+        } else if (c === '.' && !sawDot) {
+          sawDot = true;
+          end += 1;
+        } else {
+          break;
+        }
+      }
+      if (!sawDigit) return null;
+      const baseNum = parseFloat(expr.slice(i, end).replace(/,/g, ''));
+      if (!Number.isFinite(baseNum)) return null;
+      let multiplier = 1;
+      if (end < expr.length && /[km]/i.test(expr[end])) {
+        const suffix = expr[end].toLowerCase();
+        multiplier = suffix === 'k' ? 1000 : 1_000_000;
+        end += 1;
+      }
+      tokens.push({kind: 'num', value: baseNum * multiplier});
+      i = end;
+      continue;
+    }
+    return null;
+  }
+  return tokens;
+}
+
+/**
+ * Safely evaluates a simple arithmetic amount expression (e.g. "145+85", "1200/3",
+ * "450*2", "1.5k+250", "(145+85)/2") using a recursive-descent parser (no eval).
+ * Returns null for invalid syntax, ISO dates, division by zero, or non-positive totals.
+ */
+export function evaluateAmountExpression(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed || ISO_DATE_ONLY_REGEX.test(trimmed)) return null;
+
+  const normalized = normalizeMathExpression(trimmed);
+  const tokens = tokenizeMathExpression(normalized);
+  if (!tokens || tokens.length === 0) return null;
+
+  let pos = 0;
+
+  const parsePrimary = (): number | null => {
+    const tok = tokens[pos];
+    if (!tok) return null;
+    if (tok.kind === 'num') {
+      pos += 1;
+      return tok.value;
+    }
+    if (tok.kind === 'paren' && tok.value === '(') {
+      pos += 1;
+      const inner = parseAdditive();
+      const closeTok = tokens[pos];
+      if (inner === null || !closeTok || closeTok.kind !== 'paren' || closeTok.value !== ')') {
+        return null;
+      }
+      pos += 1;
+      return inner;
+    }
+    return null;
+  };
+
+  const parseUnary = (): number | null => {
+    const tok = tokens[pos];
+    if (tok && tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+      pos += 1;
+      const val = parseUnary();
+      if (val === null) return null;
+      return tok.value === '-' ? -val : val;
+    }
+    return parsePrimary();
+  };
+
+  const parseMultiplicative = (): number | null => {
+    let left = parseUnary();
+    if (left === null) return null;
+    while (pos < tokens.length) {
+      const tok = tokens[pos];
+      if (tok.kind !== 'op' || (tok.value !== '*' && tok.value !== '/')) break;
+      pos += 1;
+      const right = parseUnary();
+      if (right === null) return null;
+      if (tok.value === '/') {
+        if (right === 0) return null;
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  };
+
+  const parseAdditive = (): number | null => {
+    let left = parseMultiplicative();
+    if (left === null) return null;
+    while (pos < tokens.length) {
+      const tok = tokens[pos];
+      if (tok.kind !== 'op' || (tok.value !== '+' && tok.value !== '-')) break;
+      pos += 1;
+      const right = parseMultiplicative();
+      if (right === null) return null;
+      left = tok.value === '+' ? left + right : left - right;
+    }
+    return left;
+  };
+
+  const result = parseAdditive();
+  if (result === null || pos !== tokens.length) return null;
+  if (!Number.isFinite(result) || result <= 0 || result > LIMITS.AMOUNT_MAX) return null;
+  return Math.round(result * 100) / 100;
 }
 
 const INCOME_KEYWORDS = [
@@ -360,9 +530,13 @@ export function parseQuickEntry(
     type = 'transfer';
   }
 
-  // 3. Extract relative and specific dates (yesterday, today, last friday, apr 1)
+  // 3. Extract explicit ISO, relative, and specific dates (2026-11-29, yesterday, today, last friday, apr 1)
   let date = getTodayISO();
-  if (/\byesterday\b/i.test(working)) {
+  const isoDateMatch = working.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (isoDateMatch) {
+    date = isoDateMatch[1];
+    working = working.replace(isoDateMatch[0], ' ');
+  } else if (/\byesterday\b/i.test(working)) {
     const d = new Date();
     d.setDate(d.getDate() - 1);
     date = toISODate(d);
@@ -482,16 +656,31 @@ export function parseQuickEntry(
     }
   }
 
-  // 5. Extract amount with optional k / m shorthand (e.g. 1.5k -> 1500, 85k -> 85000)
+  // 5. Extract inline arithmetic expression (e.g. 145+85, 1200/3, 450*2, 1.5k+250) or single amount with optional k/m
   let amount = 0;
-  const amountMatch = working.match(/(?:^|\s)(\d+(?:,\d{3})*(?:\.\d+)?)\s*([km])?(?=\s|$)/i);
-  if (amountMatch) {
-    const baseNum = parseFloat(amountMatch[1].replace(/,/g, ''));
-    const suffix = amountMatch[2]?.toLowerCase();
-    if (Number.isFinite(baseNum) && baseNum > 0) {
-      amount = suffix === 'k' ? baseNum * 1000 : suffix === 'm' ? baseNum * 1_000_000 : baseNum;
+  let amountExpression: string | undefined;
+  const exprMatch = working.match(
+    /(?:^|\s)(\(?\d+(?:,\d{3})*(?:\.\d+)?\s*[km]?\)?(?:\s*(?:[+\-*/×÷−]|(?<=[\dkm)])\s*x)\s*\(?\d+(?:,\d{3})*(?:\.\d+)?\s*[km]?\)?)+)(?=\s|$)/i
+  );
+  if (exprMatch) {
+    const rawExpr = exprMatch[1].trim();
+    const evaluated = evaluateAmountExpression(rawExpr);
+    if (evaluated !== null && evaluated > 0) {
+      amount = evaluated;
+      amountExpression = rawExpr;
+      working = working.replace(exprMatch[0], ' ');
     }
-    working = working.replace(amountMatch[0], ' ');
+  }
+  if (amount <= 0) {
+    const amountMatch = working.match(/(?:^|\s)(\d+(?:,\d{3})*(?:\.\d+)?)\s*([km])?(?=\s|$)/i);
+    if (amountMatch) {
+      const baseNum = parseFloat(amountMatch[1].replace(/,/g, ''));
+      const suffix = amountMatch[2]?.toLowerCase();
+      if (Number.isFinite(baseNum) && baseNum > 0) {
+        amount = suffix === 'k' ? baseNum * 1000 : suffix === 'm' ? baseNum * 1_000_000 : baseNum;
+      }
+      working = working.replace(amountMatch[0], ' ');
+    }
   }
 
   // 6. Match Accounts & Credit Cards (support "from X to Y" for transfers)
@@ -580,26 +769,47 @@ export function parseQuickEntry(
         : categories[0]?.name ?? 'General';
 
   if (type === 'expense') {
+    const expenseCategories = categories.filter((c) => c.categoryType !== 'income');
     const searchHaystack = `${merchant} ${tags.join(' ')}`.toLowerCase();
-    for (const rule of MERCHANT_CATEGORY_HINTS) {
-      if (rule.keywords.some((kw) => searchHaystack.includes(kw))) {
-        inferredCategoryLabel = rule.label;
-        const foundCat = categories.find((c) =>
-          rule.categoryHints.some((hint) => c.name.toLowerCase().includes(hint))
-        );
-        if (foundCat) {
-          matchedCategory = foundCat;
-          inferredCategoryLabel = foundCat.name;
-        }
-        break;
+    const merchantTokens = searchHaystack
+      .split(/[^a-z0-9]+/)
+      .filter((tok) => tok.length >= 3);
+
+    // 1. Prefer direct token match against the user's own expense category names first
+    if (merchantTokens.length > 0) {
+      matchedCategory = expenseCategories.find((c) => {
+        const catWords = c.name.toLowerCase().split(/[^a-z0-9]+/);
+        return merchantTokens.some((tok) => catWords.some((w) => w.startsWith(tok) || tok.startsWith(w) && w.length >= 3));
+      });
+      if (matchedCategory) {
+        inferredCategoryLabel = matchedCategory.name;
       }
     }
+
+    // 2. Fall back to generic merchant/keyword hints
     if (!matchedCategory) {
-      matchedCategory = categories.find((c) => searchHaystack.includes(c.name.toLowerCase()));
+      for (const rule of MERCHANT_CATEGORY_HINTS) {
+        if (rule.keywords.some((kw) => searchHaystack.includes(kw))) {
+          inferredCategoryLabel = rule.label;
+          const foundCat = expenseCategories.find((c) =>
+            rule.categoryHints.some((hint) => c.name.toLowerCase().includes(hint))
+          );
+          if (foundCat) {
+            matchedCategory = foundCat;
+            inferredCategoryLabel = foundCat.name;
+          }
+          break;
+        }
+      }
+    }
+
+    // 3. Final fallback to first expense category (never pick an income category)
+    if (!matchedCategory) {
+      matchedCategory = expenseCategories.find((c) => searchHaystack.includes(c.name.toLowerCase()));
       if (matchedCategory) inferredCategoryLabel = matchedCategory.name;
-      else if (categories[0]) {
-        matchedCategory = categories[0];
-        inferredCategoryLabel = categories[0].name;
+      else if (expenseCategories[0]) {
+        matchedCategory = expenseCategories[0];
+        inferredCategoryLabel = expenseCategories[0].name;
       }
     }
   }
@@ -608,6 +818,7 @@ export function parseQuickEntry(
     valid: amount > 0 && merchant.length > 0,
     type,
     amount,
+    amountExpression,
     currency,
     currencyAmbiguous,
     merchant,

@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Loader2,
   LogOut,
+  Monitor,
   Moon,
   Pencil,
   Play,
@@ -25,7 +26,6 @@ import {
   Users,
   Vibrate,
   VibrateOff,
-  Zap,
 } from 'lucide-react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
@@ -36,13 +36,16 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
+import {computeNextPaydayDate, formatPaydayScheduleLabel} from '../lib/financeMetrics';
 import {
   exportCombinedDataCsvAsync,
   exportFullBackupJson,
   exportPortfolioCsvAsync,
   exportTransactionsCsvAsync,
+  formatShortDate,
   getAvatarColorClass,
   getInitials,
+  getTodayISO,
 } from '../lib/format';
 import {
   getHapticsEnabled,
@@ -52,7 +55,7 @@ import {
   triggerHaptic,
 } from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
-import {LIMITS, type CurrencyCode} from '../types/finance';
+import {LIMITS, type CurrencyCode, type PaydaySchedulePreset} from '../types/finance';
 
 interface SettingsViewProps {
   onOpenTrackMore?: () => void;
@@ -88,7 +91,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     spaceMembers,
     currency,
     theme,
+    themePreference,
     privacyMode,
+    paydaySchedule,
     activeModules,
     togglePrivacyMode,
     updatePreferences,
@@ -879,44 +884,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">Appearance</p>
                 <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                  Crisp White light or Obsidian Violet dark
+                  {themePreference === 'system'
+                    ? `Matches your device (currently ${theme === 'dark' ? 'Dark' : 'Light'})`
+                    : 'Crisp White light or Obsidian Violet dark'}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1 w-full sm:w-56">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (theme !== 'light') triggerHaptic('selection');
-                    updatePreferences({theme: 'light'});
-                  }}
-                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
-                    theme === 'light'
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                  }`}
-                >
-                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                    <Sun className="h-3.5 w-3.5" />
-                    Light
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (theme !== 'dark') triggerHaptic('selection');
-                    updatePreferences({theme: 'dark'});
-                  }}
-                  className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
-                    theme === 'dark'
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                  }`}
-                >
-                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                    <Moon className="h-3.5 w-3.5" />
-                    Dark
-                  </span>
-                </button>
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1 w-full sm:w-72">
+                {(
+                  [
+                    {key: 'system', label: 'System', Icon: Monitor},
+                    {key: 'light', label: 'Light', Icon: Sun},
+                    {key: 'dark', label: 'Dark', Icon: Moon},
+                  ] as const
+                ).map(({key, label, Icon}) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      if (themePreference !== key) triggerHaptic('selection');
+                      updatePreferences({theme: key});
+                    }}
+                    className={`relative min-h-[40px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
+                      themePreference === key
+                        ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -940,6 +939,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="min-h-[44px] w-full sm:w-64 shrink-0"
               />
             </div>
+
+            {(() => {
+              const {nextPaydayISO} = computeNextPaydayDate(getTodayISO(), paydaySchedule);
+              const paydayDayOptions = Array.from({length: 31}, (_, idx) => {
+                const d = idx + 1;
+                return {value: String(d), label: `Day ${d} of month`};
+              });
+              const presetOptions: {key: PaydaySchedulePreset; label: string}[] = [
+                {key: '15_30', label: '15th & 30th'},
+                {key: '1_15', label: '1st & 15th'},
+                {key: 'monthly', label: 'Monthly'},
+              ];
+              return (
+                <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        Payday Schedule
+                      </p>
+                      <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                        Powers Safe-to-Spend on Home ({formatPaydayScheduleLabel(paydaySchedule)}) · Next payday:{' '}
+                        {formatShortDate(nextPaydayISO)}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1 w-full sm:w-80 shrink-0">
+                      {presetOptions.map((opt) => {
+                        const active = paydaySchedule.preset === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => {
+                              if (!active) triggerHaptic('selection');
+                              void updatePreferences({
+                                paydaySchedule:
+                                  opt.key === 'monthly'
+                                    ? {preset: 'monthly', dayOfMonth: paydaySchedule.dayOfMonth ?? 30}
+                                    : {preset: opt.key},
+                              });
+                            }}
+                            className={`min-h-[40px] rounded-xl px-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                              active
+                                ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                                : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {paydaySchedule.preset === 'monthly' && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pl-0 sm:pl-2">
+                      <span className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        Monthly payday date
+                      </span>
+                      <SelectDropdown
+                        ariaLabel="Monthly payday date"
+                        value={String(paydaySchedule.dayOfMonth ?? 30)}
+                        onChange={(val) =>
+                          void updatePreferences({
+                            paydaySchedule: {preset: 'monthly', dayOfMonth: Number(val) || 30},
+                          })
+                        }
+                        options={paydayDayOptions}
+                        align="right"
+                        menuMinWidth={200}
+                        className="min-h-[42px] w-full sm:w-52 tabular-nums"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
@@ -1249,15 +1324,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={handleSeedSample}
-                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] px-4 py-2 text-xs font-medium text-brand-ink hover:opacity-90 disabled:opacity-60 transition"
-              >
-                <Sparkles className="h-4 w-4" />
-                {busyAction === 'sample' ? 'Loading Sample…' : 'Load PH Sample Workspace'}
-              </button>
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleSeedSample}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] px-4 py-2 text-xs font-medium text-brand-ink hover:opacity-90 disabled:opacity-60 transition"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {busyAction === 'sample' ? 'Loading Sample…' : 'Load PH Sample Workspace'}
+                </button>
+              )}
 
               {!confirmClear ? (
                 <button
@@ -1447,20 +1524,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <section className="surface-card rounded-[28px] p-5 space-y-3.5">
               <div className="flex items-center gap-2.5">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
-                  <Zap className="h-4 w-4" />
+                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+                  <Sparkles className="h-4 w-4" />
                 </span>
                 <h3 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  Quick Entry Examples
+                  Smart Entry Examples
                 </h3>
               </div>
 
               <div className="space-y-2">
                 {[
-                  {cmd: '378 grab yesterday gcash', desc: 'Expense · auto-dated & categorized'},
-                  {cmd: '+48k salary bpi', desc: 'Income · prefix with + or k shorthand'},
-                  {cmd: '2800 jpy ramen gotyme', desc: 'Foreign FX · live conversion to base currency'},
-                  {cmd: '5k transfer from GoTyme to Cash', desc: 'Transfer · moves money between accounts'},
+                  {cmd: '245 coffee yesterday gotyme', desc: 'Expense · auto-dated & categorized'},
+                  {cmd: '145+85 lunch split', desc: 'Inline math · adds or divides on the fly'},
+                  {cmd: '+58k payroll bpi', desc: 'Income · prefix with + or k shorthand'},
+                  {cmd: '3k transfer from BPI to GoTyme', desc: 'Transfer · moves money without skewing spending'},
                 ].map((ex) => (
                   <div
                     key={ex.cmd}

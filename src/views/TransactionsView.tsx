@@ -9,6 +9,7 @@ import {
   Download,
   Plus,
   RotateCcw,
+  Scale,
   Search,
   SlidersHorizontal,
   X,
@@ -19,6 +20,7 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {TransactionModal} from '../components/TransactionModal';
 import {useFinance} from '../context/FinanceContext';
+import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   buildAccountSelectGroups,
   buildCategorySelectOptions,
@@ -479,11 +481,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
     return scopedTransactions.filter((t) => t.date === selectedDate);
   }, [scopedTransactions, selectedDate]);
 
-  // KPI metrics (transfers excluded from income/expense)
+  // KPI metrics (transfers and reconciliation adjustments excluded from income/expense)
   const kpis = useMemo(() => {
     let income = 0;
     let expenses = 0;
     for (const tx of visibleTransactions) {
+      if (isExcludedFromCashflow(tx)) continue;
       const base = convertToBase(tx.amount, tx.currency ?? currency);
       if (tx.type === 'income') income += base;
       else if (tx.type === 'expense') expenses += base;
@@ -527,6 +530,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
     const map = new Map<string, number>();
     for (const tx of sortedTransactions) {
       const prev = map.get(tx.date) ?? 0;
+      if (isExcludedFromCashflow(tx)) {
+        if (!map.has(tx.date)) map.set(tx.date, prev);
+        continue;
+      }
       const base = convertToBase(tx.amount, tx.currency ?? currency);
       if (tx.type === 'income') map.set(tx.date, prev + base);
       else if (tx.type === 'expense') map.set(tx.date, prev - base);
@@ -563,13 +570,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
     const dailyMap = new Map<string, {income: number; expense: number; net: number; count: number}>();
     for (const tx of calendarMonthTransactions) {
       const cur = dailyMap.get(tx.date) ?? {income: 0, expense: 0, net: 0, count: 0};
-      const base = convertToBase(tx.amount, tx.currency ?? currency);
-      if (tx.type === 'income') {
-        cur.income += base;
-        cur.net += base;
-      } else if (tx.type === 'expense') {
-        cur.expense += base;
-        cur.net -= base;
+      if (!isExcludedFromCashflow(tx)) {
+        const base = convertToBase(tx.amount, tx.currency ?? currency);
+        if (tx.type === 'income') {
+          cur.income += base;
+          cur.net += base;
+        } else if (tx.type === 'expense') {
+          cur.expense += base;
+          cur.net -= base;
+        }
       }
       cur.count += 1;
       dailyMap.set(tx.date, cur);
@@ -1383,7 +1392,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
               const tone = cat ? CATEGORY_COLOR_META[cat.color] : CATEGORY_COLOR_META.slate;
               const txCurr = tx.currency ?? currency;
               const isTransfer = tx.type === 'transfer';
+              const isReconciliation = Boolean(tx.isReconciliation);
               const isIncome = tx.type === 'income';
+              const txFee =
+                tx.type === 'expense'
+                  ? tx.fee && tx.fee > 0
+                    ? tx.fee
+                    : 0
+                  : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
+                    ? tx.transferFee
+                    : 0;
               const actorName =
                 tx.loggedByName ||
                 (user && tx.ownerId === user.uid ? 'You' : 'Member');
@@ -1422,14 +1440,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
                       className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                        isTransfer
-                          ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-                          : isIncome
-                            ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                            : `${tone.bg} ${tone.text}`
+                        isReconciliation
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                          : isTransfer
+                            ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+                            : isIncome
+                              ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                              : `${tone.bg} ${tone.text}`
                       }`}
                     >
-                      {isTransfer ? (
+                      {isReconciliation ? (
+                        <Scale className="h-4.5 w-4.5" />
+                      ) : isTransfer ? (
                         <ArrowLeftRight className="h-4.5 w-4.5" />
                       ) : (
                         <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
@@ -1437,17 +1459,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                     </div>
 
                     <div className="min-w-0">
-                      <p
-                        dir="auto"
-                        title={tx.merchant}
-                        className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                      >
-                        <HighlightText
-                          text={tx.merchant}
-                          tokens={queryTokens}
-                          active={highlightMerchant}
-                        />
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p
+                          dir="auto"
+                          title={tx.merchant}
+                          className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
+                          <HighlightText
+                            text={tx.merchant}
+                            tokens={queryTokens}
+                            active={highlightMerchant}
+                          />
+                        </p>
+                        {isReconciliation && (
+                          <span className="shrink-0 rounded-md bg-[#E6E6FA] dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
+                            Adjustment
+                          </span>
+                        )}
+                      </div>
                       <p
                         title={metaTitle}
                         className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
@@ -1520,16 +1549,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
                   <div className="shrink-0 text-right">
                     <p
                       className={`text-sm font-semibold tabular-nums ${
-                        isIncome
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                          : isTransfer
-                            ? 'text-[#111820] dark:text-[#F1F5F9]'
-                            : 'text-[#C84050] dark:text-[#F87D8A]'
+                        isReconciliation
+                          ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          : isIncome
+                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                            : isTransfer
+                              ? 'text-[#111820] dark:text-[#F1F5F9]'
+                              : 'text-[#C84050] dark:text-[#F87D8A]'
                       }`}
                     >
                       {isIncome ? '+' : isTransfer ? '' : '−'}
                       {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
                     </p>
+                    {txFee > 0 && (
+                      <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                        + {formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
+                      </p>
+                    )}
                     <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                       {spaceMembers.length > 1 && (
                         <span

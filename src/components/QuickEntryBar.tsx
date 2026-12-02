@@ -12,7 +12,7 @@ interface QuickEntryBarProps {
 
 export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   defaultScope = 'mine',
-  placeholder = 'Quick add… e.g. "378 grab yesterday", "+52k payroll bpi", or "5k transfer from GoTyme to Cash"',
+  placeholder = 'Log fast… e.g. "245 coffee gotyme", "145+85 lunch", "+58k payroll bpi", or "3k transfer bpi to gotyme"',
 }) => {
   const {
     accounts,
