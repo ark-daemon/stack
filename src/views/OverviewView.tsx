@@ -443,6 +443,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="rounded-full bg-[#E6E6FA]/80 dark:bg-[#21203B] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-brand-ink">
                 Until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d
               </span>
+              {safeToSpend.safeToSpend < 0 && (
+                <span className="rounded-full bg-[#FCEEEF] dark:bg-[#32171D] px-2 py-0.5 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
+                  Shortfall
+                </span>
+              )}
             </div>
 
             <p

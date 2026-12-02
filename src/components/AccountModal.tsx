@@ -4,6 +4,7 @@ import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {
   LIQUIDITY_TIER_META,
+  computeAccountReconciliation,
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
@@ -52,6 +53,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 }) => {
   const {
     currency,
+    pockets,
     togetherSpace,
     investmentsEnabled,
     saveAccount,
@@ -223,11 +225,30 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
+  const accountPockets = useMemo(
+    () =>
+      editing && editing.scope !== 'together'
+        ? pockets.filter((p) => p.accountId === editing.id)
+        : [],
+    [editing, pockets]
+  );
+  const accountPocketsTotal = useMemo(
+    () => Math.round(accountPockets.reduce((sum, p) => sum + p.balance, 0) * 100) / 100,
+    [accountPockets]
+  );
+  const hasPockets = accountPockets.length > 0 && accountPocketsTotal > 0;
+  const recordedTotal = Math.round(((editing?.balance ?? 0) + accountPocketsTotal) * 100) / 100;
+
   const parsedActualBalance = parseFloat(actualBalance);
-  const reconcileDelta =
+  const reconcilePreview =
     editing && Number.isFinite(parsedActualBalance)
-      ? Math.round((parsedActualBalance - editing.balance) * 100) / 100
+      ? computeAccountReconciliation({
+          spendableBalance: editing.balance,
+          pocketsTotal: accountPocketsTotal,
+          actualTotal: parsedActualBalance,
+        })
       : null;
+  const reconcileDelta = reconcilePreview?.delta ?? null;
 
   const handleReconcileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -320,33 +341,44 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
       {editing && mode === 'reconcile' ? (
         <form onSubmit={handleReconcileSubmit} className="space-y-4">
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <AccountLogo
-                name={editing.name}
-                institution={editing.institution}
-                preset={editing.preset}
-                accountType={editing.accountType}
-                color={editing.color}
-                size="sm"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  {editing.name}
-                </p>
-                <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                  Recorded in stakd
-                </p>
+          <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <AccountLogo
+                  name={editing.name}
+                  institution={editing.institution}
+                  preset={editing.preset}
+                  accountType={editing.accountType}
+                  color={editing.color}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    {editing.name}
+                  </p>
+                  <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    {hasPockets ? 'Total w/ Pockets' : 'Recorded in stakd'}
+                  </p>
+                </div>
               </div>
+              <p className="shrink-0 text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                {formatCurrency(recordedTotal, editing.currency)}
+              </p>
             </div>
-            <p className="shrink-0 text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-              {formatCurrency(editing.balance, editing.currency)}
-            </p>
+            {hasPockets && (
+              <p className="pt-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Spendable {formatCurrency(editing.balance, editing.currency)} +{' '}
+                {accountPockets.length} {accountPockets.length === 1 ? 'pocket' : 'pockets'}{' '}
+                {formatCurrency(accountPocketsTotal, editing.currency)}
+              </p>
+            )}
           </div>
 
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Actual Balance ({editing.currency})
+              {hasPockets
+                ? `Actual Bank App Balance (Total w/ Pockets · ${editing.currency})`
+                : `Actual Balance (${editing.currency})`}
             </label>
             <input
               type="number"
@@ -356,7 +388,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               autoFocus
               value={actualBalance}
               onChange={(e) => setActualBalance(e.target.value)}
-              placeholder={String(editing.balance)}
+              placeholder={String(recordedTotal)}
               className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
@@ -379,10 +411,28 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </span>
               ) : (
                 <span className="text-[#738291] dark:text-[#6E7E8F]">
-                  {actualBalance ? 'No change' : 'Enter real cash balance'}
+                  {actualBalance ? 'No change' : hasPockets ? 'Enter bank app total' : 'Enter real cash balance'}
                 </span>
               )}
             </div>
+            {hasPockets && reconcilePreview && Math.abs(reconcilePreview.delta) >= 0.005 && (
+              <div className="space-y-1 text-[11px] tabular-nums">
+                <p className="text-[#111820] dark:text-[#F1F5F9]">
+                  New Spendable:{' '}
+                  <span className="font-semibold">
+                    {formatCurrency(reconcilePreview.nextSpendableBalance, editing.currency)}
+                  </span>{' '}
+                  <span className="text-[#738291] dark:text-[#8E9EAE]">
+                    · Pockets unchanged ({formatCurrency(accountPocketsTotal, editing.currency)})
+                  </span>
+                </p>
+                {reconcilePreview.nextSpendableBalance < 0 && (
+                  <p className="text-[#B87318] dark:text-[#F0B95B]">
+                    Spendable drops below zero — consider moving funds out of a Savings Pocket.
+                  </p>
+                )}
+              </div>
+            )}
             <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
               Writes a quiet Balance Adjustment entry excluded from monthly income, spending, and budgets.
             </p>

@@ -282,3 +282,37 @@ export function computeSafeToSpend(params: {
     upcomingBills,
   };
 }
+
+export interface BalanceReconciliationPreview {
+  spendableBalance: number;
+  pocketsTotal: number;
+  recordedTotal: number;
+  actualTotal: number;
+  delta: number;
+  nextSpendableBalance: number;
+}
+
+function roundMoney2(n: number): number {
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+export function computeAccountReconciliation(params: {
+  spendableBalance: number;
+  pocketsTotal: number;
+  actualTotal: number;
+}): BalanceReconciliationPreview {
+  const spendableBalance = roundMoney2(params.spendableBalance);
+  const pocketsTotal = Math.max(0, roundMoney2(params.pocketsTotal));
+  const recordedTotal = roundMoney2(spendableBalance + pocketsTotal);
+  const actualTotal = roundMoney2(params.actualTotal);
+  const delta = roundMoney2(actualTotal - recordedTotal);
+  const nextSpendableBalance = roundMoney2(spendableBalance + delta);
+  return {
+    spendableBalance,
+    pocketsTotal,
+    recordedTotal,
+    actualTotal,
+    delta,
+    nextSpendableBalance,
+  };
+}

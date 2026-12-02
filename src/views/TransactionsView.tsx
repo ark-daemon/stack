@@ -380,7 +380,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({onOpenQuickEn
       if (scopeFilter === 'mine' && t.scope === 'together') return false;
       if (scopeFilter === 'together' && t.scope !== 'together') return false;
       if (memberFilter !== 'all' && t.ownerId !== memberFilter) return false;
-      if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+      if (typeFilter !== 'all') {
+        if (t.isReconciliation || t.type !== typeFilter) return false;
+      }
       if (categoryFilter !== 'all' && t.categoryId !== categoryFilter) return false;
       if (
         accountFilter !== 'all' &&

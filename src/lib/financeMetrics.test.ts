@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  computeAccountReconciliation,
   computeNextPaydayDate,
   computeSafeToSpend,
   getTransactionSourceDeduction,
@@ -337,4 +338,100 @@ test('getTransactionSourceDeduction includes fees on expenses and transfers', ()
   assert.equal(getTransactionSourceDeduction({type: 'expense', amount: 1000, fee: 0}), 1000);
   assert.equal(getTransactionSourceDeduction({type: 'transfer', amount: 5000, transferFee: 15}), 5015);
   assert.equal(getTransactionSourceDeduction({type: 'income', amount: 5000, fee: 20}), 5000);
+});
+
+test('computeAccountReconciliation compares actual total w/ pockets and applies delta to Spendable only', () => {
+  // No pockets: adjusts Spendable directly
+  assert.deepEqual(
+    computeAccountReconciliation({
+      spendableBalance: 10000,
+      pocketsTotal: 0,
+      actualTotal: 10350,
+    }),
+    {
+      spendableBalance: 10000,
+      pocketsTotal: 0,
+      recordedTotal: 10000,
+      actualTotal: 10350,
+      delta: 350,
+      nextSpendableBalance: 10350,
+    }
+  );
+
+  // With Savings Pockets: bank total 229,500 vs 48,500 spendable + 180,500 pockets -> +500 into Spendable
+  assert.deepEqual(
+    computeAccountReconciliation({
+      spendableBalance: 48500,
+      pocketsTotal: 180500,
+      actualTotal: 229500,
+    }),
+    {
+      spendableBalance: 48500,
+      pocketsTotal: 180500,
+      recordedTotal: 229000,
+      actualTotal: 229500,
+      delta: 500,
+      nextSpendableBalance: 49000,
+    }
+  );
+
+  // Negative drift below pocketsTotal still adjusts Spendable without clamping
+  assert.deepEqual(
+    computeAccountReconciliation({
+      spendableBalance: 5000,
+      pocketsTotal: 20000,
+      actualTotal: 18000,
+    }),
+    {
+      spendableBalance: 5000,
+      pocketsTotal: 20000,
+      recordedTotal: 25000,
+      actualTotal: 18000,
+      delta: -7000,
+      nextSpendableBalance: -2000,
+    }
+  );
+});
+
+test('computeSafeToSpend shows negative shortfall rather than clamping to zero', () => {
+  const accounts: Account[] = [
+    {
+      id: 'a1',
+      ownerId: 'u1',
+      name: 'Main Bank',
+      preset: 'bpi',
+      accountType: 'bank',
+      currency: 'PHP',
+      balance: 3000,
+      institution: 'BPI',
+      color: 'rose',
+      note: '',
+    },
+  ];
+  const recurringItems: RecurringItem[] = [
+    {
+      id: 'r1',
+      ownerId: 'u1',
+      title: 'Rent',
+      type: 'expense',
+      amount: 10000,
+      currency: 'PHP',
+      cadence: 'monthly',
+      nextDueDate: '2026-11-15',
+      categoryId: 'bills',
+      categoryName: 'Bills',
+      status: 'active',
+      note: '',
+    },
+  ];
+  const res = computeSafeToSpend({
+    accounts,
+    holdings: [],
+    recurringItems,
+    todayISO: '2026-11-10',
+    schedule: {preset: '15_30'},
+    convertToBase: identityConvert,
+    baseCurrency: 'PHP',
+  });
+  assert.equal(res.safeToSpend, -7000);
 });

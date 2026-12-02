@@ -46,6 +46,7 @@ import {
 import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
 import {
   DEFAULT_PAYDAY_SCHEDULE,
+  computeAccountReconciliation,
   getTransactionSourceDeduction,
 } from '../lib/financeMetrics';
 import {
@@ -1688,12 +1689,27 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const reconcileAccountBalance = useCallback(
-    async (account: Account, actualBalance: number, note?: string): Promise<{delta: number}> => {
-      const cleanActual = clampNumber(actualBalance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
-      const delta = Math.round((cleanActual - account.balance) * 100) / 100;
+    async (account: Account, actualTotalBalance: number, note?: string): Promise<{delta: number}> => {
+      const cleanActualTotal = clampNumber(actualTotalBalance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+      const accountPocketsTotal =
+        account.scope !== 'together'
+          ? pockets
+              .filter((p) => p.accountId === account.id)
+              .reduce((sum, p) => sum + p.balance, 0)
+          : 0;
+      const {delta, nextSpendableBalance} = computeAccountReconciliation({
+        spendableBalance: account.balance,
+        pocketsTotal: accountPocketsTotal,
+        actualTotal: cleanActualTotal,
+      });
       if (!user || account.ownerId !== user.uid || Math.abs(delta) < 0.005) {
         return {delta: 0};
       }
+      const nextSpendableClamped = clampNumber(
+        nextSpendableBalance,
+        -LIMITS.QUANTITY_MAX,
+        LIMITS.QUANTITY_MAX
+      );
 
       const isShared = account.scope === 'together' && Boolean(togetherSpace);
       const txId = makeSafeDocId('recadj');
@@ -1718,7 +1734,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       const batch = writeBatch(db);
       batch.update(accRef, {
-        balance: cleanActual,
+        balance: nextSpendableClamped,
         updatedAt: serverTimestamp(),
       });
 
@@ -1753,7 +1769,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
       return {delta};
     },
-    [user, togetherSpace, profile?.displayName]
+    [user, togetherSpace, pockets, profile?.displayName]
   );
 
   const deleteAccount = useCallback(
@@ -4119,12 +4135,24 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ]);
         }
       },
-      reconcileAccountBalance: async (account, actualBalance, note) => {
-        const delta = Math.round((actualBalance - account.balance) * 100) / 100;
+      reconcileAccountBalance: async (account, actualTotalBalance, note) => {
+        const accountPocketsTotal =
+          account.scope !== 'together'
+            ? devFixture.pockets
+                .filter((p) => p.accountId === account.id)
+                .reduce((sum, p) => sum + p.balance, 0)
+            : 0;
+        const {delta, nextSpendableBalance} = computeAccountReconciliation({
+          spendableBalance: account.balance,
+          pocketsTotal: accountPocketsTotal,
+          actualTotal: actualTotalBalance,
+        });
         if (Math.abs(delta) < 0.005) return {delta: 0};
         const today = getTodayISO();
         setDevAccountsOverride(
-          effectiveAccounts.map((a) => (a.id === account.id ? {...a, balance: actualBalance} : a))
+          effectiveAccounts.map((a) =>
+            a.id === account.id ? {...a, balance: nextSpendableBalance} : a
+          )
         );
         setDevTransactionsOverride([
           {

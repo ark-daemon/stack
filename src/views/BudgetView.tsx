@@ -119,7 +119,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const filteredTransactions = useMemo(() => {
     const q = search.trim().toLowerCase();
     return monthTransactions.filter((t) => {
-      if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+      if (typeFilter !== 'all') {
+        if (t.isReconciliation || t.type !== typeFilter) return false;
+      }
       if (!q) return true;
       const tagStr = (t.tags ?? []).map((tag) => `#${tag}`).join(' ');
       return (

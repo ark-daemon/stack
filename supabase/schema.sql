@@ -487,3 +487,18 @@ $$;
 grant usage on schema public to authenticated;
 revoke all on public.user_profiles, public.user_records, public.spaces, public.space_records from anon, public;
 grant select, insert, update, delete on public.user_profiles, public.user_records, public.spaces, public.space_records to authenticated;
+
+-- 8. JSONB Document Field Contract (no SQL column migration required) ---------
+-- All application attributes below are stored inside existing `data jsonb`
+-- columns (`user_profiles.data`, `user_records.data`, `space_records.data`):
+--   user_profiles.data:
+--     - paydaySchedule?: { preset: '15_30' | '1_15' | 'monthly', dayOfMonth?: number }
+--     - enabledModules?: ('investments' | 'credit_cards' | 'loans' | 'insurance' | 'forex')[]
+--     - disabledModules?: ('investments' | 'credit_cards' | 'loans' | 'insurance' | 'forex')[]
+--   accounts (`user_records` / `space_records` data):
+--     - liquidityTier?: 'liquid' | 'marketable' | 'locked' | null
+--   holdings (`user_records` data):
+--     - liquidityTier?: 'liquid' | 'marketable' | 'locked' | null
+--   transactions (`user_records` / `space_records` data):
+--     - isReconciliation?: boolean   -- excluded from cashflow & budget sums
+--     - fee?: number                 -- separate expense surcharge (ATM/platform/FX)
