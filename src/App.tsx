@@ -5,6 +5,7 @@ import {
   BarChart3,
   Check,
   ChevronDown,
+  ChevronRight,
   Compass,
   CreditCard,
   Eye,
@@ -154,8 +155,10 @@ const CORE_NAV_ITEMS: {
   {key: 'categories', label: 'Categories', icon: Tag},
 ];
 
+type SidebarModuleKey = Exclude<TrackModuleKey, 'investments'>;
+
 const MODULE_NAV_META: Record<
-  TrackModuleKey,
+  SidebarModuleKey,
   {label: string; icon: React.ComponentType<{className?: string}>}
 > = {
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
@@ -305,6 +308,9 @@ const StakdShell: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
+  const sidebarModules = activeModules.filter(
+    (modKey): modKey is SidebarModuleKey => modKey !== 'investments'
+  );
 
   // Modals & sheets
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
@@ -732,23 +738,34 @@ const StakdShell: React.FC = () => {
 
         {/* Active Space Switcher (when user has 1+ spaces) */}
         {spaces.length > 0 && (
-          <div className="mt-2.5">
+          <div className="mt-3">
+            <p className="px-1 mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+              Shared Space
+            </p>
             {spaces.length === 1 ? (
-              <div className="flex min-h-[38px] items-center gap-2 rounded-2xl surface-recessed px-3 py-1.5">
-                <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
-                <span className="truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                  {spaces[0].name}
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                title="Manage shared space in Settings"
+                className="w-full flex min-h-[38px] items-center justify-between gap-2 rounded-2xl surface-recessed px-3 py-1.5 hover:border-[#CCC6E2] dark:hover:border-[#342F4D] transition text-left"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+                  <span className="truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    {spaces[0].name}
+                  </span>
                 </span>
-              </div>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
+              </button>
             ) : (
               <SelectDropdown
                 variant="sidebar"
                 ariaLabel="Active shared space"
                 value={activeSpaceId}
                 onChange={(val) => void setActiveSpace(val)}
-                leadingIcon={
-                  <Users className="h-3.5 w-3.5 text-brand-ink" />
-                }
+                leadingIcon={<Users className="h-3.5 w-3.5 text-brand-ink" />}
+                searchable={spaces.length > 4}
+                searchPlaceholder="Filter spaces…"
                 options={spaces.map((sp) => ({
                   value: sp.id,
                   label: sp.name,
@@ -758,23 +775,6 @@ const StakdShell: React.FC = () => {
             )}
           </div>
         )}
-
-        <button
-          type="button"
-          data-trigger="command-palette"
-          data-tour="command-palette"
-          onClick={() => {
-            setPaletteInstant(false);
-            setPaletteOpen(true);
-          }}
-          className="mt-2 w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 text-xs text-[#647484] dark:text-[#8A99A8] hover:border-[#CCC6E2] dark:hover:border-[#342F4D] transition"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Search className="h-3.5 w-3.5" />
-            Quick jump…
-          </span>
-          <span className="font-mono text-[10px] opacity-80">⌘K</span>
-        </button>
 
         <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto pr-0.5" aria-label="Primary navigation">
           {CORE_NAV_ITEMS.map((item) => {
@@ -822,7 +822,7 @@ const StakdShell: React.FC = () => {
             </button>
           </div>
 
-          {activeModules.map((modKey) => {
+          {sidebarModules.map((modKey) => {
             const meta = MODULE_NAV_META[modKey];
             const Icon = meta.icon;
             const active = activeTab === modKey;
@@ -843,7 +843,7 @@ const StakdShell: React.FC = () => {
             );
           })}
 
-          {activeModules.length === 0 && (
+          {sidebarModules.length === 0 && (
             <button
               type="button"
               onClick={openTrackMore}
@@ -1199,28 +1199,45 @@ const StakdShell: React.FC = () => {
           {/* Active Shared Space Switcher */}
           {spaces.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Active Shared Space</p>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                {spaces.map((sp) => {
-                  const isSelected = sp.id === activeSpaceId;
-                  return (
-                    <button
-                      key={sp.id}
-                      type="button"
-                      title={sp.name}
-                      onClick={() => void setActiveSpace(sp.id)}
-                      className={`inline-flex min-h-[42px] max-w-[240px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
-                        isSelected
-                          ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                      }`}
-                    >
-                      <Users className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{sp.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+                Active Shared Space ({spaces.length})
+              </p>
+              {spaces.length > 3 ? (
+                <SelectDropdown
+                  ariaLabel="Active shared space"
+                  value={activeSpaceId}
+                  onChange={(val) => void setActiveSpace(val)}
+                  leadingIcon={<Users className="h-3.5 w-3.5 text-brand-ink" />}
+                  searchable
+                  searchPlaceholder="Search spaces…"
+                  options={spaces.map((sp) => ({
+                    value: sp.id,
+                    label: sp.name,
+                  }))}
+                />
+              ) : (
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {spaces.map((sp) => {
+                    const isSelected = sp.id === activeSpaceId;
+                    return (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        title={sp.name}
+                        onClick={() => void setActiveSpace(sp.id)}
+                        className={`inline-flex min-h-[42px] max-w-[240px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                          isSelected
+                            ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        }`}
+                      >
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{sp.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -1283,9 +1300,9 @@ const StakdShell: React.FC = () => {
                   Manage
                 </button>
               </div>
-              {activeModules.length > 0 ? (
+              {sidebarModules.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2">
-                  {activeModules.map((modKey) => {
+                  {sidebarModules.map((modKey) => {
                     const meta = MODULE_NAV_META[modKey];
                     const Icon = meta.icon;
                     const active = activeTab === modKey;

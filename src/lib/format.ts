@@ -165,6 +165,17 @@ export function formatShortDate(isoDate: string): string {
   }).format(date);
 }
 
+export function formatLongDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(y, m - 1, d);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function formatRelativeDate(isoDate: string): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   if (!y || !m || !d) return isoDate;
@@ -380,6 +391,7 @@ function buildTransactionsCsvRows(
     'Account',
     'To Account',
     'Amount',
+    'Fee',
     'Currency',
     'Tags',
     'Logged By',
@@ -388,12 +400,21 @@ function buildTransactionsCsvRows(
   const rows = transactions.map((t) => [
     t.date,
     t.scope === 'together' ? 'Shared Space' : 'Mine',
-    t.type,
+    t.isReconciliation ? 'adjustment' : t.type,
     t.merchant,
     t.categoryName,
     t.accountName || '',
     t.toAccountName || '',
     t.type === 'expense' ? -t.amount : t.amount,
+    t.type === 'expense'
+      ? t.fee && t.fee > 0
+        ? t.fee
+        : ''
+      : t.type === 'transfer'
+        ? t.transferFee && t.transferFee > 0
+          ? t.transferFee
+          : ''
+        : '',
     t.currency || currency,
     (t.tags || []).map((tag) => `#${tag}`).join(' '),
     t.loggedByName || '',

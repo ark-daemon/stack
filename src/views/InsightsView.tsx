@@ -7,8 +7,10 @@ import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart'
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
 import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
+import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
+import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   buildAxisTooltipOption,
   buildPieTooltipOption,
@@ -27,14 +29,61 @@ import {
 import {triggerHaptic} from '../lib/haptics';
 import {CATEGORY_COLOR_META, type ScopeFilter} from '../types/finance';
 
-type PeriodWindow = '1M' | '3M' | '6M' | '1Y';
+type PeriodWindow = '1W' | '1M' | '3M' | '6M' | '1Y' | 'CUSTOM';
 
-const PERIOD_MONTHS: Record<PeriodWindow, number> = {
+const PERIOD_OPTIONS: {key: PeriodWindow; label: string}[] = [
+  {key: '1W', label: '1W'},
+  {key: '1M', label: '1M'},
+  {key: '3M', label: '3M'},
+  {key: '6M', label: '6M'},
+  {key: '1Y', label: '1Y'},
+  {key: 'CUSTOM', label: 'Custom'},
+];
+
+const PERIOD_MONTHS: Record<'1M' | '3M' | '6M' | '1Y', number> = {
   '1M': 1,
   '3M': 3,
   '6M': 6,
   '1Y': 12,
 };
+
+function shiftDaysISO(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y || new Date().getFullYear(), (m || 1) - 1, d || 1);
+  dt.setDate(dt.getDate() + deltaDays);
+  const ny = dt.getFullYear();
+  const nm = String(dt.getMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+function daysBetweenISO(startISO: string, endISO: string): number {
+  const [y1, m1, d1] = startISO.split('-').map(Number);
+  const [y2, m2, d2] = endISO.split('-').map(Number);
+  const a = new Date(y1 || 2026, (m1 || 1) - 1, d1 || 1);
+  const b = new Date(y2 || 2026, (m2 || 1) - 1, d2 || 1);
+  return Math.max(1, Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+}
+
+function enumerateDaysISO(startISO: string, endISO: string): string[] {
+  const out: string[] = [];
+  let cur = startISO;
+  for (let i = 0; i < 60 && cur <= endISO; i++) {
+    out.push(cur);
+    cur = shiftDaysISO(cur, 1);
+  }
+  return out;
+}
+
+function enumerateMonths(startMonth: string, endMonth: string): string[] {
+  const out: string[] = [];
+  let cur = startMonth;
+  for (let i = 0; i < 60 && cur <= endMonth; i++) {
+    out.push(cur);
+    cur = shiftMonthKey(cur, 1);
+  }
+  return out;
+}
 
 const PALETTE = ['#7A73C4', '#2E7FB5', '#C48228', '#B4B4F2', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
 
@@ -53,6 +102,9 @@ export const InsightsView: React.FC = () => {
   } = useFinance();
 
   const [period, setPeriod] = useState<PeriodWindow>('3M');
+  const todayISO = getTodayISO();
+  const [customStart, setCustomStart] = useState<string>(() => shiftDaysISO(todayISO, -29));
+  const [customEnd, setCustomEnd] = useState<string>(() => todayISO);
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [memberFilter, setMemberFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -61,28 +113,56 @@ export const InsightsView: React.FC = () => {
 
   const currentMonth = getCurrentMonthKey();
 
-  const monthKeys = useMemo(() => {
+  const {rangeStartISO, rangeEndISO, monthKeys, useDailyBuckets, periodLabel} = useMemo(() => {
+    if (period === '1W') {
+      const start = shiftDaysISO(todayISO, -6);
+      return {
+        rangeStartISO: start,
+        rangeEndISO: todayISO,
+        monthKeys: enumerateMonths(start.slice(0, 7), todayISO.slice(0, 7)),
+        useDailyBuckets: true,
+        periodLabel: '1W',
+      };
+    }
+    if (period === 'CUSTOM') {
+      const start = customStart <= customEnd ? customStart : customEnd;
+      const end = customStart <= customEnd ? customEnd : customStart;
+      const spanDays = daysBetweenISO(start, end);
+      return {
+        rangeStartISO: start,
+        rangeEndISO: end,
+        monthKeys: enumerateMonths(start.slice(0, 7), end.slice(0, 7)),
+        useDailyBuckets: spanDays <= 45,
+        periodLabel: `${formatShortDate(start)} – ${formatShortDate(end)}`,
+      };
+    }
     const count = PERIOD_MONTHS[period];
     const list: string[] = [];
     for (let i = count - 1; i >= 0; i--) {
       list.push(shiftMonthKey(currentMonth, -i));
     }
-    return list;
-  }, [period, currentMonth]);
-
-  const monthSet = useMemo(() => new Set(monthKeys), [monthKeys]);
+    const startISO = `${list[0]}-01`;
+    const endISO = `${currentMonth}-31`;
+    return {
+      rangeStartISO: startISO,
+      rangeEndISO: endISO,
+      monthKeys: list,
+      useDailyBuckets: false,
+      periodLabel: period,
+    };
+  }, [period, todayISO, customStart, customEnd, currentMonth]);
 
   const filteredTx = useMemo(() => {
     return transactions.filter((t) => {
-      if (t.type === 'transfer') return false;
-      if (!monthSet.has(t.monthKey)) return false;
+      if (isExcludedFromCashflow(t)) return false;
+      if (t.date < rangeStartISO || t.date > rangeEndISO) return false;
       if (scopeFilter === 'mine' && t.scope === 'together') return false;
       if (scopeFilter === 'together' && t.scope !== 'together') return false;
       if (memberFilter !== 'all' && t.ownerId !== memberFilter) return false;
       if (accountFilter !== 'all' && t.accountId !== accountFilter) return false;
       return true;
     });
-  }, [transactions, monthSet, scopeFilter, memberFilter, accountFilter]);
+  }, [transactions, rangeStartISO, rangeEndISO, scopeFilter, memberFilter, accountFilter]);
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -154,8 +234,31 @@ export const InsightsView: React.FC = () => {
     return {rows: sorted, top3Share};
   }, [filteredTx, convertToBase, currency]);
 
-  // 4, 5, 6. Monthly series: Income vs Expenses, Net Cash Flow, Savings Rate
+  // 4, 5, 6. Period series (daily buckets for 1W/short custom, monthly otherwise): Income vs Expenses, Net Cash Flow, Savings Rate
   const monthlySeries = useMemo(() => {
+    if (useDailyBuckets) {
+      const days = enumerateDaysISO(rangeStartISO, rangeEndISO);
+      return days.map((dayISO) => {
+        let income = 0;
+        let expenses = 0;
+        for (const tx of filteredTx) {
+          if (tx.date !== dayISO) continue;
+          const amt = convertToBase(tx.amount, tx.currency ?? currency);
+          if (tx.type === 'income') income += amt;
+          else if (tx.type === 'expense') expenses += amt;
+        }
+        const net = income - expenses;
+        const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
+        return {
+          month: formatShortDate(dayISO),
+          income: Math.round(income * 100) / 100,
+          expenses: Math.round(expenses * 100) / 100,
+          net: Math.round(net * 100) / 100,
+          savingsRate: Math.round(savingsRate * 10) / 10,
+        };
+      });
+    }
+
     return monthKeys.map((mk) => {
       let income = 0;
       let expenses = 0;
@@ -175,7 +278,7 @@ export const InsightsView: React.FC = () => {
         savingsRate: Math.round(savingsRate * 10) / 10,
       };
     });
-  }, [monthKeys, filteredTx, convertToBase, currency]);
+  }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, convertToBase, currency]);
 
   // 7. Upcoming Recurring (Next 30 days)
   const upcomingRecurring = useMemo(() => {
@@ -404,25 +507,37 @@ export const InsightsView: React.FC = () => {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-          <div className="grid grid-cols-4 sm:inline-flex rounded-2xl surface-card p-1">
-            {(['1M', '3M', '6M', '1Y'] as const).map((p) => (
+          <div className="grid grid-cols-6 sm:inline-flex rounded-2xl surface-card p-1">
+            {PERIOD_OPTIONS.map((p) => (
               <button
-                key={p}
+                key={p.key}
                 type="button"
                 onClick={() => {
-                  if (period !== p) triggerHaptic('selection');
-                  setPeriod(p);
+                  if (period !== p.key) triggerHaptic('selection');
+                  setPeriod(p.key);
                 }}
-                className={`relative min-h-[38px] rounded-xl px-3 tabular-nums text-xs font-medium transition-colors duration-150 ${
-                  period === p
+                className={`relative min-h-[38px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                  period === p.key
                     ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
-                <span className="relative z-10">{p}</span>
+                <span className="relative z-10">{p.label}</span>
               </button>
             ))}
           </div>
+
+          {period === 'CUSTOM' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-[156px]">
+                <DatePicker value={customStart} onChange={setCustomStart} />
+              </div>
+              <span className="text-xs text-[#738291] dark:text-[#6E7E8F]">to</span>
+              <div className="w-[156px]">
+                <DatePicker value={customEnd} onChange={setCustomEnd} />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {togetherSpace && (
@@ -525,7 +640,7 @@ export const InsightsView: React.FC = () => {
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 Spending Over Time
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Cumulative expense curve · {period}</p>
+              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Cumulative expense curve · {periodLabel}</p>
             </div>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
               {formatCurrency(categoryBreakdown.totalSpend, currency, {masked: privacyMode})}
@@ -579,7 +694,7 @@ export const InsightsView: React.FC = () => {
                 Category Breakdown
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                Tap a category or slice to inspect · {period}
+                Tap a category or slice to inspect · {periodLabel}
               </p>
             </div>
             {selectedCategory && (
@@ -961,7 +1076,7 @@ export const InsightsView: React.FC = () => {
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Tag Leaderboard
             </h2>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Top #tags across transactions · {period}</p>
+            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Top #tags across transactions · {periodLabel}</p>
           </div>
 
           {tagLeaderboard.length === 0 ? (

@@ -4,6 +4,7 @@ import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
 import {useFinance} from '../context/FinanceContext';
+import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {formatCurrency, getCurrentMonthKey} from '../lib/format';
 import {
   CATEGORY_COLOR_META,
@@ -34,7 +35,7 @@ export const CategoriesView: React.FC = () => {
   const spentThisMonthByCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const tx of transactions) {
-      if (tx.monthKey !== currentMonth || tx.type === 'transfer') continue;
+      if (tx.monthKey !== currentMonth || isExcludedFromCashflow(tx)) continue;
       const amt = convertToBase(tx.amount, tx.currency ?? currency);
       map.set(tx.categoryId, (map.get(tx.categoryId) ?? 0) + amt);
     }

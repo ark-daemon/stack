@@ -134,9 +134,9 @@
   --card-foreground: #141224;
   --popover: #FFFFFF;
   --popover-foreground: #141224;
-  --primary: #141224;
-  --primary-hover: #25213D;
-  --primary-foreground: #FFFFFF;
+  --primary: #D6D6FF;
+  --primary-hover: #C9C9FC;
+  --primary-foreground: #34364A;
   --brand-ink: #5F5296;
   --brand-ink-hover: #4B3F7D;
   --brand-track: #7A73C4;
@@ -362,47 +362,32 @@ html.dark {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
 }
 
-/* Primary Dark Ink CTA in Light mode; Soft Periwinkle CTA in Dark mode */
+/* Primary Pure Matte Periwinkle CTA with Soft Graphite Slate ink */
 .btn-primary {
-  background: linear-gradient(180deg, #24203B 0%, #141224 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(20, 18, 36, 0.92);
-  box-shadow:
-    0 1px 2px rgba(20, 18, 36, 0.16),
-    0 6px 16px -6px rgba(20, 18, 36, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background-color: #D6D6FF;
+  color: #34364A;
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #2F2A4D 0%, #1C1932 100%);
-    border-color: rgba(20, 18, 36, 0.96);
+    background-color: #C9C9FC;
     transform: translateY(-0.5px);
-    box-shadow:
-      0 2px 6px rgba(20, 18, 36, 0.2),
-      0 10px 22px -6px rgba(95, 82, 150, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 }
 
 .dark .btn-primary {
-  background: linear-gradient(180deg, #D6D6FD 0%, #C0C0FA 100%);
-  color: #141224;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.34),
-    0 8px 20px -6px rgba(184, 184, 246, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.52);
+  background-color: #C6C6FA;
+  color: #232536;
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .dark .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #E2E2FE 0%, #CCCCFF 100%);
+    background-color: #D4D4FC;
     transform: translateY(-0.5px);
-    box-shadow:
-      0 2px 6px rgba(0, 0, 0, 0.4),
-      0 12px 24px -6px rgba(204, 204, 255, 0.36),
-      inset 0 1px 0 rgba(255, 255, 255, 0.62);
   }
 }
 
@@ -534,16 +519,19 @@ html.dark {
 
 /* Translucent floating toast capsule */
 .glass-toast {
-  background: rgba(20, 18, 36, 0.92);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   box-shadow:
-    0 16px 40px -12px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 12px 32px -8px rgba(20, 18, 36, 0.16),
+    0 2px 6px rgba(20, 18, 36, 0.06);
 }
 
 .dark .glass-toast {
-  background: rgba(28, 25, 44, 0.94);
+  background: rgba(24, 22, 38, 0.94);
+  box-shadow:
+    0 18px 42px -10px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* Keep Sonner bottom toasts clear of the floating mobile dock on phones and tablets */
@@ -855,7 +843,7 @@ html.dark {
   --popover-foreground: #F3F2FA;
   --primary: #C6C6FA;
   --primary-hover: #D4D4FC;
-  --primary-foreground: #141224;
+  --primary-foreground: #232536;
   --brand-ink: #D4D4FC;
   --brand-ink-hover: #E6E6FA;
   --brand-track: #B8B8F6;

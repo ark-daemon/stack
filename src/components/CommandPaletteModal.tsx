@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Moon,
   PieChart,
+  Plus,
   Repeat,
   Search,
   Settings,
@@ -24,12 +25,12 @@ import {
   Users,
   Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency, formatShortDate} from '../lib/format';
+import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
 import {CURRENCIES, type NavTab} from '../types/finance';
 
@@ -132,10 +133,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       {
         id: 'act_tx',
         group: 'Quick Actions',
-        label: 'Quick Entry (New Transaction)',
-        subtitle: 'Type natural language like "378 grab" or "5k transfer…"',
+        label: 'New Entry (Transaction Drawer)',
+        subtitle: 'Type naturally like "245 coffee", "145+85 lunch", or "3k transfer…"',
         rightText: 'N',
-        icon: <Zap className="h-4 w-4" />,
+        icon: <Plus className="h-4 w-4" />,
         action: () => {
           onClose();
           onAddTransaction();
@@ -401,10 +402,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         items[selectedIndex].action();
       }
     };
-    document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      unlock();
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, items, selectedIndex, onClose]);
@@ -532,7 +533,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         </div>
 
         <div className="hidden sm:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
-          <span>↑↓ Navigate · Enter to select · N Quick Entry · H Privacy</span>
+          <span>↑↓ Navigate · Enter to select · N New Entry · H Privacy</span>
           <span className="tabular-nums">ESC</span>
         </div>
       </motion.div>

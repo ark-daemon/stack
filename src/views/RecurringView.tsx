@@ -225,7 +225,7 @@ export const RecurringView: React.FC = () => {
               type="button"
               disabled={payingId === item.id}
               onClick={(e) => handleMarkPaid(item, e)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#E6E6FA] dark:bg-[#21203B] px-3.5 text-xs font-medium text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-transparent bg-[#F1F0F6] dark:bg-[#1C192B] px-3.5 text-xs font-medium text-[#4C4E63] dark:text-[#DDDCEB] hover:bg-[#E7E5F2] dark:hover:bg-[#262338] disabled:opacity-50 transition whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}

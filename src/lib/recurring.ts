@@ -1,3 +1,4 @@
+import {isExcludedFromCashflow} from './financeMetrics';
 import type {RecurringItem, Transaction} from '../types/finance';
 
 /**
@@ -46,10 +47,10 @@ export function getRecurringMonthDays(
  * by scope, type, and normalized title/merchant name.
  */
 export function findMatchingRecurringItem(
-  tx: Pick<Transaction, 'type' | 'merchant' | 'scope'> | null | undefined,
+  tx: Pick<Transaction, 'type' | 'merchant' | 'scope' | 'isReconciliation'> | null | undefined,
   recurringItems: RecurringItem[]
 ): RecurringItem | null {
-  if (!tx || tx.type === 'transfer') return null;
+  if (!tx || isExcludedFromCashflow(tx)) return null;
   const targetTitle = tx.merchant.trim().toLowerCase();
   if (!targetTitle) return null;
   const targetScope = tx.scope ?? 'mine';

@@ -1,6 +1,10 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Trash2} from 'lucide-react';
 import {useFinance} from '../context/FinanceContext';
+import {
+  LIQUIDITY_TIER_META,
+  inferHoldingLiquidityTier,
+} from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
 import {
   ASSET_CLASS_META,
@@ -8,6 +12,7 @@ import {
   LIMITS,
   type AssetClass,
   type Holding,
+  type LiquidityTier,
 } from '../types/finance';
 import {SheetModal} from './SheetModal';
 
@@ -19,6 +24,7 @@ interface HoldingModalProps {
 }
 
 const CLASS_ORDER: AssetClass[] = ['stocks', 'crypto', 'cash', 'real_estate', 'debt'];
+const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
 
 export const HoldingModal: React.FC<HoldingModalProps> = ({
   open,
@@ -26,10 +32,11 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
   defaultAssetClass = 'stocks',
   onClose,
 }) => {
-  const {currency, saveHolding, deleteHolding} = useFinance();
+  const {currency, investmentsEnabled, saveHolding, deleteHolding} = useFinance();
   const currencySymbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
 
   const [assetClass, setAssetClass] = useState<AssetClass>(defaultAssetClass);
+  const [liquidityTierOverride, setLiquidityTierOverride] = useState<LiquidityTier | null>(null);
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
   const [quantity, setQuantity] = useState('1');
@@ -43,11 +50,31 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
   const meta = ASSET_CLASS_META[assetClass];
 
+  const visibleClassOrder = useMemo(() => {
+    if (investmentsEnabled || assetClass === 'stocks' || assetClass === 'crypto') {
+      return CLASS_ORDER;
+    }
+    return CLASS_ORDER.filter((cls) => cls !== 'stocks' && cls !== 'crypto');
+  }, [investmentsEnabled, assetClass]);
+
+  const inferredTier = useMemo(
+    () =>
+      inferHoldingLiquidityTier({
+        assetClass,
+        name,
+        symbol,
+        institution,
+      }),
+    [assetClass, name, symbol, institution]
+  );
+  const activeTier = liquidityTierOverride ?? inferredTier;
+
   useEffect(() => {
     if (!open) return;
     setError('');
     if (editing) {
       setAssetClass(editing.assetClass);
+      setLiquidityTierOverride(editing.liquidityTier ?? null);
       setName(editing.name);
       setSymbol(editing.symbol);
       setQuantity(String(editing.quantity));
@@ -57,17 +84,22 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
       setInstitution(editing.institution);
       setNote(editing.note);
     } else {
-      setAssetClass(defaultAssetClass);
+      const initialClass =
+        !investmentsEnabled && (defaultAssetClass === 'stocks' || defaultAssetClass === 'crypto')
+          ? 'cash'
+          : defaultAssetClass;
+      setAssetClass(initialClass);
+      setLiquidityTierOverride(null);
       setName('');
       setSymbol('');
-      setQuantity(defaultAssetClass === 'stocks' || defaultAssetClass === 'crypto' ? '' : '1');
+      setQuantity(initialClass === 'stocks' || initialClass === 'crypto' ? '' : '1');
       setUnitPrice('');
       setCostBasis('');
       setApr('');
       setInstitution('');
       setNote('');
     }
-  }, [open, editing, defaultAssetClass]);
+  }, [open, editing, defaultAssetClass, investmentsEnabled]);
 
   const parsedQty = parseFloat(quantity) || 0;
   const parsedUnit = parseFloat(unitPrice) || 0;
@@ -96,6 +128,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
       await saveHolding(
         {
           assetClass,
+          liquidityTier: assetClass === 'debt' ? null : liquidityTierOverride,
           name: name.trim(),
           symbol: symbol.trim().toUpperCase(),
           quantity: meta.usesUnits ? parsedQty : 1,
@@ -139,7 +172,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             Asset Class
           </label>
           <div className="flex flex-wrap gap-1.5">
-            {CLASS_ORDER.map((cls) => {
+            {visibleClassOrder.map((cls) => {
               const active = assetClass === cls;
               return (
                 <button
@@ -314,6 +347,48 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             />
           </div>
         </div>
+
+        {assetClass !== 'debt' && (
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Liquidity Tier
+              </label>
+              {liquidityTierOverride !== null ? (
+                <button
+                  type="button"
+                  onClick={() => setLiquidityTierOverride(null)}
+                  className="text-[11px] font-medium text-brand-ink hover:underline"
+                >
+                  Reset to Auto ({LIQUIDITY_TIER_META[inferredTier].shortLabel})
+                </button>
+              ) : (
+                <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                  Auto: {LIQUIDITY_TIER_META[inferredTier].shortLabel}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1">
+              {LIQUIDITY_TIERS.map((tier) => {
+                const active = activeTier === tier;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setLiquidityTierOverride(tier === inferredTier ? null : tier)}
+                    className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
+                      active
+                        ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    {LIQUIDITY_TIER_META[tier].shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">

@@ -14,3 +14,4 @@ desktop.ini
 *.log
 .env*
 !.env.example
+SCREENSHOTS/
