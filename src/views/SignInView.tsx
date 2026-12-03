@@ -1,15 +1,30 @@
 import React, {useState} from 'react';
 import {
   AlertCircle,
+  ArrowLeftRight,
+  ArrowRight,
+  Download,
+  FileSpreadsheet,
   Globe2,
-  Layers,
-  LayoutGrid,
+  Home,
   Lock,
+  PieChart,
+  ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
   Zap,
+  type AppIcon,
 } from '../components/icons';
-import {motion, useReducedMotion} from 'motion/react';
+import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
+import desktopAccountsImg from '../assets/showcase/desktop-accounts.webp';
+import desktopNetworthImg from '../assets/showcase/desktop-networth.webp';
+import desktopOverviewImg from '../assets/showcase/desktop-overview.webp';
+import desktopTransactionsImg from '../assets/showcase/desktop-transactions.webp';
+import mobileAccountsImg from '../assets/showcase/mobile-accounts.webp';
+import mobileNetworthImg from '../assets/showcase/mobile-networth.webp';
+import mobileOverviewImg from '../assets/showcase/mobile-overview.webp';
+import mobileQuickentryImg from '../assets/showcase/mobile-quickentry.webp';
 import {StakdMark} from '../components/CategoryIcon';
 import {ContactModal} from '../components/ContactModal';
 import {
@@ -20,36 +35,89 @@ import {
 import {useFinance} from '../context/FinanceContext';
 import {APP_STAGE_LABEL, CURRENCIES} from '../types/finance';
 
-type StackCardId = 'safe' | 'tiers' | 'shared';
+type ShowcaseId = 'overview' | 'networth' | 'accounts' | 'ledger';
 
-const STACK_CARDS: {id: StackCardId; label: string}[] = [
-  {id: 'safe', label: 'Safe to Spend'},
-  {id: 'tiers', label: 'Liquidity Tiers'},
-  {id: 'shared', label: 'Shared Space'},
+const SHOWCASE_VIEWS: {
+  id: ShowcaseId;
+  label: string;
+  caption: string;
+  calloutTitle: string;
+  calloutBody: string;
+  calloutPos: string;
+  pinPos: string;
+  desktopImg: string;
+  desktopAlt: string;
+  mobileImg: string;
+  mobileAlt: string;
+  icon: AppIcon;
+}[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    caption:
+      'Safe to Spend subtracts scheduled bills due before payday from liquid cash, so you see your real daily buffer.',
+    calloutTitle: 'Safe to Spend, upfront',
+    calloutBody: 'Liquid cash minus bills due before payday—tap "See math" anytime.',
+    calloutPos: 'left-4 lg:left-6 bottom-5',
+    pinPos: 'left-[35%] top-[27%]',
+    desktopImg: desktopOverviewImg,
+    desktopAlt: 'Stakd desktop overview showing Safe to Spend, 6-month net worth, and monthly cashflow',
+    mobileImg: mobileOverviewImg,
+    mobileAlt: 'Stakd mobile home screen showing Safe to Spend and net worth summary',
+    icon: Home,
+  },
+  {
+    id: 'networth',
+    label: 'Net Worth',
+    caption:
+      'Keep Liquid Cash, Marketable Assets, and Locked Long-Term funds clearly separated across 161 currencies.',
+    calloutTitle: '3-tier liquidity honesty',
+    calloutBody: 'Locked funds like MP2 never blend into your everyday spendable cash.',
+    calloutPos: 'left-4 lg:left-6 bottom-5',
+    pinPos: 'left-[53%] top-[85%]',
+    desktopImg: desktopNetworthImg,
+    desktopAlt: 'Stakd desktop Net Worth view showing 6-month growth curve and 3-tier liquidity split',
+    mobileImg: mobileNetworthImg,
+    mobileAlt: 'Stakd mobile Net Worth view with liquidity breakdown',
+    icon: PieChart,
+  },
+  {
+    id: 'accounts',
+    label: 'Accounts',
+    caption:
+      'Organize banks, e-wallets, and savings pockets—and update real bank balances in one tap without messing up charts.',
+    calloutTitle: 'Snap-to-reality balance sync',
+    calloutBody: 'Enter your real bank total with pockets; Stakd adjusts Spendable quietly.',
+    calloutPos: 'left-4 lg:left-6 bottom-5',
+    pinPos: 'left-[48%] top-[78%]',
+    desktopImg: desktopAccountsImg,
+    desktopAlt: 'Stakd desktop Accounts screen showing Shared BPI Bills, GoTyme Bank pockets, and SeaBank',
+    mobileImg: mobileAccountsImg,
+    mobileAlt: 'Stakd mobile Accounts screen with Spendable and Savings Pockets summary',
+    icon: Wallet,
+  },
+  {
+    id: 'ledger',
+    label: 'Quick Entry & Ledger',
+    caption:
+      'Log spending in plain English with optional fees and tags, then scan every day on your cashflow calendar.',
+    calloutTitle: 'Type once, done in seconds',
+    calloutBody: 'Natural-language logging with optional + Fee tracking and a daily calendar.',
+    calloutPos: 'left-4 lg:left-6 bottom-5',
+    pinPos: 'left-[72%] top-[56%]',
+    desktopImg: desktopTransactionsImg,
+    desktopAlt: 'Stakd desktop Transactions ledger with filters and daily cashflow calendar',
+    mobileImg: mobileQuickentryImg,
+    mobileAlt: 'Stakd mobile Quick Entry sheet showing natural-language input, categories, and fee pill',
+    icon: ArrowLeftRight,
+  },
 ];
 
-const LIQUIDITY_ROWS = [
-  {label: 'Liquid', detail: 'Banks & e-wallets', share: 41, color: '#4ADEA8'},
-  {label: 'Marketable', detail: 'Stocks & ETFs', share: 48, color: '#CCCCFF'},
-  {label: 'Locked', detail: 'MP2 & time deposits', share: 11, color: '#F3B768'},
-] as const;
-
-const PILLARS = [
-  {
-    icon: Zap,
-    title: 'Log in plain English',
-    body: 'Type "245 coffee gotyme" or "3k transfer bpi to maya". Balances update right away without linking bank passwords.',
-  },
-  {
-    icon: LayoutGrid,
-    title: 'Modular by choice',
-    body: 'Start with everyday accounts and budgets. Enable credit cards, investments, loans, insurance, or forex only when you use them.',
-  },
-  {
-    icon: Globe2,
-    title: `Built for ${CURRENCIES.length} currencies`,
-    body: 'Track local banks alongside USD, EUR, JPY, or SGD. Totals convert cleanly so multi-currency money stays legible.',
-  },
+const TRUST_ITEMS = [
+  {icon: ShieldCheck, title: 'Zero bank passwords', sub: 'Manual & CSV-first privacy'},
+  {icon: Zap, title: 'Offline-first & fast', sub: 'Instant on desktop and mobile'},
+  {icon: Lock, title: 'No ads, ever', sub: 'Your financial data stays yours'},
+  {icon: Download, title: 'One-click export', sub: 'Clean CSV & JSON anytime'},
 ] as const;
 
 const GoogleMark: React.FC = () => (
@@ -77,14 +145,17 @@ export const SignInView: React.FC = () => {
   const {signInWithGoogle, authError: contextAuthError} = useFinance();
   const prefersReduced = useReducedMotion();
 
+  const [activeViewId, setActiveViewId] = useState<ShowcaseId>('overview');
+  const [showCallout, setShowCallout] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [deckHovered, setDeckHovered] = useState(false);
 
   const [legalOpen, setLegalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalDocTab>('privacy');
   const [contactOpen, setContactOpen] = useState(false);
+
+  const activeView = SHOWCASE_VIEWS.find((v) => v.id === activeViewId) ?? SHOWCASE_VIEWS[0];
+  const combinedError = contextAuthError || authError;
 
   const openLegal = (tab: LegalDocTab) => {
     setLegalTab(tab);
@@ -106,75 +177,44 @@ export const SignInView: React.FC = () => {
     }
   };
 
-  const cardTransition = prefersReduced
-    ? {duration: 0.14}
-    : {type: 'spring' as const, stiffness: 280, damping: 28, mass: 0.9};
-
-  const getSlotStyle = (slot: number) => {
-    if (prefersReduced) {
-      if (slot === 0) return {y: 78, x: 0, scale: 1, rotate: 0, opacity: 1};
-      if (slot === 1) return {y: 38, x: 0, scale: 0.96, rotate: 0, opacity: 0.96};
-      return {y: 0, x: 0, scale: 0.92, rotate: 0, opacity: 0.92};
-    }
-    if (slot === 0) {
-      return {
-        y: deckHovered ? 90 : 78,
-        x: 0,
-        scale: 1,
-        rotate: 0,
-        opacity: 1,
-      };
-    }
-    if (slot === 1) {
-      return {
-        y: deckHovered ? 34 : 38,
-        x: deckHovered ? 8 : 0,
-        scale: 0.96,
-        rotate: deckHovered ? 1.4 : 0.6,
-        opacity: 0.98,
-      };
-    }
-    return {
-      y: deckHovered ? -14 : 0,
-      x: deckHovered ? -8 : 0,
-      scale: 0.92,
-      rotate: deckHovered ? -1.6 : -0.7,
-      opacity: 0.95,
-    };
-  };
-
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F7F7FA] text-[#141224] selection:bg-[#CCCCFF]/75 selection:text-[#141224]">
+    <div className="min-h-[100dvh] flex flex-col bg-white text-[#111116] selection:bg-[#D8D7FA] selection:text-[#111116]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#141224] px-4 py-2.5 text-sm font-semibold text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#111116] px-4 py-2.5 text-sm font-semibold text-white"
       >
         Skip to main content
       </a>
 
-      {/* Quiet Single-Row Header */}
-      <header className="w-full">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+      {/* Quiet Floating Sticky Header */}
+      <header className="sticky top-0 z-40 w-full bg-white/88 backdrop-blur-md border-b border-black/[0.045]">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <a
             href="#top"
-            className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296]"
+            className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116]"
           >
             <StakdMark className="h-7 w-7 shrink-0" />
             <div className="leading-none">
-              <span className="block font-display text-lg font-bold tracking-[-0.03em] text-[#141224]">
+              <span className="block font-display text-[17px] font-bold tracking-[-0.03em] text-[#111116]">
                 stakd
               </span>
-              <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-[#6B6682] whitespace-nowrap">
+              <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-[#6E6E7D] whitespace-nowrap">
                 {APP_STAGE_LABEL}
               </span>
             </div>
           </a>
 
           <div className="flex items-center gap-2 sm:gap-4">
+            <a
+              href="#how-it-stacks"
+              className="hidden sm:inline-flex min-h-[38px] items-center px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#111116] transition"
+            >
+              Features
+            </a>
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="min-h-[40px] px-2.5 rounded-xl text-sm font-medium text-[#514E66] hover:text-[#141224] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] transition"
+              className="min-h-[38px] px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#111116] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] transition"
             >
               Contact
             </button>
@@ -182,7 +222,7 @@ export const SignInView: React.FC = () => {
               type="button"
               disabled={signingIn}
               onClick={handleGoogleSignIn}
-              className="btn-primary inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] focus-visible:ring-offset-2 disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#111116] px-4.5 text-sm font-semibold text-white hover:bg-[#272733] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition whitespace-nowrap"
             >
               {signingIn ? 'Signing in…' : 'Sign in'}
             </button>
@@ -191,40 +231,38 @@ export const SignInView: React.FC = () => {
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        {/* HERO: Calm Left Editorial Column + Sculptural Tactile Card Stack */}
-        <section id="top" className="mx-auto max-w-6xl px-5 sm:px-8 pt-6 pb-16 sm:pt-12 sm:pb-24 lg:pt-16 lg:pb-28">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* Left: Quiet Typography & Primary Sign-In */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="space-y-4">
-                <h1
-                  className="font-display font-bold tracking-[-0.032em] leading-[1.06] text-[#141224] max-w-[14ch]"
-                  style={{fontSize: 'clamp(2.3rem, 4.1vw, 3.55rem)'}}
-                >
-                  Every account, stacked in one quiet view.
-                </h1>
+        {/* ACT 1: Warm Daylight Hero + Annotated Real-Product Dual-Device Stage */}
+        <section id="top" className="relative bg-white">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8 pt-10 pb-14 sm:pt-14 sm:pb-20">
+            {/* Warm, Clear Masthead */}
+            <div className="mx-auto max-w-2xl text-center space-y-5">
+              <h1
+                className="font-display font-bold tracking-[-0.036em] leading-[1.04] text-[#111116]"
+                style={{fontSize: 'clamp(2.45rem, 5.2vw, 4.15rem)'}}
+              >
+                Know where your money stands.
+              </h1>
 
-                <p className="max-w-[40ch] text-[15px] sm:text-[17px] leading-[1.6] text-[#514E66]">
-                  See what is safe to spend before payday, separate liquid cash from locked savings, and keep personal wallets out of shared spaces.
-                </p>
-              </div>
+              <p className="mx-auto max-w-[44ch] text-[16px] sm:text-[19px] leading-[1.56] text-[#555563]">
+                A calmer personal finance tracker for people who do not want managing money to feel like a second job.
+              </p>
 
-              {(contextAuthError || authError) && (
+              {combinedError && (
                 <p
                   role="alert"
-                  className="max-w-md flex items-start gap-2 rounded-2xl bg-[#FCEEEF] px-4 py-3 text-xs font-medium text-[#A62938]"
+                  className="mx-auto max-w-md flex items-center justify-center gap-2 rounded-2xl bg-[#FCEEEF] px-4 py-2.5 text-xs font-medium text-[#A62938]"
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{contextAuthError || authError}</span>
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{combinedError}</span>
                 </p>
               )}
 
-              <div className="space-y-3 pt-1">
+              <div className="pt-2 flex flex-col items-center gap-3">
                 <button
                   type="button"
                   disabled={signingIn}
                   onClick={handleGoogleSignIn}
-                  className="btn-primary min-h-[52px] w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl px-6 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] focus-visible:ring-offset-2 disabled:opacity-60"
+                  className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
                     <GoogleMark />
@@ -232,16 +270,12 @@ export const SignInView: React.FC = () => {
                   <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
                 </button>
 
-                <p className="text-[13px] text-[#514E66]">
-                  Free to start. No bank passwords required.
-                </p>
-
-                <p className="text-xs text-[#6B6682]">
-                  By signing in, you agree to our{' '}
+                <p className="text-xs text-[#6E6E7D]">
+                  Free to start on desktop and mobile. By signing in, you agree to our{' '}
                   <button
                     type="button"
                     onClick={() => openLegal('terms')}
-                    className="font-medium text-[#4B3F7D] underline underline-offset-2 hover:text-[#3B3166] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] rounded"
+                    className="font-medium text-[#3A3A4A] underline underline-offset-2 hover:text-[#111116]"
                   >
                     Terms
                   </button>{' '}
@@ -249,7 +283,7 @@ export const SignInView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openLegal('privacy')}
-                    className="font-medium text-[#4B3F7D] underline underline-offset-2 hover:text-[#3B3166] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] rounded"
+                    className="font-medium text-[#3A3A4A] underline underline-offset-2 hover:text-[#111116]"
                   >
                     Privacy Policy
                   </button>
@@ -258,286 +292,454 @@ export const SignInView: React.FC = () => {
               </div>
             </div>
 
-            {/* Right: Tactile Stacked Cards Sculpture */}
-            <div className="lg:col-span-6 flex flex-col items-center lg:items-end">
-              <div className="w-full max-w-[440px]">
-                {/* Stack Stage */}
+            {/* REAL-PRODUCT DUAL-DEVICE STAGE WITH INTERACTIVE SPOTLIGHT CALLOUT */}
+            <div className="mt-11 sm:mt-14 mx-auto max-w-[1080px]">
+              {/* Desktop & Tablet Dual-Device Composition */}
+              <div className="hidden md:block relative pb-8 lg:pb-10">
                 <div
-                  className="relative h-[368px] sm:h-[388px] w-full select-none"
-                  onMouseEnter={() => setDeckHovered(true)}
-                  onMouseLeave={() => setDeckHovered(false)}
-                >
-                  {STACK_CARDS.map((card, idx) => {
-                    const slot = (idx - activeIndex + STACK_CARDS.length) % STACK_CARDS.length;
-                    const isFront = slot === 0;
-                    const zIndex = slot === 0 ? 30 : slot === 1 ? 20 : 10;
-                    const target = getSlotStyle(slot);
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-10 -bottom-2 h-24 rounded-full bg-[#111116]/[0.07] blur-3xl"
+                />
 
+                {/* Authentic macOS Desktop Window Frame */}
+                <div className="relative w-[86%] lg:w-[85%] rounded-[20px] lg:rounded-[24px] bg-[#F7F7FA] border border-black/[0.09] shadow-[0_36px_90px_-28px_rgba(17,17,22,0.2),0_4px_16px_-4px_rgba(17,17,22,0.06)] overflow-hidden">
+                  <div className="h-9 bg-[#F3F3F6] border-b border-black/[0.06] px-4 flex items-center justify-between select-none">
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]/85 border border-black/10" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]/85 border border-black/10" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]/85 border border-black/10" />
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-white/80 px-3 py-0.5 text-[11px] font-medium text-[#666675] border border-black/[0.04]">
+                      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                      <span>stakd.app</span>
+                    </span>
+                    <div className="w-12" aria-hidden="true" />
+                  </div>
+
+                  {/* Real 2x Retina Desktop App Screen + Guided Spotlight Pin */}
+                  <div className="relative aspect-[16/10] w-full bg-[#F7F7FA] overflow-hidden">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.img
+                        key={activeView.id}
+                        src={activeView.desktopImg}
+                        alt={activeView.desktopAlt}
+                        initial={prefersReduced ? false : {opacity: 0, scale: 1.01}}
+                        animate={{opacity: 1, scale: 1}}
+                        exit={{opacity: 0}}
+                        transition={{duration: 0.24, ease: [0.22, 1, 0.36, 1]}}
+                        className="h-full w-full object-cover object-top select-none"
+                      />
+                    </AnimatePresence>
+
+                    {/* Interactive Spotlight Pin on Real Feature */}
+                    <button
+                      type="button"
+                      onClick={() => setShowCallout((v) => !v)}
+                      aria-expanded={showCallout}
+                      aria-label={`Toggle feature note: ${activeView.calloutTitle}`}
+                      className={`absolute ${activeView.pinPos} z-20 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#111116]/90 text-white shadow-[0_8px_24px_rgba(17,17,22,0.35)] ring-4 ring-white/85 hover:scale-105 transition`}
+                    >
+                      <Sparkles weight="fill" className="h-3.5 w-3.5 text-[#D8D6FF]" aria-hidden="true" />
+                    </button>
+
+                    {/* Editorial Feature Spotlight Callout Card */}
+                    <AnimatePresence mode="wait">
+                      {showCallout && (
+                        <motion.div
+                          key={activeView.id}
+                          initial={prefersReduced ? false : {opacity: 0, y: 10}}
+                          animate={{opacity: 1, y: 0}}
+                          exit={{opacity: 0, y: 6}}
+                          transition={{duration: 0.22, ease: [0.22, 1, 0.36, 1]}}
+                          className={`absolute ${activeView.calloutPos} z-20 max-w-[268px] rounded-2xl bg-[#161426]/95 backdrop-blur-md px-4 py-3.5 text-white shadow-[0_20px_48px_-14px_rgba(17,17,22,0.55)] border border-white/12`}
+                        >
+                          <p className="font-display text-sm font-bold text-white leading-snug">
+                            {activeView.calloutTitle}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-[#CBC7E2]">
+                            {activeView.calloutBody}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+
+                {/* Foreground Tactile iPhone Hardware Frame */}
+                <div className="absolute right-0 bottom-0 z-20 w-[218px] lg:w-[258px] rounded-[38px] lg:rounded-[44px] bg-[#18181D] p-[8px] lg:p-[10px] shadow-[0_38px_80px_-18px_rgba(17,17,22,0.44),0_2px_10px_rgba(17,17,22,0.18),inset_0_1px_1px_rgba(255,255,255,0.2)]">
+                  <div className="relative flex flex-col w-full rounded-[30px] lg:rounded-[34px] overflow-hidden bg-[#F7F7FA]">
+                    <div
+                      aria-hidden="true"
+                      className="relative z-20 flex h-[28px] lg:h-[32px] shrink-0 items-center justify-between bg-[#F7F7FA] px-4 lg:px-5 text-[9px] lg:text-[10px] font-semibold tracking-tight text-[#141224] select-none"
+                    >
+                      <span>9:41</span>
+                      <span className="h-[14px] lg:h-[16px] w-[56px] lg:w-[66px] rounded-full bg-[#111115]" />
+                      <span className="flex items-center gap-1">
+                        <span className="h-[7px] w-[14px] rounded-[2.5px] border border-[#141224]/70 p-[1px] flex items-center">
+                          <span className="h-full w-full rounded-[1px] bg-[#141224]" />
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="relative aspect-[390/810] w-full overflow-hidden bg-[#F7F7FA]">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.img
+                          key={activeView.id}
+                          src={activeView.mobileImg}
+                          alt={activeView.mobileAlt}
+                          initial={prefersReduced ? false : {opacity: 0, y: 6}}
+                          animate={{opacity: 1, y: 0}}
+                          exit={{opacity: 0}}
+                          transition={{duration: 0.26, ease: [0.22, 1, 0.36, 1]}}
+                          className="h-full w-full object-cover object-top select-none"
+                        />
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Native iPhone Showcase */}
+              <div className="md:hidden flex justify-center">
+                <div className="relative w-[278px] rounded-[44px] bg-[#18181D] p-[10px] shadow-[0_32px_70px_-20px_rgba(17,17,22,0.36),inset_0_1px_1px_rgba(255,255,255,0.2)]">
+                  <div className="relative flex flex-col w-full rounded-[34px] overflow-hidden bg-[#F7F7FA]">
+                    <div
+                      aria-hidden="true"
+                      className="relative z-20 flex h-[32px] shrink-0 items-center justify-between bg-[#F7F7FA] px-5 text-[10px] font-semibold tracking-tight text-[#141224] select-none"
+                    >
+                      <span>9:41</span>
+                      <span className="h-[16px] w-[68px] rounded-full bg-[#111115]" />
+                      <span className="h-[7px] w-[15px] rounded-[2.5px] border border-[#141224]/70 p-[1px] flex items-center">
+                        <span className="h-full w-full rounded-[1px] bg-[#141224]" />
+                      </span>
+                    </div>
+                    <div className="relative aspect-[390/810] w-full overflow-hidden bg-[#F7F7FA]">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.img
+                          key={activeView.id}
+                          src={activeView.mobileImg}
+                          alt={activeView.mobileAlt}
+                          initial={prefersReduced ? false : {opacity: 0}}
+                          animate={{opacity: 1}}
+                          exit={{opacity: 0}}
+                          transition={{duration: 0.2}}
+                          className="h-full w-full object-cover object-top select-none"
+                        />
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Segmented Screen Switcher */}
+              <div className="mt-8 sm:mt-10 flex flex-col items-center gap-3.5">
+                <div
+                  role="tablist"
+                  aria-label="Inspect Stakd screens"
+                  className="grid grid-cols-2 sm:inline-flex items-center justify-center gap-1 w-full max-w-[340px] sm:w-auto sm:max-w-none rounded-2xl sm:rounded-full bg-[#F2F2F5] p-1"
+                >
+                  {SHOWCASE_VIEWS.map((view) => {
+                    const Icon = view.icon;
+                    const active = activeViewId === view.id;
                     return (
-                      <motion.div
-                        key={card.id}
-                        initial={false}
-                        animate={target}
-                        transition={cardTransition}
-                        style={{zIndex}}
+                      <button
+                        key={view.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
                         onClick={() => {
-                          if (!isFront) setActiveIndex(idx);
+                          setActiveViewId(view.id);
+                          setShowCallout(true);
                         }}
-                        role={isFront ? undefined : 'button'}
-                        tabIndex={isFront ? undefined : 0}
-                        aria-label={isFront ? undefined : `Bring ${card.label} card to front`}
-                        onKeyDown={(e) => {
-                          if (!isFront && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault();
-                            setActiveIndex(idx);
-                          }
-                        }}
-                        className={`absolute inset-x-0 top-4 rounded-[22px] px-5 py-4 sm:px-6 sm:py-5 will-change-transform ${
-                          isFront ? 'cursor-default' : 'cursor-pointer'
-                        } ${
-                          card.id === 'safe'
-                            ? 'bg-white text-[#141224] shadow-[0_24px_54px_-18px_rgba(20,18,36,0.16),0_2px_8px_rgba(20,18,36,0.05)]'
-                            : card.id === 'tiers'
-                              ? 'bg-[#141224] text-[#F5F4FC] shadow-[0_26px_58px_-18px_rgba(20,18,36,0.34),inset_0_1px_0_rgba(255,255,255,0.12)]'
-                              : 'bg-[#E2E0FC] text-[#141224] shadow-[0_22px_50px_-18px_rgba(68,58,128,0.22),inset_0_1px_0_rgba(255,255,255,0.75)]'
+                        className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-full px-3 sm:px-4 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] ${
+                          active
+                            ? 'bg-white text-[#111116] shadow-[0_2px_8px_rgba(17,17,22,0.08)]'
+                            : 'text-[#5C5C6B] hover:text-[#111116]'
                         }`}
                       >
-                        {card.id === 'safe' && (
-                          <div className="space-y-5">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-2.5">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF7F2] text-[#1F7A5A]">
-                                  <Wallet weight="duotone" className="h-4 w-4" aria-hidden="true" />
-                                </span>
-                                <span className="text-xs sm:text-sm font-semibold text-[#141224]">
-                                  Safe to Spend
-                                </span>
-                              </div>
-                              <span className="rounded-full bg-[#F1F0F8] px-2.5 py-0.5 text-[11px] font-medium text-[#514E66]">
-                                Until Dec 15
-                              </span>
-                            </div>
-
-                            <div className={`space-y-5 transition-opacity duration-200 ${isFront ? 'opacity-100' : 'opacity-0'}`}>
-                              <div>
-                                <p className="font-display text-[2rem] sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-none tabular-nums text-[#141224]">
-                                  ₱245,486.00
-                                </p>
-                                <p className="mt-2 text-xs text-[#514E66]">
-                                  Real cash left after bills scheduled before payday
-                                </p>
-                              </div>
-
-                              <div className="border-t border-[#141224]/[0.08] pt-4 space-y-2 text-xs sm:text-[13px]">
-                                <div className="flex items-center justify-between gap-3">
-                                  <span className="text-[#514E66]">Liquid cash across 5 accounts</span>
-                                  <span className="font-semibold tabular-nums text-[#141224]">
-                                    ₱265,850.00
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between gap-3">
-                                  <span className="text-[#514E66]">3 bills due before Dec 15</span>
-                                  <span className="font-semibold tabular-nums text-[#B02A3A]">
-                                    −₱20,364.00
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {card.id === 'tiers' && (
-                          <div className="space-y-5">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-2.5">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-[#CCCCFF]">
-                                  <Layers weight="duotone" className="h-4 w-4" aria-hidden="true" />
-                                </span>
-                                <span className="text-xs sm:text-sm font-semibold text-[#F5F4FC]">
-                                  Liquidity Tiers
-                                </span>
-                              </div>
-                              <span className="text-xs sm:text-sm font-semibold tabular-nums text-[#CCCCFF]">
-                                ₱1,272,619
-                              </span>
-                            </div>
-
-                            <div className={`space-y-4 transition-opacity duration-200 ${isFront ? 'opacity-100' : 'opacity-0'}`}>
-                              <div className="space-y-3 pt-0.5">
-                                {LIQUIDITY_ROWS.map((row) => (
-                                  <div key={row.label} className="space-y-1.5">
-                                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                                      <div className="flex items-baseline gap-2 min-w-0">
-                                        <span className="font-semibold text-[#F5F4FC]">
-                                          {row.label}
-                                        </span>
-                                        <span className="text-[#B4AFCE] truncate">{row.detail}</span>
-                                      </div>
-                                      <span className="font-semibold tabular-nums text-[#F5F4FC] shrink-0">
-                                        {row.share}%
-                                      </span>
-                                    </div>
-                                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                                      <div
-                                        className="h-full rounded-full"
-                                        style={{width: `${row.share}%`, backgroundColor: row.color}}
-                                      />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-
-                              <p className="border-t border-white/10 pt-3 text-xs text-[#B4AFCE]">
-                                Locked funds stay separated from everyday cash.
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
-                        {card.id === 'shared' && (
-                          <div className="space-y-5">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-2.5">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/80 text-[#4B3F7D]">
-                                  <Users weight="duotone" className="h-4 w-4" aria-hidden="true" />
-                                </span>
-                                <span className="text-xs sm:text-sm font-semibold text-[#141224]">
-                                  Shared Space
-                                </span>
-                              </div>
-                              <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[11px] font-medium text-[#3F3766]">
-                                Household &amp; Travel
-                              </span>
-                            </div>
-
-                            <div className={`space-y-4 transition-opacity duration-200 ${isFront ? 'opacity-100' : 'opacity-0'}`}>
-                              <div className="divide-y divide-[#141224]/[0.1] border-y border-[#141224]/[0.1]">
-                                <div className="flex items-center justify-between gap-3 py-3">
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-[#141224] truncate">
-                                      Shared BPI Bills
-                                    </p>
-                                    <p className="text-xs text-[#3F3766]">Visible to both members</p>
-                                  </div>
-                                  <span className="text-sm font-semibold tabular-nums text-[#141224] shrink-0">
-                                    ₱28,400.00
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-3 py-3">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <Lock
-                                      weight="duotone"
-                                      className="h-4 w-4 shrink-0 text-[#4B3F7D]"
-                                      aria-hidden="true"
-                                    />
-                                    <div className="min-w-0">
-                                      <p className="text-sm font-semibold text-[#141224] truncate">
-                                        Personal GoTyme
-                                      </p>
-                                      <p className="text-xs text-[#3F3766]">Private to your login</p>
-                                    </div>
-                                  </div>
-                                  <span className="text-xs font-semibold text-[#3F3766] shrink-0">
-                                    Private
-                                  </span>
-                                </div>
-                              </div>
-
-                              <p className="text-xs text-[#3F3766]">
-                                Split rent and trips without exposing personal balances.
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </motion.div>
+                        <Icon
+                          weight={active ? 'fill' : 'regular'}
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        <span>{view.label}</span>
+                      </button>
                     );
                   })}
                 </div>
 
-                {/* Tactile Stack Switcher + Honest Example Label */}
-                <div className="mt-4 flex flex-col items-center gap-2.5">
-                  <div
-                    role="group"
-                    aria-label="Inspect stacked layers"
-                    className="grid w-full max-w-[360px] grid-cols-3 gap-1 rounded-2xl bg-[#ECEAF5] p-1"
-                  >
-                    {STACK_CARDS.map((card, idx) => {
-                      const active = activeIndex === idx;
-                      return (
-                        <button
-                          key={card.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setActiveIndex(idx)}
-                          className={`min-h-[38px] sm:min-h-[34px] rounded-xl px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] ${
-                            active
-                              ? 'bg-white text-[#141224] shadow-[0_1px_3px_rgba(20,18,36,0.08)]'
-                              : 'text-[#514E66] hover:text-[#141224]'
-                          }`}
-                        >
-                          {card.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-[#6B6682]">
-                    Illustrative figures. Tap any card to bring it forward.
-                  </p>
-                </div>
+                <p className="max-w-[54ch] text-center text-sm text-[#555563] leading-relaxed">
+                  {activeView.caption}
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* COMPACT EDITORIAL OVERVIEW: Three Quiet Pillars, Zero Boxed Cards */}
-        <section
-          aria-labelledby="overview-heading"
-          className="border-t border-[#141224]/[0.08] bg-white"
-        >
-          <div className="mx-auto max-w-6xl px-5 sm:px-8 py-14 sm:py-20 space-y-10">
-            <h2
-              id="overview-heading"
-              className="font-display text-2xl sm:text-[1.85rem] font-bold tracking-[-0.026em] text-[#141224] max-w-md"
-            >
-              Built for how real money moves
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-9 lg:gap-12">
-              {PILLARS.map((pillar) => {
-                const Icon = pillar.icon;
+        {/* ACT 2: Clean 4-Point Trust Bar + Warm Inline-Pill Manifesto */}
+        <section className="bg-white border-t border-black/[0.05]">
+          <div className="mx-auto max-w-5xl px-5 sm:px-8 py-14 sm:py-20 space-y-14 sm:space-y-18">
+            {/* Compact Trust Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 rounded-3xl bg-[#F8F8FA] border border-black/[0.05] px-5 py-5 sm:px-7">
+              {TRUST_ITEMS.map((item) => {
+                const Icon = item.icon;
                 return (
-                  <div
-                    key={pillar.title}
-                    className="border-t border-[#141224]/[0.09] pt-5 space-y-2.5"
-                  >
+                  <div key={item.title} className="flex items-start gap-3">
                     <Icon
                       weight="duotone"
-                      className="h-5 w-5 text-[#5F5296]"
+                      className="h-5 w-5 shrink-0 mt-0.5 text-[#1B7354]"
                       aria-hidden="true"
                     />
-                    <h3 className="font-display text-base font-bold text-[#141224]">
-                      {pillar.title}
-                    </h3>
-                    <p className="text-sm leading-[1.6] text-[#514E66]">{pillar.body}</p>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-[13px] font-semibold text-[#111116] leading-snug">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-[#666675] mt-0.5">{item.sub}</p>
+                    </div>
                   </div>
                 );
               })}
+            </div>
+
+            {/* Warm Inline-Pill Editorial Manifesto */}
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="font-display text-[1.35rem] sm:text-[1.85rem] font-medium tracking-[-0.022em] leading-[1.65] text-[#2A2A35]">
+                Stakd is a personal finance app that fits everyday life. Track accounts across{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDF2D8] px-2.5 py-0.5 text-[#7C4C09] font-semibold align-baseline">
+                  <Globe2 weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
+                  <span>{CURRENCIES.length} currencies</span>
+                </span>{' '}
+                with{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E4F6EE] px-2.5 py-0.5 text-[#155E43] font-semibold align-baseline">
+                  <Zap weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
+                  <span>plain-English logging</span>
+                </span>{' '}
+                or{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E9F1FD] px-2.5 py-0.5 text-[#224B96] font-semibold align-baseline">
+                  <FileSpreadsheet className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
+                  <span>CSV imports</span>
+                </span>
+                , see what is{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECEAFD] px-2.5 py-0.5 text-[#463A82] font-semibold align-baseline">
+                  <Wallet weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
+                  <span>safe to spend</span>
+                </span>
+                , and share bills inside{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDECEF] px-2.5 py-0.5 text-[#9B2940] font-semibold align-baseline">
+                  <Users weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
+                  <span>your household space</span>
+                </span>
+                .
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ACT 3: SCROLL-STACKING STORY CHAPTERS (Literally "Stakd" as you scroll!) */}
+        <section id="how-it-stacks" className="bg-white pb-16 sm:pb-24">
+          <div className="mx-auto max-w-5xl px-5 sm:px-8 space-y-6 sm:space-y-8">
+            {/* CHAPTER 1: Mint-Emerald — Fast Natural-Language Logging */}
+            <article className="md:sticky md:top-20 z-10 rounded-[30px] sm:rounded-[36px] bg-[#E8F6F0] text-[#113528] p-7 sm:p-11 lg:p-14 shadow-[0_24px_60px_-30px_rgba(17,53,40,0.22)] border border-[#1B7354]/[0.1]">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div className="lg:col-span-6 space-y-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-semibold text-[#186046]">
+                    <Zap weight="duotone" className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Quick Entry</span>
+                  </span>
+                  <h2 className="font-display text-2xl sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#113528]">
+                    Tap, type, done in three seconds.
+                  </h2>
+                  <p className="text-[15px] sm:text-base leading-[1.6] text-[#285343] max-w-[38ch]">
+                    Write &ldquo;245 coffee gotyme&rdquo; or &ldquo;3k transfer bpi to maya&rdquo;. Stakd detects the amount, category, account, and optional bank fee—so tracking daily spending never feels like data entry.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#113528] hover:text-[#1B7354] transition"
+                  >
+                    <span>Start tracking free</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="lg:col-span-6 flex justify-center lg:justify-end">
+                  <div className="w-full max-w-[310px] rounded-[26px] bg-white p-2.5 shadow-[0_28px_60px_-20px_rgba(17,53,40,0.28)] sm:rotate-[1.4deg] border border-black/[0.06] overflow-hidden">
+                    <img
+                      src={mobileQuickentryImg}
+                      alt="Stakd Quick Entry sheet parsing natural language with categories and optional fee pill"
+                      className="w-full aspect-[390/490] object-cover object-top rounded-[18px] select-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            {/* CHAPTER 2: Warm Lavender — Shared Space with Private Wallets */}
+            <article className="md:sticky md:top-24 z-20 rounded-[30px] sm:rounded-[36px] bg-[#ECEAFD] text-[#181433] p-7 sm:p-11 lg:p-14 shadow-[0_26px_64px_-28px_rgba(48,38,110,0.24)] border border-[#5F5296]/[0.12]">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                {/* Visual Left on Desktop for Alternating Editorial Rhythm */}
+                <div className="order-2 lg:order-1 lg:col-span-6 flex justify-center lg:justify-start">
+                  <div className="relative w-full max-w-[390px] sm:-rotate-[1.2deg]">
+                    {/* Floating Partner Avatar Pill (Monarch-inspired warmth, Stakd identity) */}
+                    <div className="relative z-20 mb-[-16px] ml-auto mr-4 w-fit flex items-center gap-3 rounded-2xl bg-white px-4 py-2.5 shadow-[0_14px_34px_-12px_rgba(24,20,51,0.2)] border border-black/[0.05]">
+                      <div className="flex items-center -space-x-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1B7354] text-xs font-bold text-white ring-2 ring-white">
+                          AS
+                        </span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#5F5296] text-xs font-bold text-white ring-2 ring-white">
+                          SR
+                        </span>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-xs font-bold text-[#181433] leading-tight">Alex &amp; Sam</p>
+                        <p className="text-[11px] text-[#57536E]">Household &amp; Travel</p>
+                      </div>
+                    </div>
+
+                    {/* Clean Shared vs Private Card */}
+                    <div className="rounded-[24px] bg-white p-5 sm:p-6 shadow-[0_26px_58px_-20px_rgba(24,20,51,0.22)] border border-black/[0.06] space-y-4">
+                      <div className="flex items-center justify-between border-b border-black/[0.06] pb-3.5">
+                        <span className="text-xs font-semibold text-[#57536E]">Shared accounts</span>
+                        <span className="rounded-full bg-[#ECEAFD] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B3F7D]">
+                          Synced live
+                        </span>
+                      </div>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#C83737] text-[11px] font-bold text-white">
+                              BPI
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#181433] truncate">Shared BPI Bills</p>
+                              <p className="text-xs text-[#57536E]">Visible to both members</p>
+                            </div>
+                          </div>
+                          <span className="text-sm font-bold tabular-nums text-[#181433] shrink-0">
+                            ₱28,400.00
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F7FA] px-3.5 py-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00C4CC] text-[11px] font-bold text-[#092C30]">
+                              GO
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#181433] truncate">GoTyme Bank</p>
+                              <p className="text-xs text-[#57536E]">Hidden from Shared Space</p>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4B3F7D] border border-black/[0.06] shrink-0">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            <span>Private</span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="order-1 lg:order-2 lg:col-span-6 space-y-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-semibold text-[#4B3F7D]">
+                    <Users weight="duotone" className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Shared Spaces</span>
+                  </span>
+                  <h2 className="font-display text-2xl sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#181433]">
+                    One household, separate personal wallets.
+                  </h2>
+                  <p className="text-[15px] sm:text-base leading-[1.6] text-[#3F3A61] max-w-[38ch]">
+                    Track rent, utilities, and travel budgets together with a partner or family—while personal bank balances and pockets remain completely private to your login.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#181433] hover:text-[#4B3F7D] transition"
+                  >
+                    <span>Set up a shared space</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </article>
+
+            {/* CHAPTER 3: Deep Ink Obsidian — Honest Clarity, Modular by Choice */}
+            <article className="md:sticky md:top-28 z-30 rounded-[30px] sm:rounded-[36px] bg-[#161426] text-white p-7 sm:p-11 lg:p-14 shadow-[0_32px_72px_-26px_rgba(17,17,22,0.5)] border border-white/10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-[#D9D6FF]">
+                    <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Honest Net Worth</span>
+                  </span>
+                  <h2 className="font-display text-2xl sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.08] text-white">
+                    See enough, not everything at once.
+                  </h2>
+                  <p className="text-[15px] sm:text-base leading-[1.6] text-[#C4C0DB] max-w-[38ch]">
+                    Know what is liquid, what is invested, and what is locked away. Start simple and switch on credit cards, loans, insurance, or forex only when you actually want them.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#D9D6FF] hover:text-white transition"
+                  >
+                    <span>Explore your net worth</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="lg:col-span-7 flex justify-center lg:justify-end">
+                  <div className="w-full max-w-[500px] rounded-[22px] bg-white p-2 shadow-[0_28px_60px_-20px_rgba(0,0,0,0.65)] sm:rotate-[1deg] overflow-hidden">
+                    <img
+                      src={desktopNetworthImg}
+                      alt="Stakd Net Worth screen separating Liquid Cash, Marketable Assets, and Locked Long-Term holdings"
+                      className="w-full aspect-[16/10] object-cover object-right-bottom rounded-[15px] select-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* ACT 4: Calm Closing Invitation */}
+        <section className="border-t border-black/[0.06] bg-[#F8F8FA]">
+          <div className="mx-auto max-w-3xl px-5 sm:px-8 py-16 sm:py-22 text-center space-y-6">
+            <h2
+              className="font-display font-bold tracking-[-0.032em] leading-[1.1] text-[#111116]"
+              style={{fontSize: 'clamp(1.85rem, 3.8vw, 2.75rem)'}}
+            >
+              Ready to see your money clearly?
+            </h2>
+            <p className="mx-auto max-w-[44ch] text-[15px] sm:text-base text-[#555563]">
+              Start free in seconds with Google. No bank linking required, and you can export everything to CSV or JSON whenever you want.
+            </p>
+            <div className="pt-1">
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={handleGoogleSignIn}
+                className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                  <GoogleMark />
+                </span>
+                <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
+              </button>
             </div>
           </div>
         </section>
       </main>
 
       {/* Quiet, Minimal Legal & Operator Footer */}
-      <footer className="border-t border-[#141224]/[0.08] bg-white">
+      <footer className="border-t border-black/[0.06] bg-white">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 py-7 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <StakdMark className="h-6 w-6 shrink-0" />
-              <span className="font-display text-sm font-bold text-[#141224]">
+              <span className="font-display text-sm font-bold text-[#111116]">
                 {BUSINESS_DETAILS.brandName}
               </span>
-              <span className="text-xs text-[#57536E]">
+              <span className="text-xs text-[#666675]">
                 {APP_STAGE_LABEL} · © {new Date().getFullYear()} {BUSINESS_DETAILS.jurisdiction}
               </span>
             </div>
@@ -559,7 +761,7 @@ export const SignInView: React.FC = () => {
                   key={item.tab}
                   type="button"
                   onClick={() => openLegal(item.tab)}
-                  className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#45415C] hover:text-[#5F5296] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] rounded py-1 sm:py-0.5 transition"
+                  className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5 transition"
                 >
                   {item.label}
                 </button>
@@ -567,26 +769,26 @@ export const SignInView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setContactOpen(true)}
-                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#45415C] hover:text-[#5F5296] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] rounded py-1 sm:py-0.5 transition"
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5 transition"
               >
                 Contact
               </button>
               <a
                 href={`mailto:${BUSINESS_DETAILS.supportEmail}`}
-                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#4B3F7D] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5F5296] rounded py-1 sm:py-0.5"
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#3A3A4A] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5"
               >
                 {BUSINESS_DETAILS.supportEmail}
               </a>
             </nav>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[#57536E] border-t border-[#141224]/[0.06] pt-3.5">
+          <p className="text-[11px] leading-relaxed text-[#666675] border-t border-black/[0.05] pt-3.5">
             Personal budgeting software only, not financial, tax, or legal advice. Uses strictly necessary browser storage with zero ad trackers. Exchange rates by{' '}
             <a
               href="https://www.exchangerate-api.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[#4B3F7D] underline hover:text-[#3B3166]"
+              className="font-medium text-[#3A3A4A] underline hover:text-[#111116]"
             >
               ExchangeRate-API
             </a>
