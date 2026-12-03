@@ -1,9 +1,10 @@
 import React, {useMemo, useState} from 'react';
-import {ChevronDown, FolderPlus, Pencil, Plus} from '../components/icons';
+import {ChevronDown, FolderPlus, Pencil, Plus, Sparkles} from '../components/icons';
 import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
 import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {formatCurrency, getCurrentMonthKey} from '../lib/format';
 import {
@@ -20,7 +21,28 @@ export const CategoriesView: React.FC = () => {
     currency,
     privacyMode,
     convertToBase,
+    seedStarterCategories,
   } = useFinance();
+  const {showToast} = useToast();
+  const [seedingStarter, setSeedingStarter] = useState(false);
+
+  const handleLoadStarterCategories = async () => {
+    if (seedingStarter) return;
+    setSeedingStarter(true);
+    try {
+      const {addedGroups, addedCategories} = await seedStarterCategories();
+      if (addedGroups === 0 && addedCategories === 0) {
+        showToast('All starter categories are already in your workspace.');
+      } else {
+        showToast(
+          `Loaded ${addedGroups} ${addedGroups === 1 ? 'group' : 'groups'} and ${addedCategories} starter ${addedCategories === 1 ? 'category' : 'categories'}.`,
+          {tone: 'success'}
+        );
+      }
+    } finally {
+      setSeedingStarter(false);
+    }
+  };
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -149,14 +171,25 @@ export const CategoriesView: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          {categories.length < 15 && (
+            <button
+              type="button"
+              disabled={seedingStarter}
+              onClick={() => void handleLoadStarterCategories()}
+              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs font-medium whitespace-nowrap text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] disabled:opacity-60 transition"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              {seedingStarter ? 'Loading…' : 'Starter Pack'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               setEditingGroup(null);
               setGroupModalOpen(true);
             }}
-            className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+            className="surface-card flex-1 sm:flex-initial inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
           >
             <FolderPlus className="h-4 w-4 shrink-0" />
             Add Group
@@ -169,7 +202,7 @@ export const CategoriesView: React.FC = () => {
               setDefaultCatType('expense');
               setCatModalOpen(true);
             }}
-            className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap transition"
+            className="btn-primary flex-1 sm:flex-initial inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap transition"
           >
             <Plus className="h-4 w-4 shrink-0" />
             Add Category
@@ -192,6 +225,15 @@ export const CategoriesView: React.FC = () => {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
+              disabled={seedingStarter}
+              onClick={() => void handleLoadStarterCategories()}
+              className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" />
+              {seedingStarter ? 'Loading Starter Pack…' : 'Load Starter Categories'}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setEditingGroup(null);
                 setGroupModalOpen(true);
@@ -209,10 +251,10 @@ export const CategoriesView: React.FC = () => {
                 setDefaultCatType('expense');
                 setCatModalOpen(true);
               }}
-              className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap"
+              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
-              Add First Category
+              Add Category
             </button>
           </div>
         </div>

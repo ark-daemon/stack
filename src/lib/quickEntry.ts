@@ -228,24 +228,29 @@ const INCOME_KEYWORDS = [
 const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; label: string}[] = [
   {
     keywords: [
-      'mcdo',
-      'mcdonalds',
-      'jollibee',
-      'chowking',
-      'mang inasal',
-      'kfc',
       'starbucks',
       'sbux',
       'coffee',
+      'latte',
+      'matcha',
       'bubble tea',
       'milk tea',
-      'pho',
-      'ramen',
-      'lunch',
-      'dinner',
-      'breakfast',
-      'grabfood',
-      'foodpanda',
+      'milktea',
+      'boba',
+      'zus',
+      'pickup coffee',
+      'highlands',
+    ],
+    categoryHints: ['coffee', 'snack', 'dining', 'food'],
+    label: 'Coffee',
+  },
+  {
+    keywords: ['grabfood', 'foodpanda', 'deliveroo'],
+    categoryHints: ['delivery', 'dining', 'food'],
+    label: 'Delivery',
+  },
+  {
+    keywords: [
       'grocery',
       'groceries',
       'sm groceries',
@@ -255,35 +260,62 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
       'puregold',
       'sm supermarket',
       'robinsons',
-      'kwek',
-      'snack',
     ],
-    categoryHints: ['grocer', 'dining', 'food', 'eat', 'coffee', 'restaurant', 'snack'],
-    label: 'Food & Groceries',
+    categoryHints: ['grocer', 'food'],
+    label: 'Groceries',
   },
   {
     keywords: [
-      'grab',
-      'angkas',
-      'joyride',
-      'moveit',
-      'move it',
+      'mcdo',
+      'mcdonalds',
+      'jollibee',
+      'chowking',
+      'mang inasal',
+      'kfc',
+      'samgyup',
+      'pho',
+      'ramen',
+      'lunch',
+      'dinner',
+      'breakfast',
+      'kwek',
+      'snack',
+    ],
+    categoryHints: ['dining', 'snack', 'food', 'eat', 'restaurant'],
+    label: 'Dining',
+  },
+  {
+    keywords: [
+      'jeep',
+      'jeepney',
+      'trike',
+      'tricycle',
       'mrt',
       'lrt',
-      'jeep',
-      'gas',
-      'petron',
-      'shell',
-      'caltex',
-      'toll',
-      'rfid',
-      'easytrip',
-      'autosweep',
-      'parking',
+      'pnr',
+      'bus',
+      'carousel',
+      'beep',
+      'filipay',
       'commute',
     ],
-    categoryHints: ['transport', 'commute', 'ride', 'fuel', 'car', 'transit'],
-    label: 'Transport & Commute',
+    categoryHints: ['commute', 'transport', 'transit'],
+    label: 'Commute',
+  },
+  {
+    keywords: ['angkas', 'moveit', 'move it', 'joyride', 'grab', 'indrive', 'taxi'],
+    categoryHints: ['rides', 'ride', 'transport', 'commute'],
+    label: 'Rides',
+  },
+  {
+    keywords: ['gas', 'fuel', 'diesel', 'petron', 'shell', 'caltex', 'unioil', 'seaoil', 'cleanfuel'],
+    categoryHints: ['fuel', 'transport', 'car'],
+    label: 'Fuel',
+  },
+  {
+    keywords: ['toll', 'rfid', 'easytrip', 'autosweep', 'slex', 'nlex', 'skyway', 'parking'],
+    categoryHints: ['tolls', 'park', 'transport', 'car'],
+    label: 'Tolls & Park',
   },
   {
     keywords: [
@@ -304,29 +336,32 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
       'internet',
       'wifi',
     ],
-    categoryHints: ['housing', 'utilit', 'bill', 'rent', 'home'],
-    label: 'Housing & Bills',
+    categoryHints: ['rent', 'electric', 'water', 'internet', 'mobile', 'housing', 'utilit', 'bill', 'home'],
+    label: 'Bills & Home',
+  },
+  {
+    keywords: ['shopee', 'lazada', 'tiktok', 'amazon', 'shein', 'zalora', 'uniqlo', 'nike', 'zara'],
+    categoryHints: ['online', 'clothes', 'shop', 'lifestyle'],
+    label: 'Online',
   },
   {
     keywords: [
-      'shopee',
-      'lazada',
-      'tiktok',
-      'uniqlo',
-      'nike',
-      'zara',
       'spotify',
       'netflix',
       'youtube',
       'icloud',
+      'chatgpt',
+      'claude',
+      'gemini',
+      'canva',
       'cinema',
       'movie',
       'steam',
       'date',
       'flowers',
     ],
-    categoryHints: ['shop', 'stream', 'sub', 'leisure', 'lifestyle', 'entertain'],
-    label: 'Shopping & Leisure',
+    categoryHints: ['streaming', 'cloud', 'apps', 'dates', 'events', 'games', 'shop', 'stream', 'sub', 'leisure'],
+    label: 'Digital & Fun',
   },
   {
     keywords: [
@@ -786,17 +821,20 @@ export function parseQuickEntry(
       }
     }
 
-    // 2. Fall back to generic merchant/keyword hints
+    // 2. Fall back to generic merchant/keyword hints (respecting hint priority order)
     if (!matchedCategory) {
       for (const rule of MERCHANT_CATEGORY_HINTS) {
         if (rule.keywords.some((kw) => searchHaystack.includes(kw))) {
           inferredCategoryLabel = rule.label;
-          const foundCat = expenseCategories.find((c) =>
-            rule.categoryHints.some((hint) => c.name.toLowerCase().includes(hint))
-          );
-          if (foundCat) {
-            matchedCategory = foundCat;
-            inferredCategoryLabel = foundCat.name;
+          for (const hint of rule.categoryHints) {
+            const foundCat = expenseCategories.find((c) =>
+              c.name.toLowerCase().includes(hint)
+            );
+            if (foundCat) {
+              matchedCategory = foundCat;
+              inferredCategoryLabel = foundCat.name;
+              break;
+            }
           }
           break;
         }

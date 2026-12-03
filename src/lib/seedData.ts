@@ -2,8 +2,10 @@ import {
   type AccountType,
   type AssetClass,
   type BillingCycle,
+  type BudgetCategory,
   type CategoryColor,
   type CategoryIconKey,
+  type CommuteStyle,
   type CurrencyCode,
   type GoalStatus,
   type InsurancePolicyType,
@@ -611,3 +613,238 @@ export function buildHistoricalSnapshots() {
     };
   });
 }
+
+// ---------------------------------------------------------------------------
+// Tightened Starter Categories & Onboarding Presets (1-2 word pill labels)
+// ---------------------------------------------------------------------------
+
+export const STARTER_CATEGORY_GROUPS: SeedCategoryGroup[] = [
+  {id: 'grp_food', name: 'Food', groupType: 'expense', color: 'coral', icon: 'utensils', sortOrder: 1},
+  {id: 'grp_transport', name: 'Transport', groupType: 'expense', color: 'sky', icon: 'bus', sortOrder: 2},
+  {id: 'grp_bills', name: 'Bills & Home', groupType: 'expense', color: 'indigo', icon: 'home', sortOrder: 3},
+  {id: 'grp_shopping', name: 'Shopping', groupType: 'expense', color: 'magenta', icon: 'shopping-bag', sortOrder: 4},
+  {id: 'grp_digital', name: 'Digital', groupType: 'expense', color: 'violet', icon: 'sparkles', sortOrder: 5},
+  {id: 'grp_health', name: 'Health', groupType: 'expense', color: 'emerald', icon: 'heart', sortOrder: 6},
+  {id: 'grp_fun', name: 'Fun', groupType: 'expense', color: 'amber', icon: 'ticket', sortOrder: 7},
+  {id: 'grp_growth', name: 'Growth', groupType: 'expense', color: 'cyan', icon: 'graduation-cap', sortOrder: 8},
+  {id: 'grp_care', name: 'Gifts & Care', groupType: 'expense', color: 'rose', icon: 'gift', sortOrder: 9},
+  {id: 'grp_finance', name: 'Finance', groupType: 'expense', color: 'slate', icon: 'landmark', sortOrder: 10},
+  {id: 'grp_other', name: 'Other', groupType: 'expense', color: 'olive', icon: 'layers', sortOrder: 11},
+  {id: 'grp_income', name: 'Income', groupType: 'income', color: 'sage', icon: 'briefcase', sortOrder: 12},
+];
+
+export const STARTER_CATEGORIES: SeedCategory[] = [
+  // Food
+  {id: 'sub_food_groceries', name: 'Groceries', monthlyLimit: 0, color: 'coral', icon: 'shopping-cart', groupId: 'grp_food', categoryType: 'expense'},
+  {id: 'sub_food_dining', name: 'Dining', monthlyLimit: 0, color: 'coral', icon: 'utensils', groupId: 'grp_food', categoryType: 'expense'},
+  {id: 'sub_food_delivery', name: 'Delivery', monthlyLimit: 0, color: 'coral', icon: 'pizza', groupId: 'grp_food', categoryType: 'expense'},
+  {id: 'sub_food_coffee', name: 'Coffee', monthlyLimit: 0, color: 'amber', icon: 'coffee', groupId: 'grp_food', categoryType: 'expense'},
+  {id: 'sub_food_snacks', name: 'Snacks', monthlyLimit: 0, color: 'ochre', icon: 'coffee', groupId: 'grp_food', categoryType: 'expense'},
+  // Transport
+  {id: 'sub_trans_commute', name: 'Commute', monthlyLimit: 0, color: 'sky', icon: 'bus', groupId: 'grp_transport', categoryType: 'expense'},
+  {id: 'sub_trans_rides', name: 'Rides', monthlyLimit: 0, color: 'sky', icon: 'car', groupId: 'grp_transport', categoryType: 'expense'},
+  {id: 'sub_trans_fuel', name: 'Fuel', monthlyLimit: 0, color: 'cobalt', icon: 'fuel', groupId: 'grp_transport', categoryType: 'expense'},
+  {id: 'sub_trans_tolls', name: 'Tolls & Park', monthlyLimit: 0, color: 'cobalt', icon: 'car', groupId: 'grp_transport', categoryType: 'expense'},
+  {id: 'sub_trans_care', name: 'Car Care', monthlyLimit: 0, color: 'slate', icon: 'wrench', groupId: 'grp_transport', categoryType: 'expense'},
+  // Bills & Home
+  {id: 'sub_bills_rent', name: 'Rent', monthlyLimit: 0, color: 'indigo', icon: 'home', groupId: 'grp_bills', categoryType: 'expense'},
+  {id: 'sub_bills_electric', name: 'Electric', monthlyLimit: 0, color: 'amber', icon: 'zap', groupId: 'grp_bills', categoryType: 'expense'},
+  {id: 'sub_bills_water', name: 'Water', monthlyLimit: 0, color: 'cyan', icon: 'building-2', groupId: 'grp_bills', categoryType: 'expense'},
+  {id: 'sub_bills_internet', name: 'Internet', monthlyLimit: 0, color: 'indigo', icon: 'wifi', groupId: 'grp_bills', categoryType: 'expense'},
+  {id: 'sub_bills_mobile', name: 'Mobile', monthlyLimit: 0, color: 'indigo', icon: 'smartphone', groupId: 'grp_bills', categoryType: 'expense'},
+  {id: 'sub_bills_upkeep', name: 'Upkeep', monthlyLimit: 0, color: 'slate', icon: 'wrench', groupId: 'grp_bills', categoryType: 'expense'},
+  // Shopping
+  {id: 'sub_shop_online', name: 'Online', monthlyLimit: 0, color: 'magenta', icon: 'shopping-bag', groupId: 'grp_shopping', categoryType: 'expense'},
+  {id: 'sub_shop_clothes', name: 'Clothes', monthlyLimit: 0, color: 'magenta', icon: 'shirt', groupId: 'grp_shopping', categoryType: 'expense'},
+  {id: 'sub_shop_tech', name: 'Tech', monthlyLimit: 0, color: 'violet', icon: 'smartphone', groupId: 'grp_shopping', categoryType: 'expense'},
+  {id: 'sub_shop_home', name: 'Home Goods', monthlyLimit: 0, color: 'plum', icon: 'home', groupId: 'grp_shopping', categoryType: 'expense'},
+  // Digital
+  {id: 'sub_dig_streaming', name: 'Streaming', monthlyLimit: 0, color: 'violet', icon: 'tv', groupId: 'grp_digital', categoryType: 'expense'},
+  {id: 'sub_dig_apps', name: 'Apps', monthlyLimit: 0, color: 'violet', icon: 'smartphone', groupId: 'grp_digital', categoryType: 'expense'},
+  {id: 'sub_dig_cloud', name: 'Cloud & AI', monthlyLimit: 0, color: 'indigo', icon: 'sparkles', groupId: 'grp_digital', categoryType: 'expense'},
+  {id: 'sub_dig_memberships', name: 'Memberships', monthlyLimit: 0, color: 'plum', icon: 'sparkles', groupId: 'grp_digital', categoryType: 'expense'},
+  // Health
+  {id: 'sub_health_meds', name: 'Meds', monthlyLimit: 0, color: 'emerald', icon: 'pill', groupId: 'grp_health', categoryType: 'expense'},
+  {id: 'sub_health_doctor', name: 'Doctor', monthlyLimit: 0, color: 'emerald', icon: 'stethoscope', groupId: 'grp_health', categoryType: 'expense'},
+  {id: 'sub_health_fitness', name: 'Fitness', monthlyLimit: 0, color: 'teal', icon: 'dumbbell', groupId: 'grp_health', categoryType: 'expense'},
+  {id: 'sub_health_selfcare', name: 'Self-Care', monthlyLimit: 0, color: 'teal', icon: 'scissors', groupId: 'grp_health', categoryType: 'expense'},
+  // Fun
+  {id: 'sub_fun_events', name: 'Events', monthlyLimit: 0, color: 'amber', icon: 'music', groupId: 'grp_fun', categoryType: 'expense'},
+  {id: 'sub_fun_games', name: 'Games', monthlyLimit: 0, color: 'violet', icon: 'gamepad-2', groupId: 'grp_fun', categoryType: 'expense'},
+  {id: 'sub_fun_hangouts', name: 'Hangouts', monthlyLimit: 0, color: 'ochre', icon: 'ticket', groupId: 'grp_fun', categoryType: 'expense'},
+  {id: 'sub_fun_travel', name: 'Travel', monthlyLimit: 0, color: 'plum', icon: 'plane', groupId: 'grp_fun', categoryType: 'expense'},
+  {id: 'sub_fun_hobbies', name: 'Hobbies', monthlyLimit: 0, color: 'coral', icon: 'camera', groupId: 'grp_fun', categoryType: 'expense'},
+  // Growth
+  {id: 'sub_growth_courses', name: 'Courses', monthlyLimit: 0, color: 'cyan', icon: 'book-open', groupId: 'grp_growth', categoryType: 'expense'},
+  {id: 'sub_growth_books', name: 'Books', monthlyLimit: 0, color: 'cyan', icon: 'book-open', groupId: 'grp_growth', categoryType: 'expense'},
+  {id: 'sub_growth_tuition', name: 'Tuition', monthlyLimit: 0, color: 'sky', icon: 'graduation-cap', groupId: 'grp_growth', categoryType: 'expense'},
+  {id: 'sub_growth_work', name: 'Work Tools', monthlyLimit: 0, color: 'cobalt', icon: 'briefcase', groupId: 'grp_growth', categoryType: 'expense'},
+  // Gifts & Care
+  {id: 'sub_care_family', name: 'Family', monthlyLimit: 0, color: 'rose', icon: 'baby', groupId: 'grp_care', categoryType: 'expense'},
+  {id: 'sub_care_dates', name: 'Dates', monthlyLimit: 0, color: 'rose', icon: 'heart', groupId: 'grp_care', categoryType: 'expense'},
+  {id: 'sub_care_gifts', name: 'Gifts', monthlyLimit: 0, color: 'magenta', icon: 'gift', groupId: 'grp_care', categoryType: 'expense'},
+  {id: 'sub_care_donations', name: 'Donations', monthlyLimit: 0, color: 'rose', icon: 'gift', groupId: 'grp_care', categoryType: 'expense'},
+  // Finance
+  {id: 'sub_fin_fees', name: 'Bank Fees', monthlyLimit: 0, color: 'slate', icon: 'landmark', groupId: 'grp_finance', categoryType: 'expense'},
+  {id: 'sub_fin_debt', name: 'Debt', monthlyLimit: 0, color: 'slate', icon: 'credit-card', groupId: 'grp_finance', categoryType: 'expense'},
+  {id: 'sub_fin_insurance', name: 'Insurance', monthlyLimit: 0, color: 'teal', icon: 'shield', groupId: 'grp_finance', categoryType: 'expense'},
+  {id: 'sub_fin_taxes', name: 'Taxes', monthlyLimit: 0, color: 'slate', icon: 'landmark', groupId: 'grp_finance', categoryType: 'expense'},
+  // Other
+  {id: 'sub_other_pets', name: 'Pets', monthlyLimit: 0, color: 'olive', icon: 'paw-print', groupId: 'grp_other', categoryType: 'expense'},
+  {id: 'sub_other_oneoff', name: 'One-Off', monthlyLimit: 0, color: 'olive', icon: 'wallet', groupId: 'grp_other', categoryType: 'expense'},
+  {id: 'sub_other_misc', name: 'Misc', monthlyLimit: 0, color: 'slate', icon: 'layers', groupId: 'grp_other', categoryType: 'expense'},
+  // Income (Flat)
+  {id: 'inc_salary', name: 'Salary', monthlyLimit: 0, color: 'sage', icon: 'briefcase', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_hustle', name: 'Side Hustle', monthlyLimit: 0, color: 'teal', icon: 'briefcase', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_business', name: 'Business', monthlyLimit: 0, color: 'sky', icon: 'building-2', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_interest', name: 'Interest', monthlyLimit: 0, color: 'emerald', icon: 'trending-up', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_cashback', name: 'Cashback', monthlyLimit: 0, color: 'olive', icon: 'piggy-bank', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_bonus', name: 'Bonus', monthlyLimit: 0, color: 'amber', icon: 'gift', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_payback', name: 'Payback', monthlyLimit: 0, color: 'violet', icon: 'wallet', groupId: 'grp_income', categoryType: 'income'},
+  {id: 'inc_other', name: 'Other Income', monthlyLimit: 0, color: 'slate', icon: 'sparkles', groupId: 'grp_income', categoryType: 'income'},
+];
+
+const PINNED_BY_STYLE: Record<CommuteStyle, string[]> = {
+  commute: [
+    'sub_trans_commute',
+    'sub_trans_rides',
+    'sub_food_coffee',
+    'sub_food_dining',
+    'sub_food_groceries',
+    'sub_food_snacks',
+    'sub_bills_mobile',
+    'sub_shop_online',
+    'sub_fun_hangouts',
+  ],
+  drive: [
+    'sub_trans_fuel',
+    'sub_trans_tolls',
+    'sub_trans_care',
+    'sub_food_coffee',
+    'sub_food_groceries',
+    'sub_food_dining',
+    'sub_bills_internet',
+    'sub_shop_online',
+    'sub_fun_hangouts',
+  ],
+  both: [
+    'sub_trans_commute',
+    'sub_trans_rides',
+    'sub_trans_fuel',
+    'sub_trans_tolls',
+    'sub_food_coffee',
+    'sub_food_dining',
+    'sub_food_groceries',
+    'sub_bills_mobile',
+    'sub_shop_online',
+  ],
+  wfh: [
+    'sub_food_delivery',
+    'sub_food_coffee',
+    'sub_food_groceries',
+    'sub_bills_electric',
+    'sub_bills_internet',
+    'sub_dig_cloud',
+    'sub_dig_streaming',
+    'sub_shop_online',
+    'sub_health_fitness',
+  ],
+};
+
+/**
+ * Returns up to 9 starter expense category IDs pinned first in Quick Entry based on lifestyle.
+ */
+export function getPinnedStarterCategoryIds(style: CommuteStyle): string[] {
+  return PINNED_BY_STYLE[style] ?? PINNED_BY_STYLE.commute;
+}
+
+/**
+ * Orders expense categories so pinned lifestyle IDs appear first while keeping original order for the rest.
+ */
+export function prioritizeExpenseCategories(
+  categories: BudgetCategory[],
+  pinnedIds?: string[]
+): BudgetCategory[] {
+  const expenseOnly = categories.filter((c) => c.categoryType !== 'income');
+  if (!pinnedIds || pinnedIds.length === 0) return expenseOnly;
+  const rank = new Map<string, number>();
+  pinnedIds.forEach((id, idx) => rank.set(id, idx));
+  return [...expenseOnly].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+export interface StarterAccountTemplate {
+  key: string;
+  name: string;
+  subtitle: string;
+  preset: string;
+  accountType: AccountType;
+  institution: string;
+  color: CategoryColor;
+  note: string;
+  defaultSelected: boolean;
+}
+
+export const STARTER_ACCOUNT_TEMPLATES: StarterAccountTemplate[] = [
+  {
+    key: 'cash',
+    name: 'Cash Wallet',
+    subtitle: 'Bills, coins & daily fares',
+    preset: 'cash',
+    accountType: 'cash',
+    institution: 'Wallet',
+    color: 'slate',
+    note: 'Physical cash on hand',
+    defaultSelected: true,
+  },
+  {
+    key: 'bank',
+    name: 'Payroll / Bank',
+    subtitle: 'BPI, BDO, UnionBank or local bank',
+    preset: 'bpi',
+    accountType: 'bank',
+    institution: 'Bank Account',
+    color: 'rose',
+    note: 'Primary salary & bills bank',
+    defaultSelected: true,
+  },
+  {
+    key: 'digital_bank',
+    name: 'Digital Bank',
+    subtitle: 'MariBank, GoTyme or Tonik',
+    preset: 'gotyme',
+    accountType: 'bank',
+    institution: 'GoTyme Bank',
+    color: 'teal',
+    note: 'High-yield savings & debit',
+    defaultSelected: false,
+  },
+  {
+    key: 'ewallet',
+    name: 'E-Wallet',
+    subtitle: 'GCash, Maya or QR Ph wallet',
+    preset: 'gcash',
+    accountType: 'ewallet',
+    institution: 'GCash',
+    color: 'sky',
+    note: 'QR Ph & everyday transfers',
+    defaultSelected: true,
+  },
+  {
+    key: 'stored_value',
+    name: 'Beep / RFID Card',
+    subtitle: 'MRT/LRT Beep or Autosweep/Easytrip',
+    preset: 'cash',
+    accountType: 'cash',
+    institution: 'Transit / RFID',
+    color: 'indigo',
+    note: 'Reloadable transit & toll wallet',
+    defaultSelected: false,
+  },
+];

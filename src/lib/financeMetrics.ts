@@ -100,6 +100,8 @@ export function resolveHoldingLiquidityTier(
 export function formatPaydayScheduleLabel(schedule?: PaydaySchedule): string {
   const resolved = schedule ?? DEFAULT_PAYDAY_SCHEDULE;
   if (resolved.preset === '1_15') return '1st & 15th';
+  if (resolved.preset === 'biweekly') return 'Every 2 weeks';
+  if (resolved.preset === 'irregular') return 'Irregular (30d buffer)';
   if (resolved.preset === 'monthly') {
     const day = Math.min(31, Math.max(1, Math.round(resolved.dayOfMonth ?? 30)));
     return `Monthly (${ordinalDay(day)})`;
@@ -164,6 +166,20 @@ export function computeNextPaydayDate(
   const parsed = parseIsoDate(todayISO);
   if (!parsed) {
     return {nextPaydayISO: todayISO, daysUntil: 0};
+  }
+
+  if (resolved.preset === 'biweekly' || resolved.preset === 'irregular') {
+    const offsetDays = resolved.preset === 'biweekly' ? 14 : 30;
+    const baseMs = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
+    const nextDate = new Date(baseMs + offsetDays * 86_400_000);
+    return {
+      nextPaydayISO: toIsoDate(
+        nextDate.getUTCFullYear(),
+        nextDate.getUTCMonth() + 1,
+        nextDate.getUTCDate()
+      ),
+      daysUntil: offsetDays,
+    };
   }
 
   const curCandidates = getCandidateDaysForMonth(parsed.year, parsed.month, resolved).map((d) =>

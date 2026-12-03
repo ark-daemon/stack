@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {evaluateAmountExpression, hasMathOperator, parseQuickEntry} from './quickEntry';
+import {STARTER_CATEGORIES} from './seedData';
 import type {Account, BudgetCategory} from '../types/finance';
 
 const SAMPLE_ACCOUNTS: Account[] = [
@@ -155,4 +156,42 @@ test('parseQuickEntry supports inline math, income prefixes, foreign currency, t
   assert.equal(dated.amount, 250);
   assert.equal(dated.date, '2026-11-29');
   assert.equal(dated.amountExpression, undefined);
+});
+
+test('parseQuickEntry resolves commuter, rides, and coffee phrases against STARTER_CATEGORIES', () => {
+  const starterBudgetCats: BudgetCategory[] = STARTER_CATEGORIES.map((c) => ({
+    ...c,
+    ownerId: 'u1',
+  }));
+  const starterAccounts: Account[] = [
+    ...SAMPLE_ACCOUNTS,
+    {
+      id: 'acc_gcash',
+      ownerId: 'u1',
+      name: 'GCash',
+      preset: 'gcash',
+      accountType: 'ewallet',
+      currency: 'PHP',
+      balance: 3000,
+      institution: 'GCash',
+      color: 'sky',
+      note: '',
+    },
+  ];
+
+  const jeep = parseQuickEntry('jeep 17', starterAccounts, starterBudgetCats, 'PHP');
+  assert.equal(jeep.valid, true);
+  assert.equal(jeep.amount, 17);
+  assert.equal(jeep.matchedCategory?.name, 'Commute');
+
+  const angkas = parseQuickEntry('angkas 125 gcash', starterAccounts, starterBudgetCats, 'PHP');
+  assert.equal(angkas.valid, true);
+  assert.equal(angkas.amount, 125);
+  assert.equal(angkas.matchedAccount?.id, 'acc_gcash');
+  assert.equal(angkas.matchedCategory?.name, 'Rides');
+
+  const matcha = parseQuickEntry('matcha 180', starterAccounts, starterBudgetCats, 'PHP');
+  assert.equal(matcha.valid, true);
+  assert.equal(matcha.amount, 180);
+  assert.equal(matcha.matchedCategory?.name, 'Coffee');
 });

@@ -13,6 +13,7 @@ import {convertAmount} from '../lib/fx';
 import {triggerHaptic} from '../lib/haptics';
 import {evaluateAmountExpression, hasMathOperator} from '../lib/quickEntry';
 import {findMatchingRecurringItem} from '../lib/recurring';
+import {prioritizeExpenseCategories} from '../lib/seedData';
 import {
   CATEGORY_COLOR_META,
   CURRENCIES,
@@ -60,6 +61,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 }) => {
   const {
     user,
+    profile,
     accounts,
     creditCards,
     categories,
@@ -128,8 +130,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   }, [type, expenseFee]);
 
   const expenseCategories = useMemo(
-    () => categories.filter((c) => c.categoryType !== 'income'),
-    [categories]
+    () => prioritizeExpenseCategories(categories, profile?.pinnedCategoryIds),
+    [categories, profile?.pinnedCategoryIds]
   );
   const visibleExpenseTileCategories = useMemo(() => {
     const base = expenseCategories.slice(0, 9);
