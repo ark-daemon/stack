@@ -21,6 +21,7 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Zap,
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
@@ -31,6 +32,7 @@ import {buildAxisTooltipOption, CHART_FONT_FAMILY} from '../lib/chartHelpers';
 import {
   computeSafeToSpend,
   formatPaydayScheduleLabel,
+  isAccountLowBalance,
   isExcludedFromCashflow,
 } from '../lib/financeMetrics';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
@@ -51,6 +53,7 @@ import {
 } from '../lib/format';
 import {
   CATEGORY_COLOR_META,
+  type CurrencyCode,
   type NavTab,
   type Transaction,
   type TransactionType,
@@ -63,6 +66,11 @@ interface OverviewViewProps {
   onNavigate: (tab: NavTab) => void;
   onOpenAddTransaction: () => void;
   onOpenManualWithType?: (type: TransactionType) => void;
+  onOpenTransfer?: (preset?: {
+    toAccountId?: string;
+    amount?: number;
+    currency?: CurrencyCode;
+  }) => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenAddHolding: () => void;
   onStartTour?: () => void;
@@ -74,6 +82,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onOpenAddTransaction,
   onOpenManualWithType,
+  onOpenTransfer,
   onEditTransaction,
   onStartTour,
 }) => {
@@ -262,6 +271,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       .filter((item) => item.status === 'active' && item.nextDueDate <= cutoffISO)
       .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
   }, [recurringItems]);
+
+  const lowBalanceAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (acc) => (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc)
+      ),
+    [accounts, user]
+  );
 
   const handleMarkNextBillPaid = async () => {
     const firstBill = dueSoonBills[0];
@@ -817,6 +834,62 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           N
         </kbd>
       </button>
+
+      {/* Compact Low-Balance Reminder Nudge (only shown when ≥1 owned card/wallet hits threshold) */}
+      {lowBalanceAccounts.length > 0 && (() => {
+        const firstLow = lowBalanceAccounts[0];
+        return (
+          <div className="surface-card surface-interactive rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
+                <Zap className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  {firstLow.name} is low (
+                  <span className="tabular-nums">
+                    {formatCurrency(firstLow.balance, firstLow.currency, {masked: privacyMode})}
+                  </span>{' '}
+                  left)
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                  Alert set at{' '}
+                  {formatCurrency(firstLow.lowBalanceThreshold ?? 0, firstLow.currency, {
+                    masked: privacyMode,
+                  })}
+                  {lowBalanceAccounts.length > 1
+                    ? ` · +${lowBalanceAccounts.length - 1} more low`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              {onOpenTransfer && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenTransfer({
+                      toAccountId: firstLow.id,
+                      currency: firstLow.currency,
+                    })
+                  }
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-brand-ink/25 bg-[#E6E6FA]/75 dark:bg-[#21203B] px-3 text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  <span>Top up</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('accounts')}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition whitespace-nowrap"
+              >
+                Wallets →
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Compact Due-Soon Recurring Nudge (only shown when ≥1 bill is due within 3 days or overdue) */}
       {dueSoonBills.length > 0 && (() => {

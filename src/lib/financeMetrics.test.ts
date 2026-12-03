@@ -4,10 +4,13 @@ import {
   computeAccountReconciliation,
   computeNextPaydayDate,
   computeSafeToSpend,
+  formatHoursOfWork,
   formatPaydayScheduleLabel,
   getTransactionSourceDeduction,
+  isAccountLowBalance,
   isExcludedFromCashflow,
   resolveAccountLiquidityTier,
+  resolveEffectiveHourlyRate,
   resolveHoldingLiquidityTier,
 } from './financeMetrics';
 import type {Account, CurrencyCode, Holding, RecurringItem} from '../types/finance';
@@ -446,4 +449,29 @@ test('computeSafeToSpend shows negative shortfall rather than clamping to zero',
     baseCurrency: 'PHP',
   });
   assert.equal(res.safeToSpend, -7000);
+});
+
+test('isAccountLowBalance flags positive finite thresholds at or below threshold', () => {
+  assert.equal(isAccountLowBalance({balance: 65, lowBalanceThreshold: 100}), true);
+  assert.equal(isAccountLowBalance({balance: 100, lowBalanceThreshold: 100}), true);
+  assert.equal(isAccountLowBalance({balance: 101, lowBalanceThreshold: 100}), false);
+  assert.equal(isAccountLowBalance({balance: 0, lowBalanceThreshold: null}), false);
+  assert.equal(isAccountLowBalance({balance: 0, lowBalanceThreshold: 0}), false);
+});
+
+test('resolveEffectiveHourlyRate and formatHoursOfWork compute minutes, hours, and workdays cleanly', () => {
+  assert.equal(resolveEffectiveHourlyRate(null), null);
+  assert.equal(resolveEffectiveHourlyRate({monthlyNetIncome: 32000}), 200);
+  assert.equal(resolveEffectiveHourlyRate({monthlyNetIncome: 32000, workHoursPerMonth: 80}), 400);
+  assert.equal(resolveEffectiveHourlyRate({hourlyRate: 250, monthlyNetIncome: 32000}), 250);
+
+  assert.equal(formatHoursOfWork(50, 200), '~15m of work');
+  assert.equal(formatHoursOfWork(1, 200), '~1m of work');
+  assert.equal(formatHoursOfWork(360, 200), '1.8 hrs of work');
+  assert.equal(formatHoursOfWork(400, 200), '2 hrs of work');
+  assert.equal(formatHoursOfWork(4000, 200), '20 hrs of work');
+  assert.equal(formatHoursOfWork(8000, 200), '5 workdays');
+  assert.equal(formatHoursOfWork(9600, 200), '6 workdays');
+  assert.equal(formatHoursOfWork(0, 200), null);
+  assert.equal(formatHoursOfWork(200, null), null);
 });

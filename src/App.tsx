@@ -83,6 +83,9 @@ const OnboardingCarouselModal = lazy(() =>
 const QuickEntryModal = lazy(() =>
   import('./components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
 );
+const RoutineModal = lazy(() =>
+  import('./components/RoutineModal').then((m) => ({default: m.RoutineModal}))
+);
 const TrackMoreModal = lazy(() =>
   import('./components/TrackMoreModal').then((m) => ({default: m.TrackMoreModal}))
 );
@@ -337,6 +340,8 @@ const StakdShell: React.FC = () => {
   const [defaultHoldingClass, setDefaultHoldingClass] = useState<AssetClass>('stocks');
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [routineModalOpen, setRoutineModalOpen] = useState(false);
+  const [reopenQuickEntryAfterRoutine, setReopenQuickEntryAfterRoutine] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInstant, setPaletteInstant] = useState(false);
@@ -1074,6 +1079,7 @@ const StakdShell: React.FC = () => {
                     onNavigate={navigateTo}
                     onOpenAddTransaction={openQuickEntry}
                     onOpenManualWithType={openManualWithType}
+                    onOpenTransfer={openTransferModal}
                     onEditTransaction={openEditTransaction}
                     onOpenAddHolding={() => openNewHolding('stocks')}
                     onStartTour={() => startTour()}
@@ -1117,6 +1123,10 @@ const StakdShell: React.FC = () => {
                     onOpenTrackMore={() => setTrackMoreOpen(true)}
                     onOpenCsvImport={() => setCsvImportOpen(true)}
                     onOpenSetupWizard={() => setSetupWizardOpen(true)}
+                    onOpenManageRoutines={() => {
+                      setReopenQuickEntryAfterRoutine(false);
+                      setRoutineModalOpen(true);
+                    }}
                     onStartTour={startTour}
                     onOpenWelcomeCarousel={() => {
                       triggerHaptic('selection');
@@ -1457,6 +1467,28 @@ const StakdShell: React.FC = () => {
             instant={quickEntryInstant}
             onClose={() => setQuickEntryOpen(false)}
             onOpenManualForm={openManualTransaction}
+            onOpenManageRoutines={() => {
+              setQuickEntryOpen(false);
+              setReopenQuickEntryAfterRoutine(true);
+              setRoutineModalOpen(true);
+            }}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={routineModalOpen}>
+          <RoutineModal
+            open={routineModalOpen}
+            onLogged={() => {
+              setReopenQuickEntryAfterRoutine(false);
+              setRoutineModalOpen(false);
+            }}
+            onClose={() => {
+              setRoutineModalOpen(false);
+              if (reopenQuickEntryAfterRoutine) {
+                setReopenQuickEntryAfterRoutine(false);
+                setQuickEntryInstant(true);
+                setQuickEntryOpen(true);
+              }
+            }}
           />
         </LazyModalGate>
         <LazyModalGate open={txModalOpen}>

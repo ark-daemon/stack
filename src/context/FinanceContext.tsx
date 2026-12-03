@@ -46,9 +46,11 @@ import {
 import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
 import {
   DEFAULT_PAYDAY_SCHEDULE,
+  DEFAULT_WORK_HOURS_PER_MONTH,
   computeAccountReconciliation,
   getTransactionSourceDeduction,
 } from '../lib/financeMetrics';
+import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
   buildHistoricalSnapshots,
   SAMPLE_ACCOUNTS,
@@ -93,6 +95,7 @@ import {
   type Pocket,
   type RecurringCadence,
   type RecurringItem,
+  type RoutinePreset,
   type SavingsTarget,
   type SavingsTargetMode,
   type SpaceRole,
@@ -202,6 +205,7 @@ export interface AccountInput {
   liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
+  lowBalanceThreshold?: number | null;
   institution: string;
   color: CategoryColor;
   note: string;
@@ -282,6 +286,7 @@ export interface OnboardingStarterAccountInput {
   preset: string;
   accountType: AccountType;
   balance: number;
+  lowBalanceThreshold?: number | null;
   institution: string;
   color: CategoryColor;
   note: string;
@@ -363,6 +368,11 @@ interface FinanceContextValue {
     paydaySchedule?: PaydaySchedule;
     commuteStyle?: CommuteStyle;
     pinnedCategoryIds?: string[];
+    routines?: RoutinePreset[];
+    monthlyNetIncome?: number | null;
+    workHoursPerMonth?: number | null;
+    hourlyRate?: number | null;
+    showHoursOfWork?: boolean;
   }) => Promise<void>;
   saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
   saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
@@ -441,6 +451,12 @@ interface FinanceContextValue {
   seedSampleData: () => Promise<void>;
   seedStarterCategories: () => Promise<{addedGroups: number; addedCategories: number}>;
   completeOnboardingSetup: (input: OnboardingSetupInput) => Promise<void>;
+  saveRoutinePreset: (routine: RoutinePreset) => Promise<void>;
+  deleteRoutinePreset: (routineId: string) => Promise<void>;
+  logRoutinePreset: (
+    routine: RoutinePreset,
+    options?: {date?: string; scope?: 'mine' | 'together'}
+  ) => Promise<{count: number; total: number}>;
   clearAllData: () => Promise<void>;
 }
 
@@ -1295,6 +1311,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       paydaySchedule?: PaydaySchedule;
       commuteStyle?: CommuteStyle;
       pinnedCategoryIds?: string[];
+      routines?: RoutinePreset[];
+      monthlyNetIncome?: number | null;
+      workHoursPerMonth?: number | null;
+      hourlyRate?: number | null;
+      showHoursOfWork?: boolean;
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
@@ -1331,6 +1352,28 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         if (patch.pinnedCategoryIds !== undefined) {
           payload.pinnedCategoryIds = patch.pinnedCategoryIds.slice(0, 12);
+        }
+        if (patch.routines !== undefined) {
+          payload.routines = patch.routines.slice(0, MAX_ROUTINES);
+        }
+        if (patch.monthlyNetIncome !== undefined) {
+          payload.monthlyNetIncome =
+            patch.monthlyNetIncome === null
+              ? null
+              : clampNumber(patch.monthlyNetIncome, 0, LIMITS.AMOUNT_MAX);
+        }
+        if (patch.workHoursPerMonth !== undefined) {
+          payload.workHoursPerMonth =
+            patch.workHoursPerMonth === null
+              ? null
+              : clampNumber(patch.workHoursPerMonth, 1, 744) || DEFAULT_WORK_HOURS_PER_MONTH;
+        }
+        if (patch.hourlyRate !== undefined) {
+          payload.hourlyRate =
+            patch.hourlyRate === null ? null : clampNumber(patch.hourlyRate, 0, LIMITS.AMOUNT_MAX);
+        }
+        if (patch.showHoursOfWork !== undefined) {
+          payload.showHoursOfWork = Boolean(patch.showHoursOfWork);
         }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
@@ -1654,6 +1697,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const cleanBalance = clampNumber(input.balance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
       const tierField =
         input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {};
+      const thresholdField =
+        input.lowBalanceThreshold !== undefined
+          ? {
+              lowBalanceThreshold:
+                input.lowBalanceThreshold === null
+                  ? null
+                  : clampNumber(input.lowBalanceThreshold, 0, LIMITS.AMOUNT_MAX),
+            }
+          : {};
 
       if (targetScope === 'together' && togetherSpace) {
         const path = `spaces/${togetherSpace.id}/accounts/${docId}`;
@@ -1668,6 +1720,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               preset: cleanPreset,
               accountType: input.accountType,
               ...tierField,
+              ...thresholdField,
               currency: input.currency,
               balance: cleanBalance,
               institution: cleanInstitution,
@@ -1685,6 +1738,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               preset: cleanPreset,
               accountType: input.accountType,
               ...tierField,
+              ...thresholdField,
               currency: input.currency,
               balance: cleanBalance,
               institution: cleanInstitution,
@@ -1713,6 +1767,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             preset: cleanPreset,
             accountType: input.accountType,
             ...tierField,
+            ...thresholdField,
             currency: input.currency,
             balance: cleanBalance,
             institution: cleanInstitution,
@@ -1727,6 +1782,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             preset: cleanPreset,
             accountType: input.accountType,
             ...tierField,
+            ...thresholdField,
             currency: input.currency,
             balance: cleanBalance,
             institution: cleanInstitution,
@@ -4331,6 +4387,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           accountType: acc.accountType,
           currency: input.currency,
           balance: clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX),
+          ...(acc.lowBalanceThreshold !== undefined
+            ? {
+                lowBalanceThreshold:
+                  acc.lowBalanceThreshold === null
+                    ? null
+                    : clampNumber(acc.lowBalanceThreshold, 0, LIMITS.AMOUNT_MAX),
+              }
+            : {}),
           institution: clampString(acc.institution || '', LIMITS.INSTITUTION_MAX),
           color: acc.color,
           note: clampString(acc.note || '', LIMITS.NOTE_MAX),
@@ -4349,6 +4413,170 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
     },
     [user, categoryGroups, categories, personalAccounts]
+  );
+
+  const normalizeRoutineInput = (routine: RoutinePreset): RoutinePreset => {
+    const cleanId =
+      routine.id && LIMITS.ID_PATTERN.test(routine.id)
+        ? routine.id.slice(0, LIMITS.ID_MAX)
+        : makeSafeDocId('rtn');
+    const cleanLegs = (routine.legs ?? [])
+      .slice(0, MAX_ROUTINE_LEGS)
+      .map((leg, idx) => {
+        const amt = clampNumber(leg.amount, 0, LIMITS.AMOUNT_MAX);
+        return {
+          id: leg.id && LIMITS.ID_PATTERN.test(leg.id) ? leg.id.slice(0, LIMITS.ID_MAX) : `leg_${idx + 1}`,
+          label: clampString(leg.label || 'Stop', LIMITS.MERCHANT_MAX) || 'Stop',
+          amount: Math.round(amt * 100) / 100,
+          categoryId: leg.categoryId || categories.find((c) => c.categoryType !== 'income')?.id || 'other',
+          ...(leg.accountId ? {accountId: leg.accountId} : {}),
+          ...(leg.tags && leg.tags.length > 0 ? {tags: cleanTags(leg.tags)} : {}),
+        };
+      })
+      .filter((leg) => leg.amount > 0);
+
+    return {
+      id: cleanId,
+      name: clampString(routine.name || 'Daily Routine', LIMITS.CATEGORY_NAME_MAX) || 'Daily Routine',
+      icon: routine.icon || 'bus',
+      color: routine.color || 'sky',
+      legs: cleanLegs,
+    };
+  };
+
+  const saveRoutinePreset = useCallback(
+    async (routine: RoutinePreset) => {
+      const normalized = normalizeRoutineInput(routine);
+      if (normalized.legs.length === 0) return;
+      const existing = profile?.routines ?? [];
+      const existsIdx = existing.findIndex((r) => r.id === normalized.id);
+      const next =
+        existsIdx >= 0
+          ? existing.map((r, i) => (i === existsIdx ? normalized : r))
+          : [...existing, normalized].slice(0, MAX_ROUTINES);
+      await updatePreferences({routines: next});
+    },
+    [profile?.routines, categories, updatePreferences]
+  );
+
+  const deleteRoutinePreset = useCallback(
+    async (routineId: string) => {
+      const existing = profile?.routines ?? [];
+      const next = existing.filter((r) => r.id !== routineId);
+      await updatePreferences({routines: next});
+    },
+    [profile?.routines, updatePreferences]
+  );
+
+  const logRoutinePreset = useCallback(
+    async (
+      routine: RoutinePreset,
+      options?: {date?: string; scope?: 'mine' | 'together'}
+    ): Promise<{count: number; total: number}> => {
+      if (!user) return {count: 0, total: 0};
+      const targetScope: 'mine' | 'together' =
+        options?.scope === 'together' && togetherSpace ? 'together' : 'mine';
+      const safeDate =
+        options?.date && LIMITS.DATE_PATTERN.test(options.date) ? options.date : getTodayISO();
+      const loggedByName =
+        clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+        'You';
+
+      const {drafts, total} = buildRoutineTransactions({
+        routine,
+        categories,
+        accounts,
+        defaultCurrency: currency,
+        date: safeDate,
+        scope: targetScope,
+        spaceId: togetherSpace?.id,
+        memberIds: togetherSpace?.memberIds,
+        loggedByName,
+      });
+      if (drafts.length === 0) return {count: 0, total: 0};
+
+      const isShared = targetScope === 'together' && Boolean(togetherSpace);
+      const batch = writeBatch(db);
+      const deductionByAccountId = new Map<string, number>();
+
+      for (const draft of drafts) {
+        const docId = makeSafeDocId('tx');
+        const txRef = isShared
+          ? doc(db, 'spaces', togetherSpace!.id, 'transactions', docId)
+          : doc(db, 'users', user.uid, 'transactions', docId);
+        const safeTags = cleanTags(draft.tags);
+        const optionalFields: Record<string, unknown> = {
+          currency: draft.currency,
+          tags: safeTags,
+          loggedByName,
+        };
+        if (draft.accountId) optionalFields.accountId = draft.accountId;
+        if (draft.accountName) optionalFields.accountName = draft.accountName;
+
+        const baseDoc = {
+          ownerId: user.uid,
+          type: 'expense',
+          amount: draft.amount,
+          categoryId: draft.categoryId,
+          categoryName: draft.categoryName,
+          merchant: clampString(draft.merchant, LIMITS.MERCHANT_MAX) || 'Expense',
+          note: clampString(draft.note, LIMITS.NOTE_MAX),
+          date: draft.date,
+          monthKey: draft.date.slice(0, 7),
+          ...optionalFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (isShared && togetherSpace) {
+          batch.set(txRef, {...baseDoc, memberIds: togetherSpace.memberIds});
+        } else {
+          batch.set(txRef, baseDoc);
+        }
+
+        if (draft.accountId) {
+          const linkedAcc = accounts.find((a) => a.id === draft.accountId);
+          if (linkedAcc && linkedAcc.ownerId === user.uid) {
+            const deltaInAccCurrency = convertAmount(
+              draft.amount,
+              draft.currency,
+              linkedAcc.currency,
+              fxRates
+            );
+            deductionByAccountId.set(
+              linkedAcc.id,
+              (deductionByAccountId.get(linkedAcc.id) ?? 0) + deltaInAccCurrency
+            );
+          }
+        }
+      }
+
+      for (const [accId, totalDeduction] of deductionByAccountId.entries()) {
+        const linkedAcc = accounts.find((a) => a.id === accId);
+        if (!linkedAcc) continue;
+        const nextBal = clampNumber(
+          Math.round((linkedAcc.balance - totalDeduction) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          linkedAcc.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', linkedAcc.id)
+            : doc(db, 'users', user.uid, 'accounts', linkedAcc.id);
+        batch.update(accRef, {
+          balance: nextBal,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/routine_log`);
+      }
+
+      return {count: drafts.length, total};
+    },
+    [user, profile?.displayName, togetherSpace, categories, accounts, currency, fxRates]
   );
 
   const clearAllData = useCallback(async () => {
@@ -4489,6 +4717,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       seedSampleData,
       seedStarterCategories,
       completeOnboardingSetup,
+      saveRoutinePreset,
+      deleteRoutinePreset,
+      logRoutinePreset,
       clearAllData,
     }),
     [
@@ -4589,6 +4820,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       seedSampleData,
       seedStarterCategories,
       completeOnboardingSetup,
+      saveRoutinePreset,
+      deleteRoutinePreset,
+      logRoutinePreset,
       clearAllData,
     ]
   );
@@ -4728,7 +4962,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           patch.displayName !== undefined ||
           patch.currency !== undefined ||
           patch.commuteStyle !== undefined ||
-          patch.pinnedCategoryIds !== undefined
+          patch.pinnedCategoryIds !== undefined ||
+          patch.routines !== undefined ||
+          patch.monthlyNetIncome !== undefined ||
+          patch.workHoursPerMonth !== undefined ||
+          patch.hourlyRate !== undefined ||
+          patch.showHoursOfWork !== undefined
         ) {
           setDevProfilePatchOverride((prev) => ({
             ...prev,
@@ -4738,6 +4977,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             ...(patch.pinnedCategoryIds !== undefined
               ? {pinnedCategoryIds: patch.pinnedCategoryIds}
               : {}),
+            ...(patch.routines !== undefined ? {routines: patch.routines.slice(0, MAX_ROUTINES)} : {}),
+            ...(patch.monthlyNetIncome !== undefined
+              ? {monthlyNetIncome: patch.monthlyNetIncome}
+              : {}),
+            ...(patch.workHoursPerMonth !== undefined
+              ? {workHoursPerMonth: patch.workHoursPerMonth}
+              : {}),
+            ...(patch.hourlyRate !== undefined ? {hourlyRate: patch.hourlyRate} : {}),
+            ...(patch.showHoursOfWork !== undefined ? {showHoursOfWork: patch.showHoursOfWork} : {}),
           }));
         }
       },
@@ -4753,6 +5001,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                     preset: input.preset,
                     accountType: input.accountType,
                     ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
+                    ...(input.lowBalanceThreshold !== undefined
+                      ? {lowBalanceThreshold: input.lowBalanceThreshold}
+                      : {}),
                     currency: input.currency,
                     balance: input.balance,
                     institution: input.institution,
@@ -4772,6 +5023,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               preset: input.preset,
               accountType: input.accountType,
               ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
+              ...(input.lowBalanceThreshold !== undefined
+                ? {lowBalanceThreshold: input.lowBalanceThreshold}
+                : {}),
               currency: input.currency,
               balance: input.balance,
               institution: input.institution,
@@ -5112,6 +5366,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               accountType: acc.accountType,
               currency: input.currency,
               balance: clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX),
+              ...(acc.lowBalanceThreshold !== undefined
+                ? {lowBalanceThreshold: acc.lowBalanceThreshold}
+                : {}),
               institution: acc.institution,
               color: acc.color,
               note: acc.note,
@@ -5122,6 +5379,98 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             setDevAccountsOverride([...effectiveAccounts, ...createdAccounts]);
           }
         }
+      },
+      saveRoutinePreset: async (routine) => {
+        const current = devProfilePatchOverride?.routines ?? devFixture.profile.routines ?? [];
+        const cleanId = routine.id || makeSafeDocId('rtn');
+        const cleanLegs = routine.legs
+          .slice(0, MAX_ROUTINE_LEGS)
+          .filter((l) => Number.isFinite(l.amount) && l.amount > 0);
+        if (cleanLegs.length === 0) return;
+        const normalized: RoutinePreset = {
+          ...routine,
+          id: cleanId,
+          legs: cleanLegs,
+        };
+        const exists = current.some((r) => r.id === cleanId);
+        const next = exists
+          ? current.map((r) => (r.id === cleanId ? normalized : r))
+          : [...current, normalized].slice(0, MAX_ROUTINES);
+        setDevProfilePatchOverride((prev) => ({...prev, routines: next}));
+      },
+      deleteRoutinePreset: async (routineId) => {
+        const current = devProfilePatchOverride?.routines ?? devFixture.profile.routines ?? [];
+        setDevProfilePatchOverride((prev) => ({
+          ...prev,
+          routines: current.filter((r) => r.id !== routineId),
+        }));
+      },
+      logRoutinePreset: async (routine, options) => {
+        const targetScope: 'mine' | 'together' =
+          options?.scope === 'together' && chosenSpace ? 'together' : 'mine';
+        const safeDate =
+          options?.date && LIMITS.DATE_PATTERN.test(options.date) ? options.date : getTodayISO();
+        const {drafts, total} = buildRoutineTransactions({
+          routine,
+          categories: effectiveCategories,
+          accounts: effectiveAccounts,
+          defaultCurrency: effectiveDevCurrency,
+          date: safeDate,
+          scope: targetScope,
+          spaceId: chosenSpace?.id,
+          memberIds: chosenSpace?.memberIds,
+          loggedByName: devProfilePatchOverride?.displayName ?? devFixture.profile.displayName,
+        });
+        if (drafts.length === 0) return {count: 0, total: 0};
+
+        const deductionByAccId = new Map<string, number>();
+        const newTransactions: Transaction[] = drafts.map((draft) => {
+          if (draft.accountId) {
+            const linkedAcc = effectiveAccounts.find((a) => a.id === draft.accountId);
+            if (linkedAcc) {
+              const delta = convertAmount(draft.amount, draft.currency, linkedAcc.currency, fxRates);
+              deductionByAccId.set(
+                linkedAcc.id,
+                (deductionByAccId.get(linkedAcc.id) ?? 0) + delta
+              );
+            }
+          }
+          return {
+            id: makeSafeDocId('tx'),
+            ownerId: devFixture.user.uid,
+            type: 'expense',
+            amount: draft.amount,
+            categoryId: draft.categoryId,
+            categoryName: draft.categoryName,
+            merchant: draft.merchant,
+            note: draft.note,
+            date: draft.date,
+            monthKey: draft.date.slice(0, 7),
+            accountId: draft.accountId,
+            accountName: draft.accountName,
+            currency: draft.currency,
+            tags: draft.tags,
+            loggedByName: draft.loggedByName,
+            scope: targetScope,
+            spaceId: draft.spaceId,
+            memberIds: draft.memberIds,
+          };
+        });
+
+        setDevTransactionsOverride([...newTransactions, ...effectiveTransactions]);
+        if (deductionByAccId.size > 0) {
+          setDevAccountsOverride(
+            effectiveAccounts.map((acc) => {
+              const deduct = deductionByAccId.get(acc.id);
+              if (!deduct) return acc;
+              return {
+                ...acc,
+                balance: Math.round((acc.balance - deduct) * 100) / 100,
+              };
+            })
+          );
+        }
+        return {count: drafts.length, total};
       },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);

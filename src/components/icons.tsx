@@ -26,6 +26,7 @@ import {
   ChartBar,
   Check as PhCheck,
   CheckCircle,
+  Clock as PhClock,
   Coffee as PhCoffee,
   Coins as PhCoins,
   Compass as PhCompass,
@@ -194,6 +195,7 @@ export const CheckCircle2 = CheckCircle;
 export const ChevronDown = CaretDown;
 export const ChevronLeft = CaretLeft;
 export const ChevronRight = CaretRight;
+export const Clock = PhClock;
 export const Coffee = PhCoffee;
 export const Coins = PhCoins;
 export const Compass = PhCompass;

@@ -7,9 +7,72 @@ import {
   type PaydaySchedule,
   type RecurringItem,
   type Transaction,
+  type UserProfile,
 } from '../types/finance';
 
 export const DEFAULT_PAYDAY_SCHEDULE: PaydaySchedule = {preset: '15_30'};
+export const DEFAULT_WORK_HOURS_PER_MONTH = 160;
+
+export function isAccountLowBalance(
+  acc: Pick<Account, 'balance' | 'lowBalanceThreshold'>
+): boolean {
+  const threshold = acc.lowBalanceThreshold;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold <= 0) {
+    return false;
+  }
+  return acc.balance <= threshold;
+}
+
+export function resolveEffectiveHourlyRate(
+  profile?: Pick<UserProfile, 'hourlyRate' | 'monthlyNetIncome' | 'workHoursPerMonth'> | null
+): number | null {
+  if (!profile) return null;
+  if (
+    typeof profile.hourlyRate === 'number' &&
+    Number.isFinite(profile.hourlyRate) &&
+    profile.hourlyRate > 0
+  ) {
+    return profile.hourlyRate;
+  }
+  if (
+    typeof profile.monthlyNetIncome === 'number' &&
+    Number.isFinite(profile.monthlyNetIncome) &&
+    profile.monthlyNetIncome > 0
+  ) {
+    const hours =
+      typeof profile.workHoursPerMonth === 'number' &&
+      Number.isFinite(profile.workHoursPerMonth) &&
+      profile.workHoursPerMonth > 0
+        ? profile.workHoursPerMonth
+        : DEFAULT_WORK_HOURS_PER_MONTH;
+    return profile.monthlyNetIncome / hours;
+  }
+  return null;
+}
+
+export function formatHoursOfWork(amountBase: number, hourlyRate: number | null): string | null {
+  if (
+    !Number.isFinite(amountBase) ||
+    amountBase <= 0 ||
+    hourlyRate === null ||
+    !Number.isFinite(hourlyRate) ||
+    hourlyRate <= 0
+  ) {
+    return null;
+  }
+  const hours = amountBase / hourlyRate;
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+  if (hours < 1) {
+    return `~${Math.max(1, Math.round(hours * 60))}m of work`;
+  }
+  if (hours < 10) {
+    return `${hours.toFixed(1).replace(/\.0$/, '')} hrs of work`;
+  }
+  if (hours < 40) {
+    return `${Math.round(hours)} hrs of work`;
+  }
+  return `${(hours / 8).toFixed(1).replace(/\.0$/, '')} workdays`;
+}
 
 export const LIQUIDITY_TIER_META: Record<
   LiquidityTier,

@@ -789,6 +789,7 @@ export interface StarterAccountTemplate {
   color: CategoryColor;
   note: string;
   defaultSelected: boolean;
+  defaultLowBalanceThreshold?: number;
 }
 
 export const STARTER_ACCOUNT_TEMPLATES: StarterAccountTemplate[] = [
@@ -840,11 +841,12 @@ export const STARTER_ACCOUNT_TEMPLATES: StarterAccountTemplate[] = [
     key: 'stored_value',
     name: 'Beep / RFID Card',
     subtitle: 'MRT/LRT Beep or Autosweep/Easytrip',
-    preset: 'cash',
-    accountType: 'cash',
+    preset: 'beep',
+    accountType: 'stored_value',
     institution: 'Transit / RFID',
     color: 'indigo',
     note: 'Reloadable transit & toll wallet',
     defaultSelected: false,
+    defaultLowBalanceThreshold: 100,
   },
 ];
