@@ -30,6 +30,29 @@ export interface RoutinePreset {
   legs: RoutineLeg[];
   createdAt?: Timestamp;
 }
+
+export type PaydaySplitTargetKind = 'transfer' | 'pocket' | 'goal' | 'keep';
+export type PaydaySplitMode = 'percent' | 'fixed';
+
+export interface PaydaySplitItem {
+  id: string;
+  label: string;
+  kind: PaydaySplitTargetKind;
+  mode: PaydaySplitMode;
+  value: number;
+  targetAccountId?: string;
+  targetPocketId?: string;
+  targetGoalId?: string;
+  note?: string;
+  enabled?: boolean;
+}
+
+export interface PaydaySplitPlan {
+  sourceAccountId?: string;
+  lastPayAmount?: number;
+  lastSplitDate?: string;
+  items: PaydaySplitItem[];
+}
 export interface PaydaySchedule {
   preset: PaydaySchedulePreset;
   dayOfMonth?: number; // 1..31, used when preset === 'monthly'
@@ -146,6 +169,7 @@ export interface UserProfile {
   workHoursPerMonth?: number | null;
   hourlyRate?: number | null;
   showHoursOfWork?: boolean;
+  paydaySplitPlan?: PaydaySplitPlan;
   togetherSpaceId?: string;
   joinedSpaceIds?: string[];
   activeSpaceId?: string;

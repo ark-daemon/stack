@@ -21,6 +21,7 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Coins,
   Zap,
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
@@ -35,6 +36,7 @@ import {
   isAccountLowBalance,
   isExcludedFromCashflow,
 } from '../lib/financeMetrics';
+import {isPaydayWindow} from '../lib/paydaySplit';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -73,6 +75,7 @@ interface OverviewViewProps {
   }) => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenAddHolding: () => void;
+  onOpenPaydaySplit?: () => void;
   onStartTour?: () => void;
 }
 
@@ -84,6 +87,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenManualWithType,
   onOpenTransfer,
   onEditTransaction,
+  onOpenPaydaySplit,
   onStartTour,
 }) => {
   const {
@@ -259,6 +263,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         baseCurrency: currency,
       }),
     [accounts, holdings, recurringItems, todayISO, paydaySchedule, convertToBase, currency]
+  );
+
+  const showPaydayNudge = useMemo(
+    () =>
+      Boolean(onOpenPaydaySplit) &&
+      isPaydayWindow(todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate),
+    [onOpenPaydaySplit, todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate]
   );
 
   const dueSoonBills = useMemo(() => {
@@ -443,16 +454,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Safe-to-Spend Top Card with Tap-to-Expand Math */}
       <section className="surface-card rounded-[28px] p-5 sm:p-6">
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('selection');
-            setSafeToSpendOpen((v) => !v);
-          }}
-          aria-expanded={safeToSpendOpen}
-          className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              setSafeToSpendOpen((v) => !v);
+            }}
+            aria-expanded={safeToSpendOpen}
+            className="min-w-0 flex-1 text-left"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
                 Safe to Spend
@@ -481,17 +492,62 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               Liquid cash {fmt(safeToSpend.liquidTotal)} − {safeToSpend.upcomingBills.length} scheduled{' '}
               {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} {fmt(safeToSpend.billsTotal)}
             </p>
-          </div>
+          </button>
 
-          <span className="inline-flex min-h-[36px] self-start sm:self-center shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-brand-ink whitespace-nowrap">
-            <span>{safeToSpendOpen ? 'Hide math' : 'See math'}</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                safeToSpendOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </span>
-        </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            {onOpenPaydaySplit && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  onOpenPaydaySplit();
+                }}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D4D2F0] dark:border-[#34315A] bg-[#E6E6FA]/60 dark:bg-[#21203B] px-3 text-xs font-semibold text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#2B284C] transition whitespace-nowrap"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                <span>Split Payday</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                setSafeToSpendOpen((v) => !v);
+              }}
+              aria-expanded={safeToSpendOpen}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-brand-ink whitespace-nowrap"
+            >
+              <span>{safeToSpendOpen ? 'Hide math' : 'See math'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  safeToSpendOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {showPaydayNudge && onOpenPaydaySplit && (
+          <div className="mt-3 rounded-2xl border border-[#D4D2F0]/80 dark:border-[#34315A] bg-[#F4F3FC] dark:bg-[#191730] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 text-xs text-[#111820] dark:text-[#F1F5F9]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+              <span className="truncate font-medium">
+                Payday window — allocate your cutoff in 30 seconds.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                onOpenPaydaySplit();
+              }}
+              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg bg-[#FFFFFF] dark:bg-[#252242] px-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 transition whitespace-nowrap"
+            >
+              Split now
+            </button>
+          </div>
+        )}
 
         <AnimatePresence initial={false}>
           {safeToSpendOpen && (

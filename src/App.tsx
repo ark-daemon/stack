@@ -86,6 +86,9 @@ const QuickEntryModal = lazy(() =>
 const RoutineModal = lazy(() =>
   import('./components/RoutineModal').then((m) => ({default: m.RoutineModal}))
 );
+const PaydaySplitModal = lazy(() =>
+  import('./components/PaydaySplitModal').then((m) => ({default: m.PaydaySplitModal}))
+);
 const TrackMoreModal = lazy(() =>
   import('./components/TrackMoreModal').then((m) => ({default: m.TrackMoreModal}))
 );
@@ -341,6 +344,7 @@ const StakdShell: React.FC = () => {
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [routineModalOpen, setRoutineModalOpen] = useState(false);
+  const [paydaySplitOpen, setPaydaySplitOpen] = useState(false);
   const [reopenQuickEntryAfterRoutine, setReopenQuickEntryAfterRoutine] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1082,6 +1086,7 @@ const StakdShell: React.FC = () => {
                     onOpenTransfer={openTransferModal}
                     onEditTransaction={openEditTransaction}
                     onOpenAddHolding={() => openNewHolding('stocks')}
+                    onOpenPaydaySplit={() => setPaydaySplitOpen(true)}
                     onStartTour={() => startTour()}
                   />
                 )}
@@ -1127,6 +1132,7 @@ const StakdShell: React.FC = () => {
                       setReopenQuickEntryAfterRoutine(false);
                       setRoutineModalOpen(true);
                     }}
+                    onOpenPaydaySplit={() => setPaydaySplitOpen(true)}
                     onStartTour={startTour}
                     onOpenWelcomeCarousel={() => {
                       triggerHaptic('selection');
@@ -1489,6 +1495,12 @@ const StakdShell: React.FC = () => {
                 setQuickEntryOpen(true);
               }
             }}
+          />
+        </LazyModalGate>
+        <LazyModalGate open={paydaySplitOpen}>
+          <PaydaySplitModal
+            open={paydaySplitOpen}
+            onClose={() => setPaydaySplitOpen(false)}
           />
         </LazyModalGate>
         <LazyModalGate open={txModalOpen}>
