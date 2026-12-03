@@ -36,6 +36,7 @@ import {
   DeviceMobile,
   DeviceMobileSlash,
   DownloadSimple,
+  EnvelopeSimple,
   Eye as PhEye,
   EyeSlash,
   FileText as PhFileText,
@@ -68,6 +69,7 @@ import {
   PauseCircle as PhPauseCircle,
   PawPrint as PhPawPrint,
   PencilSimple,
+  PaperPlaneTilt,
   Percent as PhPercent,
   PiggyBank as PhPiggyBank,
   Pill as PhPill,
@@ -225,6 +227,7 @@ export const List = ListBullets;
 export const Loader2 = SpinnerGap;
 export const Lock = LockSimple;
 export const LogOut = SignOut;
+export const Mail = EnvelopeSimple;
 export const Menu = PhList;
 export const Monitor = PhMonitor;
 export const Moon = PhMoon;
@@ -247,6 +250,7 @@ export const RotateCcw = ArrowCounterClockwise;
 export const Scale = Scales;
 export const Scissors = PhScissors;
 export const Search = MagnifyingGlass;
+export const Send = PaperPlaneTilt;
 export const Settings = GearSix;
 export const Share = ShareNetwork;
 export const Shield = PhShield;
