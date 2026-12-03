@@ -46,15 +46,16 @@ import {
   shouldAutoLaunchInteractiveTour,
 } from './lib/onboarding';
 import {LIVE_TOUR_STEPS, type TourActionType} from './lib/tourSteps';
-import type {
-  AssetClass,
-  BudgetCategory,
-  CurrencyCode,
-  Holding,
-  NavTab,
-  TrackModuleKey,
-  Transaction,
-  TransactionType,
+import {
+  APP_STAGE_LABEL,
+  type AssetClass,
+  type BudgetCategory,
+  type CurrencyCode,
+  type Holding,
+  type NavTab,
+  type TrackModuleKey,
+  type Transaction,
+  type TransactionType,
 } from './types/finance';
 import {SignInView} from './views/SignInView';
 
@@ -306,6 +307,7 @@ const StakdShell: React.FC = () => {
     joinTogetherSpace,
     dismissPendingInvite,
     seedSampleData,
+    completeOnboardingSetup,
     updatePreferences,
   } = useFinance();
   const {showToast} = useToast();
@@ -347,6 +349,7 @@ const StakdShell: React.FC = () => {
     resumeStepIdx: number;
   } | null>(null);
   const wasPausedModalOpenRef = useRef(false);
+  const [setupWizardOpen, setSetupWizardOpen] = useState(false);
   const [onboardingCarouselOpen, setOnboardingCarouselOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
@@ -488,6 +491,7 @@ const StakdShell: React.FC = () => {
         !csvImportOpen &&
         !trackMoreOpen &&
         !tourOpen &&
+        !setupWizardOpen &&
         !onboardingCarouselOpen
       ) {
         const target = e.target as HTMLElement | null;
@@ -726,9 +730,14 @@ const StakdShell: React.FC = () => {
       <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-64 lg:flex-col bg-white/92 dark:bg-[#110F1B]/92 backdrop-blur-lg border-r border-[#15102A]/[0.068] dark:border-white/[0.075] px-4 py-5">
         <div className="flex items-center gap-2.5 px-2">
           <StakdMark className="h-8 w-8 shrink-0" />
-          <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]">
-            stakd
-          </span>
+          <div className="min-w-0 leading-none">
+            <span className="block font-display text-lg font-bold tracking-tight whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]">
+              stakd
+            </span>
+            <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-[#738291] dark:text-[#8A99A8] whitespace-nowrap">
+              {APP_STAGE_LABEL}
+            </span>
+          </div>
         </div>
 
         {/* Primary Quick Entry CTA */}
@@ -1107,6 +1116,7 @@ const StakdShell: React.FC = () => {
                   <SettingsView
                     onOpenTrackMore={() => setTrackMoreOpen(true)}
                     onOpenCsvImport={() => setCsvImportOpen(true)}
+                    onOpenSetupWizard={() => setSetupWizardOpen(true)}
                     onStartTour={startTour}
                     onOpenWelcomeCarousel={() => {
                       triggerHaptic('selection');
@@ -1213,7 +1223,7 @@ const StakdShell: React.FC = () => {
         open={mobileMoreOpen}
         onClose={() => setMobileMoreOpen(false)}
         title="Workspaces & Controls"
-        subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ''}`}
+        subtitle={`${APP_STAGE_LABEL} · USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ''}`}
       >
         <div className="space-y-4">
           {/* Active Shared Space Switcher */}
@@ -1566,27 +1576,40 @@ const StakdShell: React.FC = () => {
           )}
         </AnimatePresence>
 
-        <LazyModalGate open={Boolean(user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)}>
+        <LazyModalGate
+          open={Boolean(
+            setupWizardOpen ||
+              (user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)
+          )}
+        >
           <WelcomeNameModal
-            open={Boolean(user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)}
-            suggestedGoogleName={user.displayName}
+            open={Boolean(
+              setupWizardOpen ||
+                (user && !authLoading && !dataLoading && profile && profile.nameConfirmed !== true)
+            )}
+            canDismiss={setupWizardOpen && profile?.nameConfirmed === true}
+            onClose={() => setSetupWizardOpen(false)}
+            suggestedGoogleName={user?.displayName}
             initialName={profile?.nameConfirmed ? profile.displayName : ''}
             initialCurrency={profile?.currency ?? 'PHP'}
-            onSubmit={async ({displayName, currency: chosenCurrency, startTour: wantTour}) => {
-              try {
-                window.localStorage.setItem(getInteractiveTourStorageKey(user.uid), '1');
-              } catch {
-                // ignore storage restrictions
+            initialPaydaySchedule={profile?.paydaySchedule}
+            initialEnabledModules={profile?.enabledModules}
+            initialCommuteStyle={profile?.commuteStyle}
+            onSubmit={async ({openQuickEntryAfter, ...setupInput}) => {
+              if (user) {
+                try {
+                  window.localStorage.setItem(getInteractiveTourStorageKey(user.uid), '1');
+                } catch {
+                  // ignore storage restrictions
+                }
               }
-              await updatePreferences({
-                displayName,
-                currency: chosenCurrency,
-                nameConfirmed: true,
-                onboardingComplete: !wantTour,
+              await completeOnboardingSetup(setupInput);
+              setSetupWizardOpen(false);
+              showToast(`Welcome to stakd, ${setupInput.displayName.split(/\s+/)[0]}!`, {
+                tone: 'success',
               });
-              showToast(`Welcome to stakd, ${displayName.split(/\s+/)[0]}!`, {tone: 'success'});
-              if (wantTour) {
-                startTour();
+              if (openQuickEntryAfter) {
+                openQuickEntry();
               }
             }}
           />

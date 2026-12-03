@@ -27,6 +27,7 @@ import {advanceDateByCadence, formatCurrency, formatLongDate} from '../lib/forma
 import {convertAmount} from '../lib/fx';
 import {triggerHaptic} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
+import {prioritizeExpenseCategories} from '../lib/seedData';
 import {
   buildAccountOptions,
   evaluateAmountExpression,
@@ -114,6 +115,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   onOpenManualForm,
 }) => {
   const {
+    profile,
     accounts,
     creditCards,
     categories,
@@ -292,8 +294,8 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   );
 
   const expenseCategories = useMemo(
-    () => categories.filter((c) => c.categoryType !== 'income'),
-    [categories]
+    () => prioritizeExpenseCategories(categories, profile?.pinnedCategoryIds),
+    [categories, profile?.pinnedCategoryIds]
   );
   const incomeCategories = useMemo(
     () => categories.filter((c) => c.categoryType === 'income'),

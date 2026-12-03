@@ -1,5 +1,7 @@
 export type Timestamp = string;
 
+export const APP_STAGE_LABEL = 'Beta · v0.9';
+
 export type CurrencyCode = (typeof CURRENCIES)[number]['code'];
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -8,7 +10,8 @@ export type AssetClass = 'stocks' | 'crypto' | 'cash' | 'real_estate' | 'debt';
 export type SavingsTargetMode = 'fixed' | 'percent';
 export type AccountType = 'bank' | 'ewallet' | 'cash' | 'crypto' | 'stocks';
 export type LiquidityTier = 'liquid' | 'marketable' | 'locked';
-export type PaydaySchedulePreset = '15_30' | '1_15' | 'monthly';
+export type PaydaySchedulePreset = '15_30' | '1_15' | 'monthly' | 'biweekly' | 'irregular';
+export type CommuteStyle = 'commute' | 'drive' | 'both' | 'wfh';
 export interface PaydaySchedule {
   preset: PaydaySchedulePreset;
   dayOfMonth?: number; // 1..31, used when preset === 'monthly'
@@ -118,6 +121,8 @@ export interface UserProfile {
   enabledModules?: TrackModuleKey[];
   disabledModules?: TrackModuleKey[];
   paydaySchedule?: PaydaySchedule;
+  commuteStyle?: CommuteStyle;
+  pinnedCategoryIds?: string[];
   togetherSpaceId?: string;
   joinedSpaceIds?: string[];
   activeSpaceId?: string;

@@ -63,6 +63,9 @@ import {
   SAMPLE_POCKETS,
   SAMPLE_RECURRING,
   SAMPLE_TRANSACTIONS,
+  STARTER_CATEGORIES,
+  STARTER_CATEGORY_GROUPS,
+  getPinnedStarterCategoryIds,
 } from '../lib/seedData';
 import {
   LIMITS,
@@ -74,6 +77,7 @@ import {
   type CategoryColor,
   type CategoryGroup,
   type CategoryIconKey,
+  type CommuteStyle,
   type CreditCard,
   type CurrencyCode,
   type ForexPosition,
@@ -273,6 +277,27 @@ export interface BulkImportResult {
   updatedAccountsCount: number;
 }
 
+export interface OnboardingStarterAccountInput {
+  name: string;
+  preset: string;
+  accountType: AccountType;
+  balance: number;
+  institution: string;
+  color: CategoryColor;
+  note: string;
+}
+
+export interface OnboardingSetupInput {
+  displayName: string;
+  currency: CurrencyCode;
+  paydaySchedule: PaydaySchedule;
+  enabledModules: TrackModuleKey[];
+  starterAccounts: OnboardingStarterAccountInput[];
+  commuteStyle?: CommuteStyle;
+  seedCategories?: boolean;
+  onboardingComplete: boolean;
+}
+
 interface FinanceContextValue {
   user: AppUser | null;
   authLoading: boolean;
@@ -336,6 +361,8 @@ interface FinanceContextValue {
     enabledModules?: TrackModuleKey[];
     disabledModules?: TrackModuleKey[];
     paydaySchedule?: PaydaySchedule;
+    commuteStyle?: CommuteStyle;
+    pinnedCategoryIds?: string[];
   }) => Promise<void>;
   saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
   saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
@@ -412,6 +439,8 @@ interface FinanceContextValue {
   renameTogetherSpace: (spaceId: string, newName: string) => Promise<void>;
   leaveTogetherSpace: (spaceId?: string) => Promise<void>;
   seedSampleData: () => Promise<void>;
+  seedStarterCategories: () => Promise<{addedGroups: number; addedCategories: number}>;
+  completeOnboardingSetup: (input: OnboardingSetupInput) => Promise<void>;
   clearAllData: () => Promise<void>;
 }
 
@@ -508,7 +537,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devDisabledModulesOverride, setDevDisabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
   const [devPaydayScheduleOverride, setDevPaydayScheduleOverride] = useState<PaydaySchedule | null>(null);
   const [devAccountsOverride, setDevAccountsOverride] = useState<Account[] | null>(null);
+  const [devCategoryGroupsOverride, setDevCategoryGroupsOverride] = useState<CategoryGroup[] | null>(null);
   const [devCategoriesOverride, setDevCategoriesOverride] = useState<BudgetCategory[] | null>(null);
+  const [devProfilePatchOverride, setDevProfilePatchOverride] = useState<Partial<UserProfile> | null>(null);
   const [devTransactionsOverride, setDevTransactionsOverride] = useState<Transaction[] | null>(null);
 
   const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
@@ -520,7 +551,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevDisabledModulesOverride(null);
     setDevPaydayScheduleOverride(null);
     setDevAccountsOverride(null);
+    setDevCategoryGroupsOverride(null);
     setDevCategoriesOverride(null);
+    setDevProfilePatchOverride(null);
     setDevTransactionsOverride(null);
   }, []);
 
@@ -1260,6 +1293,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       enabledModules?: TrackModuleKey[];
       disabledModules?: TrackModuleKey[];
       paydaySchedule?: PaydaySchedule;
+      commuteStyle?: CommuteStyle;
+      pinnedCategoryIds?: string[];
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
@@ -1290,6 +1325,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         if (patch.paydaySchedule !== undefined) {
           payload.paydaySchedule = patch.paydaySchedule;
+        }
+        if (patch.commuteStyle !== undefined) {
+          payload.commuteStyle = patch.commuteStyle;
+        }
+        if (patch.pinnedCategoryIds !== undefined) {
+          payload.pinnedCategoryIds = patch.pinnedCategoryIds.slice(0, 12);
         }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
@@ -4124,6 +4165,192 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, [user, profile?.displayName]);
 
+  const seedStarterCategories = useCallback(async (): Promise<{
+    addedGroups: number;
+    addedCategories: number;
+  }> => {
+    if (!user) return {addedGroups: 0, addedCategories: 0};
+    const uid = user.uid;
+    const existingGroupIds = new Set(categoryGroups.map((g) => g.id));
+    const existingGroupNames = new Map<string, string>();
+    for (const g of categoryGroups) {
+      existingGroupNames.set(g.name.trim().toLowerCase(), g.id);
+    }
+
+    const existingCatIds = new Set(categories.map((c) => c.id));
+    const existingCatNames = new Set(categories.map((c) => c.name.trim().toLowerCase()));
+
+    const batch = writeBatch(db);
+    let addedGroups = 0;
+    let addedCategories = 0;
+    const targetGroupIdMap = new Map<string, string>();
+
+    for (const grp of STARTER_CATEGORY_GROUPS) {
+      const existingByName = existingGroupNames.get(grp.name.trim().toLowerCase());
+      if (existingGroupIds.has(grp.id) || existingByName) {
+        targetGroupIdMap.set(grp.id, existingGroupIds.has(grp.id) ? grp.id : existingByName!);
+        continue;
+      }
+      targetGroupIdMap.set(grp.id, grp.id);
+      batch.set(doc(db, 'users', uid, 'categoryGroups', grp.id), {
+        ownerId: uid,
+        name: grp.name,
+        groupType: grp.groupType,
+        color: grp.color,
+        icon: grp.icon,
+        sortOrder: grp.sortOrder,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      addedGroups += 1;
+    }
+
+    for (const cat of STARTER_CATEGORIES) {
+      if (existingCatIds.has(cat.id) || existingCatNames.has(cat.name.trim().toLowerCase())) {
+        continue;
+      }
+      batch.set(doc(db, 'users', uid, 'budgetCategories', cat.id), {
+        ownerId: uid,
+        name: cat.name,
+        monthlyLimit: cat.monthlyLimit,
+        color: cat.color,
+        icon: cat.icon,
+        groupId: targetGroupIdMap.get(cat.groupId) ?? cat.groupId,
+        categoryType: cat.categoryType,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      addedCategories += 1;
+    }
+
+    if (addedGroups === 0 && addedCategories === 0) {
+      return {addedGroups: 0, addedCategories: 0};
+    }
+
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleCloudError(error, OperationType.WRITE, `users/${uid}/starter_categories`);
+    }
+    return {addedGroups, addedCategories};
+  }, [user, categoryGroups, categories]);
+
+  const completeOnboardingSetup = useCallback(
+    async (input: OnboardingSetupInput) => {
+      if (!user) return;
+      const uid = user.uid;
+      const batch = writeBatch(db);
+      const pinnedCategoryIds = input.commuteStyle
+        ? getPinnedStarterCategoryIds(input.commuteStyle)
+        : undefined;
+
+      const enabledMods = Array.from(new Set(input.enabledModules));
+      const allModuleKeys: TrackModuleKey[] = [
+        'investments',
+        'credit_cards',
+        'loans',
+        'insurance',
+        'forex',
+      ];
+      const disabledMods = allModuleKeys.filter((m) => !enabledMods.includes(m));
+
+      batch.update(doc(db, 'users', uid), {
+        displayName: clampString(input.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member',
+        nameConfirmed: true,
+        currency: input.currency,
+        paydaySchedule: input.paydaySchedule,
+        enabledModules: enabledMods,
+        disabledModules: disabledMods,
+        ...(input.commuteStyle ? {commuteStyle: input.commuteStyle} : {}),
+        ...(pinnedCategoryIds ? {pinnedCategoryIds} : {}),
+        onboardingComplete: Boolean(input.onboardingComplete),
+        updatedAt: serverTimestamp(),
+      });
+
+      let writeOps = 1;
+      if (input.seedCategories !== false) {
+        const existingGroupIds = new Set(categoryGroups.map((g) => g.id));
+        const existingGroupNames = new Map(
+          categoryGroups.map((g) => [g.name.trim().toLowerCase(), g.id])
+        );
+        const existingCatIds = new Set(categories.map((c) => c.id));
+        const existingCatNames = new Set(categories.map((c) => c.name.trim().toLowerCase()));
+        const targetGroupIdMap = new Map<string, string>();
+
+        for (const grp of STARTER_CATEGORY_GROUPS) {
+          const byName = existingGroupNames.get(grp.name.trim().toLowerCase());
+          if (existingGroupIds.has(grp.id) || byName) {
+            targetGroupIdMap.set(grp.id, existingGroupIds.has(grp.id) ? grp.id : byName!);
+            continue;
+          }
+          targetGroupIdMap.set(grp.id, grp.id);
+          batch.set(doc(db, 'users', uid, 'categoryGroups', grp.id), {
+            ownerId: uid,
+            name: grp.name,
+            groupType: grp.groupType,
+            color: grp.color,
+            icon: grp.icon,
+            sortOrder: grp.sortOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          writeOps += 1;
+        }
+
+        for (const cat of STARTER_CATEGORIES) {
+          if (existingCatIds.has(cat.id) || existingCatNames.has(cat.name.trim().toLowerCase())) {
+            continue;
+          }
+          batch.set(doc(db, 'users', uid, 'budgetCategories', cat.id), {
+            ownerId: uid,
+            name: cat.name,
+            monthlyLimit: cat.monthlyLimit,
+            color: cat.color,
+            icon: cat.icon,
+            groupId: targetGroupIdMap.get(cat.groupId) ?? cat.groupId,
+            categoryType: cat.categoryType,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          writeOps += 1;
+        }
+      }
+
+      const existingAccountNames = new Set(
+        personalAccounts.map((a) => a.name.trim().toLowerCase())
+      );
+      for (const acc of input.starterAccounts) {
+        const cleanName = clampString(acc.name, LIMITS.ACCOUNT_NAME_MAX);
+        if (!cleanName || existingAccountNames.has(cleanName.toLowerCase())) continue;
+        existingAccountNames.add(cleanName.toLowerCase());
+        const accId = makeSafeDocId('acc');
+        batch.set(doc(db, 'users', uid, 'accounts', accId), {
+          ownerId: uid,
+          name: cleanName,
+          preset: acc.preset || 'custom',
+          accountType: acc.accountType,
+          currency: input.currency,
+          balance: clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX),
+          institution: clampString(acc.institution || '', LIMITS.INSTITUTION_MAX),
+          color: acc.color,
+          note: clampString(acc.note || '', LIMITS.NOTE_MAX),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        writeOps += 1;
+      }
+
+      if (writeOps > 0) {
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleCloudError(error, OperationType.WRITE, `users/${uid}/onboarding_setup`);
+        }
+      }
+    },
+    [user, categoryGroups, categories, personalAccounts]
+  );
+
   const clearAllData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
@@ -4260,6 +4487,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       renameTogetherSpace,
       leaveTogetherSpace,
       seedSampleData,
+      seedStarterCategories,
+      completeOnboardingSetup,
       clearAllData,
     }),
     [
@@ -4358,6 +4587,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       renameTogetherSpace,
       leaveTogetherSpace,
       seedSampleData,
+      seedStarterCategories,
+      completeOnboardingSetup,
       clearAllData,
     ]
   );
@@ -4390,6 +4621,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
     const effectiveAccounts = devAccountsOverride ?? devFixture.accounts;
+    const effectiveCategoryGroups = devCategoryGroupsOverride ?? devFixture.categoryGroups;
     const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
     const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
@@ -4408,6 +4640,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       ])
     );
     const effectivePayday = devPaydayScheduleOverride ?? devFixture.profile.paydaySchedule ?? DEFAULT_PAYDAY_SCHEDULE;
+    const effectiveDevCurrency = devProfilePatchOverride?.currency ?? devFixture.currency;
 
     return {
       ...value,
@@ -4416,6 +4649,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       dataLoading: false,
       profile: {
         ...devFixture.profile,
+        ...devProfilePatchOverride,
         theme: devTheme,
         privacyMode: devPrivacy,
         enabledModules: effectiveEnabledMods,
@@ -4426,7 +4660,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       personalAccounts: effectiveAccounts.filter((a) => a.scope !== 'together'),
       sharedAccounts: effectiveAccounts.filter((a) => a.scope === 'together'),
       pockets: devFixture.pockets,
-      categoryGroups: devFixture.categoryGroups,
+      categoryGroups: effectiveCategoryGroups,
       categories: effectiveCategories,
       transactions: effectiveTransactions,
       personalTransactions: effectiveTransactions.filter((t) => t.scope !== 'together'),
@@ -4449,7 +4683,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       togetherSpace: chosenSpace,
       spaceMembers: chosenMembers,
       partnerName: computedPartner,
-      currency: devFixture.currency,
+      currency: effectiveDevCurrency,
       theme: effectiveTheme,
       themePreference: effectiveThemePreference,
       privacyMode: devPrivacy,
@@ -4459,7 +4693,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       investmentsEnabled: devInvestmentsEnabled,
       paydaySchedule: effectivePayday,
       convertToBase: (amount: number, from: CurrencyCode) =>
-        convertAmount(amount, from, devFixture.currency, fxRates),
+        convertAmount(amount, from, effectiveDevCurrency, fxRates),
       toggleTheme: async () => {
         setDevTheme(effectiveTheme === 'dark' ? 'light' : 'dark');
       },
@@ -4490,6 +4724,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (patch.enabledModules) setDevEnabledModulesOverride(patch.enabledModules);
         if (patch.disabledModules) setDevDisabledModulesOverride(patch.disabledModules);
         if (patch.paydaySchedule) setDevPaydayScheduleOverride(patch.paydaySchedule);
+        if (
+          patch.displayName !== undefined ||
+          patch.currency !== undefined ||
+          patch.commuteStyle !== undefined ||
+          patch.pinnedCategoryIds !== undefined
+        ) {
+          setDevProfilePatchOverride((prev) => ({
+            ...prev,
+            ...(patch.displayName !== undefined ? {displayName: patch.displayName} : {}),
+            ...(patch.currency !== undefined ? {currency: patch.currency} : {}),
+            ...(patch.commuteStyle !== undefined ? {commuteStyle: patch.commuteStyle} : {}),
+            ...(patch.pinnedCategoryIds !== undefined
+              ? {pinnedCategoryIds: patch.pinnedCategoryIds}
+              : {}),
+          }));
+        }
       },
       saveAccount: async (input, existingId) => {
         const list = [...effectiveAccounts];
@@ -4748,6 +4998,131 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           updatedAccountsCount,
         };
       },
+      seedStarterCategories: async () => {
+        const nextGroups = [...effectiveCategoryGroups];
+        const nextCats = [...effectiveCategories];
+        const grpIds = new Set(nextGroups.map((g) => g.id));
+        const grpNames = new Map(nextGroups.map((g) => [g.name.trim().toLowerCase(), g.id]));
+        let addedGroups = 0;
+        const targetGroupIdMap = new Map<string, string>();
+        for (const grp of STARTER_CATEGORY_GROUPS) {
+          const byName = grpNames.get(grp.name.trim().toLowerCase());
+          if (grpIds.has(grp.id) || byName) {
+            targetGroupIdMap.set(grp.id, grpIds.has(grp.id) ? grp.id : byName!);
+            continue;
+          }
+          targetGroupIdMap.set(grp.id, grp.id);
+          nextGroups.push({...grp, ownerId: devFixture.user.uid});
+          grpIds.add(grp.id);
+          grpNames.set(grp.name.trim().toLowerCase(), grp.id);
+          addedGroups += 1;
+        }
+
+        const catIds = new Set(nextCats.map((c) => c.id));
+        const catNames = new Set(nextCats.map((c) => c.name.trim().toLowerCase()));
+        let addedCategories = 0;
+        for (const cat of STARTER_CATEGORIES) {
+          if (catIds.has(cat.id) || catNames.has(cat.name.trim().toLowerCase())) continue;
+          nextCats.push({
+            ...cat,
+            ownerId: devFixture.user.uid,
+            groupId: targetGroupIdMap.get(cat.groupId) ?? cat.groupId,
+          });
+          catIds.add(cat.id);
+          catNames.add(cat.name.trim().toLowerCase());
+          addedCategories += 1;
+        }
+
+        if (addedGroups > 0) setDevCategoryGroupsOverride(nextGroups);
+        if (addedCategories > 0) setDevCategoriesOverride(nextCats);
+        return {addedGroups, addedCategories};
+      },
+      completeOnboardingSetup: async (input) => {
+        const allModuleKeys: TrackModuleKey[] = [
+          'investments',
+          'credit_cards',
+          'loans',
+          'insurance',
+          'forex',
+        ];
+        const enabledMods = Array.from(new Set(input.enabledModules));
+        const disabledMods = allModuleKeys.filter((m) => !enabledMods.includes(m));
+        const pinnedCategoryIds = input.commuteStyle
+          ? getPinnedStarterCategoryIds(input.commuteStyle)
+          : undefined;
+
+        setDevEnabledModulesOverride(enabledMods);
+        setDevDisabledModulesOverride(disabledMods);
+        setDevPaydayScheduleOverride(input.paydaySchedule);
+        setDevProfilePatchOverride((prev) => ({
+          ...prev,
+          displayName: clampString(input.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member',
+          nameConfirmed: true,
+          currency: input.currency,
+          onboardingComplete: Boolean(input.onboardingComplete),
+          ...(input.commuteStyle ? {commuteStyle: input.commuteStyle} : {}),
+          ...(pinnedCategoryIds ? {pinnedCategoryIds} : {}),
+        }));
+
+        if (input.seedCategories !== false) {
+          const nextGroups = [...effectiveCategoryGroups];
+          const nextCats = [...effectiveCategories];
+          const grpIds = new Set(nextGroups.map((g) => g.id));
+          const grpNames = new Map(nextGroups.map((g) => [g.name.trim().toLowerCase(), g.id]));
+          const targetGroupIdMap = new Map<string, string>();
+          for (const grp of STARTER_CATEGORY_GROUPS) {
+            const byName = grpNames.get(grp.name.trim().toLowerCase());
+            if (grpIds.has(grp.id) || byName) {
+              targetGroupIdMap.set(grp.id, grpIds.has(grp.id) ? grp.id : byName!);
+              continue;
+            }
+            targetGroupIdMap.set(grp.id, grp.id);
+            nextGroups.push({...grp, ownerId: devFixture.user.uid});
+            grpIds.add(grp.id);
+          }
+          const catIds = new Set(nextCats.map((c) => c.id));
+          const catNames = new Set(nextCats.map((c) => c.name.trim().toLowerCase()));
+          for (const cat of STARTER_CATEGORIES) {
+            if (catIds.has(cat.id) || catNames.has(cat.name.trim().toLowerCase())) continue;
+            nextCats.push({
+              ...cat,
+              ownerId: devFixture.user.uid,
+              groupId: targetGroupIdMap.get(cat.groupId) ?? cat.groupId,
+            });
+            catIds.add(cat.id);
+          }
+          setDevCategoryGroupsOverride(nextGroups);
+          setDevCategoriesOverride(nextCats);
+        }
+
+        if (input.starterAccounts.length > 0) {
+          const existingNames = new Set(
+            effectiveAccounts.map((a) => a.name.trim().toLowerCase())
+          );
+          const createdAccounts: Account[] = [];
+          for (const acc of input.starterAccounts) {
+            const cleanName = clampString(acc.name, LIMITS.ACCOUNT_NAME_MAX);
+            if (!cleanName || existingNames.has(cleanName.toLowerCase())) continue;
+            existingNames.add(cleanName.toLowerCase());
+            createdAccounts.push({
+              id: makeSafeDocId('acc'),
+              ownerId: devFixture.user.uid,
+              name: cleanName,
+              preset: acc.preset || 'custom',
+              accountType: acc.accountType,
+              currency: input.currency,
+              balance: clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX),
+              institution: acc.institution,
+              color: acc.color,
+              note: acc.note,
+              scope: 'mine',
+            });
+          }
+          if (createdAccounts.length > 0) {
+            setDevAccountsOverride([...effectiveAccounts, ...createdAccounts]);
+          }
+        }
+      },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },
@@ -4762,7 +5137,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devDisabledModulesOverride,
     devPaydayScheduleOverride,
     devAccountsOverride,
+    devCategoryGroupsOverride,
     devCategoriesOverride,
+    devProfilePatchOverride,
     devTransactionsOverride,
     fxRates,
     effectiveTheme,

@@ -4,6 +4,7 @@ import {
   computeAccountReconciliation,
   computeNextPaydayDate,
   computeSafeToSpend,
+  formatPaydayScheduleLabel,
   getTransactionSourceDeduction,
   isExcludedFromCashflow,
   resolveAccountLiquidityTier,
@@ -164,6 +165,17 @@ test('computeNextPaydayDate handles mid-month, month-end clamping, leap years, a
     nextPaydayISO: '2026-12-01',
     daysUntil: 15,
   });
+  // Biweekly (14d) & Irregular (30d buffer) presets
+  assert.deepEqual(computeNextPaydayDate('2026-11-16', {preset: 'biweekly'}), {
+    nextPaydayISO: '2026-11-30',
+    daysUntil: 14,
+  });
+  assert.deepEqual(computeNextPaydayDate('2026-11-16', {preset: 'irregular'}), {
+    nextPaydayISO: '2026-12-16',
+    daysUntil: 30,
+  });
+  assert.equal(formatPaydayScheduleLabel({preset: 'biweekly'}), 'Every 2 weeks');
+  assert.equal(formatPaydayScheduleLabel({preset: 'irregular'}), 'Irregular (30d buffer)');
 });
 
 test('computeSafeToSpend sums liquid cash and deducts unpaid bills due on or before next payday', () => {

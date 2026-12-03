@@ -56,11 +56,12 @@ import {
   triggerHaptic,
 } from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
-import {LIMITS, type CurrencyCode, type PaydaySchedulePreset} from '../types/finance';
+import {APP_STAGE_LABEL, LIMITS, type CurrencyCode, type PaydaySchedulePreset} from '../types/finance';
 
 interface SettingsViewProps {
   onOpenTrackMore?: () => void;
   onOpenCsvImport?: () => void;
+  onOpenSetupWizard?: () => void;
   onStartTour?: (stepId?: string) => void;
   onOpenWelcomeCarousel?: () => void;
 }
@@ -68,6 +69,7 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenTrackMore,
   onOpenCsvImport,
+  onOpenSetupWizard,
   onStartTour,
   onOpenWelcomeCarousel,
 }) => {
@@ -953,6 +955,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {key: '15_30', label: '15th & 30th'},
                 {key: '1_15', label: '1st & 15th'},
                 {key: 'monthly', label: 'Monthly'},
+                {key: 'biweekly', label: 'Bi-weekly'},
+                {key: 'irregular', label: 'Irregular'},
               ];
               return (
                 <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col gap-3">
@@ -966,7 +970,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {formatShortDate(nextPaydayISO)}
                       </p>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1 w-full sm:w-80 shrink-0">
+                    <div className="flex flex-wrap sm:inline-flex gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-auto shrink-0">
                       {presetOptions.map((opt) => {
                         const active = paydaySchedule.preset === opt.key;
                         return (
@@ -982,7 +986,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     : {preset: opt.key},
                               });
                             }}
-                            className={`min-h-[40px] rounded-xl px-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                            className={`min-h-[38px] flex-1 sm:flex-initial rounded-xl px-2.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                               active
                                 ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                                 : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1411,7 +1415,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 title={user?.email || 'Google Account'}
                 className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate"
               >
-                {user?.email || 'Google Account'} · Real-time Supabase cloud sync active
+                {APP_STAGE_LABEL} · {user?.email || 'Google Account'} · Real-time Supabase cloud sync active
               </p>
             </div>
             <button
@@ -1459,6 +1463,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Replay Welcome Carousel</span>
+                </button>
+              )}
+              {onOpenSetupWizard && (
+                <button
+                  type="button"
+                  onClick={onOpenSetupWizard}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#262040] transition whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-brand-ink" />
+                  <span>Run 4-Step Setup Wizard</span>
                 </button>
               )}
             </div>
