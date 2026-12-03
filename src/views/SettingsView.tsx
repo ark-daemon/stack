@@ -21,6 +21,7 @@ import {
   Play,
   Plus,
   Scale,
+  Coins,
   Sparkles,
   Sun,
   Trash2,
@@ -71,6 +72,7 @@ interface SettingsViewProps {
   onOpenCsvImport?: () => void;
   onOpenSetupWizard?: () => void;
   onOpenManageRoutines?: () => void;
+  onOpenPaydaySplit?: () => void;
   onStartTour?: (stepId?: string) => void;
   onOpenWelcomeCarousel?: () => void;
 }
@@ -80,6 +82,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenCsvImport,
   onOpenSetupWizard,
   onOpenManageRoutines,
+  onOpenPaydaySplit,
   onStartTour,
   onOpenWelcomeCarousel,
 }) => {
@@ -1218,6 +1221,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   <Layers className="h-4 w-4 text-brand-ink" />
                   Manage Routines
+                </button>
+              </div>
+            )}
+
+            {onOpenPaydaySplit && (
+              <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    Payday Split Checklist
+                  </p>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                    {(profile?.paydaySplitPlan?.items.length ?? 0) === 0
+                      ? 'Allocate kinsenas, katapusan, or bonus pay across buckets in 30 seconds'
+                      : `${profile?.paydaySplitPlan?.items.length} saved ${
+                          profile?.paydaySplitPlan?.items.length === 1 ? 'bucket' : 'buckets'
+                        }${
+                          profile?.paydaySplitPlan?.lastSplitDate
+                            ? ` · Last run ${profile.paydaySplitPlan.lastSplitDate}`
+                            : ''
+                        }`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenPaydaySplit}
+                  className="min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <Coins className="h-4 w-4 text-brand-ink" />
+                  Open Split Checklist
                 </button>
               </div>
             )}

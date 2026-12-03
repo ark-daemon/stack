@@ -52,6 +52,10 @@ import {
 } from '../lib/financeMetrics';
 import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
+  MAX_PAYDAY_SPLIT_ITEMS,
+  computePaydaySplitBreakdown,
+} from '../lib/paydaySplit';
+import {
   buildHistoricalSnapshots,
   SAMPLE_ACCOUNTS,
   SAMPLE_CATEGORIES,
@@ -95,6 +99,10 @@ import {
   type Pocket,
   type RecurringCadence,
   type RecurringItem,
+  type PaydaySplitItem,
+  type PaydaySplitMode,
+  type PaydaySplitPlan,
+  type PaydaySplitTargetKind,
   type RoutinePreset,
   type SavingsTarget,
   type SavingsTargetMode,
@@ -303,6 +311,23 @@ export interface OnboardingSetupInput {
   onboardingComplete: boolean;
 }
 
+export interface ExecutePaydaySplitInput {
+  netPay: number;
+  sourceAccountId: string;
+  date: string;
+  logIncome?: boolean;
+  incomeTitle?: string;
+  items: PaydaySplitItem[];
+}
+
+export interface ExecutePaydaySplitResult {
+  loggedIncome: boolean;
+  transfersCount: number;
+  pocketsCount: number;
+  goalsCount: number;
+  allocatedTotal: number;
+}
+
 interface FinanceContextValue {
   user: AppUser | null;
   authLoading: boolean;
@@ -373,6 +398,7 @@ interface FinanceContextValue {
     workHoursPerMonth?: number | null;
     hourlyRate?: number | null;
     showHoursOfWork?: boolean;
+    paydaySplitPlan?: PaydaySplitPlan;
   }) => Promise<void>;
   saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
   saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
@@ -457,6 +483,8 @@ interface FinanceContextValue {
     routine: RoutinePreset,
     options?: {date?: string; scope?: 'mine' | 'together'}
   ) => Promise<{count: number; total: number}>;
+  savePaydaySplitPlan: (plan: PaydaySplitPlan) => Promise<void>;
+  executePaydaySplit: (input: ExecutePaydaySplitInput) => Promise<ExecutePaydaySplitResult>;
   clearAllData: () => Promise<void>;
 }
 
@@ -510,6 +538,270 @@ function cleanTags(tags?: string[]): string[] {
   return unique;
 }
 
+const VALID_PAYDAY_SPLIT_KINDS = new Set<PaydaySplitTargetKind>([
+  'transfer',
+  'pocket',
+  'goal',
+  'keep',
+]);
+const VALID_PAYDAY_SPLIT_MODES = new Set<PaydaySplitMode>(['percent', 'fixed']);
+
+function normalizePaydaySplitPlan(plan: PaydaySplitPlan): PaydaySplitPlan {
+  const cleanItems: PaydaySplitItem[] = (plan.items ?? [])
+    .slice(0, MAX_PAYDAY_SPLIT_ITEMS)
+    .map((item, idx) => {
+      const kind: PaydaySplitTargetKind = VALID_PAYDAY_SPLIT_KINDS.has(item.kind)
+        ? item.kind
+        : 'keep';
+      const mode: PaydaySplitMode = VALID_PAYDAY_SPLIT_MODES.has(item.mode) ? item.mode : 'percent';
+      const rawId = item.id?.trim();
+      const id =
+        rawId && LIMITS.ID_PATTERN.test(rawId)
+          ? rawId.slice(0, LIMITS.ID_MAX)
+          : makeSafeDocId(`ps${idx}`);
+      const value = clampNumber(
+        Number(item.value),
+        0,
+        mode === 'percent' ? 100 : LIMITS.AMOUNT_MAX
+      );
+      const next: PaydaySplitItem = {
+        id,
+        label: clampString(item.label || `Bucket ${idx + 1}`, 48) || `Bucket ${idx + 1}`,
+        kind,
+        mode,
+        value,
+        enabled: item.enabled !== false,
+      };
+      if (
+        kind === 'transfer' &&
+        item.targetAccountId &&
+        LIMITS.ID_PATTERN.test(item.targetAccountId)
+      ) {
+        next.targetAccountId = item.targetAccountId.slice(0, LIMITS.ID_MAX);
+      }
+      if (kind === 'pocket' && item.targetPocketId && LIMITS.ID_PATTERN.test(item.targetPocketId)) {
+        next.targetPocketId = item.targetPocketId.slice(0, LIMITS.ID_MAX);
+      }
+      if (kind === 'goal' && item.targetGoalId && LIMITS.ID_PATTERN.test(item.targetGoalId)) {
+        next.targetGoalId = item.targetGoalId.slice(0, LIMITS.ID_MAX);
+      }
+      if (item.note?.trim()) {
+        next.note = clampString(item.note.trim(), 120);
+      }
+      return next;
+    });
+
+  const normalized: PaydaySplitPlan = {items: cleanItems};
+  if (plan.sourceAccountId && LIMITS.ID_PATTERN.test(plan.sourceAccountId)) {
+    normalized.sourceAccountId = plan.sourceAccountId.slice(0, LIMITS.ID_MAX);
+  }
+  if (
+    typeof plan.lastPayAmount === 'number' &&
+    Number.isFinite(plan.lastPayAmount) &&
+    plan.lastPayAmount > 0
+  ) {
+    normalized.lastPayAmount = clampNumber(plan.lastPayAmount, 0, LIMITS.AMOUNT_MAX);
+  }
+  if (plan.lastSplitDate && LIMITS.DATE_PATTERN.test(plan.lastSplitDate)) {
+    normalized.lastSplitDate = plan.lastSplitDate;
+  }
+  return normalized;
+}
+
+function buildPaydaySplitExecution(params: {
+  ownerId: string;
+  input: ExecutePaydaySplitInput;
+  personalAccounts: Account[];
+  pockets: Pocket[];
+  personalGoals: Goal[];
+  categories: BudgetCategory[];
+  fxRates: FxRatesMap;
+}): {
+  normalizedPlan: PaydaySplitPlan;
+  transactions: Transaction[];
+  accountDeltas: Map<string, number>;
+  pocketDeltas: Map<string, number>;
+  goalDeltas: Map<string, number>;
+} & ExecutePaydaySplitResult {
+  const safeNetPay = clampNumber(params.input.netPay, 0, LIMITS.AMOUNT_MAX);
+  const sourceAcc = params.personalAccounts.find((a) => a.id === params.input.sourceAccountId);
+  if (!sourceAcc) {
+    throw new Error('Select a valid personal source account.');
+  }
+  const safeDate = LIMITS.DATE_PATTERN.test(params.input.date) ? params.input.date : getTodayISO();
+  const safeMonthKey = safeDate.slice(0, 7);
+  const normalizedPlan = normalizePaydaySplitPlan({
+    sourceAccountId: sourceAcc.id,
+    lastPayAmount: safeNetPay,
+    lastSplitDate: safeDate,
+    items: params.input.items,
+  });
+
+  if (safeNetPay <= 0) {
+    return {
+      normalizedPlan,
+      transactions: [],
+      accountDeltas: new Map<string, number>(),
+      pocketDeltas: new Map<string, number>(),
+      goalDeltas: new Map<string, number>(),
+      loggedIncome: false,
+      transfersCount: 0,
+      pocketsCount: 0,
+      goalsCount: 0,
+      allocatedTotal: 0,
+    };
+  }
+
+  const breakdown = computePaydaySplitBreakdown(safeNetPay, normalizedPlan.items);
+  if (breakdown.isOverAllocated) {
+    throw new Error('Split allocations exceed net pay. Reduce amounts before running.');
+  }
+
+  const transactions: Transaction[] = [];
+  const accountDeltas = new Map<string, number>();
+  const pocketDeltas = new Map<string, number>();
+  const goalDeltas = new Map<string, number>();
+  const addAccDelta = (id: string, delta: number) =>
+    accountDeltas.set(id, (accountDeltas.get(id) ?? 0) + delta);
+
+  const shouldLogIncome = params.input.logIncome !== false;
+  if (shouldLogIncome) {
+    const incomeCat = params.categories.find((c) => c.categoryType === 'income');
+    const title = clampString(
+      params.input.incomeTitle?.trim() || 'Payday Salary',
+      LIMITS.MERCHANT_MAX
+    );
+    transactions.push({
+      id: makeSafeDocId('tx'),
+      ownerId: params.ownerId,
+      type: 'income',
+      amount: safeNetPay,
+      categoryId: incomeCat?.id ?? 'income',
+      categoryName: incomeCat?.name ?? 'Salary',
+      merchant: title || 'Payday Salary',
+      note: 'Logged via Split My Sweldo',
+      date: safeDate,
+      monthKey: safeMonthKey,
+      accountId: sourceAcc.id,
+      accountName: sourceAcc.name,
+      currency: sourceAcc.currency,
+      tags: ['payday-split'],
+      scope: 'mine',
+    });
+    addAccDelta(sourceAcc.id, safeNetPay);
+  }
+
+  let transfersCount = 0;
+  let pocketsCount = 0;
+  let goalsCount = 0;
+
+  for (const row of breakdown.rows) {
+    if (row.computedAmount <= 0) continue;
+    const {item, computedAmount} = row;
+
+    if (item.kind === 'transfer' && item.targetAccountId && item.targetAccountId !== sourceAcc.id) {
+      const destAcc = params.personalAccounts.find((a) => a.id === item.targetAccountId);
+      if (!destAcc) continue;
+      const toAmount =
+        Math.round(
+          convertAmount(computedAmount, sourceAcc.currency, destAcc.currency, params.fxRates) * 100
+        ) / 100;
+      const isDiffCurrency = sourceAcc.currency !== destAcc.currency;
+      transactions.push({
+        id: makeSafeDocId('tx'),
+        ownerId: params.ownerId,
+        type: 'transfer',
+        amount: computedAmount,
+        ...(isDiffCurrency ? {toAmount, toCurrency: destAcc.currency} : {}),
+        categoryId: 'transfer',
+        categoryName: 'Transfer',
+        merchant: clampString(`${sourceAcc.name} -> ${destAcc.name}`, LIMITS.MERCHANT_MAX),
+        note: clampString(item.note || `Payday split: ${item.label}`, LIMITS.NOTE_MAX),
+        date: safeDate,
+        monthKey: safeMonthKey,
+        accountId: sourceAcc.id,
+        accountName: sourceAcc.name,
+        toAccountId: destAcc.id,
+        toAccountName: destAcc.name,
+        currency: sourceAcc.currency,
+        tags: ['payday-split'],
+        scope: 'mine',
+      });
+      addAccDelta(sourceAcc.id, -computedAmount);
+      addAccDelta(destAcc.id, toAmount);
+      transfersCount += 1;
+      continue;
+    }
+
+    if (item.kind === 'pocket' && item.targetPocketId) {
+      const pocket = params.pockets.find((p) => p.id === item.targetPocketId);
+      const parentAcc = pocket
+        ? params.personalAccounts.find((a) => a.id === pocket.accountId)
+        : undefined;
+      if (!pocket || !parentAcc) continue;
+      const pocketAmt =
+        Math.round(
+          convertAmount(computedAmount, sourceAcc.currency, parentAcc.currency, params.fxRates) *
+            100
+        ) / 100;
+      pocketDeltas.set(pocket.id, (pocketDeltas.get(pocket.id) ?? 0) + pocketAmt);
+      if (parentAcc.id === sourceAcc.id) {
+        addAccDelta(sourceAcc.id, -pocketAmt);
+      } else {
+        const isDiffCurrency = sourceAcc.currency !== parentAcc.currency;
+        transactions.push({
+          id: makeSafeDocId('tx'),
+          ownerId: params.ownerId,
+          type: 'transfer',
+          amount: computedAmount,
+          ...(isDiffCurrency ? {toAmount: pocketAmt, toCurrency: parentAcc.currency} : {}),
+          categoryId: 'transfer',
+          categoryName: 'Transfer',
+          merchant: clampString(`${sourceAcc.name} -> ${pocket.name}`, LIMITS.MERCHANT_MAX),
+          note: clampString(`Payday split to pocket: ${pocket.name}`, LIMITS.NOTE_MAX),
+          date: safeDate,
+          monthKey: safeMonthKey,
+          accountId: sourceAcc.id,
+          accountName: sourceAcc.name,
+          toAccountId: parentAcc.id,
+          toAccountName: parentAcc.name,
+          currency: sourceAcc.currency,
+          tags: ['payday-split'],
+          scope: 'mine',
+        });
+        addAccDelta(sourceAcc.id, -computedAmount);
+      }
+      pocketsCount += 1;
+      continue;
+    }
+
+    if (item.kind === 'goal' && item.targetGoalId) {
+      const goal = params.personalGoals.find((g) => g.id === item.targetGoalId);
+      if (!goal) continue;
+      const goalAmt =
+        Math.round(
+          convertAmount(computedAmount, sourceAcc.currency, goal.currency, params.fxRates) * 100
+        ) / 100;
+      goalDeltas.set(goal.id, (goalDeltas.get(goal.id) ?? 0) + goalAmt);
+      addAccDelta(sourceAcc.id, -computedAmount);
+      goalsCount += 1;
+    }
+  }
+
+  return {
+    normalizedPlan,
+    transactions,
+    accountDeltas,
+    pocketDeltas,
+    goalDeltas,
+    loggedIncome: shouldLogIncome,
+    transfersCount,
+    pocketsCount,
+    goalsCount,
+    allocatedTotal: breakdown.allocatedTotal,
+  };
+}
+
 export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -553,6 +845,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devDisabledModulesOverride, setDevDisabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
   const [devPaydayScheduleOverride, setDevPaydayScheduleOverride] = useState<PaydaySchedule | null>(null);
   const [devAccountsOverride, setDevAccountsOverride] = useState<Account[] | null>(null);
+  const [devPocketsOverride, setDevPocketsOverride] = useState<Pocket[] | null>(null);
+  const [devGoalsOverride, setDevGoalsOverride] = useState<Goal[] | null>(null);
   const [devCategoryGroupsOverride, setDevCategoryGroupsOverride] = useState<CategoryGroup[] | null>(null);
   const [devCategoriesOverride, setDevCategoriesOverride] = useState<BudgetCategory[] | null>(null);
   const [devProfilePatchOverride, setDevProfilePatchOverride] = useState<Partial<UserProfile> | null>(null);
@@ -567,6 +861,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevDisabledModulesOverride(null);
     setDevPaydayScheduleOverride(null);
     setDevAccountsOverride(null);
+    setDevPocketsOverride(null);
+    setDevGoalsOverride(null);
     setDevCategoryGroupsOverride(null);
     setDevCategoriesOverride(null);
     setDevProfilePatchOverride(null);
@@ -1316,6 +1612,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       workHoursPerMonth?: number | null;
       hourlyRate?: number | null;
       showHoursOfWork?: boolean;
+      paydaySplitPlan?: PaydaySplitPlan;
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
@@ -1374,6 +1671,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         if (patch.showHoursOfWork !== undefined) {
           payload.showHoursOfWork = Boolean(patch.showHoursOfWork);
+        }
+        if (patch.paydaySplitPlan !== undefined) {
+          payload.paydaySplitPlan = normalizePaydaySplitPlan(patch.paydaySplitPlan);
         }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
@@ -4579,6 +4879,104 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, profile?.displayName, togetherSpace, categories, accounts, currency, fxRates]
   );
 
+  const savePaydaySplitPlan = useCallback(
+    async (plan: PaydaySplitPlan) => {
+      await updatePreferences({paydaySplitPlan: normalizePaydaySplitPlan(plan)});
+    },
+    [updatePreferences]
+  );
+
+  const executePaydaySplit = useCallback(
+    async (input: ExecutePaydaySplitInput): Promise<ExecutePaydaySplitResult> => {
+      if (!user) {
+        return {
+          loggedIncome: false,
+          transfersCount: 0,
+          pocketsCount: 0,
+          goalsCount: 0,
+          allocatedTotal: 0,
+        };
+      }
+      const plan = buildPaydaySplitExecution({
+        ownerId: user.uid,
+        input,
+        personalAccounts,
+        pockets,
+        personalGoals,
+        categories,
+        fxRates,
+      });
+
+      const batch = writeBatch(db);
+      for (const tx of plan.transactions) {
+        const {id: txId, ...txData} = tx;
+        batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+          ...txData,
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      }
+      for (const [accId, delta] of plan.accountDeltas.entries()) {
+        if (Math.abs(delta) < 0.005) continue;
+        const acc = personalAccounts.find((a) => a.id === accId);
+        if (!acc) continue;
+        batch.update(doc(db, 'users', user.uid, 'accounts', accId), {
+          balance: Math.round((acc.balance + delta) * 100) / 100,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const [pocketId, delta] of plan.pocketDeltas.entries()) {
+        if (Math.abs(delta) < 0.005) continue;
+        const pocket = pockets.find((p) => p.id === pocketId);
+        if (!pocket) continue;
+        batch.update(doc(db, 'users', user.uid, 'pockets', pocketId), {
+          balance: Math.round((pocket.balance + delta) * 100) / 100,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const [goalId, delta] of plan.goalDeltas.entries()) {
+        if (Math.abs(delta) < 0.005) continue;
+        const goal = personalGoals.find((g) => g.id === goalId);
+        if (!goal) continue;
+        const nextAmount = clampNumber(
+          Math.round((goal.currentAmount + delta) * 100) / 100,
+          0,
+          LIMITS.QUANTITY_MAX
+        );
+        const nextStatus: GoalStatus =
+          goal.status === 'archived'
+            ? 'archived'
+            : nextAmount >= goal.targetAmount
+              ? 'completed'
+              : 'active';
+        batch.update(doc(db, 'users', user.uid, 'goals', goalId), {
+          currentAmount: nextAmount,
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.update(doc(db, 'users', user.uid), {
+        paydaySplitPlan: plan.normalizedPlan,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}`);
+      }
+
+      return {
+        loggedIncome: plan.loggedIncome,
+        transfersCount: plan.transfersCount,
+        pocketsCount: plan.pocketsCount,
+        goalsCount: plan.goalsCount,
+        allocatedTotal: plan.allocatedTotal,
+      };
+    },
+    [user, personalAccounts, pockets, personalGoals, categories, fxRates]
+  );
+
   const clearAllData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
@@ -4720,6 +5118,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRoutinePreset,
       deleteRoutinePreset,
       logRoutinePreset,
+      savePaydaySplitPlan,
+      executePaydaySplit,
       clearAllData,
     }),
     [
@@ -4823,6 +5223,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRoutinePreset,
       deleteRoutinePreset,
       logRoutinePreset,
+      savePaydaySplitPlan,
+      executePaydaySplit,
       clearAllData,
     ]
   );
@@ -4855,6 +5257,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
     const effectiveAccounts = devAccountsOverride ?? devFixture.accounts;
+    const effectivePockets = devPocketsOverride ?? devFixture.pockets;
+    const effectiveGoals = devGoalsOverride ?? devFixture.goals;
     const effectiveCategoryGroups = devCategoryGroupsOverride ?? devFixture.categoryGroups;
     const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
     const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
@@ -4893,7 +5297,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       accounts: effectiveAccounts,
       personalAccounts: effectiveAccounts.filter((a) => a.scope !== 'together'),
       sharedAccounts: effectiveAccounts.filter((a) => a.scope === 'together'),
-      pockets: devFixture.pockets,
+      pockets: effectivePockets,
       categoryGroups: effectiveCategoryGroups,
       categories: effectiveCategories,
       transactions: effectiveTransactions,
@@ -4902,9 +5306,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       recurringItems: devFixture.recurringItems,
       personalRecurringItems: devFixture.personalRecurringItems,
       sharedRecurringItems: devFixture.sharedRecurringItems,
-      goals: devFixture.goals,
-      personalGoals: devFixture.personalGoals,
-      sharedGoals: devFixture.sharedGoals,
+      goals: effectiveGoals,
+      personalGoals: effectiveGoals.filter((g) => g.scope !== 'together'),
+      sharedGoals: effectiveGoals.filter((g) => g.scope === 'together'),
       holdings: devFixture.holdings,
       snapshots: devFixture.snapshots,
       savingsTargets: devFixture.savingsTargets,
@@ -4967,7 +5371,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           patch.monthlyNetIncome !== undefined ||
           patch.workHoursPerMonth !== undefined ||
           patch.hourlyRate !== undefined ||
-          patch.showHoursOfWork !== undefined
+          patch.showHoursOfWork !== undefined ||
+          patch.paydaySplitPlan !== undefined
         ) {
           setDevProfilePatchOverride((prev) => ({
             ...prev,
@@ -4986,6 +5391,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               : {}),
             ...(patch.hourlyRate !== undefined ? {hourlyRate: patch.hourlyRate} : {}),
             ...(patch.showHoursOfWork !== undefined ? {showHoursOfWork: patch.showHoursOfWork} : {}),
+            ...(patch.paydaySplitPlan !== undefined
+              ? {paydaySplitPlan: normalizePaydaySplitPlan(patch.paydaySplitPlan)}
+              : {}),
           }));
         }
       },
@@ -5039,7 +5447,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       reconcileAccountBalance: async (account, actualTotalBalance, note) => {
         const accountPocketsTotal =
           account.scope !== 'together'
-            ? devFixture.pockets
+            ? effectivePockets
                 .filter((p) => p.accountId === account.id)
                 .reduce((sum, p) => sum + p.balance, 0)
             : 0;
@@ -5472,6 +5880,89 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         return {count: drafts.length, total};
       },
+      savePaydaySplitPlan: async (plan) => {
+        setDevProfilePatchOverride((prev) => ({
+          ...prev,
+          paydaySplitPlan: normalizePaydaySplitPlan(plan),
+        }));
+      },
+      executePaydaySplit: async (input) => {
+        const personalAccs = effectiveAccounts.filter((a) => a.scope !== 'together');
+        const personalGls = effectiveGoals.filter((g) => g.scope !== 'together');
+        const plan = buildPaydaySplitExecution({
+          ownerId: devFixture.user.uid,
+          input,
+          personalAccounts: personalAccs,
+          pockets: effectivePockets,
+          personalGoals: personalGls,
+          categories: effectiveCategories,
+          fxRates,
+        });
+
+        if (plan.transactions.length > 0) {
+          setDevTransactionsOverride([...plan.transactions.reverse(), ...effectiveTransactions]);
+        }
+        if (plan.accountDeltas.size > 0) {
+          setDevAccountsOverride(
+            effectiveAccounts.map((acc) => {
+              const delta = plan.accountDeltas.get(acc.id);
+              if (!delta || Math.abs(delta) < 0.005) return acc;
+              return {
+                ...acc,
+                balance: Math.round((acc.balance + delta) * 100) / 100,
+              };
+            })
+          );
+        }
+        if (plan.pocketDeltas.size > 0) {
+          setDevPocketsOverride(
+            effectivePockets.map((p) => {
+              const delta = plan.pocketDeltas.get(p.id);
+              if (!delta || Math.abs(delta) < 0.005) return p;
+              return {
+                ...p,
+                balance: Math.round((p.balance + delta) * 100) / 100,
+              };
+            })
+          );
+        }
+        if (plan.goalDeltas.size > 0) {
+          setDevGoalsOverride(
+            effectiveGoals.map((g) => {
+              const delta = plan.goalDeltas.get(g.id);
+              if (!delta || Math.abs(delta) < 0.005) return g;
+              const nextCurrent = clampNumber(
+                Math.round((g.currentAmount + delta) * 100) / 100,
+                0,
+                LIMITS.QUANTITY_MAX
+              );
+              const nextStatus: GoalStatus =
+                g.status === 'archived'
+                  ? 'archived'
+                  : nextCurrent >= g.targetAmount
+                    ? 'completed'
+                    : 'active';
+              return {
+                ...g,
+                currentAmount: nextCurrent,
+                status: nextStatus,
+              };
+            })
+          );
+        }
+        setDevProfilePatchOverride((prev) => ({
+          ...prev,
+          paydaySplitPlan: plan.normalizedPlan,
+        }));
+
+        return {
+          loggedIncome: plan.loggedIncome,
+          transfersCount: plan.transfersCount,
+          pocketsCount: plan.pocketsCount,
+          goalsCount: plan.goalsCount,
+          allocatedTotal: plan.allocatedTotal,
+        };
+      },
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },
@@ -5486,6 +5977,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devDisabledModulesOverride,
     devPaydayScheduleOverride,
     devAccountsOverride,
+    devPocketsOverride,
+    devGoalsOverride,
     devCategoryGroupsOverride,
     devCategoriesOverride,
     devProfilePatchOverride,
