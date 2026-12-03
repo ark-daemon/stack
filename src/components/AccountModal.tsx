@@ -40,6 +40,7 @@ const ACCOUNT_TYPE_OPTIONS: {value: AccountType; label: string}[] = [
   {value: 'bank', label: 'Bank Account'},
   {value: 'ewallet', label: 'E-Wallet'},
   {value: 'cash', label: 'Physical Cash'},
+  {value: 'stored_value', label: 'Stored-Value Card (Beep / RFID)'},
   {value: 'crypto', label: 'Crypto Vault'},
   {value: 'stocks', label: 'Brokerage / Equities'},
 ];
@@ -70,6 +71,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [liquidityTierOverride, setLiquidityTierOverride] = useState<LiquidityTier | null>(null);
   const [accCurrency, setAccCurrency] = useState<CurrencyCode>(currency);
   const [balance, setBalance] = useState('');
+  const [lowBalanceThreshold, setLowBalanceThreshold] = useState('');
   const [color, setColor] = useState<CategoryColor>('teal');
   const [note, setNote] = useState('');
   const [scope, setScope] = useState<'mine' | 'together'>('mine');
@@ -141,6 +143,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setLiquidityTierOverride(editing.liquidityTier ?? null);
       setAccCurrency(editing.currency);
       setBalance(String(editing.balance));
+      setLowBalanceThreshold(
+        typeof editing.lowBalanceThreshold === 'number' && editing.lowBalanceThreshold > 0
+          ? String(editing.lowBalanceThreshold)
+          : ''
+      );
       setColor(editing.color);
       setNote(editing.note);
       setScope(editing.scope ?? 'mine');
@@ -155,6 +162,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setLiquidityTierOverride(null);
       setAccCurrency(currency);
       setBalance('');
+      setLowBalanceThreshold('');
       setColor('teal');
       setNote('');
       setScope(defaultScope === 'together' && togetherSpace ? 'together' : 'mine');
@@ -173,6 +181,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setInstitution(item.institution);
     setAccountType(item.accountType);
     setColor(item.color);
+    if (!editing && !lowBalanceThreshold.trim()) {
+      if (item.id === 'beep' || item.id === 'filipay' || item.id === 'suica' || item.id === 'ezlink') {
+        setLowBalanceThreshold('100');
+      } else if (item.id === 'autosweep' || item.id === 'easytrip') {
+        setLowBalanceThreshold('500');
+      }
+    }
     setDirectoryOpen(false);
   };
 
@@ -200,6 +215,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
     setSaving(true);
     setError('');
+    const rawThreshold = lowBalanceThreshold.trim();
+    const parsedThreshold = rawThreshold ? parseFloat(rawThreshold) : null;
+    if (rawThreshold && (!Number.isFinite(parsedThreshold) || (parsedThreshold ?? 0) <= 0)) {
+      setSaving(false);
+      setError('Enter a positive low-balance alert amount, or leave it blank.');
+      return;
+    }
     try {
       await saveAccount(
         {
@@ -209,6 +231,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           liquidityTier: liquidityTierOverride,
           currency: accCurrency,
           balance: numBal,
+          lowBalanceThreshold: parsedThreshold,
           institution: institution.trim(),
           color,
           note: note.trim(),
@@ -688,6 +711,31 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
         </div>
+
+        {activeLiquidityTier === 'liquid' && (
+          <div>
+            <label
+              htmlFor="account-low-balance-threshold"
+              className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+            >
+              Low-balance alert (optional)
+            </label>
+            <input
+              id="account-low-balance-threshold"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={lowBalanceThreshold}
+              onChange={(e) => setLowBalanceThreshold(e.target.value)}
+              placeholder="e.g. 100 (optional)"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            />
+            <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+              Highlights this card and shows a reload reminder when its balance drops at or below this amount.
+            </p>
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">

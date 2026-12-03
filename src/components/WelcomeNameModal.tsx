@@ -249,6 +249,9 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
         preset: tpl.preset,
         accountType: tpl.accountType,
         balance: !isSkip && Number.isFinite(parsedBal) ? parsedBal : 0,
+        ...(tpl.defaultLowBalanceThreshold !== undefined
+          ? {lowBalanceThreshold: tpl.defaultLowBalanceThreshold}
+          : {}),
         institution: tpl.institution,
         color: tpl.color,
         note: tpl.note,

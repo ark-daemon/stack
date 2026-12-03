@@ -49,6 +49,10 @@ export type AccountBrandId =
   | 'homecredit'
   | 'juanhand'
   | 'lazada'
+  | 'beep'
+  | 'autosweep'
+  | 'easytrip'
+  | 'filipay'
   | 'cash';
 
 interface BrandMatcher {
@@ -103,6 +107,10 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'homecredit', label: 'Home Credit', patterns: [/\bhome\s*credit\b/]},
   {id: 'juanhand', label: 'JuanHand', patterns: [/\bjuanhand\b/, /\bjuan\s*hand\b/]},
   {id: 'lazada', label: 'Lazada', patterns: [/\blazada\b/, /\blazpaylater\b/]},
+  {id: 'beep', label: 'Beep Card', patterns: [/\bbeep\b/]},
+  {id: 'autosweep', label: 'Autosweep RFID', patterns: [/\bautosweep\b/]},
+  {id: 'easytrip', label: 'Easytrip RFID', patterns: [/\beasytrip\b/]},
+  {id: 'filipay', label: 'FILIPAY Card', patterns: [/\bfilipay\b/]},
 ];
 
 const BRAND_LOGO_FILES: Partial<Record<AccountBrandId, string>> = {
@@ -950,6 +958,103 @@ const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => 
         </svg>
       );
 
+    case 'beep':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#172554" />
+          <circle cx="29" cy="11" r="6" fill="#38BDF8" fillOpacity="0.22" />
+          <text
+            x="20"
+            y="24"
+            textAnchor="middle"
+            fill="#F8FAFC"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="11.5"
+            letterSpacing="-0.3"
+          >
+            beep
+          </text>
+          <rect x="11" y="28.5" width="18" height="2.4" rx="1.2" fill="#38BDF8" />
+        </svg>
+      );
+
+    case 'autosweep':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#065F46" />
+          <text
+            x="20"
+            y="19"
+            textAnchor="middle"
+            fill="#ECFDF5"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="10.5"
+          >
+            AUTO
+          </text>
+          <text
+            x="20"
+            y="29.5"
+            textAnchor="middle"
+            fill="#6EE7B7"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="700"
+            fontSize="7.5"
+          >
+            SWEEP
+          </text>
+        </svg>
+      );
+
+    case 'easytrip':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#0369A1" />
+          <text
+            x="20"
+            y="19"
+            textAnchor="middle"
+            fill="#F0F9FF"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="10.5"
+          >
+            EASY
+          </text>
+          <text
+            x="20"
+            y="29.5"
+            textAnchor="middle"
+            fill="#FDE047"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="700"
+            fontSize="8"
+          >
+            TRIP
+          </text>
+        </svg>
+      );
+
+    case 'filipay':
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill="#0F766E" />
+          <text
+            x="20"
+            y="24.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize="11.5"
+          >
+            FILI
+          </text>
+        </svg>
+      );
+
     case 'cash':
       return (
         <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
@@ -1028,9 +1133,10 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
   }
 
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.teal;
-  const FallbackIcon = isCreditCard
-    ? CreditCard
-    : accountType === 'bank'
+  const FallbackIcon =
+    isCreditCard || accountType === 'stored_value'
+      ? CreditCard
+      : accountType === 'bank'
       ? Landmark
       : accountType === 'ewallet'
         ? Smartphone

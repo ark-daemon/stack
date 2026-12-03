@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {
   ArrowRight,
   Check,
+  Clock,
   Compass,
   Copy,
   Download,
@@ -10,6 +11,7 @@ import {
   FileJson,
   FileSpreadsheet,
   Keyboard,
+  Layers,
   LayoutGrid,
   Loader2,
   LogOut,
@@ -37,12 +39,18 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
-import {computeNextPaydayDate, formatPaydayScheduleLabel} from '../lib/financeMetrics';
+import {
+  DEFAULT_WORK_HOURS_PER_MONTH,
+  computeNextPaydayDate,
+  formatPaydayScheduleLabel,
+  resolveEffectiveHourlyRate,
+} from '../lib/financeMetrics';
 import {
   exportCombinedDataCsvAsync,
   exportFullBackupJson,
   exportPortfolioCsvAsync,
   exportTransactionsCsvAsync,
+  formatCurrency,
   formatShortDate,
   getAvatarColorClass,
   getInitials,
@@ -62,6 +70,7 @@ interface SettingsViewProps {
   onOpenTrackMore?: () => void;
   onOpenCsvImport?: () => void;
   onOpenSetupWizard?: () => void;
+  onOpenManageRoutines?: () => void;
   onStartTour?: (stepId?: string) => void;
   onOpenWelcomeCarousel?: () => void;
 }
@@ -70,6 +79,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenTrackMore,
   onOpenCsvImport,
   onOpenSetupWizard,
+  onOpenManageRoutines,
   onStartTour,
   onOpenWelcomeCarousel,
 }) => {
@@ -122,6 +132,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   useEffect(() => {
     setDisplayName(profile?.nameConfirmed === false ? '' : profile?.displayName || '');
   }, [profile?.displayName, profile?.nameConfirmed]);
+
+  const [incomeInput, setIncomeInput] = useState(() =>
+    typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
+      ? String(profile.monthlyNetIncome)
+      : ''
+  );
+  const [hoursPerMonthInput, setHoursPerMonthInput] = useState(() =>
+    typeof profile?.workHoursPerMonth === 'number' && profile.workHoursPerMonth > 0
+      ? String(profile.workHoursPerMonth)
+      : String(DEFAULT_WORK_HOURS_PER_MONTH)
+  );
+  const [savingHours, setSavingHours] = useState(false);
+
+  useEffect(() => {
+    setIncomeInput(
+      typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
+        ? String(profile.monthlyNetIncome)
+        : ''
+    );
+    setHoursPerMonthInput(
+      typeof profile?.workHoursPerMonth === 'number' && profile.workHoursPerMonth > 0
+        ? String(profile.workHoursPerMonth)
+        : String(DEFAULT_WORK_HOURS_PER_MONTH)
+    );
+  }, [profile?.monthlyNetIncome, profile?.workHoursPerMonth]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busyAction, setBusyAction] = useState<'sample' | 'clear' | 'name' | 'space' | null>(null);
   const [legalOpen, setLegalOpen] = useState(false);
@@ -1022,6 +1057,170 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               );
             })()}
+
+            {(() => {
+              const savedRate = resolveEffectiveHourlyRate(profile);
+              const parsedIncome = parseFloat(incomeInput);
+              const parsedHours = parseFloat(hoursPerMonthInput);
+              const previewHours =
+                Number.isFinite(parsedHours) && parsedHours > 0
+                  ? Math.min(744, Math.round(parsedHours))
+                  : DEFAULT_WORK_HOURS_PER_MONTH;
+              const previewRate =
+                Number.isFinite(parsedIncome) && parsedIncome > 0
+                  ? parsedIncome / previewHours
+                  : savedRate;
+              const hoursActive = Boolean(profile?.showHoursOfWork);
+
+              const handleSaveWorkRate = async (e: React.FormEvent) => {
+                e.preventDefault();
+                setSavingHours(true);
+                try {
+                  const hasValidIncome = Number.isFinite(parsedIncome) && parsedIncome > 0;
+                  await updatePreferences({
+                    monthlyNetIncome: hasValidIncome ? Math.round(parsedIncome * 100) / 100 : null,
+                    workHoursPerMonth: previewHours,
+                    showHoursOfWork: hasValidIncome ? true : false,
+                  });
+                  flashNotice(
+                    hasValidIncome
+                      ? 'Hours-of-Work rate saved and enabled'
+                      : 'Hours-of-Work rate cleared'
+                  );
+                } finally {
+                  setSavingHours(false);
+                }
+              };
+
+              return (
+                <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        Hours-of-Work Perspective
+                      </p>
+                      <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                        Shows expenses in hours of work inside Quick Entry
+                        {previewRate ? ` (≈ ${formatCurrency(previewRate, currency)}/hr)` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hoursActive}
+                      aria-label="Toggle hours of work perspective"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        if (!hoursActive && (!Number.isFinite(parsedIncome) || parsedIncome <= 0) && !savedRate) {
+                          showToast('Enter your monthly take-home pay below and click Save.', {
+                            tone: 'default',
+                          });
+                          return;
+                        }
+                        void updatePreferences({showHoursOfWork: !hoursActive});
+                      }}
+                      className={`min-h-[42px] w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 rounded-2xl border px-4 text-xs font-medium transition shrink-0 ${
+                        hoursActive
+                          ? 'border-brand-ink/30 bg-[#E6E6FA]/80 dark:bg-[#21203B]/80 text-brand-ink'
+                          : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>{hoursActive ? 'Shown' : 'Hidden'}</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-flex h-5 w-9 shrink-0 items-center justify-start rounded-full p-0.5 transition-colors duration-200 ${
+                          hoursActive ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                        }`}
+                      >
+                        <span
+                          className={`h-4 w-4 rounded-full bg-white dark:bg-[#0C0B12] shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                            hoursActive ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveWorkRate}
+                    className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-2.5 items-end"
+                  >
+                    <div>
+                      <label
+                        htmlFor="settings-monthly-net-income"
+                        className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1"
+                      >
+                        Monthly take-home pay ({currency})
+                      </label>
+                      <input
+                        id="settings-monthly-net-income"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        value={incomeInput}
+                        onChange={(e) => setIncomeInput(e.target.value)}
+                        placeholder="e.g. 32000"
+                        className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="settings-work-hours"
+                        className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1"
+                      >
+                        Work hrs / month
+                      </label>
+                      <input
+                        id="settings-work-hours"
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        max="744"
+                        value={hoursPerMonthInput}
+                        onChange={(e) => setHoursPerMonthInput(e.target.value)}
+                        className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingHours}
+                      className="btn-primary min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-medium disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {savingHours ? 'Saving…' : 'Save Rate'}
+                    </button>
+                  </form>
+                </div>
+              );
+            })()}
+
+            {onOpenManageRoutines && (
+              <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    One-Tap Multi-Leg Routines
+                  </p>
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+                    {(profile?.routines?.length ?? 0) === 0
+                      ? 'Bundle daily commutes or gas + toll stops into a 1-tap preset'
+                      : `${profile?.routines?.length} saved ${
+                          profile?.routines?.length === 1 ? 'routine' : 'routines'
+                        } ready inside Quick Entry`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenManageRoutines}
+                  className="min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <Layers className="h-4 w-4 text-brand-ink" />
+                  Manage Routines
+                </button>
+              </div>
+            )}
 
             <div className="pt-5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">

@@ -506,10 +506,13 @@ function findAccountMatch(
     const firstWord = accNameLower.split(/\s+/)[0];
     const presetObj = ACCOUNT_PRESETS.find((p) => p.id === acc.preset);
     const issuerLower = acc.institution.toLowerCase().trim();
+    const storedValueKeywords =
+      acc.accountType === 'stored_value' ? ['beep', 'autosweep', 'easytrip', 'filipay', 'rfid'] : [];
     const candidates = [
       ...(firstWord.length >= 3 ? [firstWord] : []),
       ...(issuerLower.length >= 3 && issuerLower !== 'credit card' ? [issuerLower] : []),
       ...(presetObj?.keywords ?? []),
+      ...storedValueKeywords,
     ];
     for (const token of candidates) {
       if (token.length < 2) continue;

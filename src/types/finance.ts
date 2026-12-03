@@ -8,10 +8,28 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type TransactionType = 'income' | 'expense' | 'transfer';
 export type AssetClass = 'stocks' | 'crypto' | 'cash' | 'real_estate' | 'debt';
 export type SavingsTargetMode = 'fixed' | 'percent';
-export type AccountType = 'bank' | 'ewallet' | 'cash' | 'crypto' | 'stocks';
+export type AccountType = 'bank' | 'ewallet' | 'cash' | 'stored_value' | 'crypto' | 'stocks';
 export type LiquidityTier = 'liquid' | 'marketable' | 'locked';
 export type PaydaySchedulePreset = '15_30' | '1_15' | 'monthly' | 'biweekly' | 'irregular';
 export type CommuteStyle = 'commute' | 'drive' | 'both' | 'wfh';
+
+export interface RoutineLeg {
+  id: string;
+  label: string;
+  amount: number;
+  categoryId: string;
+  accountId?: string;
+  tags?: string[];
+}
+
+export interface RoutinePreset {
+  id: string;
+  name: string;
+  icon: CategoryIconKey;
+  color: CategoryColor;
+  legs: RoutineLeg[];
+  createdAt?: Timestamp;
+}
 export interface PaydaySchedule {
   preset: PaydaySchedulePreset;
   dayOfMonth?: number; // 1..31, used when preset === 'monthly'
@@ -123,6 +141,11 @@ export interface UserProfile {
   paydaySchedule?: PaydaySchedule;
   commuteStyle?: CommuteStyle;
   pinnedCategoryIds?: string[];
+  routines?: RoutinePreset[];
+  monthlyNetIncome?: number | null;
+  workHoursPerMonth?: number | null;
+  hourlyRate?: number | null;
+  showHoursOfWork?: boolean;
   togetherSpaceId?: string;
   joinedSpaceIds?: string[];
   activeSpaceId?: string;
@@ -139,6 +162,7 @@ export interface Account {
   liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
+  lowBalanceThreshold?: number | null;
   institution: string;
   color: CategoryColor;
   note: string;
@@ -695,6 +719,7 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
 export type InstitutionDirectoryGroup =
   | 'PH Digital & E-Wallets'
   | 'PH Banks'
+  | 'Transit & Toll Cards'
   | 'Global Banks & Wallets'
   | 'Brokerages, Crypto & Funds'
   | 'Cash';
@@ -1213,6 +1238,62 @@ export const INSTITUTION_DIRECTORY: InstitutionDirectoryItem[] = [
     accountType: 'cash',
     color: 'slate',
     keywords: ['cash', 'wallet', 'petty cash'],
+  },
+
+  // Transit & Toll Cards
+  {
+    id: 'beep',
+    name: 'Beep Card',
+    institution: 'AF Payments (MRT / LRT / BGC Bus)',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'indigo',
+    keywords: ['beep', 'mrt', 'lrt', 'bgc bus', 'transit'],
+  },
+  {
+    id: 'autosweep',
+    name: 'Autosweep RFID',
+    institution: 'San Miguel Tollways (SLEX / Skyway / NAIAX)',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'emerald',
+    keywords: ['autosweep', 'slex', 'skyway', 'naiax', 'tplex', 'star', 'rfid', 'toll'],
+  },
+  {
+    id: 'easytrip',
+    name: 'Easytrip RFID',
+    institution: 'Metro Pacific Tollways (NLEX / SCTEX / CAVITEX)',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'sky',
+    keywords: ['easytrip', 'nlex', 'sctex', 'cavitex', 'calax', 'rfid', 'toll'],
+  },
+  {
+    id: 'filipay',
+    name: 'FILIPAY Card',
+    institution: 'FILIPAY Transport Card',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'teal',
+    keywords: ['filipay', 'modern jeep', 'e-jeep', 'transit'],
+  },
+  {
+    id: 'suica',
+    name: 'Suica / PASMO',
+    institution: 'JR East / Tokyo IC Card',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'emerald',
+    keywords: ['suica', 'pasmo', 'icoca', 'ic card', 'japan'],
+  },
+  {
+    id: 'ezlink',
+    name: 'EZ-Link / SimplyGo',
+    institution: 'TransitLink Singapore',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'violet',
+    keywords: ['ez-link', 'ezlink', 'simplygo', 'singapore', 'mrt'],
   },
 ];
 

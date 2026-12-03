@@ -12,6 +12,7 @@ import {
   Scale,
   Users,
   Wallet,
+  Zap,
 } from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
@@ -19,6 +20,7 @@ import {PocketModal} from '../components/PocketModal';
 import {useFinance} from '../context/FinanceContext';
 import {
   LIQUIDITY_TIER_META,
+  isAccountLowBalance,
   resolveAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency, formatPossessiveName, formatShortDate} from '../lib/format';
@@ -182,8 +184,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
         className="surface-card rounded-[28px] p-5 flex flex-col justify-between"
       >
         <div>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3 min-w-[175px] flex-1">
               <AccountLogo
                 name={acc.name}
                 institution={acc.institution}
@@ -218,7 +220,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   }`}
                   className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
                 >
-                  {acc.institution || acc.accountType} · {acc.currency}
+                  {acc.institution ||
+                    (acc.accountType === 'stored_value' ? 'Stored-Value Card' : acc.accountType)}{' '}
+                  · {acc.currency}
                   {resolveAccountLiquidityTier(acc) !== 'liquid' && (
                     <span> · {LIQUIDITY_TIER_META[resolveAccountLiquidityTier(acc)].shortLabel}</span>
                   )}
@@ -233,7 +237,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 ml-auto">
               {isOwner ? (
                 <>
                   <button
@@ -243,7 +247,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                     aria-label={`Update balance for ${acc.name}`}
                   >
                     <Scale className="h-3.5 w-3.5" />
-                    <span>Update balance</span>
+                    <span className="sm:hidden">Balance</span>
+                    <span className="hidden sm:inline">Update balance</span>
                   </button>
                   <button
                     type="button"
@@ -266,9 +271,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">Spendable</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+                  Spendable
+                </p>
+                {isAccountLowBalance(acc) && (
+                  <span
+                    title={`Low-balance alert at ${formatCurrency(
+                      acc.lowBalanceThreshold ?? 0,
+                      acc.currency,
+                      {masked: privacyMode}
+                    )}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FDF4E6] dark:bg-[#312412] px-2 py-0.5 text-[10px] font-semibold text-[#B87318] dark:text-[#F0B95B]"
+                  >
+                    <Zap className="h-3 w-3" />
+                    Low · Reload soon
+                  </span>
+                )}
+              </div>
               <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                 {formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}
               </p>
@@ -279,16 +301,36 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               )}
             </div>
 
-            {pocketsSum > 0 && (
-              <div className="text-left sm:text-right">
-                <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
-                  Total w/ Pockets
-                </p>
-                <p className="text-base font-medium tabular-nums text-brand-ink">
-                  {formatCurrency(acc.balance + pocketsSum, acc.currency, {masked: privacyMode})}
-                </p>
-              </div>
-            )}
+            <div className="flex flex-col items-start sm:items-end gap-1.5">
+              {pocketsSum > 0 && (
+                <div className="text-left sm:text-right">
+                  <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+                    Total w/ Pockets
+                  </p>
+                  <p className="text-base font-medium tabular-nums text-brand-ink">
+                    {formatCurrency(acc.balance + pocketsSum, acc.currency, {masked: privacyMode})}
+                  </p>
+                </div>
+              )}
+              {isOwner &&
+                onOpenTransfer &&
+                (acc.accountType === 'stored_value' || isAccountLowBalance(acc)) && (
+                  <button
+                    type="button"
+                    aria-label={`Top up ${acc.name}`}
+                    onClick={() =>
+                      onOpenTransfer({
+                        toAccountId: acc.id,
+                        currency: acc.currency,
+                      })
+                    }
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-brand-ink/25 bg-[#E6E6FA]/75 dark:bg-[#21203B] px-3 text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    <span>Top up</span>
+                  </button>
+                )}
+            </div>
           </div>
 
           {acc.note && (
@@ -469,8 +511,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
         className="surface-card surface-interactive rounded-[28px] overflow-hidden flex flex-col justify-between"
       >
         <div className="p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3 min-w-[175px] flex-1">
               <AccountLogo
                 name={card.name}
                 institution={card.issuer}

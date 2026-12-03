@@ -5,8 +5,11 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   FileText,
   Hash,
+  Layers,
+  Play,
   Plus,
   Repeat,
   Search,
@@ -25,8 +28,14 @@ import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {advanceDateByCadence, formatCurrency, formatLongDate} from '../lib/format';
 import {convertAmount} from '../lib/fx';
+import {
+  DEFAULT_WORK_HOURS_PER_MONTH,
+  formatHoursOfWork,
+  resolveEffectiveHourlyRate,
+} from '../lib/financeMetrics';
 import {triggerHaptic} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
+import {getRoutineTotal} from '../lib/routines';
 import {prioritizeExpenseCategories} from '../lib/seedData';
 import {
   buildAccountOptions,
@@ -46,6 +55,7 @@ import {
   type CategoryIconKey,
   type CurrencyCode,
   type RecurringCadence,
+  type RoutinePreset,
   type TransactionType,
 } from '../types/finance';
 
@@ -55,6 +65,7 @@ interface QuickEntryModalProps {
   defaultScope?: 'mine' | 'together';
   onClose: () => void;
   onOpenManualForm?: () => void;
+  onOpenManageRoutines?: () => void;
 }
 
 interface QuickChip {
@@ -113,6 +124,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   defaultScope = 'mine',
   onClose,
   onOpenManualForm,
+  onOpenManageRoutines,
 }) => {
   const {
     profile,
@@ -126,6 +138,8 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     privacyMode,
     togetherSpace,
     saveTransaction,
+    updatePreferences,
+    logRoutinePreset,
   } = useFinance();
   const {showToast} = useToast();
 
@@ -145,6 +159,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [showFeeRow, setShowFeeRow] = useState(false);
   const [showTagsRow, setShowTagsRow] = useState(false);
   const [showNoteRow, setShowNoteRow] = useState(false);
+  const [showHoursSetup, setShowHoursSetup] = useState(false);
+  const [incomeInput, setIncomeInput] = useState('');
+  const [hoursInput, setHoursInput] = useState(String(DEFAULT_WORK_HOURS_PER_MONTH));
+  const [runningRoutineId, setRunningRoutineId] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
   const [cadence, setCadence] = useState<RecurringCadence>('monthly');
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
@@ -194,6 +212,18 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setShowFeeRow(false);
     setShowTagsRow(false);
     setShowNoteRow(false);
+    setShowHoursSetup(false);
+    setIncomeInput(
+      typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
+        ? String(profile.monthlyNetIncome)
+        : ''
+    );
+    setHoursInput(
+      typeof profile?.workHoursPerMonth === 'number' && profile.workHoursPerMonth > 0
+        ? String(profile.workHoursPerMonth)
+        : String(DEFAULT_WORK_HOURS_PER_MONTH)
+    );
+    setRunningRoutineId(null);
     setIsRecurring(false);
     setCadence('monthly');
     setKeepOpenAfterSave(false);
@@ -288,6 +318,56 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const effectiveType: TransactionType = typeOverride ?? parsed.type;
   const effectiveCurrency: CurrencyCode = currencyOverride ?? parsed.currency;
   const effectiveDate = dateOverride ?? parsed.date;
+  const savedRoutines = profile?.routines ?? [];
+  const effectiveHourlyRate = useMemo(() => resolveEffectiveHourlyRate(profile), [profile]);
+  const hoursOfWorkLabel = useMemo(() => {
+    if (effectiveType !== 'expense' || !parsed.valid || !profile?.showHoursOfWork || !effectiveHourlyRate) {
+      return null;
+    }
+    const baseAmt = convertAmount(parsed.amount, effectiveCurrency, currency, fxRates);
+    return formatHoursOfWork(baseAmt, effectiveHourlyRate);
+  }, [effectiveType, parsed.valid, parsed.amount, profile?.showHoursOfWork, effectiveHourlyRate, effectiveCurrency, currency, fxRates]);
+
+  const handleRunRoutine = async (routine: RoutinePreset) => {
+    if (runningRoutineId) return;
+    setRunningRoutineId(routine.id);
+    try {
+      const res = await logRoutinePreset(routine, {date: effectiveDate, scope});
+      triggerHaptic('success');
+      showToast(
+        `Logged ${routine.name} (${res.count} ${res.count === 1 ? 'item' : 'items'} · ${formatCurrency(
+          res.total,
+          currency
+        )})`,
+        {tone: 'success'}
+      );
+      if (!keepOpenAfterSave) {
+        onClose();
+      }
+    } finally {
+      setRunningRoutineId(null);
+    }
+  };
+
+  const handleSaveHoursSetup = async () => {
+    const net = parseFloat(incomeInput);
+    const hrs = parseFloat(hoursInput);
+    const cleanHrs = Number.isFinite(hrs) && hrs > 0 ? Math.min(744, Math.round(hrs)) : DEFAULT_WORK_HOURS_PER_MONTH;
+    if (!Number.isFinite(net) || net <= 0) {
+      await updatePreferences({showHoursOfWork: false, monthlyNetIncome: null, workHoursPerMonth: cleanHrs});
+      showToast('Hours-of-Work perspective turned off.', {tone: 'default'});
+      setShowHoursSetup(false);
+      return;
+    }
+    await updatePreferences({
+      monthlyNetIncome: Math.round(net * 100) / 100,
+      workHoursPerMonth: cleanHrs,
+      showHoursOfWork: true,
+    });
+    triggerHaptic('success');
+    showToast('Hours-of-Work converter enabled.', {tone: 'success'});
+    setShowHoursSetup(false);
+  };
   const nextRecurringDate = useMemo(
     () => advanceDateByCadence(effectiveDate, cadence),
     [effectiveDate, cadence]
@@ -994,9 +1074,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 className="focus-ring-none w-full bg-transparent text-base sm:text-[17px] font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#94A3B3] dark:placeholder:text-[#526273] focus:outline-none"
               />
 
-              {/* Inline Math Badge + FX conversion note */}
+              {/* Inline Math Badge + FX conversion note + Hours-of-Work */}
               {(parsed.amountExpression ||
-                (parsed.valid && effectiveCurrency !== currency)) && (
+                (parsed.valid && effectiveCurrency !== currency) ||
+                Boolean(hoursOfWorkLabel)) && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
                   {parsed.amountExpression && (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-[#E6E6FA]/75 dark:bg-[#21203B] px-2 py-0.5 font-medium text-brand-ink">
@@ -1010,6 +1091,12 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                         convertAmount(parsed.amount, effectiveCurrency, currency, fxRates),
                         currency
                       )}
+                    </span>
+                  )}
+                  {hoursOfWorkLabel && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF2E5] dark:bg-[#332615] px-2 py-0.5 font-medium text-[#B87318] dark:text-[#F0B95B]">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      <span>≈ {hoursOfWorkLabel}</span>
                     </span>
                   )}
                 </div>
@@ -1054,6 +1141,63 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 )}
               </div>
             </div>
+
+            {/* 1B. One-Tap Multi-Leg Routines (Expenses) */}
+            {!hasContent && effectiveType === 'expense' && (savedRoutines.length > 0 || onOpenManageRoutines) && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                    <Layers className="h-3 w-3 text-brand-ink" />
+                    <span>Routines</span>
+                  </p>
+                  {onOpenManageRoutines && (
+                    <button
+                      type="button"
+                      onClick={onOpenManageRoutines}
+                      className="text-[11px] font-medium text-brand-ink hover:underline"
+                    >
+                      Manage
+                    </button>
+                  )}
+                </div>
+                {savedRoutines.length > 0 ? (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
+                    {savedRoutines.map((routine) => {
+                      const total = getRoutineTotal(routine);
+                      const isRunning = runningRoutineId === routine.id;
+                      return (
+                        <button
+                          key={routine.id}
+                          type="button"
+                          disabled={runningRoutineId !== null}
+                          onClick={() => void handleRunRoutine(routine)}
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl border border-brand-ink/25 bg-[#E6E6FA]/65 dark:bg-[#21203B]/75 px-2.5 py-1 text-xs hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] active:scale-[0.98] disabled:opacity-60 transition whitespace-nowrap"
+                        >
+                          <Play className="h-3 w-3 text-brand-ink shrink-0" weight="fill" />
+                          <span className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                            {isRunning ? 'Logging…' : routine.name}
+                          </span>
+                          <span className="text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                            · {routine.legs.length} legs · {formatCurrency(total, currency)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  onOpenManageRoutines && (
+                    <button
+                      type="button"
+                      onClick={onOpenManageRoutines}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-dashed border-[#C7C2DE] dark:border-[#342F4E] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50 hover:text-brand-ink transition"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-brand-ink" />
+                      <span>Set up 1-tap multi-leg routines (e.g. Commute)</span>
+                    </button>
+                  )
+                )}
+              </div>
+            )}
 
             {/* 2. Frequent / Recent Entries (single compact horizontal strip so Category stays visible) */}
             {!hasContent && (
@@ -1488,6 +1632,24 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   </span>
                 </button>
               )}
+
+              {effectiveType === 'expense' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setShowHoursSetup((v) => !v);
+                  }}
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-medium transition ${
+                    showHoursSetup || profile?.showHoursOfWork
+                      ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/60 text-brand-ink'
+                      : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>Work hrs</span>
+                </button>
+              )}
             </div>
 
             {effectiveType === 'expense' && showFeeRow && (
@@ -1613,6 +1775,66 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   placeholder="Add a quick memo or reference…"
                   className="focus-ring-none flex-1 bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
                 />
+              </div>
+            )}
+
+            {effectiveType === 'expense' && showHoursSetup && (
+              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    Hours-of-Work Perspective
+                  </span>
+                  <span className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                    {effectiveHourlyRate
+                      ? `≈ ${formatCurrency(effectiveHourlyRate, currency)}/hr`
+                      : 'Set monthly take-home'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    value={incomeInput}
+                    onChange={(e) => setIncomeInput(e.target.value)}
+                    placeholder="Monthly net pay"
+                    aria-label="Monthly net income"
+                    className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="744"
+                    value={hoursInput}
+                    onChange={(e) => setHoursInput(e.target.value)}
+                    placeholder="Hours / mo (160)"
+                    aria-label="Work hours per month"
+                    className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  {profile?.showHoursOfWork && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void updatePreferences({showHoursOfWork: false});
+                        setShowHoursSetup(false);
+                      }}
+                      className="min-h-[32px] rounded-xl px-2.5 text-xs font-medium text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                    >
+                      Hide badge
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveHoursSetup()}
+                    className="btn-primary min-h-[32px] rounded-xl px-3 text-xs font-semibold"
+                  >
+                    Save
+                  </button>
+                </div>
               </div>
             )}
 

@@ -1,7 +1,8 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Plus, Repeat, Scale, ShieldCheck, Trash2} from './icons';
+import {Clock, Plus, Repeat, Scale, ShieldCheck, Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {formatHoursOfWork, resolveEffectiveHourlyRate} from '../lib/financeMetrics';
 import {
   advanceDateByCadence,
   formatCurrency,
@@ -114,6 +115,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     const plain = parseFloat(amount);
     return Number.isFinite(plain) && plain > 0 ? plain : 0;
   }, [amount]);
+
+  const effectiveHourlyRate = useMemo(
+    () => resolveEffectiveHourlyRate(profile),
+    [profile]
+  );
+  const hoursOfWorkLabel = useMemo(() => {
+    if (type !== 'expense' || !profile?.showHoursOfWork || !effectiveHourlyRate || evaluatedAmount <= 0) {
+      return null;
+    }
+    const baseAmt = convertAmount(evaluatedAmount, txCurrency, currency, fxRates);
+    return formatHoursOfWork(baseAmt, effectiveHourlyRate);
+  }, [type, profile?.showHoursOfWork, effectiveHourlyRate, evaluatedAmount, txCurrency, currency, fxRates]);
 
   const parsedTransferFee = useMemo(() => {
     if (type !== 'transfer') return 0;
@@ -671,6 +684,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 className="w-full min-h-[54px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-12 pr-4 text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#94A3B3] dark:placeholder:text-[#4E5E6F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
+            {hoursOfWorkLabel && (
+              <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <Clock className="h-3 w-3 text-brand-ink" />
+                <span>≈ {hoursOfWorkLabel}</span>
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
