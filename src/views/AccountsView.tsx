@@ -5,7 +5,10 @@ import {
   ChevronDown,
   CreditCard as CreditCardIcon,
   Edit3,
+  Eye,
   EyeOff,
+  LayoutGrid,
+  List,
   Lock,
   PiggyBank,
   Plus,
@@ -51,6 +54,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
     transactions,
     currency,
     privacyMode,
+    togglePrivacyMode,
     togetherSpace,
     spaceMembers,
     convertToBase,
@@ -73,6 +77,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
   const [expandedAccountId, setExpandedAccountId] = useState<string | null>(null);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'compact' | 'cards'>(() => {
+    try {
+      const saved = window.localStorage.getItem('stakd_accounts_view_v1');
+      if (saved === 'compact' || saved === 'cards') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return typeof window !== 'undefined' && window.innerWidth < 640 ? 'compact' : 'cards';
+  });
+
+  const handleSetViewMode = (next: 'compact' | 'cards') => {
+    if (next === viewMode) return;
+    triggerHaptic('selection');
+    setViewMode(next);
+    try {
+      window.localStorage.setItem('stakd_accounts_view_v1', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const otherMembers = useMemo(
     () => spaceMembers.filter((m) => !m.isMe),
@@ -177,6 +201,68 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       .filter((t) => t.accountId === acc.id || t.toAccountId === acc.id)
       .slice(0, 6);
     const isExpanded = expandedAccountId === acc.id;
+
+    if (viewMode === 'compact') {
+      const totalWithPockets = acc.balance + pocketsSum;
+      return (
+        <div
+          key={`${acc.scope ?? 'mine'}_${acc.id}`}
+          className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition hover:bg-[#FAF9FE] dark:hover:bg-[#1B182A]"
+        >
+          <button
+            type="button"
+            onClick={() => (isOwner ? openReconcileAccount(acc) : openEditAccount(acc))}
+            className="flex flex-1 items-center justify-between gap-3 min-w-0 text-left"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3
+                  dir="auto"
+                  title={acc.name}
+                  className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                >
+                  {acc.name}
+                </h3>
+                {accPockets.length > 0 && (
+                  <span className="shrink-0 rounded-md bg-[#E6E6FA]/80 dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-brand-ink">
+                    +{accPockets.length}
+                  </span>
+                )}
+                {isAccountLowBalance(acc) && (
+                  <span className="shrink-0 h-1.5 w-1.5 rounded-full bg-[#B87318]" aria-label="Low balance" />
+                )}
+              </div>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                {formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
+              </p>
+              <p className="text-[10px] font-medium uppercase tracking-wide text-[#738291] dark:text-[#6E7E8F] truncate">
+                {acc.currency}
+                {acc.institution ? ` · ${acc.institution}` : ''}
+                {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
+              </p>
+            </div>
+            <AccountLogo
+              name={acc.name}
+              institution={acc.institution}
+              preset={acc.preset}
+              accountType={acc.accountType}
+              color={acc.color}
+              size="md"
+            />
+          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => openEditAccount(acc)}
+              aria-label={`Edit ${acc.name}`}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      );
+    }
 
     return (
       <div
@@ -717,7 +803,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
   };
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 sm:space-y-6 pb-6 sm:pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
         <div className="hidden lg:block">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
@@ -785,25 +871,61 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-            {onOpenTransfer && (
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* List vs Cards view toggle */}
+            <div
+              role="group"
+              aria-label="Accounts view style"
+              className="surface-card inline-flex shrink-0 rounded-2xl p-1"
+            >
               <button
                 type="button"
-                onClick={() => onOpenTransfer()}
-                className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+                onClick={() => handleSetViewMode('compact')}
+                aria-pressed={viewMode === 'compact'}
+                className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                  viewMode === 'compact'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
               >
-                <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
-                Transfer
+                <List className="h-3.5 w-3.5" />
+                <span>List</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={openNewAccount}
-              className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap`}
-            >
-              <Plus className="h-4 w-4" />
-              Add Account
-            </button>
+              <button
+                type="button"
+                onClick={() => handleSetViewMode('cards')}
+                aria-pressed={viewMode === 'cards'}
+                className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                  viewMode === 'cards'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 flex-1 sm:flex-initial">
+              {onOpenTransfer && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTransfer()}
+                  className="surface-card inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+                >
+                  <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
+                  Transfer
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openNewAccount}
+                className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium active:scale-[0.98] transition whitespace-nowrap`}
+              >
+                <Plus className="h-4 w-4" />
+                Add Account
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -812,14 +934,27 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
       <div
         className={`grid grid-cols-2 ${
           visibleCreditCards.length > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'
-        } gap-3 sm:gap-4`}
+        } gap-2.5 sm:gap-4`}
       >
-        <div className="col-span-2 sm:col-span-1 surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <div className="flex items-baseline justify-between sm:block gap-2">
+        <div className="col-span-2 sm:col-span-1 surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5 min-w-0">
+          <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Total Liquid ({currency})</p>
-            <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] sm:hidden">
-              {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] sm:hidden">
+                {filteredAccounts.length} {filteredAccounts.length === 1 ? 'acct' : 'accts'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void togglePrivacyMode();
+                }}
+                aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+              >
+                {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            </div>
           </div>
           <p
             title={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
@@ -960,7 +1095,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </button>
 
               {!sharedCollapsed && (
-                <div className="animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div
+                  className={`animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 ${
+                    viewMode === 'compact' ? 'gap-2 sm:gap-2.5' : 'gap-3.5 sm:gap-4'
+                  }`}
+                >
                   {sharedGroupAccounts.map(renderAccountCard)}
                 </div>
               )}
@@ -997,7 +1136,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
               </button>
 
               {!privateCollapsed && (
-                <div className="animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div
+                  className={`animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 ${
+                    viewMode === 'compact' ? 'gap-2 sm:gap-2.5' : 'gap-3.5 sm:gap-4'
+                  }`}
+                >
                   {personalGroupAccounts.map(renderAccountCard)}
                 </div>
               )}

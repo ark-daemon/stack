@@ -6,6 +6,9 @@ import {
   computeSafeToSpend,
   formatHoursOfWork,
   formatPaydayScheduleLabel,
+  getLoanMonthlyInstallment,
+  getNextLoanDueDate,
+  getTransactionCashback,
   getTransactionSourceDeduction,
   isAccountLowBalance,
   isExcludedFromCashflow,
@@ -474,4 +477,43 @@ test('resolveEffectiveHourlyRate and formatHoursOfWork compute minutes, hours, a
   assert.equal(formatHoursOfWork(9600, 200), '6 workdays');
   assert.equal(formatHoursOfWork(0, 200), null);
   assert.equal(formatHoursOfWork(200, null), null);
+});
+
+test('getTransactionCashback returns positive cashback only for expenses', () => {
+  assert.equal(getTransactionCashback({type: 'expense', cashback: 12.5}), 12.5);
+  assert.equal(getTransactionCashback({type: 'expense', cashback: 0}), 0);
+  assert.equal(getTransactionCashback({type: 'expense'}), 0);
+  assert.equal(getTransactionCashback({type: 'income', cashback: 50}), 0);
+  assert.equal(getTransactionCashback({type: 'transfer', cashback: 50}), 0);
+});
+
+test('getLoanMonthlyInstallment and getNextLoanDueDate handle 1x and 2x/month loans', () => {
+  assert.equal(getLoanMonthlyInstallment({monthlyInstallment: 2500}), 2500);
+  assert.equal(
+    getLoanMonthlyInstallment({monthlyInstallment: 2500, paymentFrequency: 'monthly'}),
+    2500
+  );
+  assert.equal(
+    getLoanMonthlyInstallment({monthlyInstallment: 2500, paymentFrequency: 'twice_monthly'}),
+    5000
+  );
+
+  // Twice monthly 15th & 30th: before 15th -> 15th, between 15 & 30 -> 30th, after 30 -> next month 15th
+  assert.equal(
+    getNextLoanDueDate({dueDay: 15, secondDueDay: 30, paymentFrequency: 'twice_monthly'}, '2026-11-10'),
+    '2026-11-15'
+  );
+  assert.equal(
+    getNextLoanDueDate({dueDay: 15, secondDueDay: 30, paymentFrequency: 'twice_monthly'}, '2026-11-16'),
+    '2026-11-30'
+  );
+  assert.equal(
+    getNextLoanDueDate({dueDay: 15, secondDueDay: 30, paymentFrequency: 'twice_monthly'}, '2026-12-31'),
+    '2027-01-15'
+  );
+  // Clamps day 30 to Feb 28 on non-leap year
+  assert.equal(
+    getNextLoanDueDate({dueDay: 15, secondDueDay: 30, paymentFrequency: 'twice_monthly'}, '2026-02-18'),
+    '2026-02-28'
+  );
 });

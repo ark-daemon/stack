@@ -359,14 +359,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     formatCurrency(val, currency, {...opts, masked: privacyMode});
 
   return (
-    <div className="space-y-6 pb-6">
-      {/* Airy Greeting Header */}
+    <div className="space-y-3.5 sm:space-y-6 pb-4 sm:pb-6">
+      {/* Compact Mobile / Airy Desktop Greeting Header */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="text-xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
             {getGreeting()}, {firstName}
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#738291] dark:text-[#6E7E8F]">
+          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#738291] dark:text-[#6E7E8F]">
             {formatFullTodayLabel()}
             {togetherSpace ? ` · Active space: ${togetherSpace.name}` : ''}
           </p>
@@ -376,15 +376,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           type="button"
           data-tour="privacy-toggle"
           onClick={() => {
-            const nextHidden = !privacyMode;
+            triggerHaptic('selection');
             void togglePrivacyMode();
-            showToast(nextHidden ? 'Balances hidden' : 'Balances visible');
           }}
           aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
           title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-          className="hidden lg:flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl surface-card text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white transition"
+          className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl surface-card text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white transition"
         >
-          {privacyMode ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
+          {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
 
@@ -453,8 +452,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </AnimatePresence>
 
       {/* Safe-to-Spend Top Card with Tap-to-Expand Math */}
-      <section className="surface-card rounded-[28px] p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="surface-card rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -518,7 +517,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               aria-expanded={safeToSpendOpen}
               className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-brand-ink whitespace-nowrap"
             >
-              <span>{safeToSpendOpen ? 'Hide math' : 'See math'}</span>
+              <span className="btn-label-stack">
+                <span data-hidden={safeToSpendOpen ? 'true' : undefined}>See math</span>
+                <span data-hidden={!safeToSpendOpen ? 'true' : undefined}>Hide math</span>
+              </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-150 ${
                   safeToSpendOpen ? 'rotate-180' : ''
@@ -668,31 +670,87 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* 2-Card Hero Row: Spotlight Net Worth · 6M  +  This Month */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-stretch">
         {/* Left: Spotlight Hero Net Worth Sparkline */}
-        <section className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between">
+        <section className="lg:col-span-6 surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
-                Net Worth · 6M
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
+                  Net Worth · 6M
+                </span>
+                <button
+                  type="button"
+                  data-tour="mobile-privacy-toggle"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    void togglePrivacyMode();
+                  }}
+                  aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+                  className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+                >
+                  {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigate('portfolio')}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-1.5 text-xs font-medium text-brand-ink hover:underline transition whitespace-nowrap"
+                className="inline-flex min-h-[30px] sm:min-h-[36px] items-center gap-1 rounded-xl px-1.5 text-xs font-medium text-brand-ink hover:underline transition whitespace-nowrap"
               >
                 View net worth
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <p className="mt-1.5 text-[clamp(1.65rem,7.2vw,2.375rem)] sm:text-[38px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
+            <p className="mt-1 sm:mt-1.5 text-[clamp(1.45rem,6.2vw,2.25rem)] sm:text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
               <AnimatedCurrency value={netWorth} currency={currency} masked={privacyMode} />
             </p>
 
+            {/* Next Upcoming Bill & Income Mini Glance */}
+            {(() => {
+              const activeRec = recurringItems
+                .filter((r) => r.status === 'active')
+                .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+              const nextExp = activeRec.find((r) => r.type === 'expense');
+              const nextInc = activeRec.find((r) => r.type === 'income');
+              if (!nextExp && !nextInc) return null;
+              return (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.07]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('recurring')}
+                    className="text-left min-w-0"
+                  >
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+                      Next Bill
+                    </span>
+                    <span className="block truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      {nextExp
+                        ? `${nextExp.title} · ${formatShortDate(nextExp.nextDueDate)}`
+                        : 'None'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('recurring')}
+                    className="text-left min-w-0"
+                  >
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+                      Next Income
+                    </span>
+                    <span className="block truncate text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]">
+                      {nextInc
+                        ? `${nextInc.title} · ${formatShortDate(nextInc.nextDueDate)}`
+                        : 'None'}
+                    </span>
+                  </button>
+                </div>
+              );
+            })()}
+
             {netWorthDelta && !privacyMode && (
               <p
-                className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
+                className={`mt-1.5 sm:mt-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
                   netWorthDelta.diff >= 0
                     ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                     : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -709,7 +767,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
           </div>
 
-          <div className="mt-5 h-24 w-full">
+          <div className="mt-3 h-16 sm:mt-5 sm:h-24 w-full">
             <EChartsAreaChart
               data={trendData}
               config={sparklineConfig}
@@ -728,8 +786,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
 
         {/* Right: This Month 4-Row Summary */}
-        <section className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-3">
+        <section className="lg:col-span-6 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
             <div className="flex items-center gap-0.5 min-w-0">
               <button
                 type="button"
@@ -772,8 +830,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </button>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
+          <div className="space-y-0.5 sm:space-y-1.5">
+            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-1.5 sm:py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
               <div className="flex items-center gap-3">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]">
                   <TrendingUp className="h-4 w-4" weight="duotone" />
@@ -886,7 +944,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             New Entry: try &ldquo;245 coffee gotyme&rdquo;, &ldquo;145+85 lunch&rdquo;, or &ldquo;3k transfer bpi to gotyme&rdquo;
           </span>
         </div>
-        <kbd className="inline-flex shrink-0 items-center rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+        <kbd className="desktop-kbd-only shrink-0 items-center rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
           N
         </kbd>
       </button>
@@ -1040,7 +1098,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 No transactions logged yet
               </p>
               <p className="mt-1 max-w-xs text-xs text-[#738291] dark:text-[#6E7E8F] leading-relaxed">
-                Record your first expense, paycheck, or transfer, or press <kbd className="font-mono">N</kbd> anytime.
+                <span className="desktop-inline-only">
+                  Record your first expense, paycheck, or transfer, or press{' '}
+                  <kbd className="font-mono">N</kbd> anytime.
+                </span>
+                <span className="touch-inline-only">
+                  Tap + below to log your first expense, paycheck, or transfer.
+                </span>
               </p>
               <button
                 type="button"

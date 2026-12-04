@@ -3,13 +3,12 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BarChart3,
+  Bell,
   Check,
   ChevronDown,
   ChevronRight,
   Compass,
   CreditCard,
-  Eye,
-  EyeOff,
   Globe2,
   Home,
   IconContext,
@@ -19,19 +18,20 @@ import {
   PieChart,
   Plus,
   Repeat,
-  Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
   Tag,
   Target,
+  User,
   Users,
   Wallet,
   type AppIcon,
 } from './components/icons';
 import {StakdMark} from './components/CategoryIcon';
 import {ErrorBoundary} from './components/ErrorBoundary';
+import {NotificationsSheet, useNotificationAlertCount} from './components/NotificationsSheet';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
@@ -39,8 +39,9 @@ import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/re
 import {FinanceProvider, useFinance} from './context/FinanceContext';
 import {ToastProvider, useToast} from './context/ToastContext';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
-import {getCurrentMonthKey} from './lib/format';
+import {formatCurrency, getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
+import {sendLocalSystemNotification} from './lib/pushNotifications';
 import {
   getInteractiveTourStorageKey,
   shouldAutoLaunchInteractiveTour,
@@ -76,9 +77,6 @@ const GuidedTourOverlay = lazy(() =>
 );
 const HoldingModal = lazy(() =>
   import('./components/HoldingModal').then((m) => ({default: m.HoldingModal}))
-);
-const OnboardingCarouselModal = lazy(() =>
-  import('./components/OnboardingCarouselModal').then((m) => ({default: m.OnboardingCarouselModal}))
 );
 const QuickEntryModal = lazy(() =>
   import('./components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
@@ -212,85 +210,285 @@ const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'settings',
 ]);
 
-const WorkspaceSkeleton: React.FC = () => (
-  <div className="space-y-6 pb-6" aria-busy="true" aria-label="Loading workspace">
-    {/* Greeting header */}
-    <div className="flex items-start justify-between gap-4">
-      <div className="space-y-2.5">
-        <div className="shimmer-block h-7 sm:h-8 w-48 sm:w-64 rounded-xl" />
-        <div className="shimmer-block h-3.5 w-36 sm:w-52 rounded-lg" />
-      </div>
-      <div className="hidden lg:block shimmer-block h-10 w-10 rounded-2xl" />
-    </div>
-
-    {/* 2-Card Hero Row */}
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-      <div className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
-        <div>
-          <div className="flex items-center justify-between">
-            <div className="shimmer-block h-3.5 w-24 rounded-md" />
-            <div className="shimmer-block h-3.5 w-24 rounded-md" />
+const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
+  if (tab === 'accounts') {
+    return (
+      <div className="space-y-5 pb-6" aria-busy="true" aria-label="Loading accounts">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="shimmer-block h-10 w-60 rounded-2xl" />
+          <div className="grid grid-cols-2 sm:flex gap-2">
+            <div className="shimmer-block h-11 sm:w-28 rounded-2xl" />
+            <div className="shimmer-block h-11 sm:w-32 rounded-2xl" />
           </div>
-          <div className="shimmer-block mt-3 h-10 w-52 rounded-xl" />
-          <div className="shimmer-block mt-2.5 h-3.5 w-32 rounded-md" />
         </div>
-        <div className="shimmer-block mt-5 h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="surface-card rounded-[24px] p-4 sm:p-5 space-y-2.5 min-h-[104px]">
+              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-7 w-32 rounded-lg" />
+              <div className="shimmer-block h-3 w-28 rounded-md" />
+            </div>
+          ))}
+        </div>
+        <div className="space-y-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="surface-card rounded-[28px] p-5 space-y-3 min-h-[168px]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="shimmer-block h-11 w-11 rounded-2xl" />
+                  <div className="space-y-2">
+                    <div className="shimmer-block h-4 w-36 rounded-md" />
+                    <div className="shimmer-block h-3 w-24 rounded-md" />
+                  </div>
+                </div>
+                <div className="shimmer-block h-6 w-20 rounded-full" />
+              </div>
+              <div className="shimmer-block h-7 w-40 rounded-lg" />
+              <div className="shimmer-block h-3.5 w-48 rounded-md" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'transactions') {
+    return (
+      <div className="space-y-5 pb-6" aria-busy="true" aria-label="Loading transactions">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="shimmer-block h-7 sm:h-8 w-44 rounded-xl" />
+            <div className="shimmer-block h-3.5 w-60 rounded-lg" />
+          </div>
+          <div className="hidden sm:flex gap-2">
+            <div className="shimmer-block h-10 w-24 rounded-2xl" />
+            <div className="shimmer-block h-10 w-32 rounded-2xl" />
+          </div>
+        </div>
+        <div className="surface-card rounded-2xl p-3 space-y-2.5">
+          <div className="shimmer-block h-10 w-full rounded-xl" />
+          <div className="flex gap-2 overflow-hidden">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="shimmer-block h-8 w-24 shrink-0 rounded-full" />
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="surface-card rounded-[24px] p-4 sm:p-5 space-y-2 min-h-[96px]">
+              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-7 w-32 rounded-lg" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="shimmer-block h-10 w-10 rounded-2xl shrink-0" />
+                  <div className="space-y-2">
+                    <div className="shimmer-block h-3.5 w-36 rounded-md" />
+                    <div className="shimmer-block h-3 w-24 rounded-md" />
+                  </div>
+                </div>
+                <div className="space-y-2 flex flex-col items-end">
+                  <div className="shimmer-block h-4 w-20 rounded-md" />
+                  <div className="shimmer-block h-3 w-12 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="lg:col-span-5 surface-card rounded-[28px] p-5 min-h-[300px] space-y-3">
+            <div className="shimmer-block h-5 w-40 rounded-md" />
+            <div className="shimmer-block h-56 w-full rounded-2xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'settings') {
+    return (
+      <div className="space-y-6 pb-6" aria-busy="true" aria-label="Loading settings">
+        <div className="hidden lg:block space-y-2">
+          <div className="shimmer-block h-8 w-36 rounded-xl" />
+          <div className="shimmer-block h-3.5 w-72 rounded-lg" />
+        </div>
+        <div className="surface-recessed rounded-2xl p-1 grid grid-cols-3 gap-1">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="shimmer-block h-[42px] rounded-xl" />
+          ))}
+        </div>
+        <div className="surface-card rounded-[28px] p-5 sm:p-6 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
+              <div className="space-y-2">
+                <div className="shimmer-block h-4 w-40 rounded-md" />
+                <div className="shimmer-block h-3 w-64 rounded-md" />
+              </div>
+              <div className="shimmer-block h-10 w-32 rounded-2xl shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab !== 'overview') {
+    return (
+      <div className="space-y-5 pb-6" aria-busy="true" aria-label="Loading workspace section">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="shimmer-block h-7 sm:h-8 w-44 sm:w-56 rounded-xl" />
+            <div className="shimmer-block h-3.5 w-40 sm:w-64 rounded-lg" />
+          </div>
+          <div className="shimmer-block h-10 w-28 rounded-2xl" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="surface-card rounded-[24px] p-4 sm:p-5 space-y-2.5 min-h-[104px]">
+              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-7 w-32 rounded-lg" />
+              <div className="shimmer-block h-3 w-20 rounded-md" />
+            </div>
+          ))}
+        </div>
+        <div className="surface-card rounded-[28px] p-5 sm:p-6 space-y-4 min-h-[280px]">
+          <div className="flex items-center justify-between">
+            <div className="shimmer-block h-5 w-40 rounded-md" />
+            <div className="shimmer-block h-8 w-24 rounded-xl" />
+          </div>
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3 py-2">
+                <div className="flex items-center gap-3">
+                  <div className="shimmer-block h-10 w-10 rounded-2xl shrink-0" />
+                  <div className="space-y-2">
+                    <div className="shimmer-block h-3.5 w-36 rounded-md" />
+                    <div className="shimmer-block h-3 w-24 rounded-md" />
+                  </div>
+                </div>
+                <div className="shimmer-block h-4 w-20 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-6" aria-busy="true" aria-label="Loading workspace">
+      {/* Greeting header */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-2.5">
+          <div className="shimmer-block h-7 sm:h-8 w-48 sm:w-64 rounded-xl" />
+          <div className="shimmer-block h-3.5 w-36 sm:w-52 rounded-lg" />
+        </div>
+        <div className="hidden lg:block shimmer-block h-10 w-10 rounded-2xl" />
       </div>
 
-      <div className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
-        <div className="flex items-center justify-between mb-3">
-          <div className="shimmer-block h-7 w-32 rounded-xl" />
-          <div className="shimmer-block h-4 w-16 rounded-md" />
-        </div>
+      {/* Safe-to-Spend Top Card skeleton matching OverviewView */}
+      <div className="surface-card rounded-[28px] p-5 sm:p-6 min-h-[126px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-2.5">
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-3 px-2 py-1.5">
-              <div className="flex items-center gap-3">
-                <div className="shimmer-block h-8 w-8 rounded-xl" />
-                <div className="shimmer-block h-3.5 w-24 rounded-md" />
+          <div className="flex items-center gap-2">
+            <div className="shimmer-block h-3.5 w-24 rounded-md" />
+            <div className="shimmer-block h-5 w-28 rounded-full" />
+          </div>
+          <div className="shimmer-block h-9 w-48 rounded-xl" />
+          <div className="shimmer-block h-3.5 w-60 rounded-md" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="shimmer-block h-9 w-28 rounded-xl" />
+          <div className="shimmer-block h-9 w-24 rounded-xl" />
+        </div>
+      </div>
+
+      {/* 2-Card Hero Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+        <div className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+            </div>
+            <div className="shimmer-block mt-3 h-10 w-52 rounded-xl" />
+            <div className="shimmer-block mt-2.5 h-3.5 w-32 rounded-md" />
+          </div>
+          <div className="shimmer-block mt-5 h-24 w-full rounded-2xl" />
+        </div>
+
+        <div className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+          <div className="flex items-center justify-between mb-3">
+            <div className="shimmer-block h-7 w-32 rounded-xl" />
+            <div className="shimmer-block h-4 w-16 rounded-md" />
+          </div>
+          <div className="space-y-2.5">
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3 px-2 py-1.5">
+                <div className="flex items-center gap-3">
+                  <div className="shimmer-block h-8 w-8 rounded-xl" />
+                  <div className="shimmer-block h-3.5 w-24 rounded-md" />
+                </div>
+                <div className="shimmer-block h-4 w-20 rounded-md" />
               </div>
-              <div className="shimmer-block h-4 w-20 rounded-md" />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Quick Entry Bar */}
+      <div className="hidden sm:flex surface-card rounded-2xl px-4 py-3 items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="shimmer-block h-8 w-8 rounded-xl" />
+          <div className="shimmer-block h-4 w-72 rounded-md" />
+        </div>
+        <div className="shimmer-block h-6 w-6 rounded-lg" />
+      </div>
+
+      {/* Due-Soon Recurring Strip skeleton */}
+      <div className="surface-card rounded-2xl px-4 py-3 min-h-[64px] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="shimmer-block h-9 w-9 rounded-xl" />
+          <div className="space-y-2">
+            <div className="shimmer-block h-3.5 w-44 rounded-md" />
+            <div className="shimmer-block h-3 w-32 rounded-md" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="shimmer-block h-8 w-24 rounded-xl" />
+          <div className="shimmer-block h-4 w-10 rounded-md" />
+        </div>
+      </div>
+
+      {/* Recent Transactions Inset List */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <div className="shimmer-block h-3.5 w-32 rounded-md" />
+          <div className="shimmer-block h-3.5 w-16 rounded-md" />
+        </div>
+        <div className="surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
+              <div className="flex items-center gap-3.5">
+                <div className="shimmer-block h-10 w-10 rounded-2xl shrink-0" />
+                <div className="space-y-2">
+                  <div className="shimmer-block h-3.5 w-36 rounded-md" />
+                  <div className="shimmer-block h-3 w-24 rounded-md" />
+                </div>
+              </div>
+              <div className="space-y-2 flex flex-col items-end">
+                <div className="shimmer-block h-4 w-20 rounded-md" />
+                <div className="shimmer-block h-3 w-12 rounded-md" />
+              </div>
             </div>
           ))}
         </div>
       </div>
     </div>
-
-    {/* Desktop Quick Entry Bar */}
-    <div className="hidden sm:flex surface-card rounded-2xl px-4 py-3 items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <div className="shimmer-block h-8 w-8 rounded-xl" />
-        <div className="shimmer-block h-4 w-72 rounded-md" />
-      </div>
-      <div className="shimmer-block h-6 w-6 rounded-lg" />
-    </div>
-
-    {/* Recent Transactions Inset List */}
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between px-1">
-        <div className="shimmer-block h-3.5 w-32 rounded-md" />
-        <div className="shimmer-block h-3.5 w-16 rounded-md" />
-      </div>
-      <div className="surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
-        {[0, 1, 2, 3].map((row) => (
-          <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
-            <div className="flex items-center gap-3.5">
-              <div className="shimmer-block h-10 w-10 rounded-2xl shrink-0" />
-              <div className="space-y-2">
-                <div className="shimmer-block h-3.5 w-36 rounded-md" />
-                <div className="shimmer-block h-3 w-24 rounded-md" />
-              </div>
-            </div>
-            <div className="space-y-2 flex flex-col items-end">
-              <div className="shimmer-block h-4 w-20 rounded-md" />
-              <div className="shimmer-block h-3 w-12 rounded-md" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 const StakdShell: React.FC = () => {
   const {
@@ -312,12 +510,15 @@ const StakdShell: React.FC = () => {
     setActiveSpace,
     joinTogetherSpace,
     dismissPendingInvite,
-    seedSampleData,
     completeOnboardingSetup,
     updatePreferences,
+    deleteTransaction,
+    autoDeductedNotices,
+    dismissAutoDeductedNotice,
   } = useFinance();
   const {showToast} = useToast();
   const prefersReduced = useReducedMotion();
+  const notificationAlertCount = useNotificationAlertCount();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
@@ -359,9 +560,39 @@ const StakdShell: React.FC = () => {
   } | null>(null);
   const wasPausedModalOpenRef = useRef(false);
   const [setupWizardOpen, setSetupWizardOpen] = useState(false);
-  const [onboardingCarouselOpen, setOnboardingCarouselOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
+  const toastedAutoDeductIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const notice of autoDeductedNotices) {
+      if (toastedAutoDeductIdsRef.current.has(notice.id)) continue;
+      toastedAutoDeductIdsRef.current.add(notice.id);
+      const amtLabel = formatCurrency(notice.amount, notice.currency);
+      showToast(`Auto-deducted ${notice.title} (${amtLabel})`, {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: async () => {
+          await deleteTransaction(notice.tx);
+          dismissAutoDeductedNotice(notice.id);
+          showToast(`Undid ${notice.title}`);
+        },
+      });
+      if (profile?.notificationPrefs?.autoDeduct !== false) {
+        void sendLocalSystemNotification(
+          `stakd · Auto-deducted ${notice.title}`,
+          `${notice.type === 'income' ? '+' : '−'}${amtLabel} was logged automatically.`
+        );
+      }
+    }
+  }, [
+    autoDeductedNotices,
+    deleteTransaction,
+    dismissAutoDeductedNotice,
+    profile?.notificationPrefs?.autoDeduct,
+    showToast,
+  ]);
   const [joiningInvite, setJoiningInvite] = useState(false);
   const [inviteError, setInviteError] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
@@ -467,9 +698,7 @@ const StakdShell: React.FC = () => {
 
   const handleTogglePrivacy = () => {
     triggerHaptic('selection');
-    const nextHidden = !privacyMode;
     void togglePrivacyMode();
-    showToast(nextHidden ? 'Balances hidden' : 'Balances visible');
   };
 
   const handleToggleTheme = () => {
@@ -501,7 +730,7 @@ const StakdShell: React.FC = () => {
         !trackMoreOpen &&
         !tourOpen &&
         !setupWizardOpen &&
-        !onboardingCarouselOpen
+        !notificationsOpen
       ) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
@@ -519,9 +748,7 @@ const StakdShell: React.FC = () => {
           setQuickEntryOpen(true);
         } else if (key === 'h') {
           e.preventDefault();
-          const nextHidden = !privacyMode;
           void togglePrivacyMode();
-          showToast(nextHidden ? 'Balances hidden' : 'Balances visible');
         }
       }
     };
@@ -536,10 +763,9 @@ const StakdShell: React.FC = () => {
     accountModalOpen,
     trackMoreOpen,
     tourOpen,
-    onboardingCarouselOpen,
-    privacyMode,
+    setupWizardOpen,
+    notificationsOpen,
     togglePrivacyMode,
-    showToast,
   ]);
 
   if (authLoading) {
@@ -580,6 +806,8 @@ const StakdShell: React.FC = () => {
       setAccountModalOpen(true);
     } else if (type === 'track-more') {
       setTrackMoreOpen(true);
+    } else if (type === 'open-notifications') {
+      setNotificationsOpen(true);
     } else if (type === 'command-palette') {
       setPaletteInstant(false);
       setPaletteOpen(true);
@@ -621,6 +849,7 @@ const StakdShell: React.FC = () => {
     setTxModalOpen(false);
     setAccountModalOpen(false);
     setTrackMoreOpen(false);
+    setNotificationsOpen(false);
     setPaletteOpen(false);
     setPausedTour(null);
     setTourStepIdx(nextIdx);
@@ -914,84 +1143,106 @@ const StakdShell: React.FC = () => {
                 USD/PHP ₱{usdToPhp.toFixed(2)}
               </p>
             </div>
-            <button
-              type="button"
-              data-tour="theme-toggle"
-              onClick={handleToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-white dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                data-tour="notifications-bell"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setNotificationsOpen(true);
+                }}
+                aria-label="Open notifications"
+                className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-white dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+              >
+                <Bell className="h-4 w-4" />
+                {notificationAlertCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white">
+                    {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                data-tour="theme-toggle"
+                onClick={handleToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-white dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         </div>
       </aside>
 
-      <div ref={registerAppCanvas} className="app-canvas min-h-screen">
+      <div ref={registerAppCanvas} className="app-canvas min-h-[100svh]">
       {/* Mobile Compact Sticky Top Bar (52px): translucent glass with scroll-edge depth */}
       <header
         data-scrolled={isScrolled ? 'true' : 'false'}
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
         <div className="h-[52px] px-2.5 min-[380px]:px-3.5 flex items-center justify-between gap-1.5 min-[380px]:gap-2">
-          <div className="flex items-center gap-1.5 min-[380px]:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-[380px]:gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
               aria-label="Scroll to top"
-              className="flex items-center gap-1.5 min-[380px]:gap-2.5 min-w-0 text-left active:opacity-80 transition"
+              className="flex items-center gap-1.5 min-[380px]:gap-2 shrink-0 text-left active:opacity-80 transition"
             >
               <StakdMark className="h-7 w-7 shrink-0" />
-              <div className="min-w-0">
-                <span className="block font-display text-base font-semibold tracking-tight leading-tight truncate text-[#111820] dark:text-[#F1F5F9]">
-                  {PAGE_TITLES[activeTab]}
-                </span>
-              </div>
+              <span className="block font-display text-[15px] min-[380px]:text-base font-semibold tracking-tight leading-tight whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]">
+                {activeTab === 'transactions' ? 'Ledger' : PAGE_TITLES[activeTab]}
+              </span>
             </button>
-            {togetherSpace && (
-              <button
-                type="button"
-                title={togetherSpace.name}
-                onClick={() => setSpaceSwitcherOpen(true)}
-                aria-label="Switch shared space"
-                className="inline-flex min-h-[30px] min-w-0 max-w-[92px] min-[380px]:max-w-[136px] items-center gap-1 rounded-xl border border-brand-ink/18 bg-[#E6E6FA]/92 dark:bg-[#21203B]/92 px-2 min-[380px]:px-2.5 text-[11px] font-medium text-brand-ink transition"
-              >
-                <Users className="h-3 w-3 shrink-0" />
-                <span className="truncate">{togetherSpace.name}</span>
-                <ChevronDown className="h-3 w-3 shrink-0 opacity-75" />
-              </button>
-            )}
+            {/* Always-visible Mine / Shared Space Switcher Pill */}
+            <button
+              type="button"
+              title={togetherSpace ? togetherSpace.name : 'Mine (Personal Space)'}
+              onClick={() => {
+                triggerHaptic('selection');
+                setSpaceSwitcherOpen(true);
+              }}
+              aria-label="Switch space"
+              className={`glass-pill-chip inline-flex min-h-[30px] min-w-[68px] max-w-[116px] min-[400px]:max-w-[144px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition ${
+                togetherSpace
+                  ? 'text-brand-ink'
+                  : 'text-[#34364A] dark:text-[#DDDCEB]'
+              }`}
+            >
+              {togetherSpace ? (
+                <Users className="h-3 w-3 shrink-0 text-brand-ink" />
+              ) : (
+                <User className="h-3 w-3 shrink-0 text-brand-ink" />
+              )}
+              <span className="truncate">{togetherSpace ? togetherSpace.name : 'Mine'}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+            </button>
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
-              data-tour="mobile-privacy-toggle"
-              onClick={handleTogglePrivacy}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
-            >
-              {privacyMode ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-            </button>
-            <button
-              type="button"
-              data-trigger="command-palette"
-              data-tour="mobile-command-palette"
+              data-tour="mobile-notifications-bell"
               onClick={() => {
-                setPaletteInstant(false);
-                setPaletteOpen(true);
+                triggerHaptic('selection');
+                setNotificationsOpen(true);
               }}
-              aria-label="Open quick search"
-              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B] transition"
+              aria-label="Open notifications"
+              className="relative flex h-9 w-9 min-[380px]:h-10 min-[380px]:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-[#241B47] transition"
             >
-              <Search className="h-[18px] w-[18px]" />
+              <Bell className="h-[18px] w-[18px]" />
+              {notificationAlertCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F7F7FA] dark:ring-[#0C0B12]">
+                  {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
               data-tour="mobile-theme-toggle"
               onClick={handleToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-9 w-9 min-[380px]:h-11 min-[380px]:w-11 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] active:bg-[#ECEAF5] dark:active:bg-[#1C192B]"
+              className="flex h-9 w-9 min-[380px]:h-10 min-[380px]:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-[#241B47]"
             >
               {theme === 'dark' ? (
                 <Sun className="h-[18px] w-[18px]" />
@@ -1072,9 +1323,9 @@ const StakdShell: React.FC = () => {
           )}
 
           {dataLoading ? (
-            <WorkspaceSkeleton />
+            <WorkspaceSkeleton tab={activeTab} />
           ) : (
-            <Suspense fallback={<WorkspaceSkeleton />}>
+            <Suspense fallback={<WorkspaceSkeleton tab={activeTab} />}>
               <div key={activeTab}>
                 {activeTab === 'overview' && (
                   <OverviewView
@@ -1134,10 +1385,6 @@ const StakdShell: React.FC = () => {
                     }}
                     onOpenPaydaySplit={() => setPaydaySplitOpen(true)}
                     onStartTour={startTour}
-                    onOpenWelcomeCarousel={() => {
-                      triggerHaptic('selection');
-                      setOnboardingCarouselOpen(true);
-                    }}
                   />
                 )}
               </div>
@@ -1157,8 +1404,8 @@ const StakdShell: React.FC = () => {
         className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2"
       >
         <div className="mx-auto flex max-w-md items-center gap-2.5">
-          {/* Floating Frosted Oblong Capsule (Home · Accounts · Ledger · More) */}
-          <div className="pointer-events-auto glass-dock-pill flex-1 grid grid-cols-4 items-center h-[60px] rounded-full p-1.5">
+          {/* Floating Stakd Purple Capsule (Home · Accounts · Ledger · More) */}
+          <div className="pointer-events-auto glass-dock-pill flex-1 grid grid-cols-4 items-center h-[56px] rounded-full p-1">
             {[
               {key: 'overview' as NavTab, label: 'Home', icon: Home},
               {key: 'accounts' as NavTab, label: 'Accounts', icon: Wallet},
@@ -1175,15 +1422,15 @@ const StakdShell: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                     active
-                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(212,212,252,0.18)] text-brand-ink'
-                      : 'text-[#5A6978] dark:text-[#8E9EAE]'
+                      ? 'bg-[#EBE5FF] dark:bg-[#352866] text-[#4C3D8F] dark:text-[#EDE7FF]'
+                      : 'text-[#5A6978] dark:text-[#A99EC9]'
                   }`}
                 >
                   <Icon
-                    className="relative z-10 h-[19px] w-[19px]"
+                    className="relative z-10 h-[18px] w-[18px]"
                     weight={active ? 'fill' : 'regular'}
                   />
-                  <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
+                  <span className="relative z-10 text-[10px] font-semibold tracking-[0.01em] leading-none">
                     {item.label}
                   </span>
                 </button>
@@ -1201,35 +1448,35 @@ const StakdShell: React.FC = () => {
               aria-label="More workspaces and controls"
               className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                 isMoreTabActive
-                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(212,212,252,0.18)] text-brand-ink'
-                  : 'text-[#5A6978] dark:text-[#8E9EAE]'
+                  ? 'bg-[#EBE5FF] dark:bg-[#352866] text-[#4C3D8F] dark:text-[#EDE7FF]'
+                  : 'text-[#5A6978] dark:text-[#A99EC9]'
               }`}
             >
               <span className="relative z-10 flex items-center justify-center">
-                <Menu className="h-[19px] w-[19px]" />
+                <Menu className="h-[18px] w-[18px]" />
                 {dueSoonRecurringCount > 0 && (
                   <span
-                    className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#14121F]"
+                    className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#1C1438]"
                     aria-hidden="true"
                   />
                 )}
               </span>
-              <span className="relative z-10 text-[10px] font-medium tracking-[0.01em] leading-none">
+              <span className="relative z-10 text-[10px] font-semibold tracking-[0.01em] leading-none">
                 More
               </span>
             </button>
           </div>
 
-          {/* Detached Circular Quick-Add Transaction Trigger */}
+          {/* Detached Circular Quick-Add Transaction Trigger (Solid Soft Lilac) */}
           <button
             type="button"
             data-trigger="quick-entry"
             data-tour="mobile-quick-entry"
             onClick={openQuickEntry}
             aria-label="New transaction"
-            className="pointer-events-auto btn-primary flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full"
+            className="pointer-events-auto glass-fab flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full"
           >
-            <Plus className="h-6 w-6" weight="bold" />
+            <Plus className="h-5.5 w-5.5" weight="bold" />
           </button>
         </div>
       </nav>
@@ -1418,16 +1665,41 @@ const StakdShell: React.FC = () => {
           </div>
         </SheetModal>
 
-        {/* Mobile Quick Space Switcher Sheet */}
+        {/* Mobile Quick Space Switcher Sheet (Always includes Mine + Shared Spaces) */}
         <SheetModal
           open={spaceSwitcherOpen}
           onClose={() => setSpaceSwitcherOpen(false)}
-          title="Shared Spaces"
-          subtitle="Switch active shared workspace or manage invites"
+          title="Spaces"
+          subtitle="Switch between your personal Mine space and any shared space"
         >
           <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                void setActiveSpace('mine');
+                setSpaceSwitcherOpen(false);
+                showToast('Switched to Mine (Personal)');
+              }}
+              className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
+                !togetherSpace
+                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                  : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+              }`}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <User className="h-4 w-4 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold truncate">Mine</span>
+                  <span className="block text-[11px] opacity-75 truncate">
+                    Personal accounts, budgets &amp; ledger only
+                  </span>
+                </span>
+              </span>
+              {!togetherSpace && <Check className="h-4 w-4 shrink-0" />}
+            </button>
+
             {spaces.map((sp) => {
-              const isSelected = sp.id === activeSpaceId;
+              const isSelected = Boolean(togetherSpace && sp.id === activeSpaceId);
               return (
                 <button
                   key={sp.id}
@@ -1445,7 +1717,10 @@ const StakdShell: React.FC = () => {
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <Users className="h-4 w-4 shrink-0" />
-                    <span className="text-sm font-medium truncate">{sp.name}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold truncate">{sp.name}</span>
+                      <span className="block text-[11px] opacity-75 truncate">Shared space</span>
+                    </span>
                   </span>
                   {isSelected && <Check className="h-4 w-4 shrink-0" />}
                 </button>
@@ -1461,7 +1736,7 @@ const StakdShell: React.FC = () => {
               className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C192B] transition"
             >
               <Settings className="h-3.5 w-3.5" />
-              Manage spaces &amp; invites
+              {spaces.length > 0 ? 'Manage spaces & invites' : 'Create or join a shared space'}
             </button>
           </div>
         </SheetModal>
@@ -1659,31 +1934,11 @@ const StakdShell: React.FC = () => {
           />
         </LazyModalGate>
 
-        <LazyModalGate open={onboardingCarouselOpen}>
-          <OnboardingCarouselModal
-            open={onboardingCarouselOpen}
-            userName={
-              profile?.nameConfirmed === false ? undefined : profile?.displayName || undefined
-            }
-            onClose={() => {
-              setOnboardingCarouselOpen(false);
-              if (profile && !profile.onboardingComplete) {
-                void updatePreferences({onboardingComplete: true});
-              }
-            }}
-            onComplete={() => {
-              setOnboardingCarouselOpen(false);
-              if (profile && !profile.onboardingComplete) {
-                void updatePreferences({onboardingComplete: true});
-              }
-            }}
-            onStartButtonTour={() => startTour()}
-            onLoadSampleData={async () => {
-              await seedSampleData();
-              showToast('PH sample data loaded', {tone: 'success'});
-            }}
-          />
-        </LazyModalGate>
+        <NotificationsSheet
+          open={notificationsOpen}
+          onClose={() => setNotificationsOpen(false)}
+          onNavigate={navigateTo}
+        />
 
         <OfflineIndicator />
       </div>

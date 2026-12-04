@@ -7,6 +7,8 @@ import {
   Bitcoin,
   Building2,
   CreditCard,
+  Eye,
+  EyeOff,
   Landmark,
   Lock,
   Plus,
@@ -32,7 +34,10 @@ import {
   formatCurrency,
   formatMonthLabel,
   formatPercent,
+  formatShortDate,
   getCurrentMonthKey,
+  getTodayISO,
+  shiftIsoDate,
   shiftMonthKey,
 } from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
@@ -49,7 +54,7 @@ interface PortfolioViewProps {
   onEditHolding: (holding: Holding) => void;
 }
 
-type TimeframeKey = '3M' | '6M' | 'YTD' | '1Y' | '5Y';
+type TimeframeKey = '1W' | '1M' | '3M' | '6M' | 'YTD' | '1Y' | 'All';
 
 interface NetWorthPoint {
   monthKey: string;
@@ -60,11 +65,13 @@ interface NetWorthPoint {
 }
 
 const TIMEFRAME_LABELS: Record<TimeframeKey, string> = {
+  '1W': 'last 7 days',
+  '1M': 'last 30 days',
   '3M': 'last 3 months',
   '6M': 'last 6 months',
   YTD: 'year to date',
   '1Y': 'last 12 months',
-  '5Y': 'historical',
+  All: 'all time',
 };
 
 const FILTER_TABS: {key: 'all' | AssetClass; label: string}[] = [
@@ -114,13 +121,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     currency,
     theme,
     privacyMode,
+    togglePrivacyMode,
     investmentsEnabled,
     toggleModule,
     convertToBase,
   } = useFinance();
 
   const [ownerFilter, setOwnerFilter] = useState<string>('combined');
-  const [timeframe, setTimeframe] = useState<TimeframeKey>('6M');
+  const [timeframe, setTimeframe] = useState<TimeframeKey>(() =>
+    snapshots.length >= 3 ? '6M' : '1M'
+  );
   const [activeFilter, setActiveFilter] = useState<'all' | AssetClass>('all');
   const [search, setSearch] = useState('');
 
@@ -281,6 +291,52 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   ]);
 
   const chartSeries = useMemo<NetWorthPoint[]>(() => {
+    // Daily reconstruction for new-user short windows (1W and 1M)
+    if (timeframe === '1W' || timeframe === '1M') {
+      const days = timeframe === '1W' ? 7 : 30;
+      const today = getTodayISO();
+      const dayKeys: string[] = [];
+      for (let i = days - 1; i >= 0; i--) {
+        dayKeys.push(shiftIsoDate(today, -i));
+      }
+
+      const dailyCashflow = new Map<string, number>();
+      for (const tx of transactions) {
+        if (isExcludedFromCashflow(tx)) continue;
+        const matchesOwner =
+          ownerFilter === 'combined'
+            ? true
+            : ownerFilter === 'mine'
+              ? !user || tx.ownerId === user.uid
+              : tx.ownerId === ownerFilter;
+        if (!matchesOwner) continue;
+        const amt = convertToBase(tx.amount, tx.currency || currency);
+        const signed = tx.type === 'income' ? amt : -amt;
+        dailyCashflow.set(tx.date, (dailyCashflow.get(tx.date) ?? 0) + signed);
+      }
+
+      const values = new Array<number>(dayKeys.length).fill(breakdown.netWorth);
+      values[dayKeys.length - 1] = breakdown.netWorth;
+      for (let i = dayKeys.length - 2; i >= 0; i--) {
+        const nextDay = dayKeys[i + 1];
+        const nextCf = dailyCashflow.get(nextDay) ?? 0;
+        values[i] = values[i + 1] - nextCf;
+      }
+
+      return dayKeys.map((iso, idx) => {
+        const rounded = Math.round(values[idx] * 100) / 100;
+        const prevRounded = idx > 0 ? Math.round(values[idx - 1] * 100) / 100 : null;
+        return {
+          monthKey: iso,
+          label: formatShortDate(iso),
+          fullLabel: formatShortDate(iso),
+          netWorth: rounded,
+          momDelta:
+            prevRounded === null ? null : Math.round((rounded - prevRounded) * 100) / 100,
+        };
+      });
+    }
+
     const currentMonth = getCurrentMonthKey();
 
     let monthCount = 6;
@@ -293,7 +349,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       monthCount = Math.max(2, currentMonthNum);
     } else if (timeframe === '1Y') {
       monthCount = 12;
-    } else if (timeframe === '5Y') {
+    } else if (timeframe === 'All') {
       monthCount = Math.min(60, Math.max(12, snapshots.length || 12));
     }
 
@@ -504,7 +560,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           const point = chartSeries[idx];
           if (!point || point.momDelta === null || privacyMode) return null;
           return {
-            text: `${formatCurrency(point.momDelta, currency, {signed: true})} MoM`,
+            text: `${formatCurrency(point.momDelta, currency, {signed: true})} ${
+              timeframe === '1W' || timeframe === '1M' ? 'day' : 'MoM'
+            }`,
             tone: point.momDelta >= 0 ? 'positive' : 'negative',
           };
         },
@@ -514,7 +572,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   );
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 sm:space-y-6 pb-6 sm:pb-8">
       {/* Top Bar: Label + Per-Member Tabs */}
       {(togetherSpace || true) && (
         <div
@@ -595,18 +653,33 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       )}
 
       {/* Historical Net Worth Spotlight Hero Chart + Headline + Timeframe Switcher */}
-      <section className="surface-hero rounded-[28px] p-4 sm:p-8 space-y-5 sm:space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-7 space-y-4 sm:space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
-              Total Net Worth · {TIMEFRAME_LABELS[timeframe]}
-            </p>
-            <p className="mt-1 text-[clamp(1.75rem,7.8vw,3rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
+                Total Net Worth · {TIMEFRAME_LABELS[timeframe]}
+              </p>
+              <button
+                type="button"
+                data-tour="networth-privacy-toggle"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void togglePrivacyMode();
+                }}
+                aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+                title={privacyMode ? 'Show balances' : 'Hide balances'}
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+              >
+                {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <p className="mt-1 text-[clamp(1.65rem,7.2vw,2.75rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
               <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
             {!privacyMode && (
               <div
-                className={`mt-2 inline-flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-medium tabular-nums ${
+                className={`mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-medium tabular-nums ${
                   periodStats.isPositive
                     ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                     : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -630,8 +703,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-5 sm:inline-flex rounded-2xl surface-recessed p-1 w-full sm:w-auto shrink-0">
-            {(['3M', '6M', 'YTD', '1Y', '5Y'] as TimeframeKey[]).map((tf) => (
+          <div className="grid grid-cols-7 sm:inline-flex rounded-2xl surface-recessed p-1 w-full sm:w-auto shrink-0">
+            {(['1W', '1M', '3M', '6M', 'YTD', '1Y', 'All'] as TimeframeKey[]).map((tf) => (
               <button
                 key={tf}
                 type="button"
@@ -639,7 +712,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (timeframe !== tf) triggerHaptic('selection');
                   setTimeframe(tf);
                 }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-2 sm:px-3 tabular-nums text-xs font-medium transition-colors duration-150 ${
+                className={`relative min-h-[34px] rounded-xl px-1.5 sm:px-2.5 tabular-nums text-[11px] sm:text-xs font-semibold transition-colors duration-150 ${
                   timeframe === tf
                     ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -651,7 +724,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
         </div>
 
-        <div className="h-56 sm:h-64 w-full">
+        <div className="h-48 sm:h-64 w-full">
           <EChartsLineChart
             data={chartData}
             config={netWorthConfig}

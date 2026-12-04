@@ -1079,11 +1079,11 @@ export interface AccountLogoProps {
   className?: string;
 }
 
-const SIZE_MAP: Record<NonNullable<AccountLogoProps['size']>, {box: string; icon: string}> = {
-  xs: {box: 'h-5 w-5 rounded-md', icon: 'h-3 w-3'},
-  sm: {box: 'h-9 w-9 rounded-xl', icon: 'h-4 w-4'},
-  md: {box: 'h-10 w-10 rounded-2xl', icon: 'h-4.5 w-4.5'},
-  lg: {box: 'h-11 w-11 rounded-2xl', icon: 'h-5 w-5'},
+const SIZE_MAP: Record<NonNullable<AccountLogoProps['size']>, {box: string; icon: string; px: number}> = {
+  xs: {box: 'h-5 w-5 rounded-md', icon: 'h-3 w-3', px: 20},
+  sm: {box: 'h-9 w-9 rounded-xl', icon: 'h-4 w-4', px: 36},
+  md: {box: 'h-10 w-10 rounded-2xl', icon: 'h-4.5 w-4.5', px: 40},
+  lg: {box: 'h-11 w-11 rounded-2xl', icon: 'h-5 w-5', px: 44},
 };
 
 export const AccountLogo: React.FC<AccountLogoProps> = ({
@@ -1113,6 +1113,8 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
             <img
               src={logoSrc}
               alt=""
+              width={dims.px}
+              height={dims.px}
               aria-hidden="true"
               loading="lazy"
               decoding="async"

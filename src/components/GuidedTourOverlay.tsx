@@ -556,7 +556,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           />
                         </button>
                         {step.shortcut && (
-                          <kbd className="rounded border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
+                          <kbd className="desktop-kbd-only rounded border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
                             {step.shortcut}
                           </kbd>
                         )}

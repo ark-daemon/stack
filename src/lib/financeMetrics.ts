@@ -119,6 +119,56 @@ export function getTransactionSourceDeduction(
   return base;
 }
 
+export function getTransactionCashback(tx: Pick<Transaction, 'type' | 'cashback'>): number {
+  if (tx.type !== 'expense') return 0;
+  return typeof tx.cashback === 'number' && Number.isFinite(tx.cashback) && tx.cashback > 0
+    ? tx.cashback
+    : 0;
+}
+
+export function getLoanMonthlyInstallment(
+  loan: Pick<{monthlyInstallment: number; paymentFrequency?: 'monthly' | 'twice_monthly'}, 'monthlyInstallment' | 'paymentFrequency'>
+): number {
+  const base = Number.isFinite(loan.monthlyInstallment) && loan.monthlyInstallment > 0 ? loan.monthlyInstallment : 0;
+  return loan.paymentFrequency === 'twice_monthly' ? Math.round(base * 2 * 100) / 100 : base;
+}
+
+export function getNextLoanDueDate(
+  loan: Pick<{dueDay: number; paymentFrequency?: 'monthly' | 'twice_monthly'; secondDueDay?: number}, 'dueDay' | 'paymentFrequency' | 'secondDueDay'>,
+  todayISO: string
+): string {
+  const [y, m, d] = todayISO.split('-').map(Number);
+  const year = y || new Date().getFullYear();
+  const monthIdx = (m || 1) - 1;
+  const todayDay = d || 1;
+  const dueDays =
+    loan.paymentFrequency === 'twice_monthly'
+      ? Array.from(
+          new Set([
+            Math.max(1, Math.min(31, loan.dueDay || 15)),
+            Math.max(1, Math.min(31, loan.secondDueDay || (loan.dueDay <= 15 ? 30 : 15))),
+          ])
+        ).sort((a, b) => a - b)
+      : [Math.max(1, Math.min(31, loan.dueDay || 15))];
+
+  const clampDay = (yr: number, mIdx: number, rawDay: number) => {
+    const dim = new Date(yr, mIdx + 1, 0).getDate();
+    return Math.min(dim, rawDay);
+  };
+
+  for (const rawDay of dueDays) {
+    const clamped = clampDay(year, monthIdx, rawDay);
+    if (clamped >= todayDay) {
+      return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+    }
+  }
+  const nextMonthDate = new Date(year, monthIdx + 1, 1);
+  const ny = nextMonthDate.getFullYear();
+  const nmIdx = nextMonthDate.getMonth();
+  const firstClamped = clampDay(ny, nmIdx, dueDays[0]);
+  return `${ny}-${String(nmIdx + 1).padStart(2, '0')}-${String(firstClamped).padStart(2, '0')}`;
+}
+
 export function inferAccountLiquidityTier(
   acc: Pick<Account, 'accountType' | 'name' | 'institution' | 'preset'>
 ): LiquidityTier {

@@ -169,9 +169,9 @@ export const GoalsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
         <div>
           <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
             Goals
@@ -205,7 +205,7 @@ export const GoalsView: React.FC = () => {
               setEditing(null);
               setModalOpen(true);
             }}
-            className="btn-primary inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
+            className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition"
           >
             <Plus className="h-4 w-4 shrink-0" />
             New Goal
@@ -214,12 +214,12 @@ export const GoalsView: React.FC = () => {
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Saved (Active)</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Saved (Active)</p>
           <p
             title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
-            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">
               {formatCurrency(summary.saved, currency, {
@@ -232,11 +232,11 @@ export const GoalsView: React.FC = () => {
             </span>
           </p>
         </div>
-        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Combined Target</p>
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Combined Target</p>
           <p
             title={formatCurrency(summary.target, currency, {masked: privacyMode})}
-            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">
               {formatCurrency(summary.target, currency, {
@@ -249,9 +249,9 @@ export const GoalsView: React.FC = () => {
             </span>
           </p>
         </div>
-        <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Overall Progress</p>
-          <p className="mt-1.5 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+        <div className="col-span-2 sm:col-span-1 surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Overall Progress</p>
+          <p className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
             <AnimatedPercent value={summary.pct} masked={privacyMode} />
           </p>
         </div>
@@ -319,7 +319,7 @@ export const GoalsView: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
           {visibleGoals.map((goal) => {
             const tone = CATEGORY_COLOR_META[goal.color] ?? CATEGORY_COLOR_META.sage;
             const pct =
@@ -338,7 +338,7 @@ export const GoalsView: React.FC = () => {
             return (
               <article
                 key={`${goal.scope ?? 'mine'}_${goal.id}`}
-                className="relative surface-card surface-interactive rounded-[28px] p-4 sm:p-6 space-y-4"
+                className="relative surface-card surface-interactive rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-3 sm:space-y-4"
               >
                 {justCompletedId === goal.id && !prefersReducedMotion && (
                   <span

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {formatCalendarCompact, formatFxRate, formatPossessiveName, getInitials} from './format';
+import {
+  formatCalendarCompact,
+  formatFxRate,
+  formatPossessiveName,
+  formatTimeLabel,
+  getInitials,
+  shiftIsoDate,
+} from './format';
 
 test('getInitials handles accents, suffixes, emojis, CJK, RTL, and whitespace safely', () => {
   assert.equal(getInitials('Aleksandra Wiśniewska-Kowalczyk'), 'AW');
@@ -44,4 +51,14 @@ test('formatFxRate preserves significant digits on tiny exchange rates', () => {
   assert.equal(formatFxRate(0.37), '0.3700');
   assert.equal(formatFxRate(0.0000394), '0.0000394');
   assert.equal(formatFxRate(0.0000631), '0.0000631');
+});
+
+test('formatTimeLabel and shiftIsoDate format 12h clock times and shift ISO days cleanly', () => {
+  assert.equal(formatTimeLabel('00:05'), '12:05 AM');
+  assert.equal(formatTimeLabel('09:30'), '9:30 AM');
+  assert.equal(formatTimeLabel('12:00'), '12:00 PM');
+  assert.equal(formatTimeLabel('23:55'), '11:55 PM');
+  assert.equal(formatTimeLabel(''), '');
+  assert.equal(shiftIsoDate('2026-12-01', -1), '2026-11-30');
+  assert.equal(shiftIsoDate('2026-12-31', 1), '2027-01-01');
 });

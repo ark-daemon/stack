@@ -11,12 +11,17 @@ import {
   ArrowSquareOut,
   ArrowUpRight as PhArrowUpRight,
   Baby as PhBaby,
+  Backspace as PhBackspace,
   Bank,
   Barbell,
+  Bell as PhBell,
+  BellRinging as PhBellRinging,
+  BellSlash as PhBellSlash,
   BookOpen as PhBookOpen,
   Briefcase as PhBriefcase,
   Buildings,
   Bus as PhBus,
+  Calculator as PhCalculator,
   CalendarBlank,
   Camera as PhCamera,
   Car as PhCar,
@@ -36,6 +41,7 @@ import {
   CurrencyBtc,
   DeviceMobile,
   DeviceMobileSlash,
+  DotsThreeVertical,
   DownloadSimple,
   EnvelopeSimple,
   Eye as PhEye,
@@ -179,13 +185,18 @@ export const ArrowLeftRight = ArrowsLeftRight;
 export const ArrowRight = PhArrowRight;
 export const ArrowUpRight = PhArrowUpRight;
 export const Baby = PhBaby;
+export const Backspace = PhBackspace;
 export const Banknote = Money;
 export const BarChart3 = ChartBar;
+export const Bell = PhBell;
+export const BellOff = PhBellSlash;
+export const BellRing = PhBellRinging;
 export const Bitcoin = CurrencyBtc;
 export const BookOpen = PhBookOpen;
 export const Briefcase = PhBriefcase;
 export const Building2 = Buildings;
 export const Bus = PhBus;
+export const Calculator = PhCalculator;
 export const Calendar = CalendarBlank;
 export const CalendarIcon = CalendarBlank;
 export const Camera = PhCamera;
@@ -233,6 +244,7 @@ export const Mail = EnvelopeSimple;
 export const Menu = PhList;
 export const Monitor = PhMonitor;
 export const Moon = PhMoon;
+export const MoreVertical = DotsThreeVertical;
 export const Music = MusicNotes;
 export const PauseCircle = PhPauseCircle;
 export const PawPrint = PhPawPrint;

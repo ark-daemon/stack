@@ -121,6 +121,8 @@ const ACCOUNT_ICONS: Record<string, React.ReactNode> = {
 };
 
 const TOTAL_STEPS = 4;
+const DEFAULT_PAYDAY_SCHEDULE: PaydaySchedule = {preset: '15_30'};
+const DEFAULT_ENABLED_MODULES: TrackModuleKey[] = [];
 
 export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
   open,
@@ -128,14 +130,15 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
   suggestedGoogleName,
   initialName = '',
   initialCurrency,
-  initialPaydaySchedule = {preset: '15_30'},
-  initialEnabledModules = [],
+  initialPaydaySchedule = DEFAULT_PAYDAY_SCHEDULE,
+  initialEnabledModules = DEFAULT_ENABLED_MODULES,
   initialCommuteStyle = 'commute',
   onClose,
   onSubmit,
 }) => {
   const prefersReduced = useReducedMotion();
   const stepBodyRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [name, setName] = useState(initialName);
   const [currency, setCurrency] = useState<CurrencyCode>(initialCurrency);
@@ -170,8 +173,16 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
     }
   }, [open, step]);
 
+  // Initialize wizard state ONLY when transitioning closed -> open so background
+  // context updates (FX rates, realtime profile hydration, theme sync) never wipe
+  // user input or snap the user back to Step 1 mid-setup.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     setStep(1);
     setName(initialName || suggestedFirstName);
     setCurrency(initialCurrency);
@@ -305,7 +316,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="welcome-wizard-heading"
-          className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/65 dark:bg-[#05040B]/80 backdrop-blur-md p-0 sm:p-4"
+          className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4"
         >
           <motion.div
             key="welcome-name-card"
@@ -369,7 +380,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
             {/* Step Body */}
             <div
               ref={stepBodyRef}
-              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 space-y-5"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 space-y-4"
             >
               <div>
                 <h2
@@ -400,7 +411,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="First name or nickname"
-                      className="w-full min-h-[44px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                      className="w-full min-h-[44px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base sm:text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                     />
                     {suggestedFirstName &&
                       name.trim().toLowerCase() !== suggestedFirstName.toLowerCase() && (

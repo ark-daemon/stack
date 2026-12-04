@@ -232,15 +232,14 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
             />
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
+          <div role="alert" aria-live="polite" className="min-h-[44px] flex items-center">
+            {error && (
+              <div className="w-full flex items-start gap-2 rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+          </div>
 
           <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
             <button
@@ -254,19 +253,18 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
+              className="btn-primary flex-1 min-h-[46px] inline-flex items-center justify-center rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
             >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Sending…</span>
-                </>
-              ) : (
-                <>
+              <span className="btn-label-stack">
+                <span data-hidden={submitting ? 'true' : undefined}>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span>Send Message</span>
-                </>
-              )}
+                </span>
+                <span data-hidden={!submitting ? 'true' : undefined}>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Sending…</span>
+                </span>
+              </span>
             </button>
           </div>
         </form>

@@ -26,6 +26,7 @@ import mobileNetworthImg from '../assets/showcase/mobile-networth.webp';
 import mobileOverviewImg from '../assets/showcase/mobile-overview.webp';
 import mobileQuickentryImg from '../assets/showcase/mobile-quickentry.webp';
 import {StakdMark} from '../components/CategoryIcon';
+import stakdPuppyPeek from '../assets/brand/stakd-puppy-peek.webp';
 import {ContactModal} from '../components/ContactModal';
 import {
   BUSINESS_DETAILS,
@@ -178,7 +179,7 @@ export const SignInView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-white text-[#111116] selection:bg-[#D8D7FA] selection:text-[#111116]">
+    <div className="min-h-[100svh] flex flex-col bg-white text-[#111116] selection:bg-[#D8D7FA] selection:text-[#111116]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#111116] px-4 py-2.5 text-sm font-semibold text-white"
@@ -224,7 +225,10 @@ export const SignInView: React.FC = () => {
               onClick={handleGoogleSignIn}
               className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#111116] px-4.5 text-sm font-semibold text-white hover:bg-[#272733] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition whitespace-nowrap"
             >
-              {signingIn ? 'Signing in…' : 'Sign in'}
+              <span className="btn-label-stack">
+                <span data-hidden={signingIn ? 'true' : undefined}>Sign in</span>
+                <span data-hidden={!signingIn ? 'true' : undefined}>Signing in…</span>
+              </span>
             </button>
           </div>
         </div>
@@ -257,18 +261,38 @@ export const SignInView: React.FC = () => {
                 </p>
               )}
 
-              <div className="pt-2 flex flex-col items-center gap-3">
-                <button
-                  type="button"
-                  disabled={signingIn}
-                  onClick={handleGoogleSignIn}
-                  className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
-                    <GoogleMark />
-                  </span>
-                  <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
-                </button>
+              <div className="pt-3 flex flex-col items-center gap-3">
+                <div className="group relative inline-flex flex-col items-center">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none relative z-0 -mb-2.5 flex items-end justify-center select-none"
+                  >
+                    <span className="absolute bottom-0 h-[52px] w-[96px] rounded-t-full bg-[#EAE2FA]/90 transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transform-none" />
+                    <img
+                      src={stakdPuppyPeek}
+                      alt=""
+                      width={88}
+                      height={56}
+                      decoding="async"
+                      draggable={false}
+                      className="relative z-10 h-[54px] w-[86px] object-contain object-bottom drop-shadow-[0_2px_6px_rgba(95,82,150,0.16)] transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transform-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={handleGoogleSignIn}
+                    className="relative z-10 min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+                  >
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                      <GoogleMark />
+                    </span>
+                    <span className="btn-label-stack">
+                      <span data-hidden={signingIn ? 'true' : undefined}>Continue with Google</span>
+                      <span data-hidden={!signingIn ? 'true' : undefined}>Connecting to Google…</span>
+                    </span>
+                  </button>
+                </div>
 
                 <p className="text-xs text-[#6E6E7D]">
                   Free to start on desktop and mobile. By signing in, you agree to our{' '}
@@ -318,18 +342,24 @@ export const SignInView: React.FC = () => {
 
                   {/* Real 2x Retina Desktop App Screen + Guided Spotlight Pin */}
                   <div className="relative aspect-[16/10] w-full bg-[#F7F7FA] overflow-hidden">
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.img
-                        key={activeView.id}
-                        src={activeView.desktopImg}
-                        alt={activeView.desktopAlt}
-                        initial={prefersReduced ? false : {opacity: 0, scale: 1.01}}
-                        animate={{opacity: 1, scale: 1}}
-                        exit={{opacity: 0}}
-                        transition={{duration: 0.24, ease: [0.22, 1, 0.36, 1]}}
-                        className="h-full w-full object-cover object-top select-none"
-                      />
-                    </AnimatePresence>
+                    {SHOWCASE_VIEWS.map((view) => {
+                      const active = view.id === activeView.id;
+                      return (
+                        <img
+                          key={view.id}
+                          src={view.desktopImg}
+                          alt={active ? view.desktopAlt : ''}
+                          aria-hidden={active ? undefined : true}
+                          width={2560}
+                          height={1600}
+                          decoding="async"
+                          draggable={false}
+                          className={`absolute inset-0 h-full w-full object-cover object-top select-none ${
+                            prefersReduced ? '' : 'transition-opacity duration-200'
+                          } ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                        />
+                      );
+                    })}
 
                     {/* Interactive Spotlight Pin on Real Feature */}
                     <button
@@ -382,18 +412,24 @@ export const SignInView: React.FC = () => {
                     </div>
 
                     <div className="relative aspect-[390/810] w-full overflow-hidden bg-[#F7F7FA]">
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.img
-                          key={activeView.id}
-                          src={activeView.mobileImg}
-                          alt={activeView.mobileAlt}
-                          initial={prefersReduced ? false : {opacity: 0, y: 6}}
-                          animate={{opacity: 1, y: 0}}
-                          exit={{opacity: 0}}
-                          transition={{duration: 0.26, ease: [0.22, 1, 0.36, 1]}}
-                          className="h-full w-full object-cover object-top select-none"
-                        />
-                      </AnimatePresence>
+                      {SHOWCASE_VIEWS.map((view) => {
+                        const active = view.id === activeView.id;
+                        return (
+                          <img
+                            key={view.id}
+                            src={view.mobileImg}
+                            alt={active ? view.mobileAlt : ''}
+                            aria-hidden={active ? undefined : true}
+                            width={780}
+                            height={1688}
+                            decoding="async"
+                            draggable={false}
+                            className={`absolute inset-0 h-full w-full object-cover object-top select-none ${
+                              prefersReduced ? '' : 'transition-opacity duration-200'
+                            } ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -414,18 +450,24 @@ export const SignInView: React.FC = () => {
                       </span>
                     </div>
                     <div className="relative aspect-[390/810] w-full overflow-hidden bg-[#F7F7FA]">
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.img
-                          key={activeView.id}
-                          src={activeView.mobileImg}
-                          alt={activeView.mobileAlt}
-                          initial={prefersReduced ? false : {opacity: 0}}
-                          animate={{opacity: 1}}
-                          exit={{opacity: 0}}
-                          transition={{duration: 0.2}}
-                          className="h-full w-full object-cover object-top select-none"
-                        />
-                      </AnimatePresence>
+                      {SHOWCASE_VIEWS.map((view) => {
+                        const active = view.id === activeView.id;
+                        return (
+                          <img
+                            key={view.id}
+                            src={view.mobileImg}
+                            alt={active ? view.mobileAlt : ''}
+                            aria-hidden={active ? undefined : true}
+                            width={780}
+                            height={1688}
+                            decoding="async"
+                            draggable={false}
+                            className={`absolute inset-0 h-full w-full object-cover object-top select-none ${
+                              prefersReduced ? '' : 'transition-opacity duration-200'
+                            } ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -468,7 +510,7 @@ export const SignInView: React.FC = () => {
                   })}
                 </div>
 
-                <p className="max-w-[54ch] text-center text-sm text-[#555563] leading-relaxed">
+                <p className="max-w-[54ch] min-h-[4.5rem] sm:min-h-[3rem] text-center text-sm text-[#555563] leading-relaxed">
                   {activeView.caption}
                 </p>
               </div>
@@ -575,6 +617,10 @@ export const SignInView: React.FC = () => {
                     <img
                       src={mobileQuickentryImg}
                       alt="Stakd Quick Entry sheet parsing natural language with categories and optional fee pill"
+                      width={780}
+                      height={1688}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full aspect-[390/490] object-cover object-top rounded-[18px] select-none"
                     />
                   </div>
@@ -704,6 +750,10 @@ export const SignInView: React.FC = () => {
                     <img
                       src={desktopNetworthImg}
                       alt="Stakd Net Worth screen separating Liquid Cash, Marketable Assets, and Locked Long-Term holdings"
+                      width={2560}
+                      height={1600}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full aspect-[16/10] object-cover object-right-bottom rounded-[15px] select-none"
                     />
                   </div>

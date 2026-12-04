@@ -364,20 +364,36 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         type="button"
         disabled={savingPlan || running}
         onClick={() => void handleSavePlan()}
-        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
+        className="min-h-[42px] inline-flex items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
       >
-        <Check className="h-4 w-4 text-brand-ink" />
-        <span>{savingPlan ? 'Saving…' : 'Save Plan'}</span>
+        <span className="btn-label-stack">
+          <span data-hidden={savingPlan ? 'true' : undefined}>
+            <Check className="h-4 w-4 text-brand-ink" />
+            <span>Save Plan</span>
+          </span>
+          <span data-hidden={!savingPlan ? 'true' : undefined}>
+            <Check className="h-4 w-4 text-brand-ink" />
+            <span>Saving…</span>
+          </span>
+        </span>
       </button>
 
       <button
         type="button"
         disabled={!canRun}
         onClick={() => void handleRunSplit()}
-        className="btn-primary min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-50"
+        className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-50"
       >
-        <Coins className="h-4 w-4" />
-        <span>{running ? 'Splitting Payday…' : 'Run Payday Split'}</span>
+        <span className="btn-label-stack">
+          <span data-hidden={running ? 'true' : undefined}>
+            <Coins className="h-4 w-4" />
+            <span>Run Payday Split</span>
+          </span>
+          <span data-hidden={!running ? 'true' : undefined}>
+            <Coins className="h-4 w-4" />
+            <span>Splitting Payday…</span>
+          </span>
+        </span>
       </button>
     </div>
   );
@@ -528,15 +544,15 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
 
             {/* Proportional Allocation Meter */}
             <div className="surface-recessed rounded-2xl p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+              <div className="min-h-[24px] flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
                   Allocated: {formatCurrency(breakdown.allocatedTotal, activeCurrency)} (
                   {breakdown.allocatedPct}%)
                 </span>
 
                 {breakdown.isOverAllocated ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEEEF] dark:bg-[#32171D] px-2.5 py-0.5 font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                    <AlertCircle className="h-3.5 w-3.5" />
+                  <span className="inline-flex min-h-[24px] shrink-0 items-center gap-1 rounded-full bg-[#FCEEEF] dark:bg-[#32171D] px-2.5 font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A] whitespace-nowrap">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                     Over by{' '}
                     {formatCurrency(
                       Math.max(0, breakdown.allocatedTotal - parsedNetPay),
@@ -544,8 +560,8 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                     )}
                   </span>
                 ) : (
-                  <span className="font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    Left in {sourceAccount?.name || 'source'}:{' '}
+                  <span className="inline-flex min-h-[24px] shrink-0 items-center gap-1 font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap">
+                    Left:{' '}
                     <strong className="text-[#111820] dark:text-[#F1F5F9]">
                       {formatCurrency(breakdown.unallocatedRemainder, activeCurrency)}
                     </strong>
@@ -573,11 +589,30 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                 )}
               </div>
 
-              {breakdown.isOverAllocated && (
-                <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-                  Total splits exceed your net pay. Reduce or uncheck a bucket before running.
-                </p>
-              )}
+              <p
+                aria-live="polite"
+                className={`min-h-[2.25rem] sm:min-h-[1.25rem] flex items-center gap-1.5 text-xs leading-snug ${
+                  breakdown.isOverAllocated || missingTargetRow
+                    ? 'font-medium text-[#C84050] dark:text-[#F87D8A]'
+                    : 'text-[#738291] dark:text-[#6E7E8F]'
+                }`}
+              >
+                {breakdown.isOverAllocated ? (
+                  <>
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>Total splits exceed net pay. Reduce or uncheck a bucket before running.</span>
+                  </>
+                ) : missingTargetRow ? (
+                  <>
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Pick a destination for “{missingTargetRow.item.label}” or switch to Keep.
+                    </span>
+                  </>
+                ) : (
+                  <span>Check or adjust buckets below — changes stay within net pay.</span>
+                )}
+              </p>
             </div>
 
             {/* Bucket Checklist */}
@@ -744,16 +779,6 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                 })}
               </div>
             </div>
-
-            {missingTargetRow && (
-              <div className="rounded-2xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>
-                  Pick a valid destination for “{missingTargetRow.item.label}” or switch it to Keep
-                  in source.
-                </span>
-              </div>
-            )}
           </>
         )}
       </div>

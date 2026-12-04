@@ -259,6 +259,7 @@ export function useFluidSheet({
   const [isDragging, setIsDragging] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
   const depthTokenRef = useRef<symbol>(Symbol('fluid-sheet'));
   const controlsRef = useRef<AnimationPlaybackControls[]>([]);
   const isExitingRef = useRef(false);
@@ -563,8 +564,12 @@ export function useFluidSheet({
 
       // Apple's momentum projection: decide target from where the flick is GOING
       const projectedY = currentY + project(vy, 0.995);
-      const dismissThreshold = Math.min(175, ds.panelHeight * 0.34);
-      const shouldDismiss = currentY > 12 && projectedY > dismissThreshold && vy > -260;
+      const dismissDistance = Math.min(115, ds.panelHeight * 0.24);
+      const dismissProjected = Math.min(145, ds.panelHeight * 0.3);
+      const shouldDismiss =
+        currentY > 12 &&
+        vy > -220 &&
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 420);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;
@@ -609,10 +614,162 @@ export function useFluidSheet({
     [x, y, scale, opacity, backdropProgress]
   );
 
+  // Native iOS pull-down-to-dismiss directly from scrollBodyRef when scrollTop <= 0.
+  // Allows normal vertical scrolling when scrolled down, and hands off 1:1 to sheet drag
+  // when pulling downward from the top of the sheet body.
+  useEffect(() => {
+    const el = scrollBodyRef.current;
+    if (!rendered || !open || !enableDrag || !el) return;
+
+    let activeTouchId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let startPanelY = 0;
+    let panelHeight = 420;
+    let committed = false;
+    let cancelled = false;
+    let crossedDismiss = false;
+    const tracker = new VelocityTracker();
+
+    const findTouch = (list: TouchList, id: number): Touch | null => {
+      for (let i = 0; i < list.length; i += 1) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (prefersReducedMotion() || e.touches.length !== 1) return;
+      if (el.scrollTop > 1) return;
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [data-no-sheet-drag]')
+      ) {
+        return;
+      }
+      const t = e.touches[0];
+      activeTouchId = t.identifier;
+      startX = t.clientX;
+      startY = t.clientY;
+      startPanelY = y.get();
+      panelHeight = panelRef.current?.getBoundingClientRect().height || 420;
+      committed = false;
+      cancelled = false;
+      crossedDismiss = false;
+      tracker.reset(t.clientX, t.clientY, performance.now());
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (activeTouchId === null || cancelled) return;
+      const t = findTouch(e.touches, activeTouchId);
+      if (!t) return;
+
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (!committed) {
+        if (Math.hypot(dx, dy) < 8) return;
+        // Only hijack when pulling clearly downward while scrolled at top
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || el.scrollTop > 1) {
+          cancelled = true;
+          activeTouchId = null;
+          return;
+        }
+        committed = true;
+        stopAnimations();
+        isExitingRef.current = false;
+        dismissedByDragRef.current = false;
+        setIsDragging(true);
+      }
+
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+      tracker.add(t.clientX, t.clientY, performance.now());
+      const rawY = Math.max(0, startPanelY + dy);
+      y.set(rawY);
+      scale.set(1 - Math.min(0.035, rawY / 3200));
+      backdropProgress.set(clamp(1 - rawY / Math.max(260, panelHeight * 0.85), 0, 1));
+
+      const threshold = Math.min(115, panelHeight * 0.24);
+      const nowCrossed = rawY >= threshold;
+      if (nowCrossed !== crossedDismiss) {
+        crossedDismiss = nowCrossed;
+        triggerHaptic('selection');
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (activeTouchId === null) return;
+      const wasCommitted = committed;
+      activeTouchId = null;
+      committed = false;
+      cancelled = false;
+      setIsDragging(false);
+      if (!wasCommitted) return;
+
+      const {vy} = tracker.getVelocity(performance.now());
+      const currentY = y.get();
+      const projectedY = currentY + project(vy, 0.995);
+      const dismissDistance = Math.min(115, panelHeight * 0.24);
+      const dismissProjected = Math.min(145, panelHeight * 0.3);
+      const shouldDismiss =
+        currentY > 12 &&
+        vy > -220 &&
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 420);
+
+      if (shouldDismiss) {
+        dismissedByDragRef.current = true;
+        isExitingRef.current = true;
+        const exitTarget = Math.max(panelHeight + 48, 360);
+        const yAnim = animate(y, exitTarget, {
+          ...FLUID_SPRINGS.sheetExit,
+          velocity: vy,
+        });
+        const opacityAnim = animate(opacity, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
+        const backdropAnim = animate(backdropProgress, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
+        controlsRef.current = [yAnim, opacityAnim, backdropAnim];
+        closeCallbackRef.current();
+        void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(() => {
+          if (isExitingRef.current) {
+            isExitingRef.current = false;
+            dismissedByDragRef.current = false;
+            setRendered(false);
+          }
+        });
+      } else {
+        const hasMomentum = Math.abs(vy) > 180;
+        const springConfig = hasMomentum
+          ? FLUID_SPRINGS.momentumBounce
+          : FLUID_SPRINGS.gentleSettle;
+        controlsRef.current = [
+          animate(x, 0, FLUID_SPRINGS.gentleSettle),
+          animate(y, 0, {...springConfig, velocity: vy}),
+          animate(scale, 1, FLUID_SPRINGS.gentleSettle),
+          animate(opacity, 1, {duration: 0.16}),
+          animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
+        ];
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, {passive: true});
+    el.addEventListener('touchmove', onTouchMove, {passive: false});
+    el.addEventListener('touchend', onTouchEnd, {passive: true});
+    el.addEventListener('touchcancel', onTouchEnd, {passive: true});
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [rendered, open, enableDrag, stopAnimations, x, y, scale, opacity, backdropProgress]);
+
   return {
     rendered,
     isDragging,
     panelRef,
+    scrollBodyRef,
     panelStyle: {x, y, scale, opacity},
     backdropStyle: {opacity: backdropOpacity},
     dragHandlers: {

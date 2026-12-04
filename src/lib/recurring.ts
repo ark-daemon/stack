@@ -1,5 +1,77 @@
+import {advanceDateByCadence} from './format';
 import {isExcludedFromCashflow} from './financeMetrics';
 import type {RecurringItem, Transaction} from '../types/finance';
+
+/**
+ * Checks whether a recurring schedule has satisfied its configured end condition.
+ */
+export function isRecurringCompleted(
+  item: Pick<
+    RecurringItem,
+    | 'endCondition'
+    | 'endDate'
+    | 'maxPayments'
+    | 'maxTotalAmount'
+    | 'completedPayments'
+    | 'completedTotalAmount'
+    | 'nextDueDate'
+  >
+): boolean {
+  const cond = item.endCondition ?? 'forever';
+  if (cond === 'forever') return false;
+  if (cond === 'until_date' && item.endDate) {
+    return item.nextDueDate > item.endDate;
+  }
+  if (cond === 'payments' && item.maxPayments && item.maxPayments > 0) {
+    return (item.completedPayments ?? 0) >= item.maxPayments;
+  }
+  if (cond === 'total' && item.maxTotalAmount && item.maxTotalAmount > 0) {
+    return (item.completedTotalAmount ?? 0) >= item.maxTotalAmount;
+  }
+  return false;
+}
+
+/**
+ * Computes the next recurring state after one payment/deduction is logged.
+ */
+export function computeNextRecurringState(
+  item: Pick<
+    RecurringItem,
+    | 'cadence'
+    | 'nextDueDate'
+    | 'amount'
+    | 'endCondition'
+    | 'endDate'
+    | 'maxPayments'
+    | 'maxTotalAmount'
+    | 'completedPayments'
+    | 'completedTotalAmount'
+    | 'status'
+  >
+): {
+  nextDueDate: string;
+  completedPayments: number;
+  completedTotalAmount: number;
+  status: 'active' | 'paused';
+  reachedEnd: boolean;
+} {
+  const nextDueDate = advanceDateByCadence(item.nextDueDate, item.cadence);
+  const completedPayments = (item.completedPayments ?? 0) + 1;
+  const completedTotalAmount = Math.round(((item.completedTotalAmount ?? 0) + item.amount) * 100) / 100;
+  const reachedEnd = isRecurringCompleted({
+    ...item,
+    nextDueDate,
+    completedPayments,
+    completedTotalAmount,
+  });
+  return {
+    nextDueDate,
+    completedPayments,
+    completedTotalAmount,
+    status: reachedEnd ? 'paused' : item.status,
+    reachedEnd,
+  };
+}
 
 /**
  * Returns the day-of-month numbers (1..daysInMonth) on which an active recurring item
@@ -32,7 +104,20 @@ export function getRecurringMonthDays(
   }
 
   if (item.nextDueDate.startsWith(monthKey)) {
+    if (item.cadence === 'twice_monthly') {
+      const other = dueD <= 15 ? Math.min(daysInMonth, dueD + 15) : Math.max(1, dueD - 15);
+      return Array.from(new Set([dueD, other]))
+        .filter((d) => d >= 1 && d <= daysInMonth)
+        .sort((a, b) => a - b);
+    }
     return dueD >= 1 && dueD <= daysInMonth ? [dueD] : [];
+  }
+
+  if (item.cadence === 'twice_monthly' && dueD >= 1 && dueD <= daysInMonth) {
+    const other = dueD <= 15 ? Math.min(daysInMonth, dueD + 15) : Math.max(1, dueD - 15);
+    return Array.from(new Set([dueD, other]))
+      .filter((d) => d >= 1 && d <= daysInMonth)
+      .sort((a, b) => a - b);
   }
 
   if (item.cadence === 'monthly' && dueD >= 1 && dueD <= daysInMonth) {

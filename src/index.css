@@ -3,9 +3,27 @@
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Figtree Fallback";
+  src: local("Arial");
+  size-adjust: 99.75%;
+  ascent-override: 95.23%;
+  descent-override: 25.06%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Lexend Fallback";
+  src: local("Arial");
+  size-adjust: 106.05%;
+  ascent-override: 94.30%;
+  descent-override: 23.57%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-display: "Lexend", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Lexend", "Lexend Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Figtree", "Figtree Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -17,6 +35,7 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
+    scrollbar-gutter: stable;
     overflow-x: clip;
     overscroll-behavior-x: none;
     color-scheme: light;
@@ -45,6 +64,13 @@
   select,
   textarea {
     touch-action: manipulation;
+  }
+
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   /* Instant pointer-down response on interactive controls (kill tap latency) */
@@ -370,6 +396,26 @@ html.dark {
   box-shadow: none;
 }
 
+/* Lock dynamic-label button width to its widest label so state swaps never jitter neighbors */
+.btn-label-stack {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.btn-label-stack > * {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+
+.btn-label-stack > [data-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
     background-color: #C9C9FC;
@@ -412,64 +458,116 @@ html.dark {
     inset 0 1px 0 rgba(255, 255, 255, 0.085);
 }
 
-/* Translucent floating chrome with specular glass edge & vibrancy */
+/* Clean brand-tinted navigation chrome (solid matte surfaces — crisp purple identity) */
 .glass-chrome-top {
-  background: rgba(247, 247, 250, 0.76);
-  -webkit-backdrop-filter: blur(16px) saturate(185%);
-  backdrop-filter: blur(16px) saturate(185%);
+  background: #F7F7FA;
   border-bottom: 1px solid transparent;
-  transition: border-color 180ms ease, background-color 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(247, 247, 250, 0.88);
-  border-bottom-color: rgba(21, 16, 42, 0.075);
-  box-shadow: 0 8px 24px -16px rgba(21, 16, 42, 0.14);
+  background: #FFFFFF;
+  border-bottom-color: rgba(95, 82, 150, 0.12);
+  box-shadow: 0 6px 20px -14px rgba(21, 16, 42, 0.16);
 }
 
 .dark .glass-chrome-top {
-  background: rgba(12, 11, 18, 0.74);
+  background: #0C0B12;
 }
 
 .dark .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(12, 11, 18, 0.88);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.62);
+  background: #141026;
+  border-bottom-color: rgba(184, 158, 232, 0.16);
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
 }
 
 .glass-chrome-bottom {
-  background: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
-  backdrop-filter: blur(16px) saturate(190%);
-  border-top: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow: 0 -1px 0 rgba(21, 16, 42, 0.065), 0 -10px 30px -18px rgba(21, 16, 42, 0.14);
+  background: #FFFFFF;
+  border-top: 1px solid rgba(95, 82, 150, 0.12);
+  box-shadow: 0 -10px 28px -18px rgba(21, 16, 42, 0.14);
 }
 
 .dark .glass-chrome-bottom {
-  background: rgba(18, 16, 28, 0.84);
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.58), 0 -12px 32px -16px rgba(0, 0, 0, 0.65);
+  background: #191330;
+  border-top: 1px solid rgba(184, 158, 232, 0.22);
+  box-shadow: 0 -12px 30px -16px rgba(0, 0, 0, 0.72);
 }
 
-/* Floating oblong mobile dock capsule (Liquid Glass depth + specular rim) */
+/* Signature Stakd floating mobile dock capsule (Crisp Lavender Light · Deep Plum Purple Dark) */
 .glass-dock-pill {
-  background: rgba(255, 255, 255, 0.86);
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
-  backdrop-filter: blur(16px) saturate(190%);
-  border: 1px solid rgba(21, 16, 42, 0.08);
+  background: #FFFFFF;
+  border: 1px solid rgba(122, 115, 196, 0.22);
   box-shadow:
-    0 12px 32px -10px rgba(21, 16, 42, 0.16),
-    0 2px 8px -2px rgba(21, 16, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    0 12px 30px -10px rgba(75, 63, 125, 0.2),
+    0 2px 8px -2px rgba(21, 16, 42, 0.08);
 }
 
 .dark .glass-dock-pill {
-  background: rgba(22, 19, 34, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.105);
+  background: linear-gradient(180deg, #241B47 0%, #191233 100%);
+  border: 1px solid rgba(184, 158, 232, 0.3);
   box-shadow:
-    0 16px 36px -10px rgba(0, 0, 0, 0.7),
-    0 2px 10px -2px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+    0 16px 36px -10px rgba(6, 4, 18, 0.84),
+    0 0 26px -10px rgba(184, 158, 232, 0.26),
+    inset 0 1px 0 rgba(226, 216, 255, 0.14);
+}
+
+/* Solid matte Soft Lilac circular '+' trigger */
+.glass-fab {
+  background: #C6B6FA;
+  color: #1E1738;
+  border: 1px solid rgba(95, 82, 150, 0.22);
+  box-shadow:
+    0 12px 26px -8px rgba(95, 82, 150, 0.42),
+    0 2px 6px -2px rgba(21, 16, 42, 0.12);
+}
+
+.dark .glass-fab {
+  background: #C4B2FA;
+  color: #17112E;
+  border: 1px solid rgba(235, 228, 255, 0.35);
+  box-shadow:
+    0 14px 30px -8px rgba(0, 0, 0, 0.76),
+    0 0 22px -6px rgba(196, 178, 250, 0.38);
+}
+
+/* Crisp lavender-tinted pill chip (top bar space switcher & toolbar controls) */
+.glass-pill-chip {
+  background: #EFEBFD;
+  border: 1px solid rgba(95, 82, 150, 0.18);
+  box-shadow: 0 1px 4px -2px rgba(21, 16, 42, 0.08);
+}
+
+.dark .glass-pill-chip {
+  background: #231B42;
+  border: 1px solid rgba(184, 158, 232, 0.28);
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.55);
+}
+
+/* Capability-gated keyboard shortcut hints (never shown on phones/touchscreens) */
+.desktop-kbd-only {
+  display: none !important;
+}
+
+.desktop-inline-only {
+  display: none !important;
+}
+
+.touch-inline-only {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .desktop-kbd-only {
+    display: inline-flex !important;
+  }
+
+  .desktop-inline-only {
+    display: inline !important;
+  }
+
+  .touch-inline-only {
+    display: none !important;
+  }
 }
 
 /* Soft bottom gradient fade beneath floating dock */
@@ -534,8 +632,12 @@ html.dark {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Keep Sonner bottom toasts clear of the floating mobile dock on phones and tablets */
+/* Keep Sonner toasts clear of top header controls and floating mobile dock on phones and tablets */
 @media (max-width: 1023px) {
+  [data-sonner-toaster][data-y-position="top"] {
+    top: calc(3.75rem + env(safe-area-inset-top)) !important;
+  }
+
   [data-sonner-toaster][data-y-position="bottom"] {
     bottom: calc(6.25rem + env(safe-area-inset-bottom)) !important;
   }
@@ -726,7 +828,9 @@ html.dark {
   }
 
   .glass-chrome-bottom,
-  .glass-dock-pill {
+  .glass-dock-pill,
+  .glass-fab,
+  .glass-pill-chip {
     background: #FFFFFF !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -734,9 +838,15 @@ html.dark {
   }
 
   .dark .glass-chrome-bottom,
-  .dark .glass-dock-pill {
+  .dark .glass-dock-pill,
+  .dark .glass-pill-chip {
     background: #14121F !important;
     border-color: #262338 !important;
+  }
+
+  .dark .glass-fab {
+    background: #C6C6FA !important;
+    border-color: #C6C6FA !important;
   }
 
   .glass-backdrop {

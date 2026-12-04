@@ -6,12 +6,16 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
+  Copy,
+  Gift,
+  LayoutGrid,
+  List,
   Plus,
   RotateCcw,
   Scale,
   Search,
   SlidersHorizontal,
+  Trash2,
   Upload,
   X,
 } from '../components/icons';
@@ -21,23 +25,26 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {TransactionModal} from '../components/TransactionModal';
 import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   buildAccountSelectGroups,
   buildCategorySelectOptions,
 } from '../lib/selectOptions';
 import {
-  exportTransactionsCsv,
   formatCalendarCompact,
   formatCurrency,
   formatDayHeading,
   formatMonthLabel,
   formatRelativeDate,
   formatShortDate,
+  formatTimeLabel,
   getAvatarColorClass,
   getCurrentMonthKey,
+  getCurrentTimeHHMM,
   getInitials,
   getTodayISO,
+  shiftIsoDate,
   shiftMonthKey,
 } from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
@@ -55,7 +62,7 @@ interface TransactionsViewProps {
 }
 
 type SearchField = 'all' | 'merchant' | 'category' | 'date';
-type DateRangeMode = 'month' | 'all';
+type DateRangeMode = 'today' | 'week' | 'month' | 'all';
 type TypeFilter = 'all' | TransactionType;
 type SortOption = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
@@ -93,6 +100,13 @@ const SEARCH_FIELD_OPTIONS: {id: SearchField; label: string; placeholder: string
 ];
 
 function getTxTimestampMs(tx: Transaction): number {
+  if (tx.date && tx.time && /^\d{1,2}:\d{2}$/.test(tx.time)) {
+    const [h, m] = tx.time.split(':').map(Number);
+    const [y, mo, d] = tx.date.split('-').map(Number);
+    if (y && mo && d) {
+      return new Date(y, mo - 1, d, h || 0, m || 0).getTime();
+    }
+  }
   const ts = tx.createdAt;
   if (typeof ts === 'string') {
     const ms = Date.parse(ts);
@@ -269,10 +283,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     togetherSpace,
     spaceMembers,
     convertToBase,
+    saveTransaction,
+    deleteTransaction,
   } = useFinance();
+  const {showToast} = useToast();
 
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey());
-  const [dateRangeMode, setDateRangeMode] = useState<DateRangeMode>('month');
+  const [dateRangeMode, setDateRangeMode] = useState<DateRangeMode>(() => {
+    try {
+      const saved = window.localStorage.getItem('stakd_tx_range_v1');
+      if (saved === 'today' || saved === 'week' || saved === 'month' || saved === 'all') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'today';
+  });
+  const [focusDayISO, setFocusDayISO] = useState<string>(() => getTodayISO());
+  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
+  const handleSetDateRangeMode = (next: DateRangeMode) => {
+    if (next !== dateRangeMode) triggerHaptic('selection');
+    setDateRangeMode(next);
+    setSelectedDate(null);
+    if (next === 'today') {
+      setFocusDayISO(getTodayISO());
+    }
+    try {
+      window.localStorage.setItem('stakd_tx_range_v1', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [searchField, setSearchField] = useState<SearchField>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -304,6 +346,26 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [txViewMode, setTxViewMode] = useState<'list' | 'cards'>(() => {
+    try {
+      const saved = window.localStorage.getItem('stakd_tx_view_v2');
+      if (saved === 'list' || saved === 'cards') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'cards';
+  });
+
+  const handleSetTxViewMode = (next: 'list' | 'cards') => {
+    if (next === txViewMode) return;
+    triggerHaptic('selection');
+    setTxViewMode(next);
+    try {
+      window.localStorage.setItem('stakd_tx_view_v2', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const todayISO = getTodayISO();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -374,10 +436,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   const autoExpandAllDates = useMemo(() => {
     if (dateRangeMode === 'all' || queryTokens.length === 0) return false;
+    if (dateRangeMode === 'today' || dateRangeMode === 'week') return true;
     return queryTargetsOtherMonth(searchQuery, monthKey, searchField);
   }, [dateRangeMode, queryTokens.length, searchQuery, monthKey, searchField]);
 
   const effectiveAllDates = dateRangeMode === 'all' || autoExpandAllDates;
+  const weekStartISO = useMemo(() => shiftIsoDate(todayISO, -6), [todayISO]);
 
   // Core predicate shared between scoped month view and all-dates count lookup
   const matchesNonDateFilters = useMemo(() => {
@@ -467,14 +531,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   // Baseline count in current date range before search/attribute filters
   const baseRangeCount = useMemo(() => {
     if (effectiveAllDates) return transactions.length;
+    if (dateRangeMode === 'today') return transactions.filter((t) => t.date === focusDayISO).length;
+    if (dateRangeMode === 'week') {
+      return transactions.filter((t) => t.date >= weekStartISO && t.date <= todayISO).length;
+    }
     return transactions.filter((t) => t.monthKey === monthKey).length;
-  }, [transactions, effectiveAllDates, monthKey]);
+  }, [transactions, effectiveAllDates, dateRangeMode, focusDayISO, weekStartISO, todayISO, monthKey]);
 
-  // Filtered transactions for active date range (month or all dates)
+  // Filtered transactions for active date range (today, week, month, or all dates)
   const scopedTransactions = useMemo(() => {
     if (effectiveAllDates) return allDatesFiltered;
+    if (dateRangeMode === 'today') {
+      return allDatesFiltered.filter((t) => t.date === focusDayISO);
+    }
+    if (dateRangeMode === 'week') {
+      return allDatesFiltered.filter((t) => t.date >= weekStartISO && t.date <= todayISO);
+    }
     return allDatesFiltered.filter((t) => t.monthKey === monthKey);
-  }, [allDatesFiltered, effectiveAllDates, monthKey]);
+  }, [allDatesFiltered, effectiveAllDates, dateRangeMode, focusDayISO, weekStartISO, todayISO, monthKey]);
+
+  const thisMonthFilteredCount = useMemo(
+    () => allDatesFiltered.filter((t) => t.monthKey === getCurrentMonthKey()).length,
+    [allDatesFiltered]
+  );
 
   // Transactions belonging to the calendar's displayed month
   const calendarMonthTransactions = useMemo(
@@ -532,31 +611,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     [sortedTransactions, visibleLimit],
   );
 
-  // Compute full-day nets from all matching rows so partial pages keep true day totals
-  const fullDayNetMap = useMemo(() => {
-    const map = new Map<string, number>();
+  // Compute full-day totals (outflows, inflows, net) from all matching rows so partial pages keep true day totals
+  const fullDayTotalsMap = useMemo(() => {
+    const map = new Map<string, {income: number; expense: number; net: number}>();
     for (const tx of sortedTransactions) {
-      const prev = map.get(tx.date) ?? 0;
+      const prev = map.get(tx.date) ?? {income: 0, expense: 0, net: 0};
       if (isExcludedFromCashflow(tx)) {
         if (!map.has(tx.date)) map.set(tx.date, prev);
         continue;
       }
       const base = convertToBase(tx.amount, tx.currency ?? currency);
-      if (tx.type === 'income') map.set(tx.date, prev + base);
-      else if (tx.type === 'expense') map.set(tx.date, prev - base);
-      else if (!map.has(tx.date)) map.set(tx.date, prev);
+      if (tx.type === 'income') {
+        prev.income += base;
+        prev.net += base;
+      } else if (tx.type === 'expense') {
+        prev.expense += base;
+        prev.net -= base;
+      }
+      map.set(tx.date, prev);
     }
     return map;
   }, [sortedTransactions, convertToBase, currency]);
 
   // Day-grouped ledger (for newest-first & oldest-first sorting)
   const dayGroups = useMemo(() => {
-    const groups = new Map<string, {date: string; items: Transaction[]; net: number}>();
+    const groups = new Map<
+      string,
+      {date: string; items: Transaction[]; income: number; expense: number; net: number}
+    >();
     for (const tx of paginatedTransactions) {
+      const totals = fullDayTotalsMap.get(tx.date) ?? {income: 0, expense: 0, net: 0};
       const existing = groups.get(tx.date) ?? {
         date: tx.date,
         items: [],
-        net: fullDayNetMap.get(tx.date) ?? 0,
+        ...totals,
       };
       existing.items.push(tx);
       groups.set(tx.date, existing);
@@ -564,7 +652,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return Array.from(groups.values()).sort((a, b) =>
       sortBy === 'oldest' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
     );
-  }, [paginatedTransactions, fullDayNetMap, sortBy]);
+  }, [paginatedTransactions, fullDayTotalsMap, sortBy]);
 
   // Calendar grid & daily spend pace thresholds
   const calendarData = useMemo(() => {
@@ -708,13 +796,101 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setScopeFilter('all');
     setMemberFilter('all');
     setSelectedDate(null);
-    setDateRangeMode('month');
+    setFocusDayISO(todayISO);
+    handleSetDateRangeMode('today');
   };
 
   const handleMonthShift = (delta: number) => {
-    setDateRangeMode('month');
+    handleSetDateRangeMode('month');
     setMonthKey((prev) => shiftMonthKey(prev, delta));
     setSelectedDate(null);
+  };
+
+  const handleDayShift = (delta: number) => {
+    triggerHaptic('selection');
+    setFocusDayISO((prev) => shiftIsoDate(prev, delta));
+    setSelectedDate(null);
+  };
+
+  const handleQuickDuplicate = async (tx: Transaction, e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerHaptic('selection');
+    const created = await saveTransaction({
+      type: tx.type,
+      amount: tx.amount,
+      currency: tx.currency ?? currency,
+      categoryId: tx.categoryId,
+      categoryName: tx.categoryName,
+      merchant: tx.merchant,
+      note: tx.note,
+      date: getTodayISO(),
+      time: getCurrentTimeHHMM(),
+      accountId: tx.accountId,
+      accountName: tx.accountName,
+      toAccountId: tx.toAccountId,
+      toAccountName: tx.toAccountName,
+      toAmount: tx.toAmount,
+      toCurrency: tx.toCurrency,
+      transferFee: tx.transferFee,
+      fee: tx.fee,
+      cashback: tx.cashback,
+      cashbackAccountId: tx.cashbackAccountId,
+      cashbackAccountName: tx.cashbackAccountName,
+      tags: tx.tags,
+      scope: tx.scope ?? 'mine',
+    });
+    showToast(
+      `Duplicated "${tx.merchant}" for today`,
+      created
+        ? {
+            tone: 'success',
+            actionLabel: 'Undo',
+            onAction: async () => {
+              await deleteTransaction(created);
+              showToast('Removed duplicate');
+            },
+          }
+        : {tone: 'success'}
+    );
+  };
+
+  const handleQuickDelete = async (tx: Transaction, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (user && tx.ownerId !== user.uid) return;
+    const deleted = {...tx};
+    await deleteTransaction(tx);
+    showToast(`Deleted "${deleted.merchant}"`, {
+      tone: 'danger',
+      actionLabel: 'Undo',
+      onAction: async () => {
+        await saveTransaction({
+          type: deleted.type,
+          amount: deleted.amount,
+          currency: deleted.currency ?? currency,
+          categoryId: deleted.categoryId,
+          categoryName: deleted.categoryName,
+          merchant: deleted.merchant,
+          note: deleted.note,
+          date: deleted.date,
+          time: deleted.time,
+          accountId: deleted.accountId,
+          accountName: deleted.accountName,
+          toAccountId: deleted.toAccountId,
+          toAccountName: deleted.toAccountName,
+          toAmount: deleted.toAmount,
+          toCurrency: deleted.toCurrency,
+          transferFee: deleted.transferFee,
+          fee: deleted.fee,
+          cashback: deleted.cashback,
+          cashbackAccountId: deleted.cashbackAccountId,
+          cashbackAccountName: deleted.cashbackAccountName,
+          isReconciliation: deleted.isReconciliation,
+          tags: deleted.tags,
+          scope: deleted.scope ?? 'mine',
+        });
+        showToast('Transaction restored', {tone: 'success'});
+      },
+    });
   };
 
   const activeSearchOption =
@@ -856,19 +1032,53 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2.5 sm:gap-3">
-        <div className="min-w-0">
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="hidden lg:block min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
             Transactions
           </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
             Full cashflow ledger, transfers, and daily calendar
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto shrink-0">
+          {/* List vs Cards view toggle */}
+          <div
+            role="group"
+            aria-label="Transactions view mode"
+            className="surface-card inline-flex shrink-0 rounded-2xl p-1"
+          >
+            <button
+              type="button"
+              onClick={() => handleSetTxViewMode('list')}
+              aria-pressed={txViewMode === 'list'}
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                txViewMode === 'list'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetTxViewMode('cards')}
+              aria-pressed={txViewMode === 'cards'}
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                txViewMode === 'cards'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+          </div>
+
           {onOpenCsvImport && (
             <button
               type="button"
@@ -881,16 +1091,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <span className="hidden sm:inline">Import CSV</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => exportTransactionsCsv(sortedTransactions, currency)}
-            aria-label="Export CSV"
-            title="Export CSV"
-            className="surface-card inline-flex h-11 w-11 sm:w-auto sm:min-h-[42px] sm:px-3.5 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
-          >
-            <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
           <button
             ref={mobileCalendarBtnRef}
             type="button"
@@ -964,7 +1164,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 ) : (
                   <kbd
                     aria-hidden="true"
-                    className="pointer-events-none hidden sm:inline-flex items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#738291] dark:text-[#6E7E8F]"
+                    className="pointer-events-none desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#738291] dark:text-[#6E7E8F]"
                   >
                     /
                   </kbd>
@@ -1018,11 +1218,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </div>
           </div>
 
-          {/* Search-in field scope segmented control (visible on mobile & desktop) */}
+          {/* Search-in field scope segmented control (always on desktop; reveals on mobile when searching) */}
           <div
             role="group"
             aria-label="Search field scope"
-            className="surface-recessed grid grid-cols-4 lg:inline-flex items-center rounded-2xl p-1 w-full lg:w-auto"
+            className={`surface-recessed ${
+              searchQuery.trim() || searchField !== 'all' ? 'grid' : 'hidden lg:inline-flex'
+            } grid-cols-4 lg:inline-flex items-center rounded-2xl p-1 w-full lg:w-auto`}
           >
             {SEARCH_FIELD_OPTIONS.map((opt) => {
               const active = searchField === opt.id;
@@ -1049,55 +1251,98 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Month switcher / All Dates + Quick Type Chips & Filters Sheet (mobile) / Inline selects (desktop) */}
+        {/* Row 2: Today / Week / Month / All switcher + Day/Month stepper + Filters */}
         <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2">
-          <div className="flex items-center gap-2 w-full lg:w-auto">
-            {/* Month switcher */}
-            <div className="surface-card flex flex-1 lg:flex-initial items-center justify-between rounded-2xl p-1">
-              <button
-                type="button"
-                onClick={() => handleMonthShift(-1)}
-                aria-label="Previous month"
-                className="flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDateRangeMode('month')}
-                className={`px-2 sm:px-3 text-xs sm:text-sm font-medium sm:min-w-[126px] text-center transition whitespace-nowrap truncate ${
-                  dateRangeMode === 'month'
-                    ? 'text-[#111820] dark:text-[#F1F5F9]'
-                    : 'text-[#738291] dark:text-[#6E7E8F] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
-                }`}
-              >
-                {formatMonthLabel(monthKey)}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMonthShift(1)}
-                aria-label="Next month"
-                className="flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            {/* Period preset pills (defaults to Today, changeable anytime) */}
+            <div
+              role="group"
+              aria-label="Ledger period"
+              className="surface-card grid grid-cols-4 sm:inline-flex items-center rounded-2xl p-1 flex-1 sm:flex-initial"
+            >
+              {(
+                [
+                  {id: 'today', label: 'Today'},
+                  {id: 'week', label: '7 Days'},
+                  {id: 'month', label: 'Month'},
+                  {id: 'all', label: 'All'},
+                ] as const
+              ).map((opt) => {
+                const active = dateRangeMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSetDateRangeMode(opt.id)}
+                    aria-pressed={active}
+                    className={`min-h-[34px] rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedDate(null);
-                setDateRangeMode((prev) => (prev === 'all' ? 'month' : 'all'));
-              }}
-              aria-pressed={dateRangeMode === 'all'}
-              className={`min-h-[44px] lg:min-h-[42px] rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
-                dateRangeMode === 'all'
-                  ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                  : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
-              }`}
-            >
-              All Dates
-            </button>
+            {/* Day stepper when in Today mode OR Month stepper when in Month mode */}
+            {dateRangeMode === 'today' && (
+              <div className="surface-card flex items-center justify-between rounded-2xl p-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleDayShift(-1)}
+                  aria-label="Previous day"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFocusDayISO(todayISO)}
+                  className="px-2 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
+                >
+                  {focusDayISO === todayISO
+                    ? 'Today'
+                    : formatRelativeDate(focusDayISO) === 'Yesterday'
+                      ? 'Yesterday'
+                      : formatShortDate(focusDayISO)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDayShift(1)}
+                  aria-label="Next day"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {dateRangeMode === 'month' && (
+              <div className="surface-card flex items-center justify-between rounded-2xl p-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleMonthShift(-1)}
+                  aria-label="Previous month"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="px-2 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap">
+                  {formatMonthLabel(monthKey, true)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleMonthShift(1)}
+                  aria-label="Next month"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Mobile compact horizontal quick-type strip + Filters bottom sheet button */}
@@ -1259,7 +1504,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 ? autoExpandAllDates
                   ? 'All dates (auto)'
                   : 'All dates'
-                : formatMonthLabel(monthKey)}
+                : dateRangeMode === 'today'
+                  ? focusDayISO === todayISO
+                    ? `Today · ${formatShortDate(focusDayISO)}`
+                    : formatDayHeading(focusDayISO)
+                  : dateRangeMode === 'week'
+                    ? 'Last 7 days'
+                    : formatMonthLabel(monthKey)}
             </span>
             {activeFilterSummary.map((summaryItem, i) => (
               <React.Fragment key={`${summaryItem}_${i}`}>
@@ -1282,8 +1533,46 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Strip: 2+1 grid on mobile so PHP figures never clip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      {/* Compact 1-Row Mobile KPI Strip (saves ~160px of vertical scroll on phones) */}
+      <div className="sm:hidden surface-card rounded-2xl grid grid-cols-3 divide-x divide-[#15102A]/[0.06] dark:divide-white/[0.06] px-1 py-2.5">
+        <div className="px-2 min-w-0">
+          <p className="text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] truncate">Net</p>
+          <p
+            className={`mt-0.5 text-xs font-bold tabular-nums truncate ${
+              kpis.net >= 0
+                ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                : 'text-[#C84050] dark:text-[#F87D8A]'
+            }`}
+          >
+            {formatCurrency(kpis.net, currency, {
+              signed: true,
+              compact: Math.abs(kpis.net) >= 10_000,
+              masked: privacyMode,
+            })}
+          </p>
+        </div>
+        <div className="px-2 min-w-0">
+          <p className="text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] truncate">Income</p>
+          <p className="mt-0.5 text-xs font-bold tabular-nums truncate text-[#1F7A5A] dark:text-[#4ADEA8]">
+            {formatCurrency(kpis.income, currency, {
+              compact: Math.abs(kpis.income) >= 10_000,
+              masked: privacyMode,
+            })}
+          </p>
+        </div>
+        <div className="px-2 min-w-0">
+          <p className="text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] truncate">Expenses</p>
+          <p className="mt-0.5 text-xs font-bold tabular-nums truncate text-[#C84050] dark:text-[#F87D8A]">
+            {formatCurrency(kpis.expenses, currency, {
+              compact: Math.abs(kpis.expenses) >= 10_000,
+              masked: privacyMode,
+            })}
+          </p>
+        </div>
+      </div>
+
+      {/* Desktop 3-Card KPI Strip */}
+      <div className="hidden sm:grid sm:grid-cols-3 gap-4">
         <div className="col-span-2 sm:col-span-1 surface-hero rounded-[28px] p-4 sm:p-5">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Net Cash Flow</p>
           <p
@@ -1346,29 +1635,59 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-4">
           {sortedTransactions.length === 0 ? (
-            <div className="surface-card rounded-[28px] p-10 text-center">
-              <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+            <div className="surface-card rounded-2xl sm:rounded-[28px] p-6 sm:p-10 text-center">
+              <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink">
                 <Search className="h-5 w-5" />
               </div>
-              <p className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+              <p className="mt-3 text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 {hasActiveFilters
-                  ? 'No transactions match your search'
-                  : `No transactions in ${formatMonthLabel(monthKey)}`}
+                  ? 'No transactions match your filters'
+                  : dateRangeMode === 'today'
+                    ? focusDayISO === todayISO
+                      ? 'No transactions logged today yet'
+                      : `No transactions on ${formatShortDate(focusDayISO)}`
+                    : dateRangeMode === 'week'
+                      ? 'No transactions in the last 7 days'
+                      : `No transactions in ${formatMonthLabel(monthKey)}`}
               </p>
-              <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-                {hasActiveFilters
-                  ? 'Try adjusting your search keywords, switching the search field, or expanding to all dates.'
-                  : 'Press N or click New Transaction to log an expense, income, or transfer.'}
+              <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                {hasActiveFilters ? (
+                  'Try adjusting your search keywords or switching to This Month / All.'
+                ) : (
+                  <>
+                    <span className="desktop-inline-only">
+                      Press N or click New Transaction to log an expense, income, or transfer.
+                    </span>
+                    <span className="touch-inline-only">
+                      Tap + below to log an entry, or view recent days.
+                    </span>
+                  </>
+                )}
               </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                {!effectiveAllDates && allDatesFiltered.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {dateRangeMode === 'today' && thisMonthFilteredCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedDate(null);
-                      setDateRangeMode('all');
-                    }}
-                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium transition whitespace-nowrap shrink-0"
+                    onClick={() => handleSetDateRangeMode('month')}
+                    className="surface-card inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-brand-ink transition whitespace-nowrap shrink-0"
+                  >
+                    View This Month ({thisMonthFilteredCount})
+                  </button>
+                )}
+                {dateRangeMode === 'today' && (
+                  <button
+                    type="button"
+                    onClick={() => handleDayShift(-1)}
+                    className="surface-card inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] transition whitespace-nowrap shrink-0"
+                  >
+                    Yesterday
+                  </button>
+                )}
+                {!effectiveAllDates && allDatesFiltered.length > 0 && dateRangeMode !== 'today' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSetDateRangeMode('all')}
+                    className="btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition whitespace-nowrap shrink-0"
                   >
                     Show {allDatesFiltered.length}{' '}
                     {allDatesFiltered.length === 1 ? 'match' : 'matches'} across all dates
@@ -1378,7 +1697,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="surface-card inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
+                    className="surface-card inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] transition whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset filters
@@ -1388,10 +1707,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenQuickEntry}
-                    className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-medium transition whitespace-nowrap shrink-0"
+                    className="btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition whitespace-nowrap shrink-0"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    New Transaction
+                    New Entry
                   </button>
                 )}
               </div>
@@ -1421,9 +1740,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
                     ? tx.transferFee
                     : 0;
+              const txCashback =
+                tx.type === 'expense' && tx.cashback && tx.cashback > 0 ? tx.cashback : 0;
+              const txTimeLabel = formatTimeLabel(tx.time, tx.createdAt);
               const actorName =
                 tx.loggedByName ||
                 (user && tx.ownerId === user.uid ? 'You' : 'Member');
+              const isOwned = !user || tx.ownerId === user.uid;
 
               const highlightMerchant =
                 (searchField === 'all' || searchField === 'merchant') &&
@@ -1446,6 +1769,145 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     .filter(Boolean)
                     .join(' · ');
 
+              // Card ("Boxes") view: Tarsi-inspired floating card with timeline time, cashback badge & quick actions
+              if (txViewMode === 'cards') {
+                return (
+                  <div key={`${tx.scope ?? 'mine'}_${tx.id}`} className="space-y-1">
+                    <div className="flex items-center gap-2 px-1">
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${
+                          isIncome
+                            ? 'bg-[#1F7A5A] dark:bg-[#4ADEA8]'
+                            : isTransfer
+                              ? 'bg-[#2563A8] dark:bg-[#75B4F8]'
+                              : 'bg-[#C84050] dark:bg-[#F87D8A]'
+                        }`}
+                      />
+                      <span className="text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8]">
+                        {txTimeLabel || (showExplicitDate ? formatShortDate(tx.date) : formatRelativeDate(tx.date))}
+                        {showExplicitDate && txTimeLabel ? ` · ${formatShortDate(tx.date)}` : ''}
+                      </span>
+                    </div>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setEditingTx(tx);
+                        setTxModalOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setEditingTx(tx);
+                          setTxModalOpen(true);
+                        }
+                      }}
+                      className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 cursor-pointer hover:border-brand-ink/35 active:scale-[0.995] transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div
+                          className={`icon-squircle h-9 w-9 rounded-xl flex shrink-0 items-center justify-center ${
+                            isReconciliation
+                              ? 'bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
+                              : isTransfer
+                                ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+                                : isIncome
+                                  ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                  : `${tone.bg} ${tone.text}`
+                          }`}
+                        >
+                          {isReconciliation ? (
+                            <Scale className="h-4 w-4" weight="duotone" />
+                          ) : isTransfer ? (
+                            <ArrowLeftRight className="h-4 w-4" weight="duotone" />
+                          ) : (
+                            <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            dir="auto"
+                            className="truncate text-[13px] sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                          >
+                            <HighlightText text={tx.merchant} tokens={queryTokens} active={highlightMerchant} />
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                            {!isTransfer && displayCategoryName && (
+                              <span className="truncate">{displayCategoryName}</span>
+                            )}
+                            {displayAccountName && (
+                              <span className="inline-flex items-center rounded-md bg-[#F1F0F6] dark:bg-[#1C192B] px-1.5 py-0.5 text-[10px] font-medium text-[#4E5D6C] dark:text-[#A99EC9]">
+                                {isTransfer
+                                  ? `${displayAccountName} → ${displayToAccountName || 'Account'}`
+                                  : displayAccountName}
+                              </span>
+                            )}
+                            {txCashback > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-md bg-[#EAF5F0] dark:bg-[#132C23] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                                <Gift className="h-2.5 w-2.5" />+
+                                {formatCurrency(txCashback, txCurr, {masked: privacyMode})}
+                              </span>
+                            )}
+                          </div>
+                          {tx.note && (
+                            <p className="mt-0.5 truncate text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6]">
+                              <HighlightText text={tx.note} tokens={queryTokens} active={highlightNote} />
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="text-right">
+                          <p
+                            className={`text-[13px] sm:text-sm font-bold tabular-nums ${
+                              isReconciliation
+                                ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                : isIncome
+                                  ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                  : isTransfer
+                                    ? 'text-[#111820] dark:text-[#F1F5F9]'
+                                    : 'text-[#C84050] dark:text-[#F87D8A]'
+                            }`}
+                          >
+                            {isIncome ? '+' : isTransfer ? '' : '−'}
+                            {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                          </p>
+                          {txFee > 0 && (
+                            <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                              +{formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
+                            </p>
+                          )}
+                        </div>
+                        {isOwned && (
+                          <div className="flex flex-col sm:flex-row items-center gap-0.5">
+                            <button
+                              type="button"
+                              title="Duplicate for today"
+                              aria-label={`Duplicate ${tx.merchant}`}
+                              onClick={(e) => void handleQuickDuplicate(tx, e)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42] transition"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete with Undo"
+                              aria-label={`Delete ${tx.merchant}`}
+                              onClick={(e) => void handleQuickDelete(tx, e)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#FCEEEF] hover:text-[#C84050] dark:hover:bg-[#351820] transition"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              // List view: crisp compact rows with exact time & cashback pill
               return (
                 <button
                   key={`${tx.scope ?? 'mine'}_${tx.id}`}
@@ -1454,11 +1916,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     setEditingTx(tx);
                     setTxModalOpen(true);
                   }}
-                  className="flex w-full min-h-[64px] items-start justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+                  className="flex w-full min-h-[48px] items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                      className={`icon-squircle h-8 w-8 rounded-xl flex shrink-0 items-center justify-center ${
                         isReconciliation
                           ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : isTransfer
@@ -1469,11 +1931,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       }`}
                     >
                       {isReconciliation ? (
-                        <Scale className="h-4.5 w-4.5" weight="duotone" />
+                        <Scale className="h-3.5 w-3.5" weight="duotone" />
                       ) : isTransfer ? (
-                        <ArrowLeftRight className="h-4.5 w-4.5" weight="duotone" />
+                        <ArrowLeftRight className="h-3.5 w-3.5" weight="duotone" />
                       ) : (
-                        <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
+                        <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-3.5 w-3.5" />
                       )}
                     </div>
 
@@ -1482,7 +1944,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         <p
                           dir="auto"
                           title={tx.merchant}
-                          className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                          className="truncate text-[13px] font-medium text-[#111820] dark:text-[#F1F5F9]"
                         >
                           <HighlightText
                             text={tx.merchant}
@@ -1492,13 +1954,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </p>
                         {isReconciliation && (
                           <span className="shrink-0 rounded-md bg-[#E6E6FA] dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
-                            Adjustment
+                            Adj
+                          </span>
+                        )}
+                        {txCashback > 0 && (
+                          <span className="shrink-0 rounded-md bg-[#EAF5F0] dark:bg-[#132C23] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                            +{formatCurrency(txCashback, txCurr, {masked: privacyMode})} CB
                           </span>
                         )}
                       </div>
                       <p
                         title={metaTitle}
-                        className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                        className="mt-0.5 truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
                       >
                         {isTransfer ? (
                           <>
@@ -1549,25 +2016,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           </>
                         )}
                       </p>
-                      {tx.note && (
-                        <p
-                          dir="auto"
-                          title={tx.note}
-                          className="mt-0.5 truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
-                        >
-                          <HighlightText
-                            text={tx.note}
-                            tokens={queryTokens}
-                            active={highlightNote}
-                          />
-                        </p>
-                      )}
                     </div>
                   </div>
 
                   <div className="shrink-0 text-right">
                     <p
-                      className={`text-sm font-semibold tabular-nums ${
+                      className={`text-[13px] font-semibold tabular-nums ${
                         isReconciliation
                           ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                           : isIncome
@@ -1581,11 +2035,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
                     </p>
                     {txFee > 0 && (
-                      <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                        + {formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
+                      <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                        +{formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
                       </p>
                     )}
-                    <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                    <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                       {spaceMembers.length > 1 && (
                         <span
                           title={actorName}
@@ -1598,8 +2052,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         <HighlightText
                           text={
                             showExplicitDate
-                              ? formatShortDate(tx.date)
-                              : formatRelativeDate(tx.date)
+                              ? txTimeLabel
+                                ? `${formatShortDate(tx.date)} · ${txTimeLabel}`
+                                : formatShortDate(tx.date)
+                              : txTimeLabel || formatShortDate(tx.date)
                           }
                           tokens={queryTokens}
                           active={highlightDate}
@@ -1630,23 +2086,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             if (isAmountSort) {
               return (
                 <>
-                  <div className="surface-card rounded-[28px] overflow-hidden">
-                    <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
-                        <ArrowUpDown className="h-3.5 w-3.5 text-brand-ink" />
-                        {sortBy === 'amount_desc'
-                          ? 'Sorted by Highest Amount'
-                          : 'Sorted by Lowest Amount'}
-                      </span>
-                      <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                        {sortedTransactions.length}{' '}
-                        {sortedTransactions.length === 1 ? 'item' : 'items'}
-                      </span>
-                    </div>
-                    <div className="list-inset">
+                  {txViewMode === 'cards' ? (
+                    <div className="space-y-2.5">
                       {paginatedTransactions.map((tx) => renderTransactionRow(tx, true))}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="surface-card rounded-2xl sm:rounded-[28px] overflow-hidden">
+                      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
+                          <ArrowUpDown className="h-3.5 w-3.5 text-brand-ink" />
+                          {sortBy === 'amount_desc'
+                            ? 'Sorted by Highest Amount'
+                            : 'Sorted by Lowest Amount'}
+                        </span>
+                        <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                          {sortedTransactions.length}{' '}
+                          {sortedTransactions.length === 1 ? 'item' : 'items'}
+                        </span>
+                      </div>
+                      <div className="list-inset-compact">
+                        {paginatedTransactions.map((tx) => renderTransactionRow(tx, true))}
+                      </div>
+                    </div>
+                  )}
                   {loadMoreFooter}
                 </>
               );
@@ -1654,50 +2116,108 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
             return (
               <>
-                {dayGroups.map((group) => (
-                  <div
-                    key={group.date}
-                    className="surface-card rounded-[28px] overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
-                          <HighlightText
-                            text={formatDayHeading(group.date)}
-                            tokens={queryTokens}
-                            active={highlightDate}
-                          />
-                        </span>
-                        {highlightDate && (
-                          <span className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F] shrink-0">
+                {dayGroups.map((group) => {
+                  const isCollapsed = Boolean(collapsedDays[group.date]);
+                  const relHeading = formatRelativeDate(group.date);
+                  const primaryDayLabel =
+                    relHeading === 'Today' || relHeading === 'Yesterday'
+                      ? relHeading
+                      : formatDayHeading(group.date);
+                  const subDayLabel =
+                    relHeading === 'Today' || relHeading === 'Yesterday'
+                      ? formatDayHeading(group.date)
+                      : null;
+
+                  const dayHeaderBar = (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setCollapsedDays((prev) => ({...prev, [group.date]: !prev[group.date]}));
+                      }}
+                      aria-expanded={!isCollapsed}
+                      className={`no-press flex w-full items-center justify-between gap-2 text-left ${
+                        txViewMode === 'cards'
+                          ? 'px-1 py-1.5'
+                          : 'px-3.5 sm:px-4 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
+                            isCollapsed ? '-rotate-90' : ''
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <span className="block text-xs sm:text-sm font-bold text-[#111820] dark:text-[#F1F5F9] truncate">
                             <HighlightText
-                              text={group.date}
+                              text={primaryDayLabel}
                               tokens={queryTokens}
                               active={highlightDate}
                             />
                           </span>
+                          {subDayLabel && (
+                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+                              {subDayLabel}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Split Negative & Positive Day Pills */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {group.expense > 0 && (
+                          <span className="rounded-lg bg-[#FCEEEF] dark:bg-[#3A1921] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                            −{formatCurrency(group.expense, currency, {
+                              compact: group.expense >= 100_000,
+                              masked: privacyMode,
+                            })}
+                          </span>
+                        )}
+                        {group.income > 0 && (
+                          <span className="rounded-lg bg-[#EAF5F0] dark:bg-[#132C23] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                            +{formatCurrency(group.income, currency, {
+                              compact: group.income >= 100_000,
+                              masked: privacyMode,
+                            })}
+                          </span>
+                        )}
+                        {group.expense === 0 && group.income === 0 && (
+                          <span className="rounded-lg bg-[#F1F0F6] dark:bg-[#1C192B] px-2 py-0.5 text-[11px] font-semibold text-[#738291]">
+                            Transfer
+                          </span>
                         )}
                       </div>
-                      <span
-                        className={`text-xs font-semibold tabular-nums shrink-0 ${
-                          group.net > 0
-                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                            : group.net < 0
-                              ? 'text-[#C84050] dark:text-[#F87D8A]'
-                              : 'text-[#738291] dark:text-[#6E7E8F]'
-                        }`}
-                      >
-                        {group.net !== 0
-                          ? formatCurrency(group.net, currency, {signed: true, masked: privacyMode})
-                          : 'Transfer'}
-                      </span>
-                    </div>
+                    </button>
+                  );
 
-                    <div className="list-inset">
-                      {group.items.map((tx) => renderTransactionRow(tx, false))}
+                  if (txViewMode === 'cards') {
+                    return (
+                      <div key={group.date} className="space-y-2">
+                        {dayHeaderBar}
+                        {!isCollapsed && (
+                          <div className="space-y-2.5 pl-1">
+                            {group.items.map((tx) => renderTransactionRow(tx, false))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={group.date}
+                      className="surface-card rounded-2xl sm:rounded-[28px] overflow-hidden"
+                    >
+                      {dayHeaderBar}
+                      {!isCollapsed && (
+                        <div className="list-inset-compact">
+                          {group.items.map((tx) => renderTransactionRow(tx, false))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {loadMoreFooter}
               </>
             );
