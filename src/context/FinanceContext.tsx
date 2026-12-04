@@ -1,5 +1,8 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {BreakUiToggle} from '../components/BreakUiToggle';
+
+const ALLOW_DEMO_FIXTURE =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_FIXTURE === '1';
 import {
   buildBreakUiFixture,
   readBreakUiModeFromUrl,
@@ -38,6 +41,7 @@ import {
   clampNumber,
   clampString,
   getCurrentMonthKey,
+  getCurrentTimeHHMM,
   getTodayISO,
   makeInviteCode,
   makeSafeDocId,
@@ -48,8 +52,10 @@ import {
   DEFAULT_PAYDAY_SCHEDULE,
   DEFAULT_WORK_HOURS_PER_MONTH,
   computeAccountReconciliation,
+  getTransactionCashback,
   getTransactionSourceDeduction,
 } from '../lib/financeMetrics';
+import {computeNextRecurringState, isRecurringCompleted} from '../lib/recurring';
 import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
   MAX_PAYDAY_SPLIT_ITEMS,
@@ -94,11 +100,15 @@ import {
   type InsurancePolicyType,
   type LiquidityTier,
   type Loan,
+  type LoanPaymentFrequency,
   type NetWorthSnapshot,
+  type NotificationPrefs,
   type PaydaySchedule,
   type Pocket,
   type RecurringCadence,
+  type RecurringEndCondition,
   type RecurringItem,
+  type RecurringPaymentHandling,
   type PaydaySplitItem,
   type PaydaySplitMode,
   type PaydaySplitPlan,
@@ -141,6 +151,7 @@ export interface TransactionInput {
   merchant: string;
   note: string;
   date: string;
+  time?: string;
   accountId?: string;
   accountName?: string;
   toAccountId?: string;
@@ -149,11 +160,20 @@ export interface TransactionInput {
   toCurrency?: CurrencyCode;
   transferFee?: number;
   fee?: number;
+  cashback?: number;
+  cashbackAccountId?: string;
+  cashbackAccountName?: string;
   isReconciliation?: boolean;
   currency?: CurrencyCode;
   tags?: string[];
   scope?: 'mine' | 'together';
   recurringCadence?: RecurringCadence;
+  recurringPaymentHandling?: RecurringPaymentHandling;
+  recurringStartDate?: string;
+  recurringEndCondition?: RecurringEndCondition;
+  recurringEndDate?: string;
+  recurringMaxPayments?: number;
+  recurringMaxTotalAmount?: number;
 }
 
 export interface RecurringItemInput {
@@ -168,6 +188,12 @@ export interface RecurringItemInput {
   accountId?: string;
   accountName?: string;
   status?: 'active' | 'paused';
+  paymentHandling?: RecurringPaymentHandling;
+  startDate?: string;
+  endCondition?: RecurringEndCondition;
+  endDate?: string;
+  maxPayments?: number;
+  maxTotalAmount?: number;
   note: string;
   scope?: 'mine' | 'together';
 }
@@ -247,8 +273,19 @@ export interface LoanInput {
   remainingMonths: number;
   monthlyFeePercent: number;
   dueDay: number;
+  paymentFrequency?: LoanPaymentFrequency;
+  secondDueDay?: number;
   currency: CurrencyCode;
   note: string;
+}
+
+export interface AutoDeductNotice {
+  id: string;
+  title: string;
+  amount: number;
+  currency: CurrencyCode;
+  type: 'expense' | 'income';
+  tx: Transaction;
 }
 
 export interface InsurancePolicyInput {
@@ -399,19 +436,20 @@ interface FinanceContextValue {
     hourlyRate?: number | null;
     showHoursOfWork?: boolean;
     paydaySplitPlan?: PaydaySplitPlan;
+    notificationPrefs?: NotificationPrefs;
   }) => Promise<void>;
   saveDefaultSavingsTarget: (mode: SavingsTargetMode, value: number) => Promise<void>;
   saveMonthSavingsTarget: (monthKey: string, mode: SavingsTargetMode, value: number) => Promise<void>;
   clearMonthSavingsTarget: (monthKey: string) => Promise<void>;
   saveCategoryGroup: (input: CategoryGroupInput, existingId?: string) => Promise<void>;
   deleteCategoryGroup: (id: string) => Promise<void>;
-  saveCategory: (input: CategoryInput, existingId?: string) => Promise<void>;
+  saveCategory: (input: CategoryInput, existingId?: string) => Promise<BudgetCategory | null>;
   deleteCategory: (id: string) => Promise<void>;
   saveTransaction: (
     input: TransactionInput,
     existingId?: string,
     existingScope?: 'mine' | 'together'
-  ) => Promise<void>;
+  ) => Promise<Transaction | null>;
   importTransactionsBatch: (
     inputs: TransactionInput[],
     options?: BulkImportOptions
@@ -423,7 +461,9 @@ interface FinanceContextValue {
     existingScope?: 'mine' | 'together'
   ) => Promise<void>;
   deleteRecurringItem: (item: RecurringItem) => Promise<void>;
-  markRecurringPaid: (item: RecurringItem, accountOverride?: Account) => Promise<void>;
+  markRecurringPaid: (item: RecurringItem, accountOverride?: Account) => Promise<Transaction | null>;
+  autoDeductedNotices: AutoDeductNotice[];
+  dismissAutoDeductedNotice: (id: string) => void;
   saveGoal: (
     input: GoalInput,
     existingId?: string,
@@ -836,7 +876,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
   const [breakUiMode, setBreakUiMode] = useState<BreakUiMode | null>(() =>
-    import.meta.env.DEV ? readBreakUiModeFromUrl() : null
+    ALLOW_DEMO_FIXTURE ? readBreakUiModeFromUrl() : null
   );
   const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
   const [devPrivacy, setDevPrivacy] = useState<boolean>(false);
@@ -851,6 +891,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devCategoriesOverride, setDevCategoriesOverride] = useState<BudgetCategory[] | null>(null);
   const [devProfilePatchOverride, setDevProfilePatchOverride] = useState<Partial<UserProfile> | null>(null);
   const [devTransactionsOverride, setDevTransactionsOverride] = useState<Transaction[] | null>(null);
+  const [devRecurringOverride, setDevRecurringOverride] = useState<RecurringItem[] | null>(null);
+  const [devLoansOverride, setDevLoansOverride] = useState<Loan[] | null>(null);
+  const [autoDeductedNotices, setAutoDeductedNotices] = useState<AutoDeductNotice[]>([]);
+  const autoDeductProcessedRef = useRef<Set<string>>(new Set());
+
+  const dismissAutoDeductedNotice = useCallback((id: string) => {
+    setAutoDeductedNotices((prev) => prev.filter((n) => n.id !== id));
+  }, []);
 
   const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
     writeBreakUiModeToUrl(next);
@@ -867,13 +915,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevCategoriesOverride(null);
     setDevProfilePatchOverride(null);
     setDevTransactionsOverride(null);
+    setDevRecurringOverride(null);
+    setDevLoansOverride(null);
   }, []);
 
   const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
 
   const themePreference: ThemeMode = profile?.theme ?? localTheme;
   const effectiveThemePreference: ThemeMode =
-    import.meta.env.DEV && breakUiMode ? devTheme : themePreference;
+    ALLOW_DEMO_FIXTURE && breakUiMode ? devTheme : themePreference;
   const effectiveTheme: 'light' | 'dark' =
     effectiveThemePreference === 'system'
       ? systemPrefersDark
@@ -941,6 +991,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const activeSpaceId = useMemo(() => {
     const preferred = localActiveSpaceId || profile?.activeSpaceId || profile?.togetherSpaceId || '';
+    if (preferred === 'mine') return '';
     if (preferred && spaces.some((s) => s.id === preferred)) return preferred;
     return spaces[0]?.id || '';
   }, [localActiveSpaceId, profile?.activeSpaceId, profile?.togetherSpaceId, spaces]);
@@ -1037,7 +1088,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const root = document.documentElement;
     if (effectiveTheme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    if (!(import.meta.env.DEV && breakUiMode)) {
+    if (!(ALLOW_DEMO_FIXTURE && breakUiMode)) {
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
@@ -1613,6 +1664,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       hourlyRate?: number | null;
       showHoursOfWork?: boolean;
       paydaySplitPlan?: PaydaySplitPlan;
+      notificationPrefs?: NotificationPrefs;
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
@@ -1675,12 +1727,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (patch.paydaySplitPlan !== undefined) {
           payload.paydaySplitPlan = normalizePaydaySplitPlan(patch.paydaySplitPlan);
         }
+        if (patch.notificationPrefs !== undefined) {
+          payload.notificationPrefs = {
+            ...(profile?.notificationPrefs ?? {}),
+            ...patch.notificationPrefs,
+          };
+        }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, path);
       }
     },
-    [user]
+    [user, profile?.notificationPrefs]
   );
 
   const toggleTheme = useCallback(async () => {
@@ -1926,8 +1984,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   // Categories
   const saveCategory = useCallback(
-    async (input: CategoryInput, existingId?: string) => {
-      if (!user) return;
+    async (input: CategoryInput, existingId?: string): Promise<BudgetCategory | null> => {
+      if (!user) return null;
       const docId = existingId || makeSafeDocId('cat');
       const path = `users/${user.uid}/budgetCategories/${docId}`;
       const ref = doc(db, 'users', user.uid, 'budgetCategories', docId);
@@ -1959,12 +2017,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             updatedAt: serverTimestamp(),
           });
         }
+        return {
+          id: docId,
+          ownerId: user.uid,
+          name: cleanName,
+          monthlyLimit: cleanLimit,
+          color: input.color,
+          icon: input.icon,
+          ...(input.groupId ? {groupId: clampString(input.groupId, LIMITS.ID_MAX)} : {}),
+          categoryType: input.categoryType ?? 'expense',
+        };
       } catch (error) {
         handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
         );
+        return null;
       }
     },
     [user]
@@ -2317,21 +2386,32 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, personalAccounts]
   );
 
-  // Transactions (supports income, expense, account-to-account transfer, and optional recurring creation)
+  // Transactions (supports income, expense, cashback, account-to-account transfer, and optional recurring creation)
   const saveTransaction = useCallback(
     async (
       input: TransactionInput,
       existingId?: string,
       existingScope?: 'mine' | 'together'
-    ) => {
-      if (!user) return;
+    ): Promise<Transaction | null> => {
+      if (!user) return null;
       const targetScope =
         existingScope ?? (input.scope === 'together' && togetherSpace ? 'together' : 'mine');
       const docId = existingId || makeSafeDocId('tx');
+      const existingTx = existingId ? transactions.find((t) => t.id === existingId) : undefined;
 
       const safeDate = LIMITS.DATE_PATTERN.test(input.date)
         ? input.date
         : `${getCurrentMonthKey()}-01`;
+      const safeTime =
+        input.time && /^\d{1,2}:\d{2}$/.test(input.time.trim())
+          ? input.time
+              .trim()
+              .split(':')
+              .map((p) => p.padStart(2, '0'))
+              .join(':')
+          : existingId
+            ? existingTx?.time
+            : getCurrentTimeHHMM();
       const monthKey = safeDate.slice(0, 7);
       const safeCategoryId =
         input.type === 'transfer'
@@ -2409,6 +2489,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         input.fee > 0
           ? clampNumber(Math.round(input.fee * 100) / 100, 0, LIMITS.AMOUNT_MAX)
           : undefined;
+      const safeCashback: number | undefined =
+        input.type === 'expense' &&
+        typeof input.cashback === 'number' &&
+        Number.isFinite(input.cashback) &&
+        input.cashback > 0
+          ? clampNumber(Math.round(input.cashback * 100) / 100, 0, LIMITS.AMOUNT_MAX)
+          : undefined;
+      const cashbackTargetId =
+        safeCashback !== undefined ? input.cashbackAccountId || safeAccountId || '' : '';
+      const linkedCashbackAccount = cashbackTargetId
+        ? accounts.find((a) => a.id === cashbackTargetId)
+        : undefined;
+      const safeCashbackAccountId = linkedCashbackAccount?.id ?? '';
+      const safeCashbackAccountName = linkedCashbackAccount
+        ? clampString(linkedCashbackAccount.name, LIMITS.ACCOUNT_NAME_MAX)
+        : clampString(input.cashbackAccountName || '', LIMITS.ACCOUNT_NAME_MAX);
 
       const defaultMerchant =
         input.type === 'transfer'
@@ -2442,14 +2538,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           tags: safeTags,
           loggedByName,
         };
+        if (safeTime) optionalFields.time = safeTime;
         if (safeAccountId) optionalFields.accountId = safeAccountId;
         if (safeAccountName) optionalFields.accountName = safeAccountName;
         if (input.isReconciliation) optionalFields.isReconciliation = true;
         if (input.type === 'expense') {
           if (existingId) {
             optionalFields.fee = safeExpenseFee ?? 0;
-          } else if (safeExpenseFee !== undefined) {
-            optionalFields.fee = safeExpenseFee;
+            optionalFields.cashback = safeCashback ?? 0;
+            optionalFields.cashbackAccountId = safeCashback ? safeCashbackAccountId : '';
+            optionalFields.cashbackAccountName = safeCashback ? safeCashbackAccountName : '';
+          } else {
+            if (safeExpenseFee !== undefined) optionalFields.fee = safeExpenseFee;
+            if (safeCashback !== undefined) {
+              optionalFields.cashback = safeCashback;
+              if (safeCashbackAccountId) optionalFields.cashbackAccountId = safeCashbackAccountId;
+              if (safeCashbackAccountName) optionalFields.cashbackAccountName = safeCashbackAccountName;
+            }
           }
         }
         if (input.type === 'transfer') {
@@ -2477,6 +2582,46 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             ...optionalFields,
             updatedAt: serverTimestamp(),
           });
+
+          // Keep cashback account balances synced when cashback is added/changed on edit
+          if (existingTx) {
+            const oldCb = getTransactionCashback(existingTx);
+            const oldCbAccId = existingTx.cashbackAccountId || existingTx.accountId || '';
+            const newCb = safeCashback ?? 0;
+            const newCbAccId = safeCashbackAccountId;
+            if (oldCb !== newCb || oldCbAccId !== newCbAccId) {
+              const cbDeltas = new Map<string, number>();
+              if (oldCb > 0 && oldCbAccId) {
+                const oldAcc = accounts.find((a) => a.id === oldCbAccId && a.ownerId === user.uid);
+                if (oldAcc) {
+                  const sub = convertAmount(oldCb, existingTx.currency ?? currency, oldAcc.currency, fxRates);
+                  cbDeltas.set(oldAcc.id, (cbDeltas.get(oldAcc.id) ?? 0) - sub);
+                }
+              }
+              if (newCb > 0 && newCbAccId) {
+                const newAcc = accounts.find((a) => a.id === newCbAccId && a.ownerId === user.uid);
+                if (newAcc) {
+                  const add = convertAmount(newCb, safeCurrency, newAcc.currency, fxRates);
+                  cbDeltas.set(newAcc.id, (cbDeltas.get(newAcc.id) ?? 0) + add);
+                }
+              }
+              for (const [accId, delta] of cbDeltas.entries()) {
+                if (Math.abs(delta) < 0.005) continue;
+                const acc = accounts.find((a) => a.id === accId);
+                if (!acc) continue;
+                const nextBal = clampNumber(
+                  Math.round((acc.balance + delta) * 100) / 100,
+                  -LIMITS.QUANTITY_MAX,
+                  LIMITS.QUANTITY_MAX
+                );
+                const accRef =
+                  acc.scope === 'together' && togetherSpace
+                    ? doc(db, 'spaces', togetherSpace.id, 'accounts', acc.id)
+                    : doc(db, 'users', user.uid, 'accounts', acc.id);
+                batch.update(accRef, {balance: nextBal, updatedAt: serverTimestamp()});
+              }
+            }
+          }
         } else {
           if (isShared && togetherSpace) {
             batch.set(txRef, {
@@ -2511,13 +2656,21 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             });
           }
 
-          // Atomically adjust source account or credit card balance if owned by current user
+          // Atomically adjust source account / credit card + optional cashback destination account
           const sourceTotal = getTransactionSourceDeduction({
             type: input.type,
             amount: safeAmount,
             fee: safeExpenseFee,
             transferFee: safeTransferFee,
           });
+          const sameAccountCashback =
+            Boolean(
+              safeCashback &&
+                linkedAccount &&
+                linkedCashbackAccount &&
+                linkedAccount.id === linkedCashbackAccount.id
+            );
+
           if (linkedAccount && linkedAccount.ownerId === user.uid) {
             const deltaInAccCurrency = convertAmount(
               sourceTotal,
@@ -2525,7 +2678,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               linkedAccount.currency,
               fxRates
             );
-            const signedDelta = input.type === 'income' ? deltaInAccCurrency : -deltaInAccCurrency;
+            const cashbackInAccCurrency = sameAccountCashback && safeCashback
+              ? convertAmount(safeCashback, safeCurrency, linkedAccount.currency, fxRates)
+              : 0;
+            const signedDelta =
+              input.type === 'income'
+                ? deltaInAccCurrency
+                : -deltaInAccCurrency + cashbackInAccCurrency;
             const nextBal = clampNumber(
               Math.round((linkedAccount.balance + signedDelta) * 100) / 100,
               -LIMITS.QUANTITY_MAX,
@@ -2556,6 +2715,34 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             );
             batch.update(doc(db, 'users', user.uid, 'creditCards', linkedCard.id), {
               statementBalance: nextCardBal,
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          // Credit separate cashback account when different from source account
+          if (
+            safeCashback &&
+            linkedCashbackAccount &&
+            linkedCashbackAccount.ownerId === user.uid &&
+            !sameAccountCashback
+          ) {
+            const cbCredit = convertAmount(
+              safeCashback,
+              safeCurrency,
+              linkedCashbackAccount.currency,
+              fxRates
+            );
+            const nextCbBal = clampNumber(
+              Math.round((linkedCashbackAccount.balance + cbCredit) * 100) / 100,
+              -LIMITS.QUANTITY_MAX,
+              LIMITS.QUANTITY_MAX
+            );
+            const cbAccRef =
+              linkedCashbackAccount.scope === 'together' && togetherSpace
+                ? doc(db, 'spaces', togetherSpace.id, 'accounts', linkedCashbackAccount.id)
+                : doc(db, 'users', user.uid, 'accounts', linkedCashbackAccount.id);
+            batch.update(cbAccRef, {
+              balance: nextCbBal,
               updatedAt: serverTimestamp(),
             });
           }
@@ -2619,7 +2806,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         // Optionally create RecurringItem in the same atomic batch (works for new & already-logged income/expense)
         if (input.recurringCadence && input.type !== 'transfer') {
           const recId = makeSafeDocId('rec');
-          const nextDueDate = advanceDateByCadence(safeDate, input.recurringCadence);
+          const nextDueDate =
+            input.recurringStartDate && LIMITS.DATE_PATTERN.test(input.recurringStartDate)
+              ? input.recurringStartDate
+              : advanceDateByCadence(safeDate, input.recurringCadence);
           const recRef =
             isShared && togetherSpace
               ? doc(db, 'spaces', togetherSpace.id, 'recurringItems', recId)
@@ -2635,11 +2825,27 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             categoryId: safeCategoryId,
             categoryName: safeCategoryName,
             status: 'active',
+            paymentHandling: input.recurringPaymentHandling ?? 'manual',
+            endCondition: input.recurringEndCondition ?? 'forever',
+            completedPayments: 1,
+            completedTotalAmount: safeAmount,
             lastPaidDate: safeDate,
             note: safeNote,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
+          if (input.recurringStartDate && LIMITS.DATE_PATTERN.test(input.recurringStartDate)) {
+            recPayload.startDate = input.recurringStartDate;
+          }
+          if (input.recurringEndDate && LIMITS.DATE_PATTERN.test(input.recurringEndDate)) {
+            recPayload.endDate = input.recurringEndDate;
+          }
+          if (input.recurringMaxPayments && input.recurringMaxPayments > 0) {
+            recPayload.maxPayments = Math.round(input.recurringMaxPayments);
+          }
+          if (input.recurringMaxTotalAmount && input.recurringMaxTotalAmount > 0) {
+            recPayload.maxTotalAmount = clampNumber(input.recurringMaxTotalAmount, 0.01, LIMITS.AMOUNT_MAX);
+          }
           if (safeAccountId) recPayload.accountId = safeAccountId;
           if (safeAccountName) recPayload.accountName = safeAccountName;
           if (isShared && togetherSpace) {
@@ -2650,15 +2856,50 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
 
         await batch.commit();
+        return {
+          id: docId,
+          ownerId: user.uid,
+          type: input.type,
+          amount: safeAmount,
+          categoryId: safeCategoryId,
+          categoryName: safeCategoryName,
+          merchant: safeMerchant,
+          note: safeNote,
+          date: safeDate,
+          ...(safeTime ? {time: safeTime} : {}),
+          monthKey,
+          ...(safeAccountId ? {accountId: safeAccountId} : {}),
+          ...(safeAccountName ? {accountName: safeAccountName} : {}),
+          ...(safeToAccountId ? {toAccountId: safeToAccountId} : {}),
+          ...(safeToAccountName ? {toAccountName: safeToAccountName} : {}),
+          ...(safeToAmount !== undefined ? {toAmount: safeToAmount} : {}),
+          ...(safeToCurrency ? {toCurrency: safeToCurrency} : {}),
+          ...(safeExpenseFee !== undefined ? {fee: safeExpenseFee} : {}),
+          ...(safeTransferFee !== undefined ? {transferFee: safeTransferFee} : {}),
+          ...(safeCashback !== undefined
+            ? {
+                cashback: safeCashback,
+                ...(safeCashbackAccountId ? {cashbackAccountId: safeCashbackAccountId} : {}),
+                ...(safeCashbackAccountName ? {cashbackAccountName: safeCashbackAccountName} : {}),
+              }
+            : {}),
+          ...(input.isReconciliation ? {isReconciliation: true} : {}),
+          currency: safeCurrency,
+          tags: safeTags,
+          loggedByName,
+          scope: targetScope,
+          ...(isShared && togetherSpace ? {spaceId: togetherSpace.id} : {}),
+        };
       } catch (error) {
         handleCloudError(
           error,
           existingId ? OperationType.UPDATE : OperationType.CREATE,
           path
         );
+        return null;
       }
     },
-    [user, togetherSpace, currency, profile?.displayName, accounts, creditCards, fxRates]
+    [user, togetherSpace, currency, profile?.displayName, accounts, creditCards, transactions, fxRates]
   );
 
   const importTransactionsBatch = useCallback(
@@ -3053,6 +3294,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const batch = writeBatch(db);
         batch.delete(txRef);
 
+        const cbAmount = getTransactionCashback(tx);
+        const cbAccId = cbAmount > 0 ? tx.cashbackAccountId || tx.accountId || '' : '';
+        const cbAccount = cbAccId ? accounts.find((a) => a.id === cbAccId) : undefined;
+        const sameAccountCashback = Boolean(
+          cbAmount > 0 && tx.accountId && cbAccount && cbAccount.id === tx.accountId
+        );
+
         if (tx.accountId) {
           const linkedAccount = accounts.find((a) => a.id === tx.accountId);
           const linkedCard = !linkedAccount
@@ -3066,8 +3314,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               linkedAccount.currency,
               fxRates
             );
+            const cashbackRollback = sameAccountCashback
+              ? convertAmount(cbAmount, tx.currency ?? currency, linkedAccount.currency, fxRates)
+              : 0;
             const rollbackDelta =
-              tx.type === 'income' ? -deltaInAccCurrency : deltaInAccCurrency;
+              tx.type === 'income'
+                ? -deltaInAccCurrency
+                : deltaInAccCurrency - cashbackRollback;
             const nextBal = clampNumber(
               Math.round((linkedAccount.balance + rollbackDelta) * 100) / 100,
               -LIMITS.QUANTITY_MAX,
@@ -3101,6 +3354,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               updatedAt: serverTimestamp(),
             });
           }
+        }
+
+        if (cbAmount > 0 && cbAccount && cbAccount.ownerId === user.uid && !sameAccountCashback) {
+          const cbSub = convertAmount(cbAmount, tx.currency ?? currency, cbAccount.currency, fxRates);
+          const nextCbBal = clampNumber(
+            Math.round((cbAccount.balance - cbSub) * 100) / 100,
+            -LIMITS.QUANTITY_MAX,
+            LIMITS.QUANTITY_MAX
+          );
+          const cbAccRef =
+            cbAccount.scope === 'together' && togetherSpace
+              ? doc(db, 'spaces', togetherSpace.id, 'accounts', cbAccount.id)
+              : doc(db, 'users', user.uid, 'accounts', cbAccount.id);
+          batch.update(cbAccRef, {
+            balance: nextCbBal,
+            updatedAt: serverTimestamp(),
+          });
         }
 
         if (tx.type === 'transfer' && tx.toAccountId) {
@@ -3210,9 +3480,25 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         categoryId: safeCatId,
         categoryName: safeCatName,
         status: input.status ?? 'active',
+        paymentHandling: input.paymentHandling ?? 'manual',
+        endCondition: input.endCondition ?? 'forever',
         note: safeNote,
         updatedAt: serverTimestamp(),
       };
+      if (input.startDate !== undefined) {
+        payload.startDate = LIMITS.DATE_PATTERN.test(input.startDate) ? input.startDate : '';
+      }
+      if (input.endDate !== undefined) {
+        payload.endDate = LIMITS.DATE_PATTERN.test(input.endDate) ? input.endDate : '';
+      }
+      if (input.maxPayments !== undefined) {
+        payload.maxPayments =
+          input.maxPayments > 0 ? Math.round(clampNumber(input.maxPayments, 1, 999)) : 0;
+      }
+      if (input.maxTotalAmount !== undefined) {
+        payload.maxTotalAmount =
+          input.maxTotalAmount > 0 ? clampNumber(input.maxTotalAmount, 0.01, LIMITS.AMOUNT_MAX) : 0;
+      }
       if (linkedAccount) {
         payload.accountId = linkedAccount.id;
         payload.accountName = clampString(linkedAccount.name, LIMITS.ACCOUNT_NAME_MAX);
@@ -3265,11 +3551,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const markRecurringPaid = useCallback(
-    async (item: RecurringItem, accountOverride?: Account) => {
-      if (!user) return;
+    async (item: RecurringItem, accountOverride?: Account): Promise<Transaction | null> => {
+      if (!user) return null;
       const isShared = item.scope === 'together' && Boolean(togetherSpace);
       const today = getTodayISO();
-      const nextDueDate = advanceDateByCadence(item.nextDueDate, item.cadence);
+      const nowTime = getCurrentTimeHHMM();
+      const nextState = computeNextRecurringState(item);
       const txId = makeSafeDocId('tx');
       const loggedByName =
         clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
@@ -3287,7 +3574,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         ? doc(db, 'spaces', togetherSpace!.id, 'recurringItems', item.id)
         : doc(db, 'users', user.uid, 'recurringItems', item.id);
       batch.update(recRef, {
-        nextDueDate,
+        nextDueDate: nextState.nextDueDate,
+        completedPayments: nextState.completedPayments,
+        completedTotalAmount: nextState.completedTotalAmount,
+        status: nextState.status,
         lastPaidDate: today,
         updatedAt: serverTimestamp(),
       });
@@ -3304,6 +3594,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         merchant: item.title,
         note: item.note || `Recurring ${item.cadence}`,
         date: today,
+        time: nowTime,
         monthKey: today.slice(0, 7),
         currency: item.currency,
         tags: ['recurring'],
@@ -3355,12 +3646,77 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       try {
         await batch.commit();
+        return {
+          id: txId,
+          ownerId: user.uid,
+          type: item.type,
+          amount: item.amount,
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          merchant: item.title,
+          note: item.note || `Recurring ${item.cadence}`,
+          date: today,
+          time: nowTime,
+          monthKey: today.slice(0, 7),
+          accountId: targetAccount?.id ?? targetCard?.id,
+          accountName: targetAccount?.name ?? targetCard?.name,
+          currency: item.currency,
+          tags: ['recurring'],
+          loggedByName,
+          scope: isShared ? 'together' : 'mine',
+          ...(isShared && togetherSpace ? {spaceId: togetherSpace.id} : {}),
+        };
       } catch (error) {
         handleCloudError(error, OperationType.WRITE, `recurringItems/${item.id}/pay`);
+        return null;
       }
     },
     [user, togetherSpace, accounts, creditCards, profile?.displayName, fxRates]
   );
+
+  // Auto-deduct runner: automatically logs due recurring items set to paymentHandling === 'auto'
+  useEffect(() => {
+    if (!user || dataLoading || (ALLOW_DEMO_FIXTURE && Boolean(breakUiMode))) return;
+    const today = getTodayISO();
+    const dueAutoItems = recurringItems.filter((item) => {
+      if (item.status !== 'active') return false;
+      if (item.paymentHandling !== 'auto') return false;
+      if (item.ownerId !== user.uid) return false;
+      if (item.startDate && item.startDate > today) return false;
+      if (item.nextDueDate > today) return false;
+      if (isRecurringCompleted(item)) return false;
+      const key = `${item.id}_${item.nextDueDate}`;
+      return !autoDeductProcessedRef.current.has(key);
+    });
+    if (dueAutoItems.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      for (const item of dueAutoItems) {
+        if (cancelled) break;
+        const key = `${item.id}_${item.nextDueDate}`;
+        autoDeductProcessedRef.current.add(key);
+        const logged = await markRecurringPaid(item);
+        if (logged && !cancelled) {
+          setAutoDeductedNotices((prev) => [
+            {
+              id: `${item.id}_${logged.id}`,
+              title: item.title,
+              amount: item.amount,
+              currency: item.currency,
+              type: item.type,
+              tx: logged,
+            },
+            ...prev.slice(0, 9),
+          ]);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, dataLoading, breakUiMode, recurringItems, markRecurringPaid]);
 
   // Goals
   const saveGoal = useCallback(
@@ -3806,6 +4162,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         remainingMonths: Math.round(clampNumber(input.remainingMonths, 0, 600)),
         monthlyFeePercent: clampNumber(input.monthlyFeePercent, 0, 100),
         dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
+        paymentFrequency: input.paymentFrequency ?? 'monthly',
+        ...(input.paymentFrequency === 'twice_monthly'
+          ? {secondDueDay: Math.round(clampNumber(input.secondDueDay ?? 30, 1, 31))}
+          : {secondDueDay: 0}),
         currency: input.currency,
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
       };
@@ -4078,6 +4438,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   // Multi-Member Shared Spaces (Partner, Family, Friends, Trips, Groups)
+  // Passing 'mine' switches cleanly into personal-only mode while preserving joinedSpaceIds.
   const setActiveSpace = useCallback(
     async (nextSpaceId: string) => {
       setLocalActiveSpaceId(nextSpaceId);
@@ -4085,7 +4446,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       try {
         await updateDoc(doc(db, 'users', user.uid), {
           activeSpaceId: nextSpaceId,
-          togetherSpaceId: nextSpaceId,
+          ...(nextSpaceId !== 'mine' ? {togetherSpaceId: nextSpaceId} : {}),
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
@@ -5084,6 +5445,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
+      autoDeductedNotices,
+      dismissAutoDeductedNotice,
       saveGoal,
       deleteGoal,
       contributeToGoal,
@@ -5189,6 +5552,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
+      autoDeductedNotices,
+      dismissAutoDeductedNotice,
       saveGoal,
       deleteGoal,
       contributeToGoal,
@@ -5230,18 +5595,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const devFixture = useMemo(
-    () => (import.meta.env.DEV && breakUiMode ? buildBreakUiFixture(breakUiMode) : null),
+    () => (ALLOW_DEMO_FIXTURE && breakUiMode ? buildBreakUiFixture(breakUiMode) : null),
     [breakUiMode]
   );
 
   const effectiveValue = useMemo<FinanceContextValue>(() => {
-    if (!import.meta.env.DEV || !devFixture) return value;
+    if (!ALLOW_DEMO_FIXTURE || !devFixture) return value;
     const chosenSpaceId =
-      devActiveSpaceId && devFixture.spaces.some((s) => s.id === devActiveSpaceId)
-        ? devActiveSpaceId
-        : devFixture.activeSpaceId;
+      devActiveSpaceId === 'mine'
+        ? ''
+        : devActiveSpaceId && devFixture.spaces.some((s) => s.id === devActiveSpaceId)
+          ? devActiveSpaceId
+          : devFixture.activeSpaceId;
     const chosenSpace =
-      devFixture.spaces.find((s) => s.id === chosenSpaceId) ?? devFixture.togetherSpace;
+      devActiveSpaceId === 'mine'
+        ? null
+        : devFixture.spaces.find((s) => s.id === chosenSpaceId) ?? devFixture.togetherSpace;
     const chosenMembers: SpaceMemberInfo[] = chosenSpace
       ? chosenSpace.memberIds.map((id) => ({
           uid: id,
@@ -5262,6 +5631,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const effectiveCategoryGroups = devCategoryGroupsOverride ?? devFixture.categoryGroups;
     const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
     const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
+    const effectiveRecurringItems = devRecurringOverride ?? devFixture.recurringItems;
+    const effectiveLoans = devLoansOverride ?? devFixture.loans;
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
     const effectiveDisabledMods = devDisabledModulesOverride ?? (devFixture.profile.disabledModules ?? []);
     const devHasInvestments =
@@ -5303,9 +5674,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       transactions: effectiveTransactions,
       personalTransactions: effectiveTransactions.filter((t) => t.scope !== 'together'),
       sharedTransactions: effectiveTransactions.filter((t) => t.scope === 'together'),
-      recurringItems: devFixture.recurringItems,
-      personalRecurringItems: devFixture.personalRecurringItems,
-      sharedRecurringItems: devFixture.sharedRecurringItems,
+      recurringItems: effectiveRecurringItems,
+      personalRecurringItems: effectiveRecurringItems.filter((r) => r.scope !== 'together'),
+      sharedRecurringItems: effectiveRecurringItems.filter((r) => r.scope === 'together'),
+      loans: effectiveLoans,
       goals: effectiveGoals,
       personalGoals: effectiveGoals.filter((g) => g.scope !== 'together'),
       sharedGoals: effectiveGoals.filter((g) => g.scope === 'together'),
@@ -5313,7 +5685,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       snapshots: devFixture.snapshots,
       savingsTargets: devFixture.savingsTargets,
       creditCards: devFixture.creditCards,
-      loans: devFixture.loans,
       insurancePolicies: devFixture.insurancePolicies,
       forexPositions: devFixture.forexPositions,
       spaces: devFixture.spaces,
@@ -5372,7 +5743,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           patch.workHoursPerMonth !== undefined ||
           patch.hourlyRate !== undefined ||
           patch.showHoursOfWork !== undefined ||
-          patch.paydaySplitPlan !== undefined
+          patch.paydaySplitPlan !== undefined ||
+          patch.notificationPrefs !== undefined
         ) {
           setDevProfilePatchOverride((prev) => ({
             ...prev,
@@ -5394,8 +5766,146 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             ...(patch.paydaySplitPlan !== undefined
               ? {paydaySplitPlan: normalizePaydaySplitPlan(patch.paydaySplitPlan)}
               : {}),
+            ...(patch.notificationPrefs !== undefined
+              ? {
+                  notificationPrefs: {
+                    ...(prev?.notificationPrefs ?? devFixture.profile.notificationPrefs ?? {}),
+                    ...patch.notificationPrefs,
+                  },
+                }
+              : {}),
           }));
         }
+      },
+      saveCategory: async (input, existingId) => {
+        const docId = existingId || makeSafeDocId('cat');
+        const created: BudgetCategory = {
+          id: docId,
+          ownerId: devFixture.user.uid,
+          name: clampString(input.name, LIMITS.CATEGORY_NAME_MAX) || 'General',
+          monthlyLimit: clampNumber(input.monthlyLimit ?? 0, 0, LIMITS.AMOUNT_MAX),
+          color: input.color,
+          icon: input.icon,
+          ...(input.groupId ? {groupId: input.groupId} : {}),
+          categoryType: input.categoryType ?? 'expense',
+        };
+        if (existingId) {
+          setDevCategoriesOverride(
+            effectiveCategories.map((c) => (c.id === existingId ? created : c))
+          );
+        } else {
+          setDevCategoriesOverride([...effectiveCategories, created]);
+        }
+        return created;
+      },
+      saveLoan: async (input, existingId) => {
+        const docId = existingId || makeSafeDocId('loan');
+        const nextLoan: Loan = {
+          id: docId,
+          ownerId: devFixture.user.uid,
+          name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
+          provider: clampString(input.provider || '', 60),
+          remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
+          monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
+          remainingMonths: Math.round(clampNumber(input.remainingMonths, 0, 600)),
+          monthlyFeePercent: clampNumber(input.monthlyFeePercent, 0, 100),
+          dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
+          paymentFrequency: input.paymentFrequency ?? 'monthly',
+          ...(input.paymentFrequency === 'twice_monthly'
+            ? {secondDueDay: Math.round(clampNumber(input.secondDueDay ?? 30, 1, 31))}
+            : {}),
+          currency: input.currency,
+          note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        };
+        if (existingId) {
+          setDevLoansOverride(effectiveLoans.map((l) => (l.id === existingId ? nextLoan : l)));
+        } else {
+          setDevLoansOverride([nextLoan, ...effectiveLoans]);
+        }
+      },
+      saveRecurringItem: async (input, existingId) => {
+        const docId = existingId || makeSafeDocId('rec');
+        const nextItem: RecurringItem = {
+          id: docId,
+          ownerId: devFixture.user.uid,
+          title: clampString(input.title, LIMITS.MERCHANT_MAX) || 'Recurring Item',
+          type: input.type,
+          amount: clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX),
+          currency: input.currency,
+          cadence: input.cadence,
+          nextDueDate: input.nextDueDate,
+          categoryId: input.categoryId,
+          categoryName: input.categoryName,
+          accountId: input.accountId,
+          accountName: input.accountName,
+          status: input.status ?? 'active',
+          paymentHandling: input.paymentHandling ?? 'manual',
+          startDate: input.startDate,
+          endCondition: input.endCondition ?? 'forever',
+          endDate: input.endDate,
+          maxPayments: input.maxPayments,
+          maxTotalAmount: input.maxTotalAmount,
+          note: input.note,
+          scope: input.scope ?? 'mine',
+        };
+        if (existingId) {
+          setDevRecurringOverride(
+            effectiveRecurringItems.map((r) => (r.id === existingId ? {...r, ...nextItem} : r))
+          );
+        } else {
+          setDevRecurringOverride([nextItem, ...effectiveRecurringItems]);
+        }
+      },
+      markRecurringPaid: async (item, accountOverride) => {
+        const today = getTodayISO();
+        const nowTime = getCurrentTimeHHMM();
+        const nextState = computeNextRecurringState(item);
+        const targetAcc =
+          accountOverride ??
+          (item.accountId ? effectiveAccounts.find((a) => a.id === item.accountId) : undefined);
+        const loggedTx: Transaction = {
+          id: makeSafeDocId('tx'),
+          ownerId: devFixture.user.uid,
+          type: item.type,
+          amount: item.amount,
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          merchant: item.title,
+          note: item.note || `Recurring ${item.cadence}`,
+          date: today,
+          time: nowTime,
+          monthKey: today.slice(0, 7),
+          accountId: targetAcc?.id,
+          accountName: targetAcc?.name,
+          currency: item.currency,
+          tags: ['recurring'],
+          scope: item.scope ?? 'mine',
+        };
+        setDevRecurringOverride(
+          effectiveRecurringItems.map((r) =>
+            r.id === item.id
+              ? {
+                  ...r,
+                  nextDueDate: nextState.nextDueDate,
+                  completedPayments: nextState.completedPayments,
+                  completedTotalAmount: nextState.completedTotalAmount,
+                  status: nextState.status,
+                  lastPaidDate: today,
+                }
+              : r
+          )
+        );
+        setDevTransactionsOverride([loggedTx, ...effectiveTransactions]);
+        if (targetAcc) {
+          const delta = convertAmount(item.amount, item.currency, targetAcc.currency, fxRates);
+          const signed = item.type === 'income' ? delta : -delta;
+          setDevAccountsOverride(
+            effectiveAccounts.map((a) =>
+              a.id === targetAcc.id ? {...a, balance: Math.round((a.balance + signed) * 100) / 100} : a
+            )
+          );
+        }
+        return loggedTx;
       },
       saveAccount: async (input, existingId) => {
         const list = [...effectiveAccounts];
@@ -5486,7 +5996,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         ]);
         return {delta};
       },
-      saveTransaction: async (input) => {
+      saveTransaction: async (input, existingId) => {
         const feeDeduct =
           input.type === 'expense'
             ? input.fee && input.fee > 0
@@ -5495,8 +6005,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             : input.type === 'transfer' && input.transferFee && input.transferFee > 0
               ? input.transferFee
               : 0;
+        const cashbackAmt =
+          input.type === 'expense' && input.cashback && input.cashback > 0 ? input.cashback : 0;
+        const cbAccId = cashbackAmt > 0 ? input.cashbackAccountId || input.accountId : undefined;
+        const cbAcc = cbAccId ? effectiveAccounts.find((a) => a.id === cbAccId) : undefined;
         const nextTx: Transaction = {
-          id: makeSafeDocId('tx'),
+          id: existingId || makeSafeDocId('tx'),
           ownerId: devFixture.user.uid,
           type: input.type,
           amount: input.amount,
@@ -5504,12 +6018,19 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ...(input.type === 'transfer' && input.transferFee && input.transferFee > 0
             ? {transferFee: input.transferFee}
             : {}),
+          ...(cashbackAmt > 0
+            ? {
+                cashback: cashbackAmt,
+                ...(cbAcc ? {cashbackAccountId: cbAcc.id, cashbackAccountName: cbAcc.name} : {}),
+              }
+            : {}),
           ...(input.isReconciliation ? {isReconciliation: true} : {}),
           categoryId: input.categoryId,
           categoryName: input.categoryName,
           merchant: input.merchant,
           note: input.note,
           date: input.date,
+          time: input.time || getCurrentTimeHHMM(),
           monthKey: input.date.slice(0, 7),
           accountId: input.accountId,
           accountName: input.accountName,
@@ -5519,22 +6040,62 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           tags: input.tags,
           scope: input.scope ?? 'mine',
         };
+        if (existingId) {
+          setDevTransactionsOverride(
+            effectiveTransactions.map((t) => (t.id === existingId ? {...t, ...nextTx} : t))
+          );
+          return nextTx;
+        }
         setDevTransactionsOverride([nextTx, ...effectiveTransactions]);
-        if (input.accountId) {
+        if (input.accountId || cbAcc) {
           setDevAccountsOverride(
             effectiveAccounts.map((a) => {
+              let delta = 0;
               if (a.id === input.accountId) {
-                const delta =
-                  input.type === 'income' ? input.amount : -(input.amount + feeDeduct);
-                return {...a, balance: Math.round((a.balance + delta) * 100) / 100};
+                delta += input.type === 'income' ? input.amount : -(input.amount + feeDeduct);
               }
               if (input.type === 'transfer' && input.toAccountId && a.id === input.toAccountId) {
-                return {
-                  ...a,
-                  balance: Math.round((a.balance + (input.toAmount ?? input.amount)) * 100) / 100,
-                };
+                delta += input.toAmount ?? input.amount;
               }
-              return a;
+              if (cashbackAmt > 0 && cbAcc && a.id === cbAcc.id) {
+                delta += cashbackAmt;
+              }
+              return delta !== 0
+                ? {...a, balance: Math.round((a.balance + delta) * 100) / 100}
+                : a;
+            })
+          );
+        }
+        return nextTx;
+      },
+      deleteTransaction: async (tx) => {
+        setDevTransactionsOverride(effectiveTransactions.filter((t) => t.id !== tx.id));
+        const feeDeduct =
+          tx.type === 'expense'
+            ? tx.fee && tx.fee > 0
+              ? tx.fee
+              : 0
+            : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
+              ? tx.transferFee
+              : 0;
+        const cbAmt = getTransactionCashback(tx);
+        const cbAccId = cbAmt > 0 ? tx.cashbackAccountId || tx.accountId : undefined;
+        if (tx.accountId || cbAccId) {
+          setDevAccountsOverride(
+            effectiveAccounts.map((a) => {
+              let delta = 0;
+              if (a.id === tx.accountId) {
+                delta += tx.type === 'income' ? -tx.amount : tx.amount + feeDeduct;
+              }
+              if (tx.type === 'transfer' && tx.toAccountId && a.id === tx.toAccountId) {
+                delta -= tx.toAmount ?? tx.amount;
+              }
+              if (cbAmt > 0 && cbAccId && a.id === cbAccId) {
+                delta -= cbAmt;
+              }
+              return delta !== 0
+                ? {...a, balance: Math.round((a.balance + delta) * 100) / 100}
+                : a;
             })
           );
         }
@@ -5983,6 +6544,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devCategoriesOverride,
     devProfilePatchOverride,
     devTransactionsOverride,
+    devRecurringOverride,
+    devLoansOverride,
     fxRates,
     effectiveTheme,
     effectiveThemePreference,

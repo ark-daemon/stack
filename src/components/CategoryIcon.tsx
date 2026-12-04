@@ -1,4 +1,5 @@
 import React from 'react';
+import stakdPuppyIcon from '../assets/brand/stakd-puppy-icon.webp';
 import {
   Baby,
   BookOpen,
@@ -177,18 +178,16 @@ export const CategoryIcon: React.FC<{
 };
 
 export const StakdMark: React.FC<{className?: string}> = ({className = 'h-8 w-8'}) => (
-  <svg
-    viewBox="0 0 64 64"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
+  <img
+    src={stakdPuppyIcon}
+    alt=""
+    width={64}
+    height={64}
+    decoding="async"
     aria-hidden="true"
-  >
-    <rect width="64" height="64" rx="18" fill="#D8D8FC" stroke="rgba(95, 82, 150, 0.25)" strokeWidth="1.5" />
-    <rect x="16" y="18" width="32" height="7.5" rx="3.75" fill="#141224" />
-    <rect x="16" y="28.5" width="26" height="7.5" rx="3.75" fill="#42396E" />
-    <rect x="16" y="39" width="20" height="7.5" rx="3.75" fill="#5F5296" />
-  </svg>
+    draggable={false}
+    className={`rounded-[26%] object-cover ring-1 ring-inset ring-[#141224]/[0.08] dark:ring-white/[0.14] select-none ${className}`}
+  />
 );
 
 export const VelaMark = StakdMark;

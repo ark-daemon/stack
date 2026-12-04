@@ -4,10 +4,17 @@ import {AccountLogo} from '../components/AccountLogo';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency} from '../lib/format';
+import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
+import {getLoanMonthlyInstallment, getNextLoanDueDate} from '../lib/financeMetrics';
 import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
-import {LIMITS, OLA_LOAN_PRESETS, type CurrencyCode, type Loan} from '../types/finance';
+import {
+  LIMITS,
+  OLA_LOAN_PRESETS,
+  type CurrencyCode,
+  type Loan,
+  type LoanPaymentFrequency,
+} from '../types/finance';
 
 export const LoansView: React.FC = () => {
   const {
@@ -35,6 +42,8 @@ export const LoansView: React.FC = () => {
   const [remainingMonths, setRemainingMonths] = useState('');
   const [monthlyFeePercent, setMonthlyFeePercent] = useState('');
   const [dueDay, setDueDay] = useState('15');
+  const [paymentFrequency, setPaymentFrequency] = useState<LoanPaymentFrequency>('monthly');
+  const [secondDueDay, setSecondDueDay] = useState('30');
   const [loanCurrency, setLoanCurrency] = useState<CurrencyCode>(currency);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -43,12 +52,14 @@ export const LoansView: React.FC = () => {
   const [payAmount, setPayAmount] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
 
+  const todayISO = getTodayISO();
+
   const sortedLoans = useMemo(() => {
     return [...loans].sort((a, b) => {
       if (sortMode === 'fee') return b.monthlyFeePercent - a.monthlyFeePercent;
-      return a.dueDay - b.dueDay;
+      return getNextLoanDueDate(a, todayISO).localeCompare(getNextLoanDueDate(b, todayISO));
     });
-  }, [loans, sortMode]);
+  }, [loans, sortMode, todayISO]);
 
   const summary = useMemo(() => {
     const totalRemaining = loans.reduce(
@@ -56,7 +67,7 @@ export const LoansView: React.FC = () => {
       0
     );
     const totalMonthly = loans.reduce(
-      (sum, l) => sum + convertToBase(l.monthlyInstallment, l.currency),
+      (sum, l) => sum + convertToBase(getLoanMonthlyInstallment(l), l.currency),
       0
     );
 
@@ -78,7 +89,7 @@ export const LoansView: React.FC = () => {
       const state = active
         .map((l) => ({
           bal: convertToBase(l.remainingBalance, l.currency),
-          minPay: Math.max(100, convertToBase(l.monthlyInstallment, l.currency)),
+          minPay: Math.max(100, convertToBase(getLoanMonthlyInstallment(l), l.currency)),
           rate: Math.max(0, l.monthlyFeePercent) / 100,
         }))
         .sort((a, b) => b.rate - a.rate);
@@ -132,6 +143,10 @@ export const LoansView: React.FC = () => {
       setRemainingMonths(String(loan.remainingMonths));
       setMonthlyFeePercent(String(loan.monthlyFeePercent));
       setDueDay(String(loan.dueDay));
+      setPaymentFrequency(loan.paymentFrequency ?? 'monthly');
+      setSecondDueDay(
+        String(loan.secondDueDay ?? (loan.dueDay <= 15 ? Math.min(30, loan.dueDay + 15) : 30))
+      );
       setLoanCurrency(loan.currency);
       setNote(loan.note);
     } else {
@@ -143,6 +158,8 @@ export const LoansView: React.FC = () => {
       setRemainingMonths('6');
       setMonthlyFeePercent('3.5');
       setDueDay('15');
+      setPaymentFrequency('monthly');
+      setSecondDueDay('30');
       setLoanCurrency(currency);
       setNote('');
     }
@@ -154,6 +171,8 @@ export const LoansView: React.FC = () => {
     if (!name.trim()) return;
     setSaving(true);
     try {
+      const clampedFirstDay = Math.max(1, Math.min(31, parseInt(dueDay || '15', 10) || 15));
+      const clampedSecondDay = Math.max(1, Math.min(31, parseInt(secondDueDay || '30', 10) || 30));
       await saveLoan(
         {
           name: name.trim(),
@@ -162,7 +181,9 @@ export const LoansView: React.FC = () => {
           monthlyInstallment: parseFloat(monthlyInstallment || '0') || 0,
           remainingMonths: parseInt(remainingMonths || '0', 10) || 0,
           monthlyFeePercent: parseFloat(monthlyFeePercent || '0') || 0,
-          dueDay: parseInt(dueDay || '15', 10) || 15,
+          dueDay: clampedFirstDay,
+          paymentFrequency,
+          secondDueDay: paymentFrequency === 'twice_monthly' ? clampedSecondDay : undefined,
           currency: loanCurrency,
           note: note.trim(),
         },
@@ -190,14 +211,14 @@ export const LoansView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+    <div className="space-y-4 sm:space-y-6 pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4">
         <div>
           <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
             Loans &amp; OLA Payoff
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Track Philippine online lending apps and installments, ranked by due date or highest fee
+            Track monthly or twice-a-month installments, ranked by due date or highest fee
           </p>
         </div>
 
@@ -209,7 +230,7 @@ export const LoansView: React.FC = () => {
                 if (sortMode !== 'fee') triggerHaptic('selection');
                 setSortMode('fee');
               }}
-              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
+              className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'fee'
                   ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -223,20 +244,20 @@ export const LoansView: React.FC = () => {
                 if (sortMode !== 'due') triggerHaptic('selection');
                 setSortMode('due');
               }}
-              className={`relative min-h-[38px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
+              className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'due'
                   ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              <span className="relative z-10">Sort: Due Day</span>
+              <span className="relative z-10">Sort: Next Due</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => openModal()}
-            className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium"
+            className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-medium"
           >
             <Plus className="h-4 w-4" />
             Add Loan
@@ -246,8 +267,8 @@ export const LoansView: React.FC = () => {
 
       {/* Payoff helper simulator */}
       {loans.length > 0 && (
-        <div className="surface-hero rounded-[28px] p-4 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                 Remaining Debt ({currency})
@@ -361,24 +382,36 @@ export const LoansView: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
           {sortedLoans.map((loan, idx) => {
-            const providerSubtitle = `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;
+            const isTwiceMonthly = loan.paymentFrequency === 'twice_monthly';
+            const day1 = Math.min(loan.dueDay, loan.secondDueDay ?? (loan.dueDay <= 15 ? 30 : 15));
+            const day2 = Math.max(loan.dueDay, loan.secondDueDay ?? (loan.dueDay <= 15 ? 30 : 15));
+            const nextDueISO = getNextLoanDueDate(loan, todayISO);
+            const monthlyTotal = getLoanMonthlyInstallment(loan);
+            const providerSubtitle = isTwiceMonthly
+              ? `${loan.provider || 'Lender'} · 2×/mo (Days ${day1} & ${day2}) · ${loan.monthlyFeePercent}%/mo`
+              : `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;
             return (
               <div
                 key={loan.id}
-                className="surface-card rounded-[28px] p-4 sm:p-5"
+                className="surface-card rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-2.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <h3
                         dir="auto"
                         title={loan.name}
-                        className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                        className="truncate text-[15px] sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
                       >
                         {loan.name}
                       </h3>
+                      {isTwiceMonthly && (
+                        <span className="shrink-0 rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2 py-0.5 text-[10px] font-semibold text-brand-ink">
+                          2×/mo
+                        </span>
+                      )}
                       {idx === 0 && sortMode === 'fee' && loan.remainingBalance > 0 && (
                         <span className="shrink-0 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
                           · Priority #1
@@ -396,18 +429,18 @@ export const LoansView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openModal(loan)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
                     aria-label={`Edit ${loan.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                <div className="mt-3 sm:mt-4 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Remaining</p>
+                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Remaining</p>
                     <p
-                      className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                      className="text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                       title={
                         privacyMode
                           ? undefined
@@ -428,13 +461,15 @@ export const LoansView: React.FC = () => {
                     </p>
                   </div>
                   <div className="min-w-0 text-left sm:text-right">
-                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Installment</p>
+                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                      {isTwiceMonthly ? 'Per Payment' : 'Installment'}
+                    </p>
                     <p
                       className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]"
                       title={
                         privacyMode
                           ? undefined
-                          : formatCurrency(loan.monthlyInstallment, loan.currency)
+                          : formatCurrency(monthlyTotal, loan.currency)
                       }
                     >
                       <span className="sm:hidden">
@@ -448,19 +483,31 @@ export const LoansView: React.FC = () => {
                           masked: privacyMode,
                         })}
                       </span>
-                      /mo · {loan.remainingMonths} mo left
+                      {isTwiceMonthly ? '/pay' : '/mo'} · {loan.remainingMonths} mo left
                     </p>
+                    {isTwiceMonthly && (
+                      <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
+                        {formatCurrency(monthlyTotal, loan.currency, {compact: true, masked: privacyMode})}/mo total
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
-                  <p
-                    dir="auto"
-                    title={loan.note || 'Installment plan'}
-                    className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
-                  >
-                    {loan.note || 'Installment plan'}
-                  </p>
+                <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium tabular-nums text-brand-ink">
+                      Next due {formatShortDate(nextDueISO)}
+                    </p>
+                    {loan.note && (
+                      <p
+                        dir="auto"
+                        title={loan.note}
+                        className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
+                      >
+                        {loan.note}
+                      </p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     disabled={loan.remainingBalance <= 0}
@@ -470,7 +517,7 @@ export const LoansView: React.FC = () => {
                       setPayAmount(String(loan.monthlyInstallment || loan.remainingBalance));
                       setPayAccountId(ownedAccounts[0]?.id ?? '');
                     }}
-                    className="btn-primary shrink-0 min-h-[42px] rounded-xl px-4 text-xs font-medium disabled:opacity-40"
+                    className="btn-primary shrink-0 min-h-[38px] sm:min-h-[42px] rounded-xl px-3.5 sm:px-4 text-xs font-medium disabled:opacity-40"
                   >
                     {loan.remainingBalance <= 0 ? 'Paid Off' : 'Log Payment'}
                   </button>
@@ -594,6 +641,43 @@ export const LoansView: React.FC = () => {
             </div>
           </div>
 
+          {/* Payment Schedule: 1x/mo vs 2x/mo */}
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Payment Schedule
+            </label>
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setPaymentFrequency('monthly');
+                }}
+                className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
+                  paymentFrequency === 'monthly'
+                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                Monthly (1×/mo)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setPaymentFrequency('twice_monthly');
+                }}
+                className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
+                  paymentFrequency === 'twice_monthly'
+                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                Twice a month (2×/mo)
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -608,12 +692,12 @@ export const LoansView: React.FC = () => {
                 required
                 value={remainingBalance}
                 onChange={(e) => setRemainingBalance(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Monthly Due
+                {paymentFrequency === 'twice_monthly' ? 'Per Payment Due' : 'Monthly Due'}
               </label>
               <input
                 type="number"
@@ -624,8 +708,13 @@ export const LoansView: React.FC = () => {
                 required
                 value={monthlyInstallment}
                 onChange={(e) => setMonthlyInstallment(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
+              {paymentFrequency === 'twice_monthly' && parseFloat(monthlyInstallment) > 0 && (
+                <p className="mt-1 text-[10px] tabular-nums text-brand-ink">
+                  ≈ {formatCurrency(parseFloat(monthlyInstallment) * 2, loanCurrency)}/month
+                </p>
+              )}
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -644,7 +733,13 @@ export const LoansView: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div
+            className={`grid gap-3 ${
+              paymentFrequency === 'twice_monthly'
+                ? 'grid-cols-2 sm:grid-cols-4'
+                : 'grid-cols-2 sm:grid-cols-3'
+            }`}
+          >
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Months Left
@@ -655,7 +750,7 @@ export const LoansView: React.FC = () => {
                 max="600"
                 value={remainingMonths}
                 onChange={(e) => setRemainingMonths(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -669,12 +764,12 @@ export const LoansView: React.FC = () => {
                 max="100"
                 value={monthlyFeePercent}
                 onChange={(e) => setMonthlyFeePercent(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className={paymentFrequency === 'twice_monthly' ? '' : 'col-span-2 sm:col-span-1'}>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Due Day
+                {paymentFrequency === 'twice_monthly' ? '1st Due Day' : 'Due Day'}
               </label>
               <input
                 type="number"
@@ -683,9 +778,25 @@ export const LoansView: React.FC = () => {
                 max="31"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
+            {paymentFrequency === 'twice_monthly' && (
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  2nd Due Day
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="31"
+                  value={secondDueDay}
+                  onChange={(e) => setSecondDueDay(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+            )}
           </div>
 
           <div>
@@ -744,7 +855,7 @@ export const LoansView: React.FC = () => {
                     onClick={() => setPayAmount(String(payLoan.monthlyInstallment))}
                     className="min-h-[34px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                   >
-                    Monthly Due (
+                    {payLoan.paymentFrequency === 'twice_monthly' ? '1 Payment Due (' : 'Monthly Due ('}
                     {formatCurrency(payLoan.monthlyInstallment, payLoan.currency, {
                       compact: true,
                       masked: privacyMode,

@@ -45,6 +45,7 @@ export const CategoriesView: React.FC = () => {
   };
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<CategoryGroup | null>(null);
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -66,20 +67,26 @@ export const CategoriesView: React.FC = () => {
 
   const groupedSections = useMemo(() => {
     const groupIds = new Set(categoryGroups.map((g) => g.id));
-    const sections = categoryGroups.map((group) => ({
-      group,
-      items: categories.filter((c) => c.groupId === group.id),
-    }));
+    const sections = categoryGroups
+      .filter((g) => typeFilter === 'all' || g.groupType === typeFilter)
+      .map((group) => ({
+        group,
+        items: categories.filter((c) => c.groupId === group.id),
+      }));
 
-    const ungrouped = categories.filter((c) => !c.groupId || !groupIds.has(c.groupId));
+    const ungrouped = categories.filter((c) => {
+      if (c.groupId && groupIds.has(c.groupId)) return false;
+      if (typeFilter === 'all') return true;
+      return (c.categoryType ?? 'expense') === typeFilter;
+    });
     return {sections, ungrouped};
-  }, [categoryGroups, categories]);
+  }, [categoryGroups, categories, typeFilter]);
 
   const toggleCollapse = (key: string) => {
     setCollapsed((prev) => ({...prev, [key]: !prev[key]}));
   };
 
-  const renderCategoryRow = (cat: BudgetCategory) => {
+  const renderCategoryRow = (cat: BudgetCategory, nested = false) => {
     const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
     const spent = spentThisMonthByCategory.get(cat.id) ?? 0;
     const isIncome = cat.categoryType === 'income';
@@ -94,62 +101,66 @@ export const CategoriesView: React.FC = () => {
           setDefaultCatType(cat.categoryType ?? 'expense');
           setCatModalOpen(true);
         }}
-        className="flex w-full items-center justify-between gap-3 px-4 sm:px-5 py-3.5 min-h-[60px] text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+        className={`relative flex w-full items-center justify-between gap-2.5 ${
+          nested ? 'pl-8 sm:pl-10 pr-3.5 sm:pr-5 py-2.5 min-h-[48px]' : 'px-3.5 sm:px-5 py-2.5 min-h-[50px]'
+        } text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition`}
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div
-            className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${tone.bg} ${tone.text}`}
+        {nested && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 sm:left-5 top-0 bottom-0 w-px bg-[#D7D2EE] dark:bg-[#2E2750]"
           >
-            <CategoryIcon icon={cat.icon} className="h-4.5 w-4.5" />
+            <span className="absolute top-1/2 left-0 w-2.5 h-px bg-[#D7D2EE] dark:bg-[#2E2750]" />
+          </span>
+        )}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
+          >
+            <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0">
             <p
               dir="auto"
               title={cat.name}
-              className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+              className="truncate text-[13px] sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
             >
               {cat.name}
             </p>
             <p
               title={
                 isIncome
-                  ? 'Income category'
+                  ? 'Income subcategory'
                   : cat.monthlyLimit > 0
                     ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo`
                     : 'No monthly limit'
               }
-              className={`text-xs ${
+              className={`text-[11px] ${
                 !isIncome && cat.monthlyLimit > 0 ? 'tabular-nums' : ''
               } text-[#738291] dark:text-[#6E7E8F]`}
             >
               {isIncome ? (
-                'Income category'
+                'Income'
               ) : cat.monthlyLimit > 0 ? (
                 <>
-                  <span className="sm:hidden">
-                    Limit{' '}
-                    {formatCurrency(cat.monthlyLimit, currency, {
-                      compact: cat.monthlyLimit >= 100_000,
-                      masked: privacyMode,
-                    })}
-                    /mo
-                  </span>
-                  <span className="hidden sm:inline">
-                    Limit {formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo
-                  </span>
+                  Limit{' '}
+                  {formatCurrency(cat.monthlyLimit, currency, {
+                    compact: cat.monthlyLimit >= 100_000,
+                    masked: privacyMode,
+                  })}
+                  /mo
                 </>
               ) : (
-                'No monthly limit'
+                'No limit'
               )}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {spent > 0 && (
-            <span className="text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <span className="text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
               {formatCurrency(spent, currency, {masked: privacyMode})}
-              <span className="hidden sm:inline"> this mo</span>
             </span>
           )}
           <Pencil className="h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
@@ -210,6 +221,30 @@ export const CategoriesView: React.FC = () => {
         </div>
       </div>
 
+      {/* Expense / Income Filter Tabs */}
+      <div className="surface-card grid grid-cols-3 sm:inline-flex rounded-2xl p-1">
+        {(
+          [
+            {id: 'all', label: 'All'},
+            {id: 'expense', label: 'Expense'},
+            {id: 'income', label: 'Income'},
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setTypeFilter(tab.id)}
+            className={`min-h-[34px] rounded-xl px-3.5 text-xs font-semibold transition ${
+              typeFilter === tab.id
+                ? 'bg-primary text-primary-foreground'
+                : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Collapsible Groups / Empty State */}
       {groupedSections.sections.length === 0 && groupedSections.ungrouped.length === 0 ? (
         <div className="surface-card rounded-[28px] p-10 text-center">
@@ -268,30 +303,36 @@ export const CategoriesView: React.FC = () => {
           return (
             <section
               key={group.id}
-              className="surface-card rounded-[28px] overflow-hidden"
+              className="surface-card rounded-2xl sm:rounded-[28px] overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
+              <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 bg-[#EFEBFD]/60 dark:bg-[#1E1838] border-b border-brand-ink/[0.12] dark:border-brand-ink/[0.2]">
                 <button
                   type="button"
                   onClick={() => toggleCollapse(group.id)}
                   aria-expanded={!isCollapsed}
-                  className="no-press flex flex-1 items-center gap-2 min-w-0 min-h-[40px] text-left"
+                  className="no-press flex flex-1 items-center gap-2.5 min-w-0 min-h-[38px] text-left"
                 >
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-brand-ink transition-transform duration-200 ${
                       isCollapsed ? '-rotate-90' : ''
                     }`}
                   />
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{backgroundColor: tone.hex}} />
                   <span
-                    dir="auto"
-                    title={group.name}
-                    className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                    className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
                   >
-                    {group.name}
+                    <CategoryIcon icon={group.icon} className="h-4 w-4" />
                   </span>
-                  <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                    · {items.length}
+                  <span className="min-w-0">
+                    <span
+                      dir="auto"
+                      title={group.name}
+                      className="block truncate text-sm font-bold text-[#111820] dark:text-[#F1F5F9]"
+                    >
+                      {group.name}
+                    </span>
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-brand-ink/80">
+                      Group · {items.length} {items.length === 1 ? 'subcategory' : 'subcategories'}
+                    </span>
                   </span>
                 </button>
 
@@ -336,13 +377,13 @@ export const CategoriesView: React.FC = () => {
               </div>
 
               {!isCollapsed && (
-                <div className="animate-origin-top-left list-inset">
+                <div className="animate-origin-top-left divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
                   {items.length === 0 ? (
-                    <div className="px-5 py-4 text-xs text-[#738291] dark:text-[#6E7E8F]">
-                      No categories in this group yet. Click + to add one.
+                    <div className="pl-9 pr-5 py-3 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      No subcategories yet. Tap + to add one.
                     </div>
                   ) : (
-                    items.map(renderCategoryRow)
+                    items.map((cat) => renderCategoryRow(cat, true))
                   )}
                 </div>
               )}
@@ -373,8 +414,8 @@ export const CategoriesView: React.FC = () => {
               </div>
             </button>
             {!collapsed['__ungrouped__'] && (
-              <div className="animate-origin-top-left list-inset">
-                {groupedSections.ungrouped.map(renderCategoryRow)}
+              <div className="animate-origin-top-left list-inset-compact">
+                {groupedSections.ungrouped.map((cat) => renderCategoryRow(cat, false))}
               </div>
             )}
           </section>

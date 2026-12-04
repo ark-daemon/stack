@@ -1,10 +1,12 @@
 let activeLocks = 0;
 let prevHtmlOverflow = '';
 let prevBodyOverflow = '';
+let prevBodyPaddingRight = '';
 
 /**
  * Freezes background scroll on both `<html>` and `<body>` using a reference count
- * so overlapping sheets/popovers never leak or unlock scroll prematurely.
+ * so overlapping sheets/popovers never leak or unlock scroll prematurely, while
+ * compensating for any scrollbar gutter width change.
  */
 export function lockPageScroll(): () => void {
   if (typeof document === 'undefined') return () => {};
@@ -12,8 +14,14 @@ export function lockPageScroll(): () => void {
   if (activeLocks === 0) {
     prevHtmlOverflow = document.documentElement.style.overflow;
     prevBodyOverflow = document.body.style.overflow;
+    prevBodyPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      const currentPad = Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0;
+      document.body.style.paddingRight = `${currentPad + scrollbarWidth}px`;
+    }
   }
   activeLocks += 1;
 
@@ -25,6 +33,7 @@ export function lockPageScroll(): () => void {
     if (activeLocks === 0) {
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
+      document.body.style.paddingRight = prevBodyPaddingRight;
     }
   };
 }

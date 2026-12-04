@@ -211,13 +211,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     formatCurrency(val, currency, {...opts, masked: privacyMode});
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="hidden lg:block">
         <QuickEntryBar defaultScope={scope === 'together' ? 'together' : 'mine'} />
       </div>
 
       {/* Month Bar & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="surface-card flex flex-1 sm:flex-initial items-center justify-between gap-1 rounded-2xl p-1">
             <button
@@ -277,7 +277,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           <button
             type="button"
             onClick={onOpenAddCategory}
-            className="surface-card w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+            className="surface-card w-full sm:w-auto min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
           >
             <Plus className="h-4 w-4 shrink-0" />
             New Category
@@ -294,44 +294,44 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       {/* Budget Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Monthly Income</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Monthly Income</p>
           <p
             title={fmt(totalIncome)}
-            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">{fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})}</span>
             <span className="hidden sm:inline">{fmt(totalIncome)}</span>
           </p>
         </div>
-        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budgeted</p>
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budgeted</p>
           <p
             title={fmt(totalBudgeted)}
-            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">{fmt(totalBudgeted, {compact: Math.abs(totalBudgeted) >= 100_000})}</span>
             <span className="hidden sm:inline">{fmt(totalBudgeted)}</span>
           </p>
         </div>
-        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spent This Month</p>
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spent This Month</p>
           <p
             title={fmt(totalSpent)}
-            className="mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">{fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})}</span>
             <span className="hidden sm:inline">{fmt(totalSpent)}</span>
           </p>
         </div>
-        <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">
             {remainingBudget >= 0 ? 'Remaining Allowance' : 'Over Budget'}
           </p>
           <p
             title={fmt(Math.abs(remainingBudget))}
-            className={`mt-1.5 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+            className={`mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
               remainingBudget >= 0
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                 : 'text-[#C84050] dark:text-[#F87D8A]'
@@ -346,7 +346,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       {/* Monthly Savings Target Progress */}
-      <section className="surface-hero rounded-[28px] p-4 sm:p-6">
+      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <span className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">

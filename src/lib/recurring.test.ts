@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceDateByCadence} from './format';
-import {findMatchingRecurringItem, getRecurringMonthDays} from './recurring';
+import {
+  computeNextRecurringState,
+  findMatchingRecurringItem,
+  getRecurringMonthDays,
+  isRecurringCompleted,
+} from './recurring';
 import {RECURRING_CADENCE_META, type RecurringItem} from '../types/finance';
 
 test('advanceDateByCadence advances daily schedules by 1 day including month rollover', () => {
@@ -85,5 +90,63 @@ test('findMatchingRecurringItem matches logged transaction by scope, type, and m
       schedules
     ),
     null
+  );
+});
+
+test('computeNextRecurringState and isRecurringCompleted enforce payments, total, and until_date end conditions', () => {
+  // Payments cap: 3 payments total, on 2nd already -> 3rd pauses schedule
+  const byPayments = computeNextRecurringState({
+    cadence: 'monthly',
+    nextDueDate: '2026-12-01',
+    amount: 1000,
+    endCondition: 'payments',
+    maxPayments: 3,
+    completedPayments: 2,
+    completedTotalAmount: 2000,
+    status: 'active',
+  });
+  assert.equal(byPayments.completedPayments, 3);
+  assert.equal(byPayments.reachedEnd, true);
+  assert.equal(byPayments.status, 'paused');
+
+  // Total cap: reaches 5000 limit
+  const byTotal = computeNextRecurringState({
+    cadence: 'monthly',
+    nextDueDate: '2026-12-01',
+    amount: 2500,
+    endCondition: 'total',
+    maxTotalAmount: 5000,
+    completedPayments: 1,
+    completedTotalAmount: 2500,
+    status: 'active',
+  });
+  assert.equal(byTotal.completedTotalAmount, 5000);
+  assert.equal(byTotal.reachedEnd, true);
+  assert.equal(byTotal.status, 'paused');
+
+  // Until date: advancing past endDate pauses schedule
+  const byDate = computeNextRecurringState({
+    cadence: 'monthly',
+    nextDueDate: '2026-12-15',
+    amount: 500,
+    endCondition: 'until_date',
+    endDate: '2026-12-31',
+    completedPayments: 0,
+    completedTotalAmount: 0,
+    status: 'active',
+  });
+  assert.equal(byDate.nextDueDate, '2027-01-15');
+  assert.equal(byDate.reachedEnd, true);
+  assert.equal(byDate.status, 'paused');
+
+  // Forever never completes
+  assert.equal(
+    isRecurringCompleted({
+      endCondition: 'forever',
+      nextDueDate: '2027-01-15',
+      completedPayments: 99,
+      completedTotalAmount: 999999,
+    }),
+    false
   );
 });

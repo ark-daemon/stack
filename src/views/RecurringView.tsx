@@ -40,6 +40,7 @@ export const RecurringView: React.FC = () => {
     togetherSpace,
     convertToBase,
     markRecurringPaid,
+    deleteTransaction,
   } = useFinance();
   const {showToast} = useToast();
 
@@ -136,10 +137,19 @@ export const RecurringView: React.FC = () => {
     if (payingId) return;
     setPayingId(item.id);
     try {
-      await markRecurringPaid(item);
+      const loggedTx = await markRecurringPaid(item);
       showToast(
         `${item.type === 'income' ? 'Logged' : 'Marked paid'}: ${item.title}`,
-        {tone: 'success'}
+        loggedTx
+          ? {
+              tone: 'success',
+              actionLabel: 'Undo',
+              onAction: async () => {
+                await deleteTransaction(loggedTx);
+                showToast(`Undid ${item.title}`);
+              },
+            }
+          : {tone: 'success'}
       );
     } finally {
       setPayingId(null);
@@ -151,9 +161,15 @@ export const RecurringView: React.FC = () => {
     const isIncome = item.type === 'income';
     const rowMeta = [
       RECURRING_CADENCE_META[item.cadence].shortLabel,
+      item.paymentHandling === 'auto' ? 'Auto-deduct' : 'Manual',
       overdue
         ? `Overdue (${formatShortDate(item.nextDueDate)})`
         : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
+      item.endCondition === 'payments' && item.maxPayments
+        ? `${item.completedPayments ?? 0}/${item.maxPayments} paid`
+        : item.endCondition === 'until_date' && item.endDate
+          ? `Ends ${formatShortDate(item.endDate)}`
+          : null,
       item.accountName,
       item.scope === 'together' && togetherSpace ? togetherSpace.name : null,
     ]

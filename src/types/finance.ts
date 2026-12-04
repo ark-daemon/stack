@@ -70,7 +70,19 @@ export type RecurringCadence =
   | 'quarterly'
   | 'semiannual'
   | 'yearly';
+export type RecurringPaymentHandling = 'auto' | 'manual';
+export type RecurringEndCondition = 'forever' | 'until_date' | 'payments' | 'total';
+export type LoanPaymentFrequency = 'monthly' | 'twice_monthly';
 export type GoalStatus = 'active' | 'completed' | 'archived';
+
+export interface NotificationPrefs {
+  billsDue?: boolean;
+  loansDue?: boolean;
+  lowBalance?: boolean;
+  budgetAlerts?: boolean;
+  autoDeduct?: boolean;
+  pushEnabled?: boolean;
+}
 export type SpaceRole = 'owner' | 'member';
 
 export type CategoryColor =
@@ -170,6 +182,7 @@ export interface UserProfile {
   hourlyRate?: number | null;
   showHoursOfWork?: boolean;
   paydaySplitPlan?: PaydaySplitPlan;
+  notificationPrefs?: NotificationPrefs;
   togetherSpaceId?: string;
   joinedSpaceIds?: string[];
   activeSpaceId?: string;
@@ -245,6 +258,7 @@ export interface Transaction {
   merchant: string;
   note: string;
   date: string; // YYYY-MM-DD
+  time?: string; // HH:mm (24h local time)
   monthKey: string; // YYYY-MM
   accountId?: string;
   accountName?: string;
@@ -254,6 +268,9 @@ export interface Transaction {
   toCurrency?: CurrencyCode;
   transferFee?: number;
   fee?: number;
+  cashback?: number;
+  cashbackAccountId?: string;
+  cashbackAccountName?: string;
   isReconciliation?: boolean;
   currency?: CurrencyCode;
   tags?: string[];
@@ -280,6 +297,14 @@ export interface RecurringItem {
   accountName?: string;
   status: 'active' | 'paused';
   lastPaidDate?: string;
+  paymentHandling?: RecurringPaymentHandling;
+  startDate?: string; // YYYY-MM-DD
+  endCondition?: RecurringEndCondition;
+  endDate?: string; // YYYY-MM-DD
+  maxPayments?: number;
+  maxTotalAmount?: number;
+  completedPayments?: number;
+  completedTotalAmount?: number;
   note: string;
   loggedByName?: string;
   scope?: 'mine' | 'together';
@@ -373,6 +398,8 @@ export interface Loan {
   remainingMonths: number;
   monthlyFeePercent: number;
   dueDay: number;
+  paymentFrequency?: LoanPaymentFrequency;
+  secondDueDay?: number;
   currency: CurrencyCode;
   note: string;
   createdAt?: Timestamp;

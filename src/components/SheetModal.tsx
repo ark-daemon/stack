@@ -1,4 +1,5 @@
 import React, {useEffect} from 'react';
+import {createPortal} from 'react-dom';
 import {X} from './icons';
 import {motion} from 'motion/react';
 import {lockPageScroll} from '../lib/scrollLock';
@@ -23,12 +24,13 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   footer,
   children,
 }) => {
-  const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
-    open,
-    onClose,
-    enableDrag: true,
-    pushBackCanvas: true,
-  });
+  const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
+    useFluidSheet({
+      open,
+      onClose,
+      enableDrag: true,
+      pushBackCanvas: true,
+    });
 
   useEffect(() => {
     if (!open) return;
@@ -43,9 +45,9 @@ export const SheetModal: React.FC<SheetModalProps> = ({
     };
   }, [open, onClose]);
 
-  if (!rendered) return null;
+  if (!rendered || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <motion.div
       style={backdropStyle}
       className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
@@ -104,6 +106,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         </div>
 
         <div
+          ref={scrollBodyRef}
           className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
             footer ? '' : 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'
           }`}
@@ -117,6 +120,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           </div>
         )}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 };

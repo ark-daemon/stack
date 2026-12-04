@@ -2,13 +2,16 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
+  Calculator,
   Check,
   ChevronDown,
   ChevronRight,
   Clock,
   FileText,
+  Gift,
   Hash,
   Layers,
+  Percent,
   Play,
   Plus,
   Repeat,
@@ -23,10 +26,18 @@ import {AccountLogo} from './AccountLogo';
 import {CategoryIcon, StakdMark} from './CategoryIcon';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
+import {MobileCalcKeypad} from './MobileCalcKeypad';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
-import {advanceDateByCadence, formatCurrency, formatLongDate} from '../lib/format';
+import {
+  advanceDateByCadence,
+  formatCurrency,
+  formatLongDate,
+  getCurrentTimeHHMM,
+  getTodayISO,
+  shiftIsoDate,
+} from '../lib/format';
 import {convertAmount} from '../lib/fx';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
@@ -55,6 +66,8 @@ import {
   type CategoryIconKey,
   type CurrencyCode,
   type RecurringCadence,
+  type RecurringEndCondition,
+  type RecurringPaymentHandling,
   type RoutinePreset,
   type TransactionType,
 } from '../types/finance';
@@ -138,6 +151,8 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     privacyMode,
     togetherSpace,
     saveTransaction,
+    deleteTransaction,
+    saveCategory,
     updatePreferences,
     logRoutinePreset,
   } = useFinance();
@@ -147,6 +162,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [typeOverride, setTypeOverride] = useState<TransactionType | null>(null);
   const [currencyOverride, setCurrencyOverride] = useState<CurrencyCode | null>(null);
   const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [timeInput, setTimeInput] = useState<string>(() => getCurrentTimeHHMM());
   const [categoryIdOverride, setCategoryIdOverride] = useState<string | null>(null);
   const [incomeLabelOverride, setIncomeLabelOverride] = useState<string | null>(null);
   const [accountIdOverride, setAccountIdOverride] = useState<string | null>(null);
@@ -154,6 +170,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [receivedAmountOverride, setReceivedAmountOverride] = useState<string>('');
   const [transferFeeRaw, setTransferFeeRaw] = useState<string>('');
   const [expenseFeeRaw, setExpenseFeeRaw] = useState<string>('');
+  const [cashbackMode, setCashbackMode] = useState<'percent' | 'fixed'>('percent');
+  const [cashbackRaw, setCashbackRaw] = useState<string>('');
+  const [cashbackAccountId, setCashbackAccountId] = useState<string>('');
+  const [showCashbackRow, setShowCashbackRow] = useState(false);
   const [extraTagsRaw, setExtraTagsRaw] = useState('');
   const [noteInput, setNoteInput] = useState('');
   const [showFeeRow, setShowFeeRow] = useState(false);
@@ -165,6 +185,15 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [runningRoutineId, setRunningRoutineId] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
   const [cadence, setCadence] = useState<RecurringCadence>('monthly');
+  const [recurringHandling, setRecurringHandling] = useState<RecurringPaymentHandling>('manual');
+  const [recurringEndCond, setRecurringEndCond] = useState<RecurringEndCondition>('forever');
+  const [recurringEndDate, setRecurringEndDate] = useState('');
+  const [recurringMaxPayments, setRecurringMaxPayments] = useState('12');
+  const [recurringMaxTotal, setRecurringMaxTotal] = useState('');
+  const [showInlineNewCat, setShowInlineNewCat] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+  const [inlineCatGroupId, setInlineCatGroupId] = useState('');
+  const [creatingInlineCat, setCreatingInlineCat] = useState(false);
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
   const [scope, setScope] = useState<'mine' | 'together'>('mine');
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
@@ -174,6 +203,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [justSaved, setJustSaved] = useState(false);
+  const [mobileInputMode, setMobileInputMode] = useState<'calc' | 'text'>('calc');
 
   const inputRef = useRef<HTMLInputElement>(null);
   const currencyBtnRef = useRef<HTMLButtonElement>(null);
@@ -185,14 +215,15 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const categorySearchRef = useRef<HTMLInputElement>(null);
   const accountSearchRef = useRef<HTMLInputElement>(null);
 
-  const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
-    open,
-    onClose,
-    fallbackSelector: '[data-trigger="quick-entry"]',
-    enableDrag: true,
-    pushBackCanvas: false,
-    instant,
-  });
+  const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
+    useFluidSheet({
+      open,
+      onClose,
+      fallbackSelector: '[data-trigger="quick-entry"]',
+      enableDrag: true,
+      pushBackCanvas: false,
+      instant,
+    });
 
   useEffect(() => {
     if (!open) return;
@@ -200,6 +231,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setTypeOverride(null);
     setCurrencyOverride(null);
     setDateOverride(null);
+    setTimeInput(getCurrentTimeHHMM());
     setCategoryIdOverride(null);
     setIncomeLabelOverride(null);
     setAccountIdOverride(null);
@@ -207,12 +239,24 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setReceivedAmountOverride('');
     setTransferFeeRaw('');
     setExpenseFeeRaw('');
+    setCashbackMode('percent');
+    setCashbackRaw('');
+    setCashbackAccountId('');
+    setShowCashbackRow(false);
     setExtraTagsRaw('');
     setNoteInput('');
     setShowFeeRow(false);
     setShowTagsRow(false);
     setShowNoteRow(false);
     setShowHoursSetup(false);
+    setShowInlineNewCat(false);
+    setInlineCatName('');
+    setInlineCatGroupId('');
+    setRecurringHandling('manual');
+    setRecurringEndCond('forever');
+    setRecurringEndDate('');
+    setRecurringMaxPayments('12');
+    setRecurringMaxTotal('');
     setIncomeInput(
       typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
         ? String(profile.monthlyNetIncome)
@@ -234,6 +278,11 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setCurrencySearch('');
     setError('');
     setJustSaved(false);
+    setMobileInputMode('calc');
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+    if (isMobileViewport) {
+      return;
+    }
     if (instant) {
       inputRef.current?.focus();
       return;
@@ -575,7 +624,27 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     return sorted.length > 0 ? sorted : STARTER_CHIPS[effectiveType];
   }, [transactions, effectiveType, currency]);
 
-  // Live Account Before -> After previews
+  const computedCashback = useMemo(() => {
+    if (effectiveType !== 'expense' || parsed.amount <= 0) return 0;
+    const rawNum = evaluateAmountExpression(cashbackRaw) ?? parseFloat(cashbackRaw);
+    if (!Number.isFinite(rawNum) || rawNum <= 0) return 0;
+    const val =
+      cashbackMode === 'percent' ? (parsed.amount * Math.min(100, rawNum)) / 100 : rawNum;
+    return Math.min(LIMITS.AMOUNT_MAX, Math.round(val * 100) / 100);
+  }, [effectiveType, parsed.amount, cashbackRaw, cashbackMode]);
+
+  const effectiveCashbackAccount = useMemo(() => {
+    if (computedCashback <= 0) return null;
+    if (cashbackAccountId) {
+      return accounts.find((a) => a.id === cashbackAccountId) ?? null;
+    }
+    if (effectiveFromAccount && !effectiveFromAccount.isCreditCard) {
+      return accounts.find((a) => a.id === effectiveFromAccount.id) ?? null;
+    }
+    return accounts[0] ?? null;
+  }, [computedCashback, cashbackAccountId, effectiveFromAccount, accounts]);
+
+  // Live Account Before -> After previews (includes cashback rebate!)
   const accountPreviews = useMemo(() => {
     if (parsed.amount <= 0) return [];
     const items: {
@@ -585,6 +654,13 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
       currency: CurrencyCode;
       roleLabel: string;
     }[] = [];
+
+    const sameAccountCashback = Boolean(
+      computedCashback > 0 &&
+        effectiveFromAccount &&
+        effectiveCashbackAccount &&
+        effectiveFromAccount.id === effectiveCashbackAccount.id
+    );
 
     if (effectiveFromAccount) {
       const info = accountBalanceById.get(effectiveFromAccount.id);
@@ -596,6 +672,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               ? parsed.amount + parsedExpenseFee
               : parsed.amount;
         const converted = convertAmount(sourceAmount, effectiveCurrency, info.currency, fxRates);
+        const cbCredit =
+          sameAccountCashback && computedCashback > 0
+            ? convertAmount(computedCashback, effectiveCurrency, info.currency, fxRates)
+            : 0;
         const signed =
           info.isCreditCard
             ? effectiveType === 'income'
@@ -603,13 +683,32 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               : converted
             : effectiveType === 'income'
               ? converted
-              : -converted;
+              : -converted + cbCredit;
         items.push({
           option: effectiveFromAccount,
           before: info.balance,
           after: Math.round((info.balance + signed) * 100) / 100,
           currency: info.currency,
           roleLabel: info.isCreditCard ? 'Statement' : effectiveType === 'transfer' ? 'From' : 'Balance',
+        });
+      }
+    }
+
+    if (
+      computedCashback > 0 &&
+      effectiveCashbackAccount &&
+      !sameAccountCashback
+    ) {
+      const cbOpt = allAccountOptions.find((a) => a.id === effectiveCashbackAccount.id);
+      const info = accountBalanceById.get(effectiveCashbackAccount.id);
+      if (cbOpt && info) {
+        const cbCredit = convertAmount(computedCashback, effectiveCurrency, info.currency, fxRates);
+        items.push({
+          option: cbOpt,
+          before: info.balance,
+          after: Math.round((info.balance + cbCredit) * 100) / 100,
+          currency: info.currency,
+          roleLabel: 'Cashback',
         });
       }
     }
@@ -643,10 +742,13 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     parsed.amount,
     parsedTransferFee,
     parsedExpenseFee,
+    computedCashback,
+    effectiveCashbackAccount,
     effectiveType,
     effectiveCurrency,
     effectiveFromAccount,
     effectiveToAccount,
+    allAccountOptions,
     finalTransferCreditAmount,
     accountBalanceById,
     fxRates,
@@ -732,7 +834,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   };
 
   // Resolves an active arithmetic expression in-place inside rawInput when user taps `=`
-  const simplifyMathInInput = () => {
+  const simplifyMathInInput = (refocusInput = true) => {
     if (!parsed.amountExpression) return;
     triggerHaptic('selection');
     const evaluated = evaluateAmountExpression(parsed.amountExpression);
@@ -740,7 +842,43 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     const formattedNum = Number.isInteger(evaluated) ? String(evaluated) : evaluated.toFixed(2);
     const next = rawInput.replace(parsed.amountExpression, formattedNum);
     setRawInput(next);
-    inputRef.current?.focus();
+    if (refocusInput) {
+      inputRef.current?.focus();
+    }
+  };
+
+  // Appends a digit or operator from the built-in mobile calculator keypad without summoning the OS keyboard
+  const appendKeypadToken = (token: string) => {
+    setRawInput((prev) => {
+      const trimmed = prev.trimStart();
+      if (!trimmed) {
+        if (token === '.') return '0.';
+        if (token === '00') return '0';
+        return token;
+      }
+      // Keep math attached to the leading amount token if user already typed trailing words
+      const firstSpace = prev.indexOf(' ');
+      if (firstSpace > 0) {
+        const head = prev.slice(0, firstSpace);
+        const tail = prev.slice(firstSpace);
+        return `${head}${token}${tail}`;
+      }
+      return `${prev}${token}`;
+    });
+  };
+
+  const backspaceKeypadToken = () => {
+    setRawInput((prev) => {
+      if (!prev) return '';
+      const firstSpace = prev.indexOf(' ');
+      if (firstSpace > 0) {
+        const head = prev.slice(0, firstSpace);
+        const tail = prev.slice(firstSpace);
+        const nextHead = head.slice(0, -1);
+        return nextHead ? `${nextHead}${tail}` : tail.trimStart();
+      }
+      return prev.slice(0, -1);
+    });
   };
 
   const handleSwapTransferAccounts = () => {
@@ -773,7 +911,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
       const resolvedIncomeCategoryName =
         incomeLabelOverride ?? effectiveCategory?.name ?? 'Salary & Income';
 
-      await saveTransaction({
+      const createdTx = await saveTransaction({
         type: effectiveType,
         amount: parsed.amount,
         currency: effectiveCurrency,
@@ -795,6 +933,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
             : parsed.merchant,
         note: noteInput.trim(),
         date: effectiveDate,
+        time: timeInput || getCurrentTimeHHMM(),
         accountId: effectiveFromAccount?.id,
         accountName: effectiveFromAccount?.name,
         toAccountId: effectiveType === 'transfer' ? effectiveToAccount?.id : undefined,
@@ -804,18 +943,57 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         transferFee:
           effectiveType === 'transfer' && parsedTransferFee > 0 ? parsedTransferFee : undefined,
         fee: effectiveType === 'expense' && parsedExpenseFee > 0 ? parsedExpenseFee : undefined,
+        cashback:
+          effectiveType === 'expense' && computedCashback > 0 ? computedCashback : undefined,
+        cashbackAccountId:
+          effectiveType === 'expense' && computedCashback > 0
+            ? effectiveCashbackAccount?.id
+            : undefined,
+        cashbackAccountName:
+          effectiveType === 'expense' && computedCashback > 0
+            ? effectiveCashbackAccount?.name
+            : undefined,
         tags: effectiveTags,
         scope: togetherSpace ? scope : 'mine',
         recurringCadence: effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
+        recurringPaymentHandling:
+          effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
+        recurringEndCondition:
+          effectiveType !== 'transfer' && isRecurring ? recurringEndCond : undefined,
+        recurringEndDate:
+          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'until_date'
+            ? recurringEndDate
+            : undefined,
+        recurringMaxPayments:
+          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'payments'
+            ? parseInt(recurringMaxPayments, 10) || 12
+            : undefined,
+        recurringMaxTotalAmount:
+          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'total'
+            ? parseFloat(recurringMaxTotal) || undefined
+            : undefined,
       });
 
+      const cbSuffix =
+        computedCashback > 0
+          ? ` (+${formatCurrency(computedCashback, effectiveCurrency)} cashback)`
+          : '';
       showToast(
         effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
           ? effectiveToAccount.isCreditCard
             ? `Paid ${formatCurrency(parsed.amount, effectiveCurrency)} to ${effectiveToAccount.name}`
             : `Transferred ${formatCurrency(parsed.amount, effectiveCurrency)} · ${effectiveFromAccount.name} → ${effectiveToAccount.name}`
-          : `Logged ${formatCurrency(parsed.amount, effectiveCurrency)} · ${parsed.merchant}`,
-        {tone: 'success'}
+          : `Logged ${formatCurrency(parsed.amount, effectiveCurrency)} · ${parsed.merchant}${cbSuffix}`,
+        createdTx
+          ? {
+              tone: 'success',
+              actionLabel: 'Undo',
+              onAction: async () => {
+                await deleteTransaction(createdTx);
+                showToast(`Undid ${createdTx.merchant}`);
+              },
+            }
+          : {tone: 'success'}
       );
 
       if (keepOpenAfterSave) {
@@ -824,10 +1002,14 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         setExtraTagsRaw('');
         setTransferFeeRaw('');
         setExpenseFeeRaw('');
+        setCashbackRaw('');
+        setCashbackAccountId('');
+        setShowCashbackRow(false);
         setShowFeeRow(false);
         setReceivedAmountOverride('');
         setCategoryIdOverride(null);
         setIncomeLabelOverride(null);
+        setTimeInput(getCurrentTimeHHMM());
         setError('');
         window.setTimeout(() => inputRef.current?.focus(), 20);
       } else {
@@ -891,24 +1073,23 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         className="w-full max-h-[92dvh] sm:max-h-none sm:h-full sm:w-full sm:max-w-[468px] flex flex-col rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none bg-white dark:bg-[#14121F] border-t sm:border-t-0 sm:border-l border-[#15102A]/[0.08] dark:border-white/[0.08] glass-sheet overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile-only 1:1 drag-to-dismiss handle */}
+        {/* Full top header drag-to-dismiss zone (1:1 finger tracking across entire header on mobile) */}
         <div
           {...dragHandlers}
-          className={`sm:hidden shrink-0 select-none touch-none pt-2.5 pb-1 flex justify-center bg-white/90 dark:bg-[#14121F]/90 ${
-            isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-2.5 sm:pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2.5 bg-white/95 dark:bg-[#14121F]/95 ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
-          <div
-            className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-              isDragging
-                ? 'scale-x-[1.2] bg-primary dark:bg-[#6D56B8]'
-                : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
-            }`}
-          />
-        </div>
+          <div className="sm:hidden pb-0.5 flex justify-center">
+            <div
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                isDragging
+                  ? 'scale-x-[1.2] bg-primary dark:bg-[#6D56B8]'
+                  : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
+              }`}
+            />
+          </div>
 
-        {/* Drawer Header */}
-        <div className="shrink-0 px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <StakdMark className="h-7 w-7 shrink-0" />
@@ -917,7 +1098,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
                     New Entry
                   </h2>
-                  <kbd className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                     N
                   </kbd>
                 </div>
@@ -1010,8 +1191,11 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          {/* Scrollable Composer Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-4">
+          {/* Scrollable Composer Body (pull down from top to dismiss on mobile) */}
+          <div
+            ref={scrollBodyRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-3 sm:py-4 space-y-3 sm:space-y-4"
+          >
             {/* 1. Smart Entry Line + Currency + Inline Math */}
             <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -1066,8 +1250,19 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               <input
                 ref={inputRef}
                 type="text"
+                inputMode={mobileInputMode === 'calc' ? 'none' : 'text'}
                 value={rawInput}
                 onChange={(e) => setRawInput(e.target.value)}
+                onFocus={() => {
+                  // Clicking/tapping input on mobile while in calc mode doesn't force keyboard;
+                  // user taps "Aa" or double-taps to type text cleanly.
+                }}
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.innerWidth < 640 && mobileInputMode === 'calc') {
+                    setMobileInputMode('text');
+                    window.requestAnimationFrame(() => inputRef.current?.focus());
+                  }
+                }}
                 placeholder={placeholderText}
                 aria-label="Transaction smart line"
                 autoComplete="off"
@@ -1102,8 +1297,8 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </div>
               )}
 
-              {/* Quick Math Strip */}
-              <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+              {/* Desktop Quick Math Strip (mobile uses the thumb-zone calculator keypad at bottom) */}
+              <div className="hidden sm:flex items-center justify-between gap-1.5 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                   {MATH_BUTTONS.map((btn) => (
                     <button
@@ -1120,7 +1315,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     <button
                       type="button"
                       aria-label="Compute expression"
-                      onClick={simplifyMathInInput}
+                      onClick={() => simplifyMathInInput(true)}
                       className="min-h-[30px] min-w-[34px] rounded-lg bg-[#E6E6FA] dark:bg-[#21203B] px-2.5 text-xs font-bold text-brand-ink hover:opacity-90 active:scale-[0.95] transition"
                     >
                       =
@@ -1437,99 +1632,62 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </div>
               </div>
             ) : (
-              /* 3B. Tactile 4-Column Category Tile Grid */
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-                    {showCategoryGridAsIncome ? 'Income Source Label' : 'Category'}
-                  </span>
-                  {(!showCategoryGridAsIncome || showCustomIncomeCategories) && (
-                    <button
-                      ref={categoryBtnRef}
-                      type="button"
-                      onClick={() => togglePopover('category')}
-                      aria-expanded={activePopover === 'category'}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B]/60 transition"
-                    >
-                      <span>View all</span>
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                          activePopover === 'category' ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
-                  )}
-                </div>
+              /* 3B. Compact Category Dropdown Selector (eliminates tall tile wall scrolling) */
+              (() => {
+                const activeIncomePreset =
+                  showCategoryGridAsIncome && !showCustomIncomeCategories
+                    ? INCOME_PRESET_TILES.find(
+                        (t) =>
+                          t.label.toLowerCase() ===
+                          (incomeLabelOverride ?? effectiveCategory?.name ?? 'Salary').toLowerCase()
+                      ) ?? INCOME_PRESET_TILES[0]
+                    : null;
+                const displayIcon = activeIncomePreset
+                  ? activeIncomePreset.icon
+                  : effectiveCategory?.icon ?? 'layers';
+                const displayColor = activeIncomePreset
+                  ? activeIncomePreset.color
+                  : effectiveCategory?.color ?? 'sage';
+                const displayLabel = activeIncomePreset
+                  ? incomeLabelOverride ?? activeIncomePreset.label
+                  : effectiveCategory?.name ?? 'Select category';
+                const displayMeta = CATEGORY_COLOR_META[displayColor] ?? CATEGORY_COLOR_META.sage;
 
-                {showCategoryGridAsIncome && !showCustomIncomeCategories ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {INCOME_PRESET_TILES.map((tile) => {
-                      const activeLabel =
-                        incomeLabelOverride ?? effectiveCategory?.name ?? 'Salary';
-                      const active = activeLabel.toLowerCase() === tile.label.toLowerCase();
-                      const meta = CATEGORY_COLOR_META[tile.color] ?? CATEGORY_COLOR_META.sage;
-                      return (
-                        <button
-                          key={tile.label}
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setIncomeLabelOverride(tile.label);
-                          }}
-                          className={`flex items-center gap-2 min-w-0 rounded-2xl border px-2.5 py-2 text-left transition active:scale-[0.98] ${
-                            active
-                              ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B] ring-1 ring-brand-ink/30'
-                              : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${meta.bg} ${meta.text}`}
-                          >
-                            <CategoryIcon icon={tile.icon} className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                            {tile.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {(showCategoryGridAsIncome
-                      ? incomeCategories.slice(0, 9)
-                      : visibleExpenseTileCategories
-                    ).map((cat) => {
-                      const active = effectiveCategory?.id === cat.id;
-                      const meta = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setCategoryIdOverride(cat.id);
-                          }}
-                          className={`flex items-center gap-2 min-w-0 rounded-2xl border px-2.5 py-2 text-left transition active:scale-[0.98] ${
-                            active
-                              ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B] ring-1 ring-brand-ink/30'
-                              : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${meta.bg} ${meta.text}`}
-                          >
-                            <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                            {cat.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                return (
+                  <button
+                    ref={categoryBtnRef}
+                    type="button"
+                    onClick={() => togglePopover('category')}
+                    aria-expanded={activePopover === 'category'}
+                    className={`w-full flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition ${
+                      activePopover === 'category'
+                        ? 'border-brand-ink bg-[#E6E6FA]/65 dark:bg-[#21203B]/60 ring-2 ring-brand-ink/20'
+                        : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-[#C5C0DA] dark:hover:border-[#3A3554]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${displayMeta.bg} ${displayMeta.text}`}
+                      >
+                        <CategoryIcon icon={displayIcon} className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider leading-tight text-[#738291] dark:text-[#6E7E8F]">
+                          {showCategoryGridAsIncome ? 'Income Source' : 'Category'}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                          {displayLabel}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
+                        activePopover === 'category' ? 'rotate-180 text-brand-ink' : ''
+                      }`}
+                    />
+                  </button>
+                );
+              })()
             )}
 
             {/* 4. Live Before -> After Balance Preview */}
@@ -1568,8 +1726,40 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               </div>
             )}
 
-            {/* 5. Metadata Pills (Date, #Tags, Note) */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* 5. Metadata Pills (Today/Yesterday, Date, Time, Cashback, #Tags, Note, Fee) */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(() => {
+                const todayIso = getTodayISO();
+                const yesterdayIso = shiftIsoDate(todayIso, -1);
+                return (
+                  <div className="inline-flex items-center rounded-xl surface-recessed p-0.5">
+                    {[
+                      {iso: todayIso, label: 'Today'},
+                      {iso: yesterdayIso, label: 'Yest'},
+                    ].map((opt) => {
+                      const active = effectiveDate === opt.iso;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('selection');
+                            setDateOverride(opt.iso);
+                          }}
+                          className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                            active
+                              ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
+                              : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               <DatePicker
                 variant="card"
                 value={effectiveDate}
@@ -1579,13 +1769,46 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 }}
               />
 
+              <label className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+                <input
+                  type="time"
+                  aria-label="Transaction time"
+                  value={timeInput}
+                  onChange={(e) => setTimeInput(e.target.value)}
+                  className="focus-ring-none bg-transparent text-[11px] font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none w-[74px]"
+                />
+              </label>
+
+              {effectiveType === 'expense' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setShowCashbackRow((v) => !v);
+                  }}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium tabular-nums transition ${
+                    showCashbackRow || computedCashback > 0
+                      ? 'border-[#1F7A5A]/45 bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>
+                    {computedCashback > 0
+                      ? `+${formatCurrency(computedCashback, effectiveCurrency)} CB`
+                      : 'Cashback'}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
                   triggerHaptic('selection');
                   setShowTagsRow((v) => !v);
                 }}
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-medium transition ${
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
                   showTagsRow || effectiveTags.length > 0
                     ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/60 text-brand-ink'
                     : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1601,7 +1824,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   triggerHaptic('selection');
                   setShowNoteRow((v) => !v);
                 }}
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-medium transition ${
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
                   showNoteRow || noteInput.trim().length > 0
                     ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/60 text-brand-ink'
                     : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1618,7 +1841,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     triggerHaptic('selection');
                     setShowFeeRow((v) => !v);
                   }}
-                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-medium tabular-nums transition ${
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium tabular-nums transition ${
                     showFeeRow || parsedExpenseFee > 0
                       ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/60 text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1640,7 +1863,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     triggerHaptic('selection');
                     setShowHoursSetup((v) => !v);
                   }}
-                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-medium transition ${
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
                     showHoursSetup || profile?.showHoursOfWork
                       ? 'border-brand-ink/60 bg-[#E6E6FA]/60 dark:bg-[#21203B]/60 text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1651,6 +1874,114 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </button>
               )}
             </div>
+
+            {effectiveType === 'expense' && showCashbackRow && (
+              <div className="rounded-2xl border border-[#1F7A5A]/30 bg-[#EAF5F0]/55 dark:bg-[#132C23]/45 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    <Gift className="h-3.5 w-3.5" />
+                    Cashback Rebate (e.g. MariBank QR)
+                  </span>
+                  <div className="inline-flex rounded-lg bg-white/80 dark:bg-[#14121F] p-0.5 border border-[#1F7A5A]/20">
+                    {(['percent', 'fixed'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          setCashbackMode(m);
+                          setCashbackRaw('');
+                        }}
+                        className={`min-h-[24px] rounded-md px-2 text-[11px] font-semibold transition ${
+                          cashbackMode === m
+                            ? 'bg-[#1F7A5A] text-white'
+                            : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        }`}
+                      >
+                        {m === 'percent' ? '%' : currencyMeta?.symbol ?? effectiveCurrency}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {cashbackMode === 'percent' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['0.5', '1', '2', '3', '5'] as const).map((pct) => {
+                      const active = cashbackRaw === pct;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('selection');
+                            setCashbackRaw((prev) => (prev === pct ? '' : pct));
+                          }}
+                          className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                            active
+                              ? 'bg-[#1F7A5A] text-white'
+                              : 'bg-white dark:bg-[#14121F] border border-[#1F7A5A]/20 text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#14121F] px-3 min-h-[36px]">
+                    {cashbackMode === 'percent' ? (
+                      <Percent className="h-3.5 w-3.5 text-[#1F7A5A] dark:text-[#4ADEA8] shrink-0" />
+                    ) : (
+                      <span className="text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]">
+                        {currencyMeta?.symbol ?? effectiveCurrency}
+                      </span>
+                    )}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={cashbackRaw}
+                      onChange={(e) => setCashbackRaw(e.target.value)}
+                      placeholder={cashbackMode === 'percent' ? 'Rate (e.g. 1)' : 'Amount (e.g. 15)'}
+                      className="focus-ring-none w-full bg-transparent text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none"
+                    />
+                    {cashbackRaw && (
+                      <button
+                        type="button"
+                        onClick={() => setCashbackRaw('')}
+                        className="text-[11px] text-[#738291]"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  {accounts.length > 0 && (
+                    <select
+                      aria-label="Account receiving cashback"
+                      value={cashbackAccountId || effectiveCashbackAccount?.id || ''}
+                      onChange={(e) => setCashbackAccountId(e.target.value)}
+                      className="compact-select min-h-[36px] rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#14121F] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
+                    >
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          Credit to: {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {computedCashback > 0 && (
+                  <p className="text-[11px] font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    You earn +{formatCurrency(computedCashback, effectiveCurrency)} back
+                    {effectiveCashbackAccount ? ` into ${effectiveCashbackAccount.name}` : ''} · Net cost{' '}
+                    {formatCurrency(Math.max(0, parsed.amount - computedCashback), effectiveCurrency)}
+                  </p>
+                )}
+              </div>
+            )}
 
             {effectiveType === 'expense' && showFeeRow && (
               <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
@@ -1907,12 +2238,101 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                             <ChevronDown className="h-3.5 w-3.5 text-[#738291]" />
                           </button>
                         </div>
+
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                            Payment Handling
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {(
+                              [
+                                {id: 'auto', label: 'Auto-deduct'},
+                                {id: 'manual', label: 'Manual mark'},
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic('selection');
+                                  setRecurringHandling(opt.id);
+                                }}
+                                className={`min-h-[32px] rounded-xl border text-xs font-semibold transition ${
+                                  recurringHandling === opt.id
+                                    ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
+                                    : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                            End Condition
+                          </span>
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                {id: 'forever', label: 'Forever'},
+                                {id: 'until_date', label: 'Date'},
+                                {id: 'payments', label: 'Count'},
+                                {id: 'total', label: 'Total'},
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic('selection');
+                                  setRecurringEndCond(opt.id);
+                                }}
+                                className={`min-h-[30px] rounded-lg border text-[11px] font-semibold transition ${
+                                  recurringEndCond === opt.id
+                                    ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
+                                    : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                          {recurringEndCond === 'until_date' && (
+                            <DatePicker value={recurringEndDate || nextRecurringDate} onChange={setRecurringEndDate} />
+                          )}
+                          {recurringEndCond === 'payments' && (
+                            <input
+                              type="number"
+                              min="1"
+                              max="999"
+                              value={recurringMaxPayments}
+                              onChange={(e) => setRecurringMaxPayments(e.target.value)}
+                              placeholder="Number of payments (e.g. 12)"
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                            />
+                          )}
+                          {recurringEndCond === 'total' && (
+                            <input
+                              type="number"
+                              min="1"
+                              step="any"
+                              value={recurringMaxTotal}
+                              onChange={(e) => setRecurringMaxTotal(e.target.value)}
+                              placeholder={`Stop after total (${effectiveCurrency})`}
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                            />
+                          )}
+                        </div>
+
                         <p className="text-[11px] leading-relaxed text-[#738291] dark:text-[#8E9EAE]">
                           Logged for{' '}
                           <span className="font-medium text-[#111820] dark:text-[#F1F5F9]">
                             {formatLongDate(effectiveDate)}
                           </span>
-                          . Next entry appears{' '}
+                          . Next entry{' '}
+                          {recurringHandling === 'auto' ? 'auto-deducts' : 'appears'}{' '}
                           <span className="font-medium text-[#111820] dark:text-[#F1F5F9]">
                             {formatLongDate(nextRecurringDate)}
                           </span>
@@ -1932,8 +2352,41 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
             )}
           </div>
 
-          {/* Sticky Tarsi-inspired Footer: Batch Toggle + Account Selector + Save CTA */}
-          <div className="shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] space-y-2.5">
+          {/* Mobile Built-in Calculator Keypad (thumb-zone) or 1-tap return bar when typing notes */}
+          {mobileInputMode === 'calc' ? (
+            <MobileCalcKeypad
+              canEvaluate={Boolean(parsed.amountExpression)}
+              onToken={appendKeypadToken}
+              onBackspace={backspaceKeypadToken}
+              onClear={() => setRawInput('')}
+              onEvaluate={() => simplifyMathInInput(false)}
+              onSwitchToKeyboard={() => {
+                setMobileInputMode('text');
+                window.requestAnimationFrame(() => inputRef.current?.focus());
+              }}
+            />
+          ) : (
+            <div className="sm:hidden shrink-0 flex items-center justify-between gap-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#100E1B] px-3.5 py-1.5">
+              <span className="text-[11px] font-medium text-[#738291] dark:text-[#8E9EAE] truncate">
+                Typing note / merchant
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  inputRef.current?.blur();
+                  setMobileInputMode('calc');
+                }}
+                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-xl bg-[#ECE8FA] dark:bg-[#241F3D] px-2.5 text-xs font-semibold text-brand-ink"
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                <span>Calculator</span>
+              </button>
+            </div>
+          )}
+
+          {/* Sticky Footer: Batch Toggle + Account Selector + Save CTA */}
+          <div className="shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 sm:px-5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -1973,7 +2426,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </button>
               )}
 
-              <span className="hidden sm:inline text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+              <span className="desktop-inline-only text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                 Press <kbd className="font-mono">Enter</kbd> to save
               </span>
             </div>
@@ -2178,7 +2631,45 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         </div>
 
         <div className="mt-2 max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
-          {groupedCategories.length === 0 ? (
+          {showCategoryGridAsIncome && !showCustomIncomeCategories ? (
+            <div className="space-y-0.5">
+              {INCOME_PRESET_TILES.filter(
+                (t) =>
+                  !categorySearch.trim() ||
+                  t.label.toLowerCase().includes(categorySearch.trim().toLowerCase())
+              ).map((tile) => {
+                const activeLabel = incomeLabelOverride ?? effectiveCategory?.name ?? 'Salary';
+                const active = activeLabel.toLowerCase() === tile.label.toLowerCase();
+                const meta = CATEGORY_COLOR_META[tile.color] ?? CATEGORY_COLOR_META.sage;
+                return (
+                  <button
+                    key={tile.label}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setIncomeLabelOverride(tile.label);
+                      setActivePopover(null);
+                    }}
+                    className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                      active
+                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                        : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${meta.bg} ${meta.text}`}
+                      >
+                        <CategoryIcon icon={tile.icon} className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate">{tile.label}</span>
+                    </span>
+                    {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          ) : groupedCategories.length === 0 ? (
             <p className="px-2.5 py-4 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
               No matching categories
             </p>
@@ -2220,6 +2711,103 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 })}
               </div>
             ))
+          )}
+        </div>
+
+        {/* Inline + New Category creation right inside picker */}
+        <div className="mt-2 pt-2 border-t border-[#15102A]/[0.07] dark:border-white/[0.08]">
+          {!showInlineNewCat ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                setInlineCatName(categorySearch.trim());
+                setInlineCatGroupId(
+                  categoryGroups.find(
+                    (g) => g.groupType === (effectiveType === 'income' ? 'income' : 'expense')
+                  )?.id ?? ''
+                );
+                setShowInlineNewCat(true);
+              }}
+              className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EFEBFD] dark:bg-[#231B42] px-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 transition"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>
+                {categorySearch.trim()
+                  ? `Create "${categorySearch.trim()}"`
+                  : 'New Category'}
+              </span>
+            </button>
+          ) : (
+            <div className="space-y-2 rounded-xl bg-[#F8F7FC] dark:bg-[#0F0D18] p-2 border border-[#E2E0EC] dark:border-[#262338]">
+              <input
+                type="text"
+                maxLength={LIMITS.CATEGORY_NAME_MAX}
+                value={inlineCatName}
+                onChange={(e) => setInlineCatName(e.target.value)}
+                placeholder="Category name (e.g. GrabFood)"
+                className="w-full min-h-[34px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2.5 text-xs text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+              />
+              {categoryGroups.length > 0 && (
+                <select
+                  aria-label="Parent group"
+                  value={inlineCatGroupId}
+                  onChange={(e) => setInlineCatGroupId(e.target.value)}
+                  className="compact-select w-full min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2 text-xs text-[#111820] dark:text-[#F1F5F9]"
+                >
+                  <option value="">No parent group</option>
+                  {categoryGroups
+                    .filter(
+                      (g) => g.groupType === (effectiveType === 'income' ? 'income' : 'expense')
+                    )
+                    .map((g) => (
+                      <option key={g.id} value={g.id}>
+                        Group: {g.name}
+                      </option>
+                    ))}
+                </select>
+              )}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowInlineNewCat(false)}
+                  className="flex-1 min-h-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!inlineCatName.trim() || creatingInlineCat}
+                  onClick={async () => {
+                    if (!inlineCatName.trim() || creatingInlineCat) return;
+                    setCreatingInlineCat(true);
+                    try {
+                      const created = await saveCategory({
+                        name: inlineCatName.trim(),
+                        monthlyLimit: 0,
+                        color: effectiveType === 'income' ? 'emerald' : 'violet',
+                        icon: effectiveType === 'income' ? 'sparkles' : 'layers',
+                        groupId: inlineCatGroupId || undefined,
+                        categoryType: effectiveType === 'income' ? 'income' : 'expense',
+                      });
+                      if (created) {
+                        setCategoryIdOverride(created.id);
+                        setIncomeLabelOverride(null);
+                        setCategorySearch('');
+                        setShowInlineNewCat(false);
+                        setActivePopover(null);
+                        showToast(`Created category "${created.name}"`, {tone: 'success'});
+                      }
+                    } finally {
+                      setCreatingInlineCat(false);
+                    }
+                  }}
+                  className="btn-primary flex-1 min-h-[30px] rounded-lg text-[11px] font-semibold disabled:opacity-50"
+                >
+                  {creatingInlineCat ? 'Adding…' : 'Create & Select'}
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </FloatingPopover>

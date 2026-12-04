@@ -134,6 +134,40 @@ export function getTodayISO(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getCurrentTimeHHMM(now = new Date()): string {
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatTimeLabel(time?: string, fallbackIso?: string): string {
+  let hours: number | null = null;
+  let minutes: number | null = null;
+  if (time && /^\d{1,2}:\d{2}$/.test(time.trim())) {
+    const [h, m] = time.trim().split(':').map(Number);
+    if (Number.isFinite(h) && Number.isFinite(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      hours = h;
+      minutes = m;
+    }
+  } else if (fallbackIso) {
+    const parsed = new Date(fallbackIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      hours = parsed.getHours();
+      minutes = parsed.getMinutes();
+    }
+  }
+  if (hours === null || minutes === null) return '';
+  const suffix = hours >= 12 ? 'PM' : 'AM';
+  const h12 = hours % 12 || 12;
+  return `${h12}:${String(minutes).padStart(2, '0')} ${suffix}`;
+}
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y || new Date().getFullYear(), (m || 1) - 1, (d || 1) + deltaDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
 export function getCurrentMonthKey(): string {
   return getTodayISO().slice(0, 7);
 }
@@ -384,6 +418,7 @@ function buildTransactionsCsvRows(
 ): (string | number)[][] {
   const header = [
     'Date',
+    'Time',
     'Scope',
     'Type',
     'Merchant',
@@ -392,6 +427,7 @@ function buildTransactionsCsvRows(
     'To Account',
     'Amount',
     'Fee',
+    'Cashback',
     'Currency',
     'Tags',
     'Logged By',
@@ -399,6 +435,7 @@ function buildTransactionsCsvRows(
   ];
   const rows = transactions.map((t) => [
     t.date,
+    t.time || '',
     t.scope === 'together' ? 'Shared Space' : 'Mine',
     t.isReconciliation ? 'adjustment' : t.type,
     t.merchant,
@@ -415,6 +452,7 @@ function buildTransactionsCsvRows(
           ? t.transferFee
           : ''
         : '',
+    t.type === 'expense' && t.cashback && t.cashback > 0 ? t.cashback : '',
     t.currency || currency,
     (t.tags || []).map((tag) => `#${tag}`).join(' '),
     t.loggedByName || '',

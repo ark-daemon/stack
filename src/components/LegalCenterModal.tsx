@@ -10,6 +10,7 @@ import {
   X,
 } from './icons';
 import {motion} from 'motion/react';
+import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
 export type LegalDocTab = 'privacy' | 'terms' | 'cookies' | 'refunds' | 'business';
@@ -64,8 +65,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockPageScroll();
     const focusTimer = window.setTimeout(() => closeBtnRef.current?.focus(), 40);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -76,7 +76,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      unlock();
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
