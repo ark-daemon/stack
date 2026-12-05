@@ -79,19 +79,19 @@ export const LIQUIDITY_TIER_META: Record<
   {label: string; shortLabel: string; description: string}
 > = {
   liquid: {
-    label: 'Liquid Cash',
-    shortLabel: 'Liquid',
-    description: 'Banks, e-wallets, cash & forex available right away',
+    label: 'Cash & Banks',
+    shortLabel: 'Cash',
+    description: 'Banks, e-wallets, cash, and forex you can spend right now',
   },
   marketable: {
-    label: 'Marketable Assets',
-    shortLabel: 'Marketable',
-    description: 'Stocks, ETFs & crypto tradable within days',
+    label: 'Stocks & Crypto',
+    shortLabel: 'Invested',
+    description: 'Stocks, ETFs, and crypto you can sell within a few days',
   },
   locked: {
-    label: 'Locked & Long-Term',
+    label: 'Long-Term & Property',
     shortLabel: 'Locked',
-    description: 'MP2, time deposits, property & policy cash value',
+    description: 'MP2, time deposits, property, and policy cash value',
   },
 };
 
@@ -124,6 +124,99 @@ export function getTransactionCashback(tx: Pick<Transaction, 'type' | 'cashback'
   return typeof tx.cashback === 'number' && Number.isFinite(tx.cashback) && tx.cashback > 0
     ? tx.cashback
     : 0;
+}
+
+export interface CashbackSummary {
+  total: number;
+  count: number;
+}
+
+export function computeCashbackSummary(
+  transactions: Pick<Transaction, 'type' | 'cashback' | 'currency' | 'monthKey' | 'isReconciliation'>[],
+  convertToBase: (amount: number, from: CurrencyCode) => number,
+  baseCurrency: CurrencyCode,
+  monthKey?: string
+): CashbackSummary {
+  let total = 0;
+  let count = 0;
+  for (const tx of transactions) {
+    if (isExcludedFromCashflow(tx)) continue;
+    if (monthKey && tx.monthKey !== monthKey) continue;
+    const cb = getTransactionCashback(tx);
+    if (cb <= 0) continue;
+    total += convertToBase(cb, tx.currency ?? baseCurrency);
+    count += 1;
+  }
+  return {
+    total: Math.round(total * 100) / 100,
+    count,
+  };
+}
+
+export interface MerchantHistorySummary {
+  merchant: string;
+  count: number;
+  totalBase: number;
+  ytdCount: number;
+  ytdBase: number;
+  averageBase: number;
+  lastDate: string | null;
+}
+
+export function computeMerchantHistory(
+  transactions: Pick<
+    Transaction,
+    'type' | 'amount' | 'currency' | 'merchant' | 'date' | 'isReconciliation'
+  >[],
+  merchant: string,
+  convertToBase: (amount: number, from: CurrencyCode) => number,
+  baseCurrency: CurrencyCode,
+  yearPrefix?: string
+): MerchantHistorySummary {
+  const cleanMerchant = merchant.trim();
+  const normalized = cleanMerchant.toLowerCase();
+  if (!normalized) {
+    return {
+      merchant: cleanMerchant,
+      count: 0,
+      totalBase: 0,
+      ytdCount: 0,
+      ytdBase: 0,
+      averageBase: 0,
+      lastDate: null,
+    };
+  }
+
+  let count = 0;
+  let totalBase = 0;
+  let ytdCount = 0;
+  let ytdBase = 0;
+  let lastDate: string | null = null;
+
+  for (const tx of transactions) {
+    if (isExcludedFromCashflow(tx)) continue;
+    if ((tx.merchant || '').trim().toLowerCase() !== normalized) continue;
+    const baseAmt = convertToBase(tx.amount, tx.currency ?? baseCurrency);
+    count += 1;
+    totalBase += baseAmt;
+    if (yearPrefix && tx.date.startsWith(yearPrefix)) {
+      ytdCount += 1;
+      ytdBase += baseAmt;
+    }
+    if (!lastDate || tx.date > lastDate) {
+      lastDate = tx.date;
+    }
+  }
+
+  return {
+    merchant: cleanMerchant,
+    count,
+    totalBase: Math.round(totalBase * 100) / 100,
+    ytdCount,
+    ytdBase: Math.round(ytdBase * 100) / 100,
+    averageBase: count > 0 ? Math.round((totalBase / count) * 100) / 100 : 0,
+    lastDate,
+  };
 }
 
 export function getLoanMonthlyInstallment(

@@ -528,7 +528,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 ? `Auto-pauses after ${endDate ? formatLongDate(endDate) : 'selected end date'}.`
                 : endCondition === 'payments'
                   ? `Auto-pauses after ${parseInt(maxPayments, 10) || 12} logged payments.`
-                  : `Auto-pauses once cumulative logged amount reaches target.`}
+                  : `Auto-pauses once total logged amount hits target.`}
           </p>
         </div>
 
@@ -744,7 +744,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 ? `Auto-pauses after ${endDate ? formatLongDate(endDate) : 'selected end date'}.`
                 : endCondition === 'payments'
                   ? `Auto-pauses after ${parseInt(maxPayments, 10) || 12} logged payments.`
-                  : `Auto-pauses once cumulative logged amount reaches target.`}
+                  : `Auto-pauses once total logged amount hits target.`}
           </p>
         </div>
 

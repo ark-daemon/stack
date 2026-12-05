@@ -8,6 +8,7 @@ import {
   type CategoryColor,
   type CreditCard,
   type CurrencyCode,
+  type Transaction,
   type TransactionType,
 } from '../types/finance';
 import {getTodayISO} from './format';
@@ -870,4 +871,132 @@ export function parseQuickEntry(
     matchedCategory,
     inferredCategoryLabel,
   };
+}
+
+export interface MerchantSuggestion {
+  merchant: string;
+  count: number;
+  latestDate: string;
+  categoryId?: string;
+  categoryName?: string;
+  accountId?: string;
+}
+
+/**
+ * Suggests previously used merchants matching `query` for the current transaction type,
+ * ranked by prefix match, frequency, and recency, carrying the usual category and account.
+ */
+export function getMerchantSuggestions(
+  transactions: (Partial<Pick<Transaction, 'categoryName'>> &
+    Pick<
+      Transaction,
+      'type' | 'merchant' | 'categoryId' | 'accountId' | 'date' | 'isReconciliation'
+    >)[],
+  type: TransactionType,
+  query: string,
+  limit = 4
+): MerchantSuggestion[] {
+  if (type === 'transfer') return [];
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+
+  interface GroupAcc {
+    merchant: string;
+    count: number;
+    latestDate: string;
+    catCounts: Map<string, {count: number; categoryName?: string; latestDate: string}>;
+    accCounts: Map<string, {count: number; latestDate: string}>;
+  }
+
+  const groups = new Map<string, GroupAcc>();
+
+  for (const tx of transactions) {
+    if (tx.isReconciliation || tx.type !== type) continue;
+    const rawName = tx.merchant?.trim();
+    if (!rawName) continue;
+    const key = rawName.toLowerCase();
+    if (!key.includes(q) || key === q) continue;
+
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        merchant: rawName,
+        count: 0,
+        latestDate: tx.date,
+        catCounts: new Map(),
+        accCounts: new Map(),
+      };
+      groups.set(key, group);
+    }
+
+    group.count += 1;
+    if (tx.date >= group.latestDate) {
+      group.latestDate = tx.date;
+      group.merchant = rawName;
+    }
+
+    if (tx.categoryId) {
+      const prevCat = group.catCounts.get(tx.categoryId);
+      group.catCounts.set(tx.categoryId, {
+        count: (prevCat?.count ?? 0) + 1,
+        categoryName: tx.categoryName ?? prevCat?.categoryName,
+        latestDate: !prevCat || tx.date >= prevCat.latestDate ? tx.date : prevCat.latestDate,
+      });
+    }
+
+    if (tx.accountId) {
+      const prevAcc = group.accCounts.get(tx.accountId);
+      group.accCounts.set(tx.accountId, {
+        count: (prevAcc?.count ?? 0) + 1,
+        latestDate: !prevAcc || tx.date >= prevAcc.latestDate ? tx.date : prevAcc.latestDate,
+      });
+    }
+  }
+
+  const results: MerchantSuggestion[] = [];
+  for (const group of groups.values()) {
+    let bestCategoryId: string | undefined;
+    let bestCategoryName: string | undefined;
+    let bestCatScore = -1;
+    let bestCatDate = '';
+    for (const [catId, info] of group.catCounts.entries()) {
+      if (info.count > bestCatScore || (info.count === bestCatScore && info.latestDate > bestCatDate)) {
+        bestCatScore = info.count;
+        bestCatDate = info.latestDate;
+        bestCategoryId = catId;
+        bestCategoryName = info.categoryName;
+      }
+    }
+
+    let bestAccountId: string | undefined;
+    let bestAccScore = -1;
+    let bestAccDate = '';
+    for (const [accId, info] of group.accCounts.entries()) {
+      if (info.count > bestAccScore || (info.count === bestAccScore && info.latestDate > bestAccDate)) {
+        bestAccScore = info.count;
+        bestAccDate = info.latestDate;
+        bestAccountId = accId;
+      }
+    }
+
+    results.push({
+      merchant: group.merchant,
+      count: group.count,
+      latestDate: group.latestDate,
+      categoryId: bestCategoryId,
+      categoryName: bestCategoryName,
+      accountId: bestAccountId,
+    });
+  }
+
+  results.sort((a, b) => {
+    const aPrefix = a.merchant.toLowerCase().startsWith(q) ? 1 : 0;
+    const bPrefix = b.merchant.toLowerCase().startsWith(q) ? 1 : 0;
+    if (aPrefix !== bPrefix) return bPrefix - aPrefix;
+    if (a.count !== b.count) return b.count - a.count;
+    if (a.latestDate !== b.latestDate) return b.latestDate.localeCompare(a.latestDate);
+    return a.merchant.localeCompare(b.merchant);
+  });
+
+  return results.slice(0, limit);
 }

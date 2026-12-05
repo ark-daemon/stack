@@ -281,7 +281,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return;
     }
     if (reconcileDelta === null || Math.abs(reconcileDelta) < 0.005) {
-      setError('Actual balance matches recorded balance — no adjustment needed.');
+      setError('Actual balance already matches your recorded balance. No change needed.');
       return;
     }
 
@@ -331,7 +331,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       }
       subtitle={
         editing && mode === 'reconcile'
-          ? 'Snap balance to reality without distorting income or spending'
+          ? 'Update your balance without skewing income or spending charts'
           : 'Pick a quick preset, search global & PH banks, or type any custom institution'
       }
     >
@@ -451,13 +451,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </p>
                 {reconcilePreview.nextSpendableBalance < 0 && (
                   <p className="text-[#B87318] dark:text-[#F0B95B]">
-                    Spendable drops below zero — consider moving funds out of a Savings Pocket.
+                    Spendable drops below zero. Consider moving funds out of a Savings Pocket.
                   </p>
                 )}
               </div>
             )}
             <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
-              Writes a quiet Balance Adjustment entry excluded from monthly income, spending, and budgets.
+              Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.
             </p>
           </div>
 

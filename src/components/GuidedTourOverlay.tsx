@@ -664,7 +664,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                         </button>
                         {step.pausesTourOnAction && (
                           <p className="text-center text-[11px] text-[#738291] dark:text-[#8A99A8]">
-                            Opens live — tour continues automatically when you close it.
+                            Opens live. The tour continues automatically when you close it.
                           </p>
                         )}
                       </div>

@@ -382,7 +382,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     } catch {
       setStep('preview');
       triggerHaptic('warning');
-      showToast('Import failed. No changes were lost — please try again.', {tone: 'danger'});
+      showToast('Import failed. No changes were lost. Please try again.', {tone: 'danger'});
     }
   };
 

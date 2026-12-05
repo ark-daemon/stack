@@ -74,6 +74,7 @@ export type RecurringPaymentHandling = 'auto' | 'manual';
 export type RecurringEndCondition = 'forever' | 'until_date' | 'payments' | 'total';
 export type LoanPaymentFrequency = 'monthly' | 'twice_monthly';
 export type GoalStatus = 'active' | 'completed' | 'archived';
+export type ReceivableStatus = 'open' | 'settled';
 
 export interface NotificationPrefs {
   billsDue?: boolean;
@@ -157,6 +158,7 @@ export type NavTab =
   | 'categories'
   | 'credit_cards'
   | 'loans'
+  | 'receivables'
   | 'insurance'
   | 'forex'
   | 'settings';
@@ -401,6 +403,25 @@ export interface Loan {
   paymentFrequency?: LoanPaymentFrequency;
   secondDueDay?: number;
   currency: CurrencyCode;
+  note: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Receivable {
+  id: string;
+  ownerId: string;
+  personName: string;
+  description: string;
+  amount: number;
+  currency: CurrencyCode;
+  date: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD
+  status: ReceivableStatus;
+  settledDate?: string;
+  settledAccountId?: string;
+  settledAccountName?: string;
+  settledTxId?: string;
   note: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;

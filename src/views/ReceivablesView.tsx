@@ -1,0 +1,749 @@
+import React, {useMemo, useState} from 'react';
+import {
+  Banknote,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Wallet,
+} from '../components/icons';
+import {AccountLogo} from '../components/AccountLogo';
+import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {SheetModal} from '../components/SheetModal';
+import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
+import {formatCurrency, formatRelativeDate, formatShortDate, getTodayISO} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
+import {
+  CURRENCIES,
+  LIMITS,
+  type CurrencyCode,
+  type Receivable,
+  type ReceivableStatus,
+} from '../types/finance';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getDueBadge(dueDate?: string): {label: string; tone: 'overdue' | 'soon' | 'normal'} | null {
+  if (!dueDate) return null;
+  const today = getTodayISO();
+  if (dueDate < today) {
+    return {label: `Overdue · ${formatShortDate(dueDate)}`, tone: 'overdue'};
+  }
+  if (dueDate === today) {
+    return {label: 'Due today', tone: 'soon'};
+  }
+  const [y, m, d] = dueDate.split('-').map(Number);
+  const target = new Date(y, (m || 1) - 1, d || 1);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 3) {
+    return {label: `Due in ${diffDays}d`, tone: 'soon'};
+  }
+  return {label: `Due ${formatShortDate(dueDate)}`, tone: 'normal'};
+}
+
+export const ReceivablesView: React.FC = () => {
+  const {
+    receivables,
+    accounts,
+    currency,
+    privacyMode,
+    convertToBase,
+    saveReceivable,
+    deleteReceivable,
+    settleReceivable,
+    reopenReceivable,
+  } = useFinance();
+  const {showToast} = useToast();
+
+  const [statusTab, setStatusTab] = useState<ReceivableStatus>('open');
+
+  // Add / Edit modal state
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Receivable | null>(null);
+  const [personName, setPersonName] = useState('');
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [itemCurrency, setItemCurrency] = useState<CurrencyCode>(currency);
+  const [date, setDate] = useState(getTodayISO());
+  const [dueDate, setDueDate] = useState('');
+  const [note, setNote] = useState('');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Settle modal state
+  const [settlingItem, setSettlingItem] = useState<Receivable | null>(null);
+  const [settleAccountId, setSettleAccountId] = useState('');
+  const [logReimbursementTx, setLogReimbursementTx] = useState(true);
+  const [settling, setSettling] = useState(false);
+
+  const openItems = useMemo(
+    () =>
+      receivables
+        .filter((r) => r.status === 'open')
+        .sort((a, b) => {
+          if (a.dueDate && b.dueDate && a.dueDate !== b.dueDate) {
+            return a.dueDate.localeCompare(b.dueDate);
+          }
+          return b.date.localeCompare(a.date);
+        }),
+    [receivables]
+  );
+
+  const settledItems = useMemo(
+    () =>
+      receivables
+        .filter((r) => r.status === 'settled')
+        .sort((a, b) => (b.settledDate || b.date).localeCompare(a.settledDate || a.date)),
+    [receivables]
+  );
+
+  const visibleItems = statusTab === 'open' ? openItems : settledItems;
+
+  const totals = useMemo(() => {
+    const openTotal = openItems.reduce((sum, r) => sum + convertToBase(r.amount, r.currency), 0);
+    const settledTotal = settledItems.reduce(
+      (sum, r) => sum + convertToBase(r.amount, r.currency),
+      0
+    );
+    const peopleCount = new Set(openItems.map((r) => r.personName.trim().toLowerCase())).size;
+    return {openTotal, settledTotal, peopleCount};
+  }, [openItems, settledItems, convertToBase]);
+
+  const openAddForm = () => {
+    setEditing(null);
+    setPersonName('');
+    setDescription('');
+    setAmount('');
+    setItemCurrency(currency);
+    setDate(getTodayISO());
+    setDueDate('');
+    setNote('');
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const openEditForm = (item: Receivable) => {
+    setEditing(item);
+    setPersonName(item.personName);
+    setDescription(item.description);
+    setAmount(String(item.amount));
+    setItemCurrency(item.currency);
+    setDate(item.date);
+    setDueDate(item.dueDate ?? '');
+    setNote(item.note ?? '');
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPerson = personName.trim();
+    const parsedAmt = parseFloat(amount);
+    if (!cleanPerson) {
+      setFormError('Enter who owes you.');
+      return;
+    }
+    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
+      setFormError('Enter an amount greater than 0.');
+      return;
+    }
+
+    setSaving(true);
+    setFormError('');
+    try {
+      await saveReceivable(
+        {
+          personName: cleanPerson,
+          description: description.trim() || 'Shared expense',
+          amount: parsedAmt,
+          currency: itemCurrency,
+          date: date || getTodayISO(),
+          dueDate: dueDate || undefined,
+          status: editing?.status ?? 'open',
+          note: note.trim(),
+        },
+        editing?.id
+      );
+      triggerHaptic('success');
+      setFormOpen(false);
+      showToast(
+        editing ? `Updated IOU for ${cleanPerson}` : `Added IOU for ${cleanPerson}`,
+        {tone: 'success'}
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (item: Receivable) => {
+    await deleteReceivable(item.id);
+    setFormOpen(false);
+    triggerHaptic('selection');
+    showToast(`Deleted IOU for ${item.personName}`, {
+      actionLabel: 'Undo',
+      onAction: async () => {
+        await saveReceivable({
+          personName: item.personName,
+          description: item.description,
+          amount: item.amount,
+          currency: item.currency,
+          date: item.date,
+          dueDate: item.dueDate,
+          status: item.status,
+          note: item.note,
+        });
+      },
+    });
+  };
+
+  const openSettleModal = (item: Receivable) => {
+    setSettlingItem(item);
+    const matchingCurrencyAcc = accounts.find((a) => a.currency === item.currency);
+    setSettleAccountId(matchingCurrencyAcc?.id ?? accounts[0]?.id ?? '');
+    setLogReimbursementTx(true);
+  };
+
+  const handleConfirmSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settlingItem) return;
+    setSettling(true);
+    try {
+      const targetItem = settlingItem;
+      const targetAcc = accounts.find((a) => a.id === settleAccountId);
+      const settledTx = await settleReceivable(targetItem, targetAcc, {
+        logTransaction: logReimbursementTx,
+      });
+      setSettlingItem(null);
+      triggerHaptic('success');
+      const amtText = privacyMode
+        ? 'settled'
+        : formatCurrency(targetItem.amount, targetItem.currency);
+      showToast(
+        targetAcc
+          ? `${targetItem.personName} paid (${amtText}) into ${targetAcc.name}`
+          : `Marked ${targetItem.personName} (${amtText}) as settled`,
+        {
+          tone: 'success',
+          actionLabel: 'Undo',
+          onAction: async () => {
+            await reopenReceivable(targetItem, settledTx);
+            showToast(`Reopened IOU for ${targetItem.personName}`);
+          },
+        }
+      );
+    } finally {
+      setSettling(false);
+    }
+  };
+
+  const handleReopen = async (item: Receivable) => {
+    await reopenReceivable(item);
+    triggerHaptic('selection');
+    showToast(`Moved ${item.personName} back to Open`);
+  };
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div>
+          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+            Owed to You
+          </h1>
+          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Track split bills, shared rides, and reimbursements waiting to come back.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openAddForm}
+          className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] self-start sm:self-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition"
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          Add IOU
+        </button>
+      </div>
+
+      {/* Compact Summary Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+        <div className="surface-hero rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E89A6]">
+            Total Owed to You
+          </p>
+          <p
+            title={formatCurrency(totals.openTotal, currency, {masked: privacyMode})}
+            className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.openTotal, currency, {
+                compact: Math.abs(totals.openTotal) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              <AnimatedCurrency value={totals.openTotal} currency={currency} masked={privacyMode} />
+            </span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#5B6775] dark:text-[#8A97A6]">
+            {openItems.length === 0
+              ? 'All square'
+              : `${openItems.length} open · ${totals.peopleCount} ${totals.peopleCount === 1 ? 'person' : 'people'}`}
+          </p>
+        </div>
+
+        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E89A6]">
+            Collected Back
+          </p>
+          <p
+            title={formatCurrency(totals.settledTotal, currency, {masked: privacyMode})}
+            className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+          >
+            <span className="sm:hidden">
+              {formatCurrency(totals.settledTotal, currency, {
+                compact: Math.abs(totals.settledTotal) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              <AnimatedCurrency
+                value={totals.settledTotal}
+                currency={currency}
+                masked={privacyMode}
+              />
+            </span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#5B6775] dark:text-[#8A97A6]">
+            {settledItems.length} settled {settledItems.length === 1 ? 'entry' : 'entries'}
+          </p>
+        </div>
+      </div>
+
+      {/* Segmented Status Tabs */}
+      <div className="inline-flex rounded-2xl p-1 surface-recessed">
+        {(
+          [
+            {key: 'open' as ReceivableStatus, label: `Open (${openItems.length})`},
+            {key: 'settled' as ReceivableStatus, label: `Settled (${settledItems.length})`},
+          ] as const
+        ).map((opt) => {
+          const active = statusTab === opt.key;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                setStatusTab(opt.key);
+              }}
+              className={`min-h-[36px] rounded-xl px-4 text-xs sm:text-sm font-medium transition ${
+                active
+                  ? 'bg-white dark:bg-[#241B47] text-brand-ink shadow-sm'
+                  : 'text-[#5A6978] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* List */}
+      {visibleItems.length === 0 ? (
+        <div className="surface-card rounded-3xl p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+            <Banknote className="h-5 w-5" />
+          </div>
+          <h2 className="mt-3 text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+            {statusTab === 'open' ? 'Nobody owes you right now' : 'No settled IOUs yet'}
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-[#5B6775] dark:text-[#9AA8B6] max-w-sm mx-auto">
+            {statusTab === 'open'
+              ? 'Covered dinner, concert tickets, or a shared ride? Log it here and settle it in one tap when they pay.'
+              : 'Settled reimbursements will show up here with the account they landed in.'}
+          </p>
+          {statusTab === 'open' && (
+            <button
+              type="button"
+              onClick={openAddForm}
+              className="btn-primary mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-medium"
+            >
+              <Plus className="h-4 w-4" />
+              Add first IOU
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {visibleItems.map((item) => {
+            const dueBadge = item.status === 'open' ? getDueBadge(item.dueDate) : null;
+            return (
+              <div
+                key={item.id}
+                className="surface-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold ${
+                        item.status === 'open'
+                          ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
+                          : 'bg-[#E9F7F1] dark:bg-[#143428] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      }`}
+                    >
+                      {getInitials(item.personName)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                          {item.personName}
+                        </p>
+                        {dueBadge && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              dueBadge.tone === 'overdue'
+                                ? 'bg-[#FCEEEF] dark:bg-[#3A1E24] text-[#C84050] dark:text-[#F87D8A]'
+                                : dueBadge.tone === 'soon'
+                                  ? 'bg-[#FEF3DF] dark:bg-[#3A2B14] text-[#A86207] dark:text-[#F6C46A]'
+                                  : 'bg-[#F2F0FA] dark:bg-[#1E1A33] text-[#5B5578] dark:text-[#B3ACC9]'
+                            }`}
+                          >
+                            <Clock className="h-2.5 w-2.5" />
+                            {dueBadge.label}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+                        {item.description}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#738291] dark:text-[#7D8C9C]">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {formatRelativeDate(item.date)}
+                        </span>
+                        {item.status === 'settled' && item.settledDate && (
+                          <span className="inline-flex items-center gap-1 text-[#1F7A5A] dark:text-[#4ADEA8] font-medium">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Paid {formatShortDate(item.settledDate)}
+                            {item.settledAccountName ? ` into ${item.settledAccountName}` : ''}
+                          </span>
+                        )}
+                      </div>
+                      {item.note && (
+                        <p className="mt-1.5 text-xs text-[#5A6978] dark:text-[#8E9CAC] line-clamp-2">
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <p
+                      className={`text-sm sm:text-base font-semibold tabular-nums ${
+                        item.status === 'open'
+                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          : 'text-[#738291] dark:text-[#8A99A8] line-through'
+                      }`}
+                    >
+                      {formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                    </p>
+                    {item.currency !== currency && !privacyMode && (
+                      <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#7D8C9C]">
+                        ≈ {formatCurrency(convertToBase(item.amount, item.currency), currency)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row Actions */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(item)}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F2F0FA] dark:hover:bg-[#1E1A33] transition"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(item)}
+                      aria-label={`Delete IOU for ${item.personName}`}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
+
+                  {item.status === 'open' ? (
+                    <button
+                      type="button"
+                      onClick={() => openSettleModal(item)}
+                      className="btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Mark Settled
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleReopen(item)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DFDCEA] dark:border-[#2C2745] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#B9B3CC] hover:bg-[#F5F3FC] dark:hover:bg-[#1E1A33] transition"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reopen
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add / Edit IOU Modal */}
+      <SheetModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Edit IOU' : 'Add Money Owed to You'}
+        subtitle="Keep track of who owes you so nothing gets forgotten."
+      >
+        <form onSubmit={handleSave} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              Who owes you?
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={LIMITS.DISPLAY_NAME_MAX}
+              placeholder="e.g. Marco, Jules, Mom"
+              value={personName}
+              onChange={(e) => setPersonName(e.target.value)}
+              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              What was it for?
+            </label>
+            <input
+              type="text"
+              maxLength={LIMITS.MERCHANT_MAX}
+              placeholder="e.g. BGC dinner split, Grab ride, concert ticket"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="col-span-2">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+                Amount
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.01"
+                required
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+                Currency
+              </label>
+              <SelectDropdown
+                ariaLabel="IOU currency"
+                value={itemCurrency}
+                onChange={(v) => setItemCurrency(v as CurrencyCode)}
+                options={CURRENCIES.map((c) => ({value: c.code, label: c.code}))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+                Date lent
+              </label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+                Expected back (optional)
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              Note (optional)
+            </label>
+            <textarea
+              rows={2}
+              maxLength={LIMITS.NOTE_MAX}
+              placeholder="e.g. Paying via GCash on payday"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+            />
+          </div>
+
+          {formError && (
+            <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">{formError}</p>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F3F1FA] dark:hover:bg-[#1E1A33]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary min-h-[42px] rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-60"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save IOU'}
+            </button>
+          </div>
+        </form>
+      </SheetModal>
+
+      {/* 1-Tap Mark Settled Modal */}
+      <SheetModal
+        open={Boolean(settlingItem)}
+        onClose={() => setSettlingItem(null)}
+        title="Mark as Settled"
+        subtitle={
+          settlingItem
+            ? `${settlingItem.personName} · ${formatCurrency(settlingItem.amount, settlingItem.currency, {masked: privacyMode})}`
+            : undefined
+        }
+      >
+        {settlingItem && (
+          <form onSubmit={handleConfirmSettle} className="space-y-4">
+            <div className="rounded-2xl bg-[#E9F7F1] dark:bg-[#132E24] border border-[#1F7A5A]/15 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#1F7A5A] dark:text-[#4ADEA8]">
+                  Reimbursement received
+                </p>
+                <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                  {settlingItem.personName} · {settlingItem.description}
+                </p>
+              </div>
+              <p className="text-base font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] shrink-0">
+                +{formatCurrency(settlingItem.amount, settlingItem.currency, {masked: privacyMode})}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Where did the money land?
+              </label>
+              <SelectDropdown
+                ariaLabel="Deposit account for reimbursement"
+                value={settleAccountId}
+                onChange={setSettleAccountId}
+                leadingIcon={<Wallet className="h-3.5 w-3.5 text-brand-ink" />}
+                options={[
+                  ...accounts.map((acc) => ({
+                    value: acc.id,
+                    label: acc.name,
+                    sublabel: privacyMode
+                      ? acc.currency
+                      : formatCurrency(acc.balance, acc.currency),
+                    icon: (
+                      <AccountLogo
+                        preset={acc.preset}
+                        name={acc.name}
+                        institution={acc.institution}
+                        accountType={acc.accountType}
+                        color={acc.color}
+                        size="sm"
+                      />
+                    ),
+                  })),
+                  {
+                    value: '',
+                    label: 'No account (record settled only)',
+                  },
+                ]}
+              />
+            </div>
+
+            <label className="flex items-center justify-between gap-3 rounded-2xl surface-recessed px-3.5 py-3 cursor-pointer">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Log Reimbursement in Ledger
+                </p>
+                <p className="text-[11px] text-[#5A6978] dark:text-[#8A99A8]">
+                  Records an income entry today so your balance history stays accurate.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={logReimbursementTx}
+                onChange={(e) => setLogReimbursementTx(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#5E49A6] shrink-0"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSettlingItem(null)}
+                className="min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-medium text-[#5A6978] dark:text-[#9AA8B6]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={settling}
+                className="btn-primary min-h-[42px] inline-flex items-center gap-1.5 rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {settling ? 'Settling…' : 'Confirm Paid'}
+              </button>
+            </div>
+          </form>
+        )}
+      </SheetModal>
+    </div>
+  );
+};

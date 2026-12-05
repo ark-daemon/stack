@@ -32,6 +32,7 @@ import type {
   Loan,
   NetWorthSnapshot,
   Pocket,
+  Receivable,
   RecurringItem,
   SavingsTarget,
   TogetherSpace,
@@ -72,6 +73,7 @@ export interface BreakUiFixture {
   savingsTargets: SavingsTarget[];
   creditCards: CreditCard[];
   loans: Loan[];
+  receivables?: Receivable[];
   insurancePolicies: InsurancePolicy[];
   forexPositions: ForexPosition[];
   spaces: TogetherSpace[];
@@ -201,31 +203,112 @@ function buildDemoFixture(): BreakUiFixture {
   }));
   const categories: BudgetCategory[] = SAMPLE_CATEGORIES.map((c) => ({...c, ownerId: uid}));
 
-  const personalTransactions: Transaction[] = SAMPLE_TRANSACTIONS.map((tx) => {
-    const date = isoInMonth(curMonth, tx.dayOffset);
-    return {
-      id: tx.id,
+  const todayISO = getTodayISO();
+  const todayDemoTransactions: Transaction[] = [
+    {
+      id: 'tx_demo_today_coffee',
       ownerId: uid,
-      type: tx.type,
-      amount: tx.amount,
-      categoryId: tx.categoryId,
-      categoryName: tx.categoryName,
-      merchant: tx.merchant,
-      note: tx.note,
-      date,
+      type: 'expense',
+      amount: 245,
+      cashback: 4.9,
+      cashbackAccountId: 'acc_gotyme',
+      cashbackAccountName: 'GoTyme Savings',
+      categoryId: 'cat_dining',
+      categoryName: 'Dining Out',
+      merchant: 'Pickup Coffee',
+      note: 'Iced spanish latte via QR Ph (2% rebate)',
+      date: todayISO,
+      time: '09:18',
       monthKey: curMonth,
-      accountId: tx.accountId,
-      accountName: tx.accountName,
-      toAccountId: tx.toAccountId,
-      toAccountName: tx.toAccountName,
-      toAmount: tx.toAmount,
-      toCurrency: tx.toCurrency,
-      currency: tx.currency,
-      tags: tx.tags,
+      accountId: 'acc_gotyme',
+      accountName: 'GoTyme Savings',
+      currency: 'PHP',
+      tags: ['coffee'],
       loggedByName: 'Alex Santos',
       scope: 'mine',
-    };
-  });
+    },
+    {
+      id: 'tx_demo_today_lunch',
+      ownerId: uid,
+      type: 'expense',
+      amount: 485,
+      cashback: 14.55,
+      cashbackAccountId: 'acc_gcash',
+      cashbackAccountName: 'GCash Wallet',
+      categoryId: 'cat_dining',
+      categoryName: 'Dining Out',
+      merchant: 'GrabFood',
+      note: 'Lunch bowl + delivery',
+      date: todayISO,
+      time: '12:35',
+      monthKey: curMonth,
+      accountId: 'acc_gcash',
+      accountName: 'GCash Wallet',
+      currency: 'PHP',
+      tags: ['lunch'],
+      loggedByName: 'Alex Santos',
+      scope: 'mine',
+    },
+    {
+      id: 'tx_demo_prev_coffee',
+      ownerId: uid,
+      type: 'expense',
+      amount: 215,
+      cashback: 4.3,
+      cashbackAccountId: 'acc_gotyme',
+      cashbackAccountName: 'GoTyme Savings',
+      categoryId: 'cat_dining',
+      categoryName: 'Dining Out',
+      merchant: 'Pickup Coffee',
+      note: 'Morning brew before standup',
+      date: isoWithDayOffset(-2),
+      time: '08:50',
+      monthKey: isoWithDayOffset(-2).slice(0, 7),
+      accountId: 'acc_gotyme',
+      accountName: 'GoTyme Savings',
+      currency: 'PHP',
+      tags: ['coffee'],
+      loggedByName: 'Alex Santos',
+      scope: 'mine',
+    },
+  ];
+
+  const personalTransactions: Transaction[] = [
+    ...todayDemoTransactions,
+    ...SAMPLE_TRANSACTIONS.map((tx, idx) => {
+      const date = isoInMonth(curMonth, tx.dayOffset);
+      return {
+        id: tx.id,
+        ownerId: uid,
+        type: tx.type,
+        amount: tx.amount,
+        ...(idx === 1 && tx.type === 'expense'
+          ? {
+              cashback: 28,
+              cashbackAccountId: tx.accountId,
+              cashbackAccountName: tx.accountName,
+            }
+          : {}),
+        categoryId: tx.categoryId,
+        categoryName: tx.categoryName,
+        merchant: tx.merchant,
+        note: tx.note,
+        date,
+        time: idx % 2 === 0 ? '14:15' : '18:40',
+        monthKey: curMonth,
+        accountId: tx.accountId,
+        accountName: tx.accountName,
+        toAccountId: tx.toAccountId,
+        toAccountName: tx.toAccountName,
+        toAmount: tx.toAmount,
+        toCurrency: tx.toCurrency,
+        currency: tx.currency,
+        tags: tx.tags,
+        loggedByName: 'Alex Santos',
+        scope: 'mine' as const,
+      };
+    }),
+  ];
 
   const sharedTransactions: Transaction[] = [
     {
@@ -328,6 +411,30 @@ function buildDemoFixture(): BreakUiFixture {
     savingsTargets: [],
     creditCards,
     loans,
+    receivables: [
+      {
+        id: 'demo_rec_1',
+        ownerId: uid,
+        personName: 'Marco',
+        description: 'BGC Dinner Split',
+        amount: 1250,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'Covered his share on GoTyme',
+      },
+      {
+        id: 'demo_rec_2',
+        ownerId: uid,
+        personName: 'Jules',
+        description: 'Airport Grab Share',
+        amount: 420,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'GCash transfer pending',
+      },
+    ],
     insurancePolicies,
     forexPositions,
     spaces: [space],
@@ -1527,6 +1634,30 @@ function buildWorstFixture(): BreakUiFixture {
     savingsTargets,
     creditCards,
     loans,
+    receivables: [
+      {
+        id: 'demo_rec_1',
+        ownerId: uid,
+        personName: 'Marco',
+        description: 'BGC Dinner Split',
+        amount: 1250,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'Covered his share on GoTyme',
+      },
+      {
+        id: 'demo_rec_2',
+        ownerId: uid,
+        personName: 'Jules',
+        description: 'Airport Grab Share',
+        amount: 420,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'GCash transfer pending',
+      },
+    ],
     insurancePolicies,
     forexPositions,
     spaces,
@@ -2042,6 +2173,30 @@ function buildHugeFixture(): BreakUiFixture {
     personalGoals: goals,
     creditCards,
     loans,
+    receivables: [
+      {
+        id: 'demo_rec_1',
+        ownerId: uid,
+        personName: 'Marco',
+        description: 'BGC Dinner Split',
+        amount: 1250,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'Covered his share on GoTyme',
+      },
+      {
+        id: 'demo_rec_2',
+        ownerId: uid,
+        personName: 'Jules',
+        description: 'Airport Grab Share',
+        amount: 420,
+        currency: 'PHP',
+        date: getTodayISO(),
+        status: 'open',
+        note: 'GCash transfer pending',
+      },
+    ],
     insurancePolicies,
     forexPositions,
     holdings,

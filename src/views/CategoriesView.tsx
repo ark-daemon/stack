@@ -178,7 +178,7 @@ export const CategoriesView: React.FC = () => {
             Categories
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Organize income and spending into collapsible groups synced with your budget
+            Group your income and spending categories to match your budget
           </p>
         </div>
 

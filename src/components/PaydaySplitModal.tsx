@@ -610,7 +610,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                     </span>
                   </>
                 ) : (
-                  <span>Check or adjust buckets below — changes stay within net pay.</span>
+                  <span>Check or adjust buckets below. Changes stay within net pay.</span>
                 )}
               </p>
             </div>

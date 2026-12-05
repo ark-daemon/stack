@@ -2022,15 +2022,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="pt-3.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2">
               <p className="text-[11px] font-medium text-[#738291] dark:text-[#8E9EAE]">
-                Legal, Privacy &amp; Policies
+                Privacy &amp; Terms
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    {tab: 'privacy' as LegalDocTab, label: 'Privacy'},
-                    {tab: 'terms' as LegalDocTab, label: 'Terms'},
-                    {tab: 'cookies' as LegalDocTab, label: 'Cookies'},
-                    {tab: 'business' as LegalDocTab, label: 'Operator'},
+                    {tab: 'privacy' as LegalDocTab, label: 'Privacy Policy'},
+                    {tab: 'terms' as LegalDocTab, label: 'Terms of Use'},
                   ]
                 ).map((item) => (
                   <button
@@ -2070,7 +2068,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Updated {LIVE_TOUR_STEPS.length}-step spotlight tour
               </h2>
               <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                Follow the live spotlight across Fast Entry, List &amp; Cards views, Today Ledger, Net Worth privacy, Alerts, and Settings — or tap any tool below.
+                Follow the live spotlight across Fast Entry, List &amp; Cards views, Today Ledger, Net Worth privacy, Alerts, and Settings, or tap any tool below.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch gap-2 shrink-0">

@@ -49,7 +49,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
       open={open}
       onClose={onClose}
       title="Track More"
-      subtitle="Turn on optional workspaces whenever you need them"
+      subtitle="Turn extra tools on whenever you need them"
     >
       <div className="space-y-3">
         {TRACK_MODULES.map((mod) => {

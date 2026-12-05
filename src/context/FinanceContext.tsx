@@ -105,6 +105,8 @@ import {
   type NotificationPrefs,
   type PaydaySchedule,
   type Pocket,
+  type Receivable,
+  type ReceivableStatus,
   type RecurringCadence,
   type RecurringEndCondition,
   type RecurringItem,
@@ -279,6 +281,17 @@ export interface LoanInput {
   note: string;
 }
 
+export interface ReceivableInput {
+  personName: string;
+  description: string;
+  amount: number;
+  currency: CurrencyCode;
+  date: string;
+  dueDate?: string;
+  status?: ReceivableStatus;
+  note: string;
+}
+
 export interface AutoDeductNotice {
   id: string;
   title: string;
@@ -390,6 +403,7 @@ interface FinanceContextValue {
   savingsTargets: SavingsTarget[];
   creditCards: CreditCard[];
   loans: Loan[];
+  receivables: Receivable[];
   insurancePolicies: InsurancePolicy[];
   forexPositions: ForexPosition[];
   spaces: TogetherSpace[];
@@ -414,6 +428,7 @@ interface FinanceContextValue {
   convertToBase: (amount: number, from: CurrencyCode) => number;
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleToken: (idToken: string, rawNonce?: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   toggleTheme: () => Promise<void>;
   togglePrivacyMode: () => Promise<void>;
@@ -504,6 +519,14 @@ interface FinanceContextValue {
   saveLoan: (input: LoanInput, existingId?: string) => Promise<void>;
   deleteLoan: (id: string) => Promise<void>;
   logLoanPayment: (loan: Loan, amount: number, sourceAccount?: Account) => Promise<void>;
+  saveReceivable: (input: ReceivableInput, existingId?: string) => Promise<Receivable | null>;
+  deleteReceivable: (id: string) => Promise<void>;
+  settleReceivable: (
+    item: Receivable,
+    targetAccount?: Account,
+    options?: {logTransaction?: boolean}
+  ) => Promise<Transaction | null>;
+  reopenReceivable: (item: Receivable, settledTx?: Transaction | null) => Promise<void>;
   saveInsurancePolicy: (input: InsurancePolicyInput, existingId?: string) => Promise<void>;
   deleteInsurancePolicy: (id: string) => Promise<void>;
   logInsurancePremium: (policy: InsurancePolicy, sourceAccount?: Account) => Promise<void>;
@@ -866,6 +889,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [savingsTargets, setSavingsTargets] = useState<SavingsTarget[]>([]);
   const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [receivables, setReceivables] = useState<Receivable[]>([]);
   const [insurancePolicies, setInsurancePolicies] = useState<InsurancePolicy[]>([]);
   const [forexPositions, setForexPositions] = useState<ForexPosition[]>([]);
   const [spaces, setSpaces] = useState<TogetherSpace[]>([]);
@@ -893,6 +917,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devTransactionsOverride, setDevTransactionsOverride] = useState<Transaction[] | null>(null);
   const [devRecurringOverride, setDevRecurringOverride] = useState<RecurringItem[] | null>(null);
   const [devLoansOverride, setDevLoansOverride] = useState<Loan[] | null>(null);
+  const [devReceivablesOverride, setDevReceivablesOverride] = useState<Receivable[] | null>(null);
   const [autoDeductedNotices, setAutoDeductedNotices] = useState<AutoDeductNotice[]>([]);
   const autoDeductProcessedRef = useRef<Set<string>>(new Set());
 
@@ -917,6 +942,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevTransactionsOverride(null);
     setDevRecurringOverride(null);
     setDevLoansOverride(null);
+    setDevReceivablesOverride(null);
   }, []);
 
   const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
@@ -1163,6 +1189,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         setSavingsTargets([]);
         setCreditCards([]);
         setLoans([]);
+        setReceivables([]);
         setInsurancePolicies([]);
         setForexPositions([]);
         setSpaces([]);
@@ -1260,6 +1287,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       savingsTargets: false,
       creditCards: false,
       loans: false,
+      receivables: false,
       insurance: false,
       forex: false,
       spaces: false,
@@ -1417,6 +1445,21 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           markLoaded('loans');
         },
         (err) => handleCloudError(err, OperationType.LIST, loanPath)
+      )
+    );
+
+    const receivablesPath = `users/${uid}/receivables`;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, receivablesPath), where('ownerId', '==', uid)),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({id: d.id, ...(d.data() as Omit<Receivable, 'id'>)}))
+            .sort((a, b) => b.date.localeCompare(a.date));
+          setReceivables(rows);
+          markLoaded('receivables');
+        },
+        (err) => handleCloudError(err, OperationType.LIST, receivablesPath)
       )
     );
 
@@ -1638,6 +1681,38 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setAuthError(message);
     }
   }, [pendingInvite]);
+
+  const signInWithGoogleToken = useCallback(
+    async (idToken: string, rawNonce?: string) => {
+      setAuthError(null);
+      if (!supabase || !isSupabaseConfigured) {
+        setAuthError(
+          'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.'
+        );
+        return;
+      }
+
+      savePendingInvite(pendingInvite);
+
+      try {
+        const {error} = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: idToken,
+          ...(rawNonce ? {nonce: rawNonce} : {}),
+        });
+        if (error) {
+          setAuthError(error.message || 'Unable to verify Google sign-in right now. Try the classic option below.');
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Unable to verify Google sign-in right now. Try the classic option below.';
+        setAuthError(message);
+      }
+    },
+    [pendingInvite]
+  );
 
   const signOutUser = useCallback(async () => {
     resetStoreCache();
@@ -4267,6 +4342,190 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, fxRates, togetherSpace, categories, profile?.displayName]
   );
 
+  // Money Owed to You (Receivables / IOUs)
+  const saveReceivable = useCallback(
+    async (input: ReceivableInput, existingId?: string): Promise<Receivable | null> => {
+      if (!user) return null;
+      const docId = existingId || makeSafeDocId('iou');
+      const path = `users/${user.uid}/receivables/${docId}`;
+      const ref = doc(db, 'users', user.uid, 'receivables', docId);
+      const safeDate = LIMITS.DATE_PATTERN.test(input.date) ? input.date : getTodayISO();
+      const safeDue =
+        input.dueDate && LIMITS.DATE_PATTERN.test(input.dueDate) ? input.dueDate : '';
+      const payload = {
+        personName: clampString(input.personName, 80) || 'Friend',
+        description: clampString(input.description, 100) || 'Shared expense',
+        amount: clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX),
+        currency: input.currency,
+        date: safeDate,
+        ...(safeDue ? {dueDate: safeDue} : {dueDate: ''}),
+        status: input.status ?? 'open',
+        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+      };
+      try {
+        if (existingId) {
+          await updateDoc(ref, {...payload, updatedAt: serverTimestamp()});
+        } else {
+          await setDoc(ref, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return {
+          id: docId,
+          ownerId: user.uid,
+          ...payload,
+        };
+      } catch (error) {
+        handleCloudError(
+          error,
+          existingId ? OperationType.UPDATE : OperationType.CREATE,
+          path
+        );
+        return null;
+      }
+    },
+    [user]
+  );
+
+  const deleteReceivable = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const path = `users/${user.uid}/receivables/${id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'receivables', id));
+      } catch (error) {
+        handleCloudError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const settleReceivable = useCallback(
+    async (
+      item: Receivable,
+      targetAccount?: Account,
+      options?: {logTransaction?: boolean}
+    ): Promise<Transaction | null> => {
+      if (!user) return null;
+      const today = getTodayISO();
+      const timeNow = getCurrentTimeHHMM();
+      const shouldLog = options?.logTransaction !== false;
+      const txId = shouldLog ? makeSafeDocId('tx') : '';
+      const batch = writeBatch(db);
+
+      batch.update(doc(db, 'users', user.uid, 'receivables', item.id), {
+        status: 'settled' as ReceivableStatus,
+        settledDate: today,
+        settledAccountId: targetAccount?.id ?? '',
+        settledAccountName: targetAccount?.name ?? '',
+        settledTxId: txId,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (targetAccount && targetAccount.ownerId === user.uid) {
+        const credit = convertAmount(item.amount, item.currency, targetAccount.currency, fxRates);
+        const nextAccBal = clampNumber(
+          Math.round((targetAccount.balance + credit) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        const accRef =
+          targetAccount.scope === 'together' && togetherSpace
+            ? doc(db, 'spaces', togetherSpace.id, 'accounts', targetAccount.id)
+            : doc(db, 'users', user.uid, 'accounts', targetAccount.id);
+        batch.update(accRef, {balance: nextAccBal, updatedAt: serverTimestamp()});
+      }
+
+      let createdTx: Transaction | null = null;
+      if (shouldLog) {
+        const incomeCat = categories.find((c) => c.categoryType === 'income');
+        const txData = {
+          ownerId: user.uid,
+          type: 'income' as const,
+          amount: item.amount,
+          categoryId: incomeCat?.id || 'income',
+          categoryName: 'Reimbursement',
+          merchant: clampString(`${item.personName} (${item.description})`, LIMITS.MERCHANT_MAX),
+          note: clampString(
+            targetAccount
+              ? `Settled IOU to ${targetAccount.name}`
+              : `Settled IOU from ${item.personName}`,
+            LIMITS.NOTE_MAX
+          ),
+          date: today,
+          time: timeNow,
+          monthKey: today.slice(0, 7),
+          ...(targetAccount ? {accountId: targetAccount.id, accountName: targetAccount.name} : {}),
+          currency: item.currency,
+          tags: ['iou'],
+          loggedByName:
+            clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+            'You',
+        };
+        batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
+          ...txData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        createdTx = {id: txId, ...txData};
+      }
+
+      try {
+        await batch.commit();
+        return createdTx;
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/receivables/${item.id}`);
+        return null;
+      }
+    },
+    [user, fxRates, togetherSpace, categories, profile?.displayName]
+  );
+
+  const reopenReceivable = useCallback(
+    async (item: Receivable, settledTx?: Transaction | null) => {
+      if (!user) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid, 'receivables', item.id), {
+        status: 'open' as ReceivableStatus,
+        settledDate: '',
+        settledAccountId: '',
+        settledAccountName: '',
+        settledTxId: '',
+        updatedAt: serverTimestamp(),
+      });
+      const accId = settledTx?.accountId || item.settledAccountId;
+      if (accId) {
+        const acc = accounts.find((a) => a.id === accId && a.ownerId === user.uid);
+        if (acc) {
+          const reverseAmt = convertAmount(item.amount, item.currency, acc.currency, fxRates);
+          const nextBal = clampNumber(
+            Math.round((acc.balance - reverseAmt) * 100) / 100,
+            -LIMITS.QUANTITY_MAX,
+            LIMITS.QUANTITY_MAX
+          );
+          const accRef =
+            acc.scope === 'together' && togetherSpace
+              ? doc(db, 'spaces', togetherSpace.id, 'accounts', acc.id)
+              : doc(db, 'users', user.uid, 'accounts', acc.id);
+          batch.update(accRef, {balance: nextBal, updatedAt: serverTimestamp()});
+        }
+      }
+      const txId = settledTx?.id || item.settledTxId;
+      if (txId) {
+        batch.delete(doc(db, 'users', user.uid, 'transactions', txId));
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/receivables/${item.id}`);
+      }
+    },
+    [user, accounts, fxRates, togetherSpace]
+  );
+
   // Insurance Policies
   const saveInsurancePolicy = useCallback(
     async (input: InsurancePolicyInput, existingId?: string) => {
@@ -5354,6 +5613,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       'savingsTargets',
       'creditCards',
       'loans',
+      'receivables',
       'insurancePolicies',
       'forexPositions',
     ];
@@ -5403,6 +5663,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       savingsTargets,
       creditCards,
       loans,
+      receivables,
       insurancePolicies,
       forexPositions,
       spaces,
@@ -5427,6 +5688,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       convertToBase,
       authError,
       signInWithGoogle,
+      signInWithGoogleToken,
       signOutUser,
       toggleTheme,
       togglePrivacyMode,
@@ -5465,6 +5727,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveLoan,
       deleteLoan,
       logLoanPayment,
+      saveReceivable,
+      deleteReceivable,
+      settleReceivable,
+      reopenReceivable,
       saveInsurancePolicy,
       deleteInsurancePolicy,
       logInsurancePremium,
@@ -5510,6 +5776,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       savingsTargets,
       creditCards,
       loans,
+      receivables,
       insurancePolicies,
       forexPositions,
       spaces,
@@ -5534,6 +5801,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       convertToBase,
       authError,
       signInWithGoogle,
+      signInWithGoogleToken,
       signOutUser,
       toggleTheme,
       togglePrivacyMode,
@@ -5572,6 +5840,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveLoan,
       deleteLoan,
       logLoanPayment,
+      saveReceivable,
+      deleteReceivable,
+      settleReceivable,
+      reopenReceivable,
       saveInsurancePolicy,
       deleteInsurancePolicy,
       logInsurancePremium,
@@ -5633,6 +5905,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
     const effectiveRecurringItems = devRecurringOverride ?? devFixture.recurringItems;
     const effectiveLoans = devLoansOverride ?? devFixture.loans;
+    const effectiveReceivables = devReceivablesOverride ?? devFixture.receivables ?? [];
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
     const effectiveDisabledMods = devDisabledModulesOverride ?? (devFixture.profile.disabledModules ?? []);
     const devHasInvestments =
@@ -5678,6 +5951,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       personalRecurringItems: effectiveRecurringItems.filter((r) => r.scope !== 'together'),
       sharedRecurringItems: effectiveRecurringItems.filter((r) => r.scope === 'together'),
       loans: effectiveLoans,
+      receivables: effectiveReceivables,
       goals: effectiveGoals,
       personalGoals: effectiveGoals.filter((g) => g.scope !== 'together'),
       sharedGoals: effectiveGoals.filter((g) => g.scope === 'together'),
@@ -6041,15 +6315,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           scope: input.scope ?? 'mine',
         };
         if (existingId) {
-          setDevTransactionsOverride(
-            effectiveTransactions.map((t) => (t.id === existingId ? {...t, ...nextTx} : t))
+          setDevTransactionsOverride((prev) =>
+            (prev ?? devFixture.transactions).map((t) => (t.id === existingId ? {...t, ...nextTx} : t))
           );
           return nextTx;
         }
-        setDevTransactionsOverride([nextTx, ...effectiveTransactions]);
+        setDevTransactionsOverride((prev) => [nextTx, ...(prev ?? devFixture.transactions)]);
         if (input.accountId || cbAcc) {
-          setDevAccountsOverride(
-            effectiveAccounts.map((a) => {
+          setDevAccountsOverride((prev) =>
+            (prev ?? devFixture.accounts).map((a) => {
               let delta = 0;
               if (a.id === input.accountId) {
                 delta += input.type === 'income' ? input.amount : -(input.amount + feeDeduct);
@@ -6069,7 +6343,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return nextTx;
       },
       deleteTransaction: async (tx) => {
-        setDevTransactionsOverride(effectiveTransactions.filter((t) => t.id !== tx.id));
+        setDevTransactionsOverride((prev) =>
+          (prev ?? devFixture.transactions).filter((t) => t.id !== tx.id)
+        );
         const feeDeduct =
           tx.type === 'expense'
             ? tx.fee && tx.fee > 0
@@ -6081,8 +6357,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const cbAmt = getTransactionCashback(tx);
         const cbAccId = cbAmt > 0 ? tx.cashbackAccountId || tx.accountId : undefined;
         if (tx.accountId || cbAccId) {
-          setDevAccountsOverride(
-            effectiveAccounts.map((a) => {
+          setDevAccountsOverride((prev) =>
+            (prev ?? devFixture.accounts).map((a) => {
               let delta = 0;
               if (a.id === tx.accountId) {
                 delta += tx.type === 'income' ? -tx.amount : tx.amount + feeDeduct;
@@ -6527,6 +6803,122 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setActiveSpace: async (spaceId: string) => {
         setDevActiveSpaceId(spaceId);
       },
+      saveReceivable: async (input, existingId) => {
+        const docId = existingId || makeSafeDocId('iou');
+        const created: Receivable = {
+          id: docId,
+          ownerId: devFixture.user.uid,
+          personName: clampString(input.personName, 80) || 'Friend',
+          description: clampString(input.description, 100) || 'Shared expense',
+          amount: clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX),
+          currency: input.currency,
+          date: LIMITS.DATE_PATTERN.test(input.date) ? input.date : getTodayISO(),
+          dueDate: input.dueDate && LIMITS.DATE_PATTERN.test(input.dueDate) ? input.dueDate : '',
+          status: input.status ?? 'open',
+          note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        };
+        setDevReceivablesOverride((prev) => {
+          const base = prev ?? devFixture.receivables ?? [];
+          return existingId
+            ? base.map((r) => (r.id === existingId ? {...r, ...created} : r))
+            : [created, ...base];
+        });
+        return created;
+      },
+      deleteReceivable: async (id) => {
+        setDevReceivablesOverride((prev) =>
+          (prev ?? devFixture.receivables ?? []).filter((r) => r.id !== id)
+        );
+      },
+      settleReceivable: async (item, targetAccount, options) => {
+        const today = getTodayISO();
+        const shouldLog = options?.logTransaction !== false;
+        const txId = shouldLog ? makeSafeDocId('tx') : '';
+        setDevReceivablesOverride((prev) =>
+          (prev ?? devFixture.receivables ?? []).map((r) =>
+            r.id === item.id
+              ? {
+                  ...r,
+                  status: 'settled',
+                  settledDate: today,
+                  settledAccountId: targetAccount?.id ?? '',
+                  settledAccountName: targetAccount?.name ?? '',
+                  settledTxId: txId,
+                }
+              : r
+          )
+        );
+        if (targetAccount) {
+          const credit = convertAmount(item.amount, item.currency, targetAccount.currency, fxRates);
+          setDevAccountsOverride((prev) =>
+            (prev ?? devFixture.accounts).map((acc) =>
+              acc.id === targetAccount.id
+                ? {...acc, balance: Math.round((acc.balance + credit) * 100) / 100}
+                : acc
+            )
+          );
+        }
+        if (shouldLog) {
+          const incomeCat = effectiveCategories.find((c) => c.categoryType === 'income');
+          const createdTx: Transaction = {
+            id: txId,
+            ownerId: devFixture.user.uid,
+            type: 'income',
+            amount: item.amount,
+            categoryId: incomeCat?.id || 'income',
+            categoryName: 'Reimbursement',
+            merchant: `${item.personName} (${item.description})`,
+            note: targetAccount
+              ? `Settled IOU to ${targetAccount.name}`
+              : `Settled IOU from ${item.personName}`,
+            date: today,
+            time: getCurrentTimeHHMM(),
+            monthKey: today.slice(0, 7),
+            accountId: targetAccount?.id,
+            accountName: targetAccount?.name,
+            currency: item.currency,
+            tags: ['iou'],
+            scope: 'mine',
+          };
+          setDevTransactionsOverride((prev) => [createdTx, ...(prev ?? devFixture.transactions)]);
+          return createdTx;
+        }
+        return null;
+      },
+      reopenReceivable: async (item, settledTx) => {
+        setDevReceivablesOverride((prev) =>
+          (prev ?? devFixture.receivables ?? []).map((r) =>
+            r.id === item.id
+              ? {
+                  ...r,
+                  status: 'open',
+                  settledDate: '',
+                  settledAccountId: '',
+                  settledAccountName: '',
+                  settledTxId: '',
+                }
+              : r
+          )
+        );
+        const accId = settledTx?.accountId || item.settledAccountId;
+        if (accId) {
+          const acc = effectiveAccounts.find((a) => a.id === accId);
+          if (acc) {
+            const rev = convertAmount(item.amount, item.currency, acc.currency, fxRates);
+            setDevAccountsOverride((prev) =>
+              (prev ?? devFixture.accounts).map((a) =>
+                a.id === accId ? {...a, balance: Math.round((a.balance - rev) * 100) / 100} : a
+              )
+            );
+          }
+        }
+        const txId = settledTx?.id || item.settledTxId;
+        if (txId) {
+          setDevTransactionsOverride((prev) =>
+            (prev ?? devFixture.transactions).filter((t) => t.id !== txId)
+          );
+        }
+      },
     };
   }, [
     value,
@@ -6546,6 +6938,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devTransactionsOverride,
     devRecurringOverride,
     devLoansOverride,
+    devReceivablesOverride,
     fxRates,
     effectiveTheme,
     effectiveThemePreference,

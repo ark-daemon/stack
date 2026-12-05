@@ -1,8 +1,25 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {ArrowLeftRight, Clock, Copy, Edit3, Gift, Plus, Repeat, Scale, ShieldCheck, Trash2} from './icons';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Clock,
+  Copy,
+  Edit3,
+  Gift,
+  Plus,
+  Repeat,
+  Scale,
+  Search,
+  ShieldCheck,
+  Trash2,
+} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {formatHoursOfWork, resolveEffectiveHourlyRate} from '../lib/financeMetrics';
+import {
+  computeMerchantHistory,
+  formatHoursOfWork,
+  resolveEffectiveHourlyRate,
+} from '../lib/financeMetrics';
 import {
   advanceDateByCadence,
   formatCurrency,
@@ -46,6 +63,7 @@ interface TransactionModalProps {
   defaultToAccountId?: string;
   defaultAmount?: number;
   defaultCurrency?: CurrencyCode;
+  onFilterByMerchant?: (merchant: string) => void;
   onClose: () => void;
 }
 
@@ -60,6 +78,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   defaultToAccountId,
   defaultAmount,
   defaultCurrency,
+  onFilterByMerchant,
   onClose,
 }) => {
   const {
@@ -72,8 +91,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     transactions,
     recurringItems,
     currency,
+    privacyMode,
     fxRates,
     togetherSpace,
+    convertToBase,
     saveTransaction,
     deleteTransaction,
     saveCategory,
@@ -620,6 +641,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     ? CATEGORY_COLOR_META[detailCategory.color] ?? CATEGORY_COLOR_META.sage
     : CATEGORY_COLOR_META.sage;
   const detailCurrency = editing?.currency ?? currency;
+  const merchantHistory = useMemo(() => {
+    if (!editing || editing.type === 'transfer' || editing.isReconciliation) return null;
+    const trimmed = (editing.merchant || '').trim();
+    if (!trimmed) return null;
+    const yearPrefix = getTodayISO().slice(0, 4);
+    return computeMerchantHistory(transactions, trimmed, convertToBase, currency, yearPrefix);
+  }, [editing, transactions, convertToBase, currency]);
 
   return (
     <SheetModal
@@ -942,6 +970,44 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
             </div>
           </div>
+
+          {/* Merchant History & 1-Tap Filter in Ledger */}
+          {merchantHistory && merchantHistory.count > 0 && (
+            <div className="rounded-2xl border border-brand-ink/15 bg-[#F4F1FD] dark:bg-[#1A1530] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-ink flex items-center gap-1">
+                  <Search className="h-3 w-3 shrink-0" />
+                  <span className="truncate">History · {merchantHistory.merchant}</span>
+                </p>
+                <p className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  {merchantHistory.count} {merchantHistory.count === 1 ? 'entry' : 'entries'} ·{' '}
+                  {formatCurrency(merchantHistory.totalBase, currency, {masked: privacyMode})} total
+                </p>
+                {merchantHistory.count > 1 && (
+                  <p className="text-[11px] tabular-nums text-[#5A6978] dark:text-[#9D96B8]">
+                    Avg {formatCurrency(merchantHistory.averageBase, currency, {masked: privacyMode})} per visit
+                    {merchantHistory.ytdCount > 0 && merchantHistory.ytdCount < merchantHistory.count
+                      ? ` · ${formatCurrency(merchantHistory.ytdBase, currency, {masked: privacyMode})} this year`
+                      : ''}
+                  </p>
+                )}
+              </div>
+              {onFilterByMerchant && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    onFilterByMerchant(merchantHistory.merchant);
+                    onClose();
+                  }}
+                  className="shrink-0 inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white dark:bg-[#27204A] border border-brand-ink/20 px-3 text-xs font-semibold text-brand-ink hover:opacity-90 active:scale-[0.98] transition"
+                >
+                  <span>See all</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <form id="transaction-sheet-form" onSubmit={handleSubmit} className="space-y-4">
@@ -1002,7 +1068,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           <div className="flex items-start gap-2.5 rounded-2xl bg-[#E6E6FA]/70 dark:bg-[#21203B] border border-brand-ink/20 px-3.5 py-2.5">
             <Scale className="h-4 w-4 shrink-0 text-brand-ink mt-0.5" />
             <p className="text-xs text-[#3B2A85] dark:text-[#D5C9FF]">
-              Balance reconciliation adjustment — excluded from monthly spending, income, and budgets. Deleting it reverses this adjustment on the account.
+              Balance adjustment (excluded from monthly spending, income, and budgets). Deleting it reverses this adjustment on the account.
             </p>
           </div>
         )}

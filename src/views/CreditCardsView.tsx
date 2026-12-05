@@ -158,7 +158,7 @@ export const CreditCardsView: React.FC = () => {
             Credit Cards
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Monitor statement balances, credit utilization, and pay directly from your accounts
+            Track statement balances, credit usage, and pay right from your accounts
           </p>
         </div>
 

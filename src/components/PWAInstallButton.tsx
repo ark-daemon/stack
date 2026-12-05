@@ -65,7 +65,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
       : `Install stakd on your ${deviceLabel}`;
 
   const cardDescription = isInstallable
-    ? `Detected ${deviceLabel} — install stakd in one click for instant launch and offline access.`
+    ? `Detected ${deviceLabel}. Install stakd in one click for fast launch and offline access.`
     : os === 'ios'
       ? 'Add stakd to your iPhone or iPad Home Screen for full-screen access and offline logging.'
       : os === 'macos' && browser === 'safari'

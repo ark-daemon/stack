@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -29,11 +29,17 @@ import {StakdMark} from '../components/CategoryIcon';
 import stakdPuppyPeek from '../assets/brand/stakd-puppy-peek.webp';
 import {ContactModal} from '../components/ContactModal';
 import {
-  BUSINESS_DETAILS,
   LegalCenterModal,
   type LegalDocTab,
 } from '../components/LegalCenterModal';
 import {useFinance} from '../context/FinanceContext';
+import {
+  generateGoogleNoncePair,
+  loadGoogleIdentityScript,
+  type GoogleCredentialResponse,
+  type GoogleIdentityApi,
+} from '../lib/googleIdentity';
+import {googleClientId} from '../lib/supabase';
 import {APP_STAGE_LABEL, CURRENCIES} from '../types/finance';
 
 type ShowcaseId = 'overview' | 'networth' | 'accounts' | 'ledger';
@@ -56,9 +62,9 @@ const SHOWCASE_VIEWS: {
     id: 'overview',
     label: 'Overview',
     caption:
-      'Safe to Spend subtracts scheduled bills due before payday from liquid cash, so you see your real daily buffer.',
+      'Safe to Spend subtracts upcoming bills due before payday from your liquid cash, so you see what is actually free to spend.',
     calloutTitle: 'Safe to Spend, upfront',
-    calloutBody: 'Liquid cash minus bills due before payday—tap "See math" anytime.',
+    calloutBody: 'Liquid cash minus bills due before payday. Tap "See math" anytime.',
     calloutPos: 'left-4 lg:left-6 bottom-5',
     pinPos: 'left-[48%] top-[27%]',
     desktopImg: desktopOverviewImg,
@@ -71,13 +77,13 @@ const SHOWCASE_VIEWS: {
     id: 'networth',
     label: 'Net Worth',
     caption:
-      'Keep Liquid Cash, Marketable Assets, and Locked Long-Term funds clearly separated across 161 currencies.',
-    calloutTitle: '3-tier liquidity honesty',
-    calloutBody: 'Locked funds like MP2 never blend into your everyday spendable cash.',
+      'Keep Liquid Cash, investments, and locked savings separate across 161 currencies.',
+    calloutTitle: 'Liquid vs. locked funds',
+    calloutBody: 'Long-term funds like MP2 stay separate from your everyday spending cash.',
     calloutPos: 'left-4 lg:left-6 bottom-5',
     pinPos: 'left-[53%] top-[85%]',
     desktopImg: desktopNetworthImg,
-    desktopAlt: 'Stakd desktop Net Worth view showing 6-month growth curve and 3-tier liquidity split',
+    desktopAlt: 'Stakd desktop Net Worth view showing growth curve and liquidity breakdown',
     mobileImg: mobileNetworthImg,
     mobileAlt: 'Stakd mobile Net Worth view with liquidity breakdown',
     icon: PieChart,
@@ -86,9 +92,9 @@ const SHOWCASE_VIEWS: {
     id: 'accounts',
     label: 'Accounts',
     caption:
-      'Organize banks, e-wallets, and savings pockets—and update real bank balances in one tap without messing up charts.',
-    calloutTitle: 'Snap-to-reality balance sync',
-    calloutBody: 'Enter your real bank total with pockets; Stakd adjusts Spendable quietly.',
+      'Organize banks, e-wallets, and savings pockets, and update your real bank balance in one tap without skewing your spending charts.',
+    calloutTitle: 'Quick balance check-ins',
+    calloutBody: 'Enter your real bank total with pockets. Stakd updates Spendable quietly.',
     calloutPos: 'left-4 lg:left-6 bottom-5',
     pinPos: 'left-[48%] top-[78%]',
     desktopImg: desktopAccountsImg,
@@ -101,24 +107,24 @@ const SHOWCASE_VIEWS: {
     id: 'ledger',
     label: 'Quick Entry & Ledger',
     caption:
-      'Log spending in plain English with optional fees and tags, then scan every day on your cashflow calendar.',
-    calloutTitle: 'Type once, done in seconds',
-    calloutBody: 'Natural-language logging with optional + Fee tracking and a daily calendar.',
+      'Log spending with the built-in keypad or plain text, add cashback or bank fees, and review every day on your cashflow calendar.',
+    calloutTitle: 'Fast entry, daily ledger',
+    calloutBody: 'Type a line or tap the keypad. Track cashback, fees, and tags in one calendar.',
     calloutPos: 'left-4 lg:left-6 bottom-5',
     pinPos: 'left-[72%] top-[56%]',
     desktopImg: desktopTransactionsImg,
     desktopAlt: 'Stakd desktop Transactions ledger with filters and daily cashflow calendar',
     mobileImg: mobileQuickentryImg,
-    mobileAlt: 'Stakd mobile Quick Entry sheet showing natural-language input, categories, and fee pill',
+    mobileAlt: 'Stakd mobile Quick Entry sheet showing keypad, categories, cashback, and fee pills',
     icon: ArrowLeftRight,
   },
 ];
 
 const TRUST_ITEMS = [
-  {icon: ShieldCheck, title: 'Zero bank passwords', sub: 'Manual & CSV-first privacy'},
-  {icon: Zap, title: 'Offline-first & fast', sub: 'Instant on desktop and mobile'},
-  {icon: Lock, title: 'No ads, ever', sub: 'Your financial data stays yours'},
-  {icon: Download, title: 'One-click export', sub: 'Clean CSV & JSON anytime'},
+  {icon: ShieldCheck, title: 'No bank passwords', sub: 'Manual entry and CSV import'},
+  {icon: Zap, title: 'Works offline', sub: 'Fast on phone and desktop'},
+  {icon: Lock, title: 'No ads or trackers', sub: 'Your data stays private'},
+  {icon: Download, title: 'Easy export', sub: 'Download CSV or JSON anytime'},
 ] as const;
 
 const GoogleMark: React.FC = () => (
@@ -143,13 +149,26 @@ const GoogleMark: React.FC = () => (
 );
 
 export const SignInView: React.FC = () => {
-  const {signInWithGoogle, authError: contextAuthError} = useFinance();
+  const {
+    signInWithGoogle,
+    signInWithGoogleToken,
+    authError: contextAuthError,
+  } = useFinance();
   const prefersReduced = useReducedMotion();
 
   const [activeViewId, setActiveViewId] = useState<ShowcaseId>('overview');
   const [showCallout, setShowCallout] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [gisReady, setGisReady] = useState(false);
+  const [gisButtonsMounted, setGisButtonsMounted] = useState(false);
+  const [promptHint, setPromptHint] = useState('');
+
+  const heroGisRef = useRef<HTMLDivElement | null>(null);
+  const closingGisRef = useRef<HTMLDivElement | null>(null);
+  const gisApiRef = useRef<GoogleIdentityApi | null>(null);
+  const rawNonceRef = useRef<string | undefined>(undefined);
+  const tokenHandlerRef = useRef<(res: GoogleCredentialResponse) => void>(() => {});
 
   const [legalOpen, setLegalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalDocTab>('privacy');
@@ -163,9 +182,10 @@ export const SignInView: React.FC = () => {
     setLegalOpen(true);
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleClassicGoogleSignIn = useCallback(async () => {
     setSigningIn(true);
     setAuthError('');
+    setPromptHint('');
     try {
       await signInWithGoogle();
     } catch (err) {
@@ -176,23 +196,125 @@ export const SignInView: React.FC = () => {
     } finally {
       setSigningIn(false);
     }
+  }, [signInWithGoogle]);
+
+  const initGisSession = useCallback(async (api: GoogleIdentityApi, renderButtons: boolean) => {
+    const {rawNonce, hashedNonce} = await generateGoogleNoncePair();
+    rawNonceRef.current = rawNonce;
+    api.initialize({
+      client_id: googleClientId,
+      callback: (res) => tokenHandlerRef.current(res),
+      ...(hashedNonce ? {nonce: hashedNonce} : {}),
+      context: 'signin',
+      ux_mode: 'popup',
+      use_fedcm_for_prompt: true,
+    });
+    if (renderButtons) {
+      let mountedAny = false;
+      for (const el of [heroGisRef.current, closingGisRef.current]) {
+        if (!el) continue;
+        el.innerHTML = '';
+        api.renderButton(el, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          logo_alignment: 'left',
+          width: 268,
+        });
+        if (el.childElementCount > 0) mountedAny = true;
+      }
+      setGisButtonsMounted(mountedAny);
+    }
+  }, []);
+
+  tokenHandlerRef.current = async (response: GoogleCredentialResponse) => {
+    if (!response.credential) {
+      setAuthError('Google sign-in did not finish. Try again or use classic redirect.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthError('');
+    setPromptHint('');
+    const usedRawNonce = rawNonceRef.current;
+    try {
+      await signInWithGoogleToken(response.credential, usedRawNonce);
+    } finally {
+      setSigningIn(false);
+      if (gisApiRef.current) {
+        void initGisSession(gisApiRef.current, false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!googleClientId) {
+      setGisReady(false);
+      setGisButtonsMounted(false);
+      return;
+    }
+    let cancelled = false;
+    loadGoogleIdentityScript()
+      .then((api) => {
+        if (cancelled) return;
+        gisApiRef.current = api;
+        setGisReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGisReady(false);
+          setGisButtonsMounted(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Render Google Identity buttons only after React commits the DOM mount nodes
+  useEffect(() => {
+    if (!gisReady || !gisApiRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      if (cancelled || !gisApiRef.current) return;
+      await initGisSession(gisApiRef.current, true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [gisReady, initGisSession]);
+
+  const handleHeaderOrFeatureSignIn = () => {
+    if (gisReady && gisApiRef.current) {
+      setAuthError('');
+      gisApiRef.current.prompt((notification) => {
+        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+          const heroTarget = document.getElementById('hero-signin-cta');
+          heroTarget?.scrollIntoView({behavior: 'smooth', block: 'center'});
+          setPromptHint('Tap Continue with Google below to sign in directly on this site.');
+        }
+      });
+      return;
+    }
+    void handleClassicGoogleSignIn();
   };
 
   return (
     <div className="min-h-[100svh] flex flex-col bg-white text-[#111116] selection:bg-[#D8D7FA] selection:text-[#111116]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#111116] px-4 py-2.5 text-sm font-semibold text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#5E49A6] px-4 py-2.5 text-sm font-semibold text-white"
       >
         Skip to main content
       </a>
 
-      {/* Quiet Floating Sticky Header */}
-      <header className="sticky top-0 z-40 w-full bg-white/88 backdrop-blur-md border-b border-black/[0.045]">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-black/[0.045]">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <a
             href="#top"
-            className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116]"
+            className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6]"
           >
             <StakdMark className="h-7 w-7 shrink-0" />
             <div className="leading-none">
@@ -208,22 +330,22 @@ export const SignInView: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-4">
             <a
               href="#how-it-stacks"
-              className="hidden sm:inline-flex min-h-[38px] items-center px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#111116] transition"
+              className="hidden sm:inline-flex min-h-[38px] items-center px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#5E49A6] transition"
             >
               Features
             </a>
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="min-h-[38px] px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#111116] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] transition"
+              className="min-h-[38px] px-3 rounded-full text-sm font-medium text-[#555563] hover:text-[#5E49A6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] transition"
             >
               Contact
             </button>
             <button
               type="button"
               disabled={signingIn}
-              onClick={handleGoogleSignIn}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#111116] px-4.5 text-sm font-semibold text-white hover:bg-[#272733] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition whitespace-nowrap"
+              onClick={handleHeaderOrFeatureSignIn}
+              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#5E49A6] px-4.5 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(94,73,166,0.55)] hover:bg-[#4E3B91] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] focus-visible:ring-offset-2 disabled:opacity-60 transition whitespace-nowrap"
             >
               <span className="btn-label-stack">
                 <span data-hidden={signingIn ? 'true' : undefined}>Sign in</span>
@@ -235,10 +357,9 @@ export const SignInView: React.FC = () => {
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        {/* ACT 1: Warm Daylight Hero + Annotated Real-Product Dual-Device Stage */}
+        {/* Hero + Product Showcase */}
         <section id="top" className="relative bg-white">
           <div className="mx-auto max-w-6xl px-5 sm:px-8 pt-10 pb-14 sm:pt-14 sm:pb-20">
-            {/* Warm, Clear Masthead */}
             <div className="mx-auto max-w-2xl text-center space-y-5">
               <h1
                 className="font-display font-bold tracking-[-0.036em] leading-[1.04] text-[#111116]"
@@ -247,8 +368,8 @@ export const SignInView: React.FC = () => {
                 Know where your money stands.
               </h1>
 
-              <p className="mx-auto max-w-[44ch] text-[16px] sm:text-[19px] leading-[1.56] text-[#555563]">
-                A calmer personal finance tracker for people who do not want managing money to feel like a second job.
+              <p className="mx-auto max-w-[42ch] text-[16px] sm:text-[19px] leading-[1.56] text-[#555563]">
+                Keep your banks, daily spending, bills, and shared budgets in one place.
               </p>
 
               {combinedError && (
@@ -261,13 +382,13 @@ export const SignInView: React.FC = () => {
                 </p>
               )}
 
-              <div className="pt-3 flex flex-col items-center gap-3">
+              <div id="hero-signin-cta" className="pt-3 flex flex-col items-center gap-3">
                 <div className="group relative inline-flex flex-col items-center">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none relative z-0 -mb-2.5 flex items-end justify-center select-none"
                   >
-                    <span className="absolute bottom-0 h-[52px] w-[96px] rounded-t-full bg-[#EAE2FA]/90 transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transform-none" />
+                    <span className="absolute bottom-0 h-[52px] w-[96px] rounded-t-full bg-[#EAE2FA]/95 transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transform-none" />
                     <img
                       src={stakdPuppyPeek}
                       alt=""
@@ -278,28 +399,65 @@ export const SignInView: React.FC = () => {
                       className="relative z-10 h-[54px] w-[86px] object-contain object-bottom drop-shadow-[0_2px_6px_rgba(95,82,150,0.16)] transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transform-none"
                     />
                   </div>
-                  <button
-                    type="button"
-                    disabled={signingIn}
-                    onClick={handleGoogleSignIn}
-                    className="relative z-10 min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
-                  >
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
-                      <GoogleMark />
-                    </span>
-                    <span className="btn-label-stack">
-                      <span data-hidden={signingIn ? 'true' : undefined}>Continue with Google</span>
-                      <span data-hidden={!signingIn ? 'true' : undefined}>Connecting to Google…</span>
-                    </span>
-                  </button>
+                  {gisReady ? (
+                    <div className="relative z-10 flex flex-col items-center gap-2.5">
+                      <div className="relative rounded-full bg-[#F4F1FC] p-1.5 ring-1 ring-[#5E49A6]/18 shadow-[0_14px_34px_-10px_rgba(94,73,166,0.34)]">
+                        <div
+                          ref={heroGisRef}
+                          className={`min-h-[40px] flex items-center justify-center transition ${
+                            gisButtonsMounted ? 'min-w-[268px]' : 'hidden'
+                          } ${signingIn ? 'opacity-60 pointer-events-none' : ''}`}
+                        />
+                        {!gisButtonsMounted && (
+                          <button
+                            type="button"
+                            disabled={signingIn}
+                            onClick={handleClassicGoogleSignIn}
+                            className="min-h-[44px] min-w-[250px] inline-flex items-center justify-center gap-2.5 rounded-full bg-[#5E49A6] px-6 text-sm font-semibold text-white hover:bg-[#4E3B91] transition disabled:opacity-60"
+                          >
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
+                              <GoogleMark />
+                            </span>
+                            <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                          </button>
+                        )}
+                      </div>
+                      {promptHint && (
+                        <p className="text-xs font-medium text-[#5E49A6]">{promptHint}</p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={handleClassicGoogleSignIn}
+                        className="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium text-[#5E49A6] hover:bg-[#F4F1FC] transition disabled:opacity-60"
+                      >
+                        Pop-up blocked? Use classic sign-in
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={signingIn}
+                      onClick={handleClassicGoogleSignIn}
+                      className="relative z-10 min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#5E49A6] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-10px_rgba(94,73,166,0.52)] hover:bg-[#4E3B91] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+                    >
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                        <GoogleMark />
+                      </span>
+                      <span className="btn-label-stack">
+                        <span data-hidden={signingIn ? 'true' : undefined}>Continue with Google</span>
+                        <span data-hidden={!signingIn ? 'true' : undefined}>Connecting to Google…</span>
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <p className="text-xs text-[#6E6E7D]">
-                  Free to start on desktop and mobile. By signing in, you agree to our{' '}
+                  Free on phone and desktop. By signing in, you agree to our{' '}
                   <button
                     type="button"
                     onClick={() => openLegal('terms')}
-                    className="font-medium text-[#3A3A4A] underline underline-offset-2 hover:text-[#111116]"
+                    className="font-medium text-[#4B3A8A] underline underline-offset-2 hover:text-[#2F235C]"
                   >
                     Terms
                   </button>{' '}
@@ -307,7 +465,7 @@ export const SignInView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openLegal('privacy')}
-                    className="font-medium text-[#3A3A4A] underline underline-offset-2 hover:text-[#111116]"
+                    className="font-medium text-[#4B3A8A] underline underline-offset-2 hover:text-[#2F235C]"
                   >
                     Privacy Policy
                   </button>
@@ -335,7 +493,7 @@ export const SignInView: React.FC = () => {
                     </div>
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-white/80 px-3 py-0.5 text-[11px] font-medium text-[#666675] border border-black/[0.04]">
                       <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                      <span>stakd.app</span>
+                      <span>stakd</span>
                     </span>
                     <div className="w-12" aria-hidden="true" />
                   </div>
@@ -367,7 +525,7 @@ export const SignInView: React.FC = () => {
                       onClick={() => setShowCallout((v) => !v)}
                       aria-expanded={showCallout}
                       aria-label={`Toggle feature note: ${activeView.calloutTitle}`}
-                      className={`absolute ${activeView.pinPos} z-20 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#111116]/90 text-white shadow-[0_8px_24px_rgba(17,17,22,0.35)] ring-4 ring-white/85 hover:scale-105 transition`}
+                      className={`absolute ${activeView.pinPos} z-20 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#5E49A6] text-white shadow-[0_8px_24px_rgba(94,73,166,0.42)] ring-4 ring-white/85 hover:scale-105 transition`}
                     >
                       <Sparkles weight="fill" className="h-3.5 w-3.5 text-[#D8D6FF]" aria-hidden="true" />
                     </button>
@@ -529,7 +687,7 @@ export const SignInView: React.FC = () => {
                   <div key={item.title} className="flex items-start gap-3">
                     <Icon
                       weight="duotone"
-                      className="h-5 w-5 shrink-0 mt-0.5 text-[#1B7354]"
+                      className="h-5 w-5 shrink-0 mt-0.5 text-[#5E49A6]"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
@@ -543,10 +701,10 @@ export const SignInView: React.FC = () => {
               })}
             </div>
 
-            {/* Warm Inline-Pill Editorial Manifesto */}
+            {/* Inline-Pill Feature Summary */}
             <div className="mx-auto max-w-3xl text-center">
               <p className="font-display text-[1.35rem] sm:text-[1.85rem] font-medium tracking-[-0.022em] leading-[1.65] text-[#2A2A35]">
-                Stakd is a personal finance app that fits everyday life. Track accounts across{' '}
+                Stakd keeps everyday money simple. Track accounts in{' '}
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDF2D8] px-2.5 py-0.5 text-[#7C4C09] font-semibold align-baseline">
                   <Globe2 weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
                   <span>{CURRENCIES.length} currencies</span>
@@ -554,7 +712,7 @@ export const SignInView: React.FC = () => {
                 with{' '}
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E4F6EE] px-2.5 py-0.5 text-[#155E43] font-semibold align-baseline">
                   <Zap weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
-                  <span>plain-English logging</span>
+                  <span>fast entry &amp; cashback</span>
                 </span>{' '}
                 or{' '}
                 <span className="whitespace-nowrap">
@@ -572,11 +730,11 @@ export const SignInView: React.FC = () => {
                   </span>
                   ,
                 </span>{' '}
-                and share bills inside{' '}
+                and split bills inside{' '}
                 <span className="whitespace-nowrap">
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDECEF] px-2.5 py-0.5 text-[#9B2940] font-semibold align-baseline">
                     <Users weight="duotone" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" aria-hidden="true" />
-                    <span>your household space</span>
+                    <span>shared spaces</span>
                   </span>
                   .
                 </span>
@@ -585,10 +743,10 @@ export const SignInView: React.FC = () => {
           </div>
         </section>
 
-        {/* ACT 3: SCROLL-STACKING STORY CHAPTERS (Literally "Stakd" as you scroll!) */}
+        {/* Scroll-Stacking Feature Cards */}
         <section id="how-it-stacks" className="bg-white pb-16 sm:pb-24">
           <div className="mx-auto max-w-5xl px-5 sm:px-8 space-y-6 sm:space-y-8">
-            {/* CHAPTER 1: Mint-Emerald — Fast Natural-Language Logging */}
+            {/* Chapter 1: Quick Entry */}
             <article className="md:sticky md:top-20 z-10 rounded-[30px] sm:rounded-[36px] bg-[#E8F6F0] text-[#113528] p-7 sm:p-11 lg:p-14 shadow-[0_24px_60px_-30px_rgba(17,53,40,0.22)] border border-[#1B7354]/[0.1]">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
                 <div className="lg:col-span-6 space-y-4">
@@ -597,14 +755,14 @@ export const SignInView: React.FC = () => {
                     <span>Quick Entry</span>
                   </span>
                   <h2 className="font-display text-2xl sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#113528]">
-                    Tap, type, done in three seconds.
+                    Log an expense before you pocket your phone.
                   </h2>
                   <p className="text-[15px] sm:text-base leading-[1.6] text-[#285343] max-w-[38ch]">
-                    Write &ldquo;245 coffee gotyme&rdquo; or &ldquo;3k transfer bpi to maya&rdquo;. Stakd detects the amount, category, account, and optional bank fee—so tracking daily spending never feels like data entry.
+                    Use the built-in keypad or type "245 coffee gotyme". Stakd picks up the amount, category, account, bank fee, and cashback automatically.
                   </p>
                   <button
                     type="button"
-                    onClick={handleGoogleSignIn}
+                    onClick={handleHeaderOrFeatureSignIn}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#113528] hover:text-[#1B7354] transition"
                   >
                     <span>Start tracking free</span>
@@ -628,7 +786,7 @@ export const SignInView: React.FC = () => {
               </div>
             </article>
 
-            {/* CHAPTER 2: Warm Lavender — Shared Space with Private Wallets */}
+            {/* Chapter 2: Shared Spaces */}
             <article className="md:sticky md:top-24 z-20 rounded-[30px] sm:rounded-[36px] bg-[#ECEAFD] text-[#181433] p-7 sm:p-11 lg:p-14 shadow-[0_26px_64px_-28px_rgba(48,38,110,0.24)] border border-[#5F5296]/[0.12]">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
                 {/* Visual Left on Desktop for Alternating Editorial Rhythm */}
@@ -707,11 +865,11 @@ export const SignInView: React.FC = () => {
                     One household, separate personal wallets.
                   </h2>
                   <p className="text-[15px] sm:text-base leading-[1.6] text-[#3F3A61] max-w-[38ch]">
-                    Track rent, utilities, and travel budgets together with a partner or family—while personal bank balances and pockets remain completely private to your login.
+                    Share rent, utilities, and travel budgets with a partner or family. Your personal bank balances and savings pockets stay private to you.
                   </p>
                   <button
                     type="button"
-                    onClick={handleGoogleSignIn}
+                    onClick={handleHeaderOrFeatureSignIn}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#181433] hover:text-[#4B3F7D] transition"
                   >
                     <span>Set up a shared space</span>
@@ -721,26 +879,26 @@ export const SignInView: React.FC = () => {
               </div>
             </article>
 
-            {/* CHAPTER 3: Deep Ink Obsidian — Honest Clarity, Modular by Choice */}
+            {/* Chapter 3: Net Worth & Modular Tools */}
             <article className="md:sticky md:top-28 z-30 rounded-[30px] sm:rounded-[36px] bg-[#161426] text-white p-7 sm:p-11 lg:p-14 shadow-[0_32px_72px_-26px_rgba(17,17,22,0.5)] border border-white/10">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
                 <div className="lg:col-span-5 space-y-4">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-[#D9D6FF]">
                     <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Honest Net Worth</span>
+                    <span>Net Worth</span>
                   </span>
                   <h2 className="font-display text-2xl sm:text-[2.25rem] font-bold tracking-[-0.03em] leading-[1.08] text-white">
-                    See enough, not everything at once.
+                    Start simple. Add tools when you need them.
                   </h2>
                   <p className="text-[15px] sm:text-base leading-[1.6] text-[#C4C0DB] max-w-[38ch]">
-                    Know what is liquid, what is invested, and what is locked away. Start simple and switch on credit cards, loans, insurance, or forex only when you actually want them.
+                    See your cash, investments, and locked funds separately. Turn on credit cards, loans, insurance, or forex only if you track them.
                   </p>
                   <button
                     type="button"
-                    onClick={handleGoogleSignIn}
+                    onClick={handleHeaderOrFeatureSignIn}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#D9D6FF] hover:text-white transition"
                   >
-                    <span>Explore your net worth</span>
+                    <span>Check your net worth</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
@@ -763,94 +921,116 @@ export const SignInView: React.FC = () => {
           </div>
         </section>
 
-        {/* ACT 4: Calm Closing Invitation */}
-        <section className="border-t border-black/[0.06] bg-[#F8F8FA]">
+        {/* Closing CTA */}
+        <section className="border-t border-black/[0.06] bg-[#F8F7FC]">
           <div className="mx-auto max-w-3xl px-5 sm:px-8 py-16 sm:py-22 text-center space-y-6">
             <h2
               className="font-display font-bold tracking-[-0.032em] leading-[1.1] text-[#111116]"
               style={{fontSize: 'clamp(1.85rem, 3.8vw, 2.75rem)'}}
             >
-              Ready to see your money clearly?
+              Start your stack today.
             </h2>
-            <p className="mx-auto max-w-[44ch] text-[15px] sm:text-base text-[#555563]">
-              Start free in seconds with Google. No bank linking required, and you can export everything to CSV or JSON whenever you want.
+            <p className="mx-auto max-w-[42ch] text-[15px] sm:text-base text-[#555563]">
+              Sign in with Google on phone or desktop. Export your records to CSV or JSON anytime.
             </p>
-            <div className="pt-1">
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={handleGoogleSignIn}
-                className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#111116] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-12px_rgba(17,17,22,0.42)] hover:bg-[#242430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] focus-visible:ring-offset-2 disabled:opacity-60 transition"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
-                  <GoogleMark />
-                </span>
-                <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
-              </button>
+            <div className="pt-1 flex flex-col items-center gap-2">
+              {gisReady ? (
+                <>
+                  <div className="rounded-full bg-[#EDEAF9] p-1.5 ring-1 ring-[#5E49A6]/18 shadow-[0_14px_34px_-10px_rgba(94,73,166,0.28)]">
+                    <div
+                      ref={closingGisRef}
+                      className={`min-h-[40px] flex items-center justify-center transition ${
+                        gisButtonsMounted ? 'min-w-[268px]' : 'hidden'
+                      } ${signingIn ? 'opacity-60 pointer-events-none' : ''}`}
+                    />
+                    {!gisButtonsMounted && (
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={handleClassicGoogleSignIn}
+                        className="min-h-[44px] min-w-[250px] inline-flex items-center justify-center gap-2.5 rounded-full bg-[#5E49A6] px-6 text-sm font-semibold text-white hover:bg-[#4E3B91] transition disabled:opacity-60"
+                      >
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
+                          <GoogleMark />
+                        </span>
+                        <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={handleClassicGoogleSignIn}
+                    className="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium text-[#5E49A6] hover:bg-[#EDEAF9] transition disabled:opacity-60"
+                  >
+                    Pop-up blocked? Use classic sign-in
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={handleClassicGoogleSignIn}
+                  className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#5E49A6] px-7 text-[15px] font-semibold text-white shadow-[0_14px_34px_-10px_rgba(94,73,166,0.52)] hover:bg-[#4E3B91] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                    <GoogleMark />
+                  </span>
+                  <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
       </main>
 
-      {/* Quiet, Minimal Legal & Operator Footer */}
+      {/* Clean Minimal Footer (only real links, zero fake emails or boilerplate tabs) */}
       <footer className="border-t border-black/[0.06] bg-white">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 py-7 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <StakdMark className="h-6 w-6 shrink-0" />
-              <span className="font-display text-sm font-bold text-[#111116]">
-                {BUSINESS_DETAILS.brandName}
-              </span>
+              <span className="font-display text-sm font-bold text-[#111116]">stakd</span>
               <span className="text-xs text-[#666675]">
-                {APP_STAGE_LABEL} · © {new Date().getFullYear()} {BUSINESS_DETAILS.jurisdiction}
+                {APP_STAGE_LABEL} · © {new Date().getFullYear()} stakd
               </span>
             </div>
 
             <nav
-              aria-label="Legal and policy links"
+              aria-label="Footer links"
               className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs"
             >
-              {(
-                [
-                  {tab: 'privacy' as LegalDocTab, label: 'Privacy Policy'},
-                  {tab: 'terms' as LegalDocTab, label: 'Terms'},
-                  {tab: 'cookies' as LegalDocTab, label: 'Cookies'},
-                  {tab: 'refunds' as LegalDocTab, label: 'Pricing & Refunds'},
-                  {tab: 'business' as LegalDocTab, label: 'Business & Contact'},
-                ]
-              ).map((item) => (
-                <button
-                  key={item.tab}
-                  type="button"
-                  onClick={() => openLegal(item.tab)}
-                  className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5 transition"
-                >
-                  {item.label}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => openLegal('privacy')}
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#5E49A6] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] rounded py-1 sm:py-0.5 transition"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => openLegal('terms')}
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#5E49A6] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] rounded py-1 sm:py-0.5 transition"
+              >
+                Terms
+              </button>
               <button
                 type="button"
                 onClick={() => setContactOpen(true)}
-                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5 transition"
+                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#555563] hover:text-[#5E49A6] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E49A6] rounded py-1 sm:py-0.5 transition"
               >
                 Contact
               </button>
-              <a
-                href={`mailto:${BUSINESS_DETAILS.supportEmail}`}
-                className="inline-flex min-h-[40px] sm:min-h-0 items-center font-medium text-[#3A3A4A] hover:text-[#111116] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111116] rounded py-1 sm:py-0.5"
-              >
-                {BUSINESS_DETAILS.supportEmail}
-              </a>
             </nav>
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#666675] border-t border-black/[0.05] pt-3.5">
-            Personal budgeting software only, not financial, tax, or legal advice. Uses strictly necessary browser storage with zero ad trackers. Exchange rates by{' '}
+            Personal budgeting tool only, not financial, tax, or legal advice. Exchange rates by{' '}
             <a
               href="https://www.exchangerate-api.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[#3A3A4A] underline hover:text-[#111116]"
+              className="font-medium text-[#4B3A8A] underline hover:text-[#2F235C]"
             >
               ExchangeRate-API
             </a>
@@ -864,6 +1044,10 @@ export const SignInView: React.FC = () => {
         activeTab={legalTab}
         onChangeTab={setLegalTab}
         onClose={() => setLegalOpen(false)}
+        onOpenContact={() => {
+          setLegalOpen(false);
+          setContactOpen(true);
+        }}
       />
 
       <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />

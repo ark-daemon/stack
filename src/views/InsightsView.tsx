@@ -7,10 +7,11 @@ import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart'
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
 import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
+import {Gift} from '../components/icons';
 import {DatePicker} from '../components/DatePicker';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {isExcludedFromCashflow} from '../lib/financeMetrics';
+import {computeCashbackSummary, isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   buildAxisTooltipOption,
   buildPieTooltipOption,
@@ -170,6 +171,11 @@ export const InsightsView: React.FC = () => {
     return map;
   }, [categories]);
 
+  const periodCashback = useMemo(
+    () => computeCashbackSummary(filteredTx, convertToBase, currency),
+    [filteredTx, convertToBase, currency]
+  );
+
   // 1. Spending Over Time (Cumulative curve across filtered dates)
   const cumulativeSpendingData = useMemo(() => {
     const byDate = new Map<string, number>();
@@ -327,7 +333,7 @@ export const InsightsView: React.FC = () => {
   const spendingConfig = useMemo<ChartConfig>(
     () => ({
       total: {
-        label: 'Cumulative Spend',
+        label: 'Total Spent',
         colors: {light: ['#C84050'], dark: ['#F87D8A']},
       },
     }),
@@ -502,7 +508,7 @@ export const InsightsView: React.FC = () => {
             Insights
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Spending velocity, merchant concentration, cashflow trends, and savings rate
+            How fast you spend, top shops, monthly cashflow, and savings rate
           </p>
         </div>
 
@@ -629,6 +635,28 @@ export const InsightsView: React.FC = () => {
         </div>
       </div>
 
+      {/* Cashback Earned Summary Strip (shown whenever rebates exist in selected period) */}
+      {periodCashback.total > 0 && (
+        <div className="surface-card rounded-2xl sm:rounded-3xl px-4 py-3 flex items-center justify-between gap-3 border border-[#1F7A5A]/15 dark:border-[#4ADEA8]/15 bg-[#F4FBF8] dark:bg-[#10221C]">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F5ED] dark:bg-[#16382B] text-[#1F7A5A] dark:text-[#4ADEA8]">
+              <Gift className="h-4 w-4" weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                Cashback earned · {periodLabel}
+              </p>
+              <p className="text-[11px] text-[#4E5D6C] dark:text-[#8FB9A8]">
+                {periodCashback.count} {periodCashback.count === 1 ? 'rebate' : 'rebates'} credited back from expenses
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 text-sm sm:text-lg font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+            {formatCurrency(periodCashback.total, currency, {signed: true, masked: privacyMode})}
+          </span>
+        </div>
+      )}
+
       {/* 8-Chart Responsive Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* 1. Spending Over Time (Cumulative) */}
@@ -640,7 +668,7 @@ export const InsightsView: React.FC = () => {
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 Spending Over Time
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Cumulative expense curve · {periodLabel}</p>
+              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Total spending over {periodLabel}</p>
             </div>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
               {formatCurrency(categoryBreakdown.totalSpend, currency, {masked: privacyMode})}

@@ -153,7 +153,7 @@ export const InsuranceView: React.FC = () => {
             Insurance
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Keep life, HMO/health, auto, property, and travel protection organized with renewal dates
+            Keep life, health, car, home, and travel policies organized with renewal dates
           </p>
         </div>
 

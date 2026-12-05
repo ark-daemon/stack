@@ -2,6 +2,7 @@ import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react
 import {
   ArrowLeftRight,
   ArrowRight,
+  Banknote,
   BarChart3,
   Bell,
   Check,
@@ -130,6 +131,9 @@ const OverviewView = lazy(() =>
 const PortfolioView = lazy(() =>
   import('./views/PortfolioView').then((m) => ({default: m.PortfolioView}))
 );
+const ReceivablesView = lazy(() =>
+  import('./views/ReceivablesView').then((m) => ({default: m.ReceivablesView}))
+);
 const RecurringView = lazy(() =>
   import('./views/RecurringView').then((m) => ({default: m.RecurringView}))
 );
@@ -159,6 +163,7 @@ const CORE_NAV_ITEMS: {
   {key: 'accounts', label: 'Accounts', icon: Wallet},
   {key: 'budget', label: 'Budget', icon: SlidersHorizontal},
   {key: 'goals', label: 'Goals', icon: Target},
+  {key: 'receivables', label: 'Owed to You', icon: Banknote},
   {key: 'transactions', label: 'Transactions', icon: ArrowLeftRight},
   {key: 'recurring', label: 'Recurring', icon: Repeat},
   {key: 'insights', label: 'Insights', icon: BarChart3},
@@ -183,6 +188,7 @@ const PAGE_TITLES: Record<NavTab, string> = {
   accounts: 'Accounts',
   budget: 'Monthly Budget',
   goals: 'Goals',
+  receivables: 'Owed to You',
   transactions: 'Transactions',
   recurring: 'Recurring',
   insights: 'Insights',
@@ -199,6 +205,7 @@ const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'portfolio',
   'accounts',
   'goals',
+  'receivables',
   'transactions',
   'recurring',
   'insights',
@@ -503,6 +510,7 @@ const StakdShell: React.FC = () => {
     activeSpaceId,
     togetherSpace,
     recurringItems,
+    receivables,
     pendingInvite,
     usdToPhp,
     toggleTheme,
@@ -522,6 +530,7 @@ const StakdShell: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
+  const [ledgerInitialSearch, setLedgerInitialSearch] = useState<string | null>(null);
   const sidebarModules = activeModules.filter(
     (modKey): modKey is SidebarModuleKey => modKey !== 'investments'
   );
@@ -695,6 +704,11 @@ const StakdShell: React.FC = () => {
       (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
     ).length;
   }, [recurringItems]);
+
+  const openReceivablesCount = useMemo(
+    () => receivables.filter((r) => r.status === 'open').length,
+    [receivables]
+  );
 
   const handleTogglePrivacy = () => {
     triggerHaptic('selection');
@@ -903,6 +917,12 @@ const StakdShell: React.FC = () => {
     setTxModalOpen(true);
   };
 
+  const handleFilterByMerchant = (merchantName: string) => {
+    setTxModalOpen(false);
+    setLedgerInitialSearch(merchantName);
+    navigateTo('transactions');
+  };
+
   const openNewCategory = () => {
     setEditingCat(null);
     setCatModalOpen(true);
@@ -943,6 +963,7 @@ const StakdShell: React.FC = () => {
     activeTab === 'portfolio' ||
     activeTab === 'budget' ||
     activeTab === 'goals' ||
+    activeTab === 'receivables' ||
     activeTab === 'recurring' ||
     activeTab === 'insights' ||
     activeTab === 'categories' ||
@@ -1035,6 +1056,7 @@ const StakdShell: React.FC = () => {
             const Icon = item.icon;
             const active = activeTab === item.key;
             const showDueBadge = item.key === 'recurring' && dueSoonRecurringCount > 0;
+            const showOwedBadge = item.key === 'receivables' && openReceivablesCount > 0;
             return (
               <button
                 key={item.key}
@@ -1054,6 +1076,11 @@ const StakdShell: React.FC = () => {
                 {showDueBadge && (
                   <span className="relative z-10 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                     {dueSoonRecurringCount}
+                  </span>
+                )}
+                {showOwedBadge && (
+                  <span className="relative z-10 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    {openReceivablesCount}
                   </span>
                 )}
               </button>
@@ -1361,10 +1388,13 @@ const StakdShell: React.FC = () => {
                   />
                 )}
                 {activeTab === 'goals' && <GoalsView />}
+                {activeTab === 'receivables' && <ReceivablesView />}
                 {activeTab === 'transactions' && (
                   <TransactionsView
                     onOpenQuickEntry={openQuickEntry}
                     onOpenCsvImport={() => setCsvImportOpen(true)}
+                    initialSearchQuery={ledgerInitialSearch ?? undefined}
+                    onConsumedInitialSearch={() => setLedgerInitialSearch(null)}
                   />
                 )}
                 {activeTab === 'recurring' && <RecurringView />}
@@ -1445,7 +1475,7 @@ const StakdShell: React.FC = () => {
                 setMobileMoreOpen(true);
               }}
               aria-expanded={mobileMoreOpen}
-              aria-label="More workspaces and controls"
+              aria-label="More"
               className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                 isMoreTabActive
                   ? 'bg-[#EBE5FF] dark:bg-[#352866] text-[#4C3D8F] dark:text-[#EDE7FF]'
@@ -1485,7 +1515,7 @@ const StakdShell: React.FC = () => {
       <SheetModal
         open={mobileMoreOpen}
         onClose={() => setMobileMoreOpen(false)}
-        title="Workspaces & Controls"
+        title="More"
         subtitle={`${APP_STAGE_LABEL} · USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ''}`}
       >
         <div className="space-y-4">
@@ -1536,12 +1566,13 @@ const StakdShell: React.FC = () => {
 
           {/* Core Workspaces 2-Column Grid */}
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Workspaces</p>
+            <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Spaces</p>
             <div className="grid grid-cols-2 gap-2">
               {[
                 {key: 'portfolio' as NavTab, label: 'Net Worth', icon: PieChart},
                 {key: 'budget' as NavTab, label: 'Budget', icon: SlidersHorizontal},
                 {key: 'goals' as NavTab, label: 'Goals', icon: Target},
+                {key: 'receivables' as NavTab, label: 'Owed to You', icon: Banknote},
                 {key: 'recurring' as NavTab, label: 'Recurring', icon: Repeat},
                 {key: 'insights' as NavTab, label: 'Insights', icon: BarChart3},
                 {key: 'categories' as NavTab, label: 'Categories', icon: Tag},
@@ -1549,6 +1580,7 @@ const StakdShell: React.FC = () => {
                 const Icon = item.icon;
                 const active = activeTab === item.key;
                 const showDueBadge = item.key === 'recurring' && dueSoonRecurringCount > 0;
+                const showOwedBadge = item.key === 'receivables' && openReceivablesCount > 0;
                 return (
                     <button
                       key={item.key}
@@ -1570,6 +1602,11 @@ const StakdShell: React.FC = () => {
                       {showDueBadge && (
                         <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
                           {dueSoonRecurringCount}
+                        </span>
+                      )}
+                      {showOwedBadge && (
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                          {openReceivablesCount}
                         </span>
                       )}
                     </button>
@@ -1787,6 +1824,7 @@ const StakdShell: React.FC = () => {
             defaultToAccountId={defaultTxToAccountId}
             defaultAmount={defaultTxAmount}
             defaultCurrency={defaultTxCurrency}
+            onFilterByMerchant={handleFilterByMerchant}
             onClose={() => setTxModalOpen(false)}
           />
         </LazyModalGate>

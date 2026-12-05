@@ -111,8 +111,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
       open={open}
       onClose={onClose}
       maxWidthClass="sm:max-w-md"
-      title="Contact Us"
-      subtitle="Questions, feedback, or support inquiries — send us a note"
+      title="Contact"
+      subtitle="Questions, feedback, or bug reports. Send a quick note below."
     >
       {submitted ? (
         <div className="py-4 text-center space-y-4">
@@ -163,7 +163,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
 
           <div className="flex items-center gap-2.5 rounded-2xl bg-[#F4F2FA] dark:bg-[#1C192B] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
             <Mail weight="duotone" className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
-            <span>Direct message to the stakd team — no account required.</span>
+            <span>Send a direct message. No account required.</span>
           </div>
 
           <div>

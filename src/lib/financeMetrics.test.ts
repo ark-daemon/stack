@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   computeAccountReconciliation,
+  computeCashbackSummary,
+  computeMerchantHistory,
   computeNextPaydayDate,
   computeSafeToSpend,
   formatHoursOfWork,
@@ -516,4 +518,68 @@ test('getLoanMonthlyInstallment and getNextLoanDueDate handle 1x and 2x/month lo
     getNextLoanDueDate({dueDay: 15, secondDueDay: 30, paymentFrequency: 'twice_monthly'}, '2026-02-18'),
     '2026-02-28'
   );
+});
+
+test('computeCashbackSummary totals expense cashback and filters by monthKey', () => {
+  const convert = (amt: number, from: CurrencyCode) => (from === 'USD' ? amt * 58 : amt);
+  const txs = [
+    {type: 'expense' as const, cashback: 12.5, currency: 'PHP' as const, monthKey: '2026-12'},
+    {type: 'expense' as const, cashback: 1, currency: 'USD' as const, monthKey: '2026-12'},
+    {type: 'expense' as const, cashback: 20, currency: 'PHP' as const, monthKey: '2026-11'},
+    {type: 'income' as const, cashback: 99, currency: 'PHP' as const, monthKey: '2026-12'},
+    {
+      type: 'expense' as const,
+      cashback: 50,
+      currency: 'PHP' as const,
+      monthKey: '2026-12',
+      isReconciliation: true,
+    },
+  ];
+  const dec = computeCashbackSummary(txs, convert, 'PHP', '2026-12');
+  assert.equal(dec.count, 2);
+  assert.equal(dec.total, 70.5);
+
+  const all = computeCashbackSummary(txs, convert, 'PHP');
+  assert.equal(all.count, 3);
+  assert.equal(all.total, 90.5);
+});
+
+test('computeMerchantHistory matches case-insensitively and computes YTD + average', () => {
+  const txs = [
+    {
+      type: 'expense' as const,
+      amount: 245,
+      currency: 'PHP' as const,
+      merchant: 'Pickup Coffee',
+      date: '2026-12-04',
+    },
+    {
+      type: 'expense' as const,
+      amount: 215,
+      currency: 'PHP' as const,
+      merchant: '  pickup coffee ',
+      date: '2026-11-28',
+    },
+    {
+      type: 'expense' as const,
+      amount: 140,
+      currency: 'PHP' as const,
+      merchant: 'Pickup Coffee',
+      date: '2025-10-12',
+    },
+    {
+      type: 'transfer' as const,
+      amount: 1000,
+      currency: 'PHP' as const,
+      merchant: 'Pickup Coffee',
+      date: '2026-12-01',
+    },
+  ];
+  const stats = computeMerchantHistory(txs, 'Pickup Coffee', identityConvert, 'PHP', '2026');
+  assert.equal(stats.count, 3);
+  assert.equal(stats.totalBase, 600);
+  assert.equal(stats.averageBase, 200);
+  assert.equal(stats.ytdCount, 2);
+  assert.equal(stats.ytdBase, 460);
+  assert.equal(stats.lastDate, '2026-12-04');
 });

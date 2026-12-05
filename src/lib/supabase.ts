@@ -15,6 +15,7 @@ const supabaseAnonKey = (
   env.VITE_SUPABASE_ANON_KEY ||
   ''
 ).trim();
+export const googleClientId = (env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 

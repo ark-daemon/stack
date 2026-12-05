@@ -107,8 +107,8 @@ export const ForexView: React.FC = () => {
             Forex Positions
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Compare your foreign currency cash &amp; reserves against {fxIsLive ? 'live' : 'offline'}{' '}
-            160+ world currency exchange rates{' '}
+            Check what your foreign currency cash is worth using {fxIsLive ? 'live' : 'offline'}{' '}
+            exchange rates for 160+ currencies{' '}
             <span className="text-[#57536E] dark:text-[#8A99A8]">(Rates by ExchangeRate-API)</span>
           </p>
         </div>

@@ -51,7 +51,9 @@ import {prioritizeExpenseCategories} from '../lib/seedData';
 import {
   buildAccountOptions,
   evaluateAmountExpression,
+  getMerchantSuggestions,
   parseQuickEntry,
+  type MerchantSuggestion,
   type QuickEntryAccountOption,
 } from '../lib/quickEntry';
 import {useFluidSheet} from '../lib/triggerOrigin';
@@ -543,6 +545,36 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
       .map(([tag]) => tag);
   }, [transactions]);
 
+  const merchantQuery = useMemo(() => {
+    if (effectiveType === 'transfer') return '';
+    const lowerRaw = rawInput.toLowerCase();
+    if (
+      (parsed.merchant === 'Quick Expense' && !lowerRaw.includes('quick')) ||
+      (parsed.merchant === 'Salary' && !lowerRaw.includes('salary'))
+    ) {
+      return '';
+    }
+    return parsed.merchant;
+  }, [effectiveType, parsed.merchant, rawInput]);
+
+  const merchantSuggestions = useMemo(
+    () => getMerchantSuggestions(transactions, effectiveType, merchantQuery, 4),
+    [transactions, effectiveType, merchantQuery]
+  );
+
+  const applyMerchantSuggestion = (suggestion: MerchantSuggestion) => {
+    triggerHaptic('selection');
+    const amountToken =
+      parsed.amountExpression ||
+      (parsed.amount > 0 ? String(parsed.amount) : '');
+    const prefix = amountToken
+      ? `${effectiveType === 'income' ? '+' : ''}${amountToken} `
+      : '';
+    setRawInput(`${prefix}${suggestion.merchant}`);
+    if (suggestion.categoryId) setCategoryIdOverride(suggestion.categoryId);
+    if (suggestion.accountId) setAccountIdOverride(suggestion.accountId);
+  };
+
   const toggleTagChip = (tag: string) => {
     triggerHaptic('selection');
     const clean = tag.replace(/^#/, '').trim().toLowerCase();
@@ -910,6 +942,26 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     try {
       const resolvedIncomeCategoryName =
         incomeLabelOverride ?? effectiveCategory?.name ?? 'Salary & Income';
+      const resolvedCategoryName =
+        effectiveType === 'transfer'
+          ? 'Transfer'
+          : effectiveType === 'income'
+            ? resolvedIncomeCategoryName
+            : effectiveCategory?.name ?? parsed.inferredCategoryLabel;
+      const isGenericFallbackMerchant =
+        !parsed.merchant ||
+        parsed.merchant === 'Quick Expense' ||
+        (effectiveType === 'income' &&
+          parsed.merchant === 'Salary' &&
+          resolvedIncomeCategoryName !== 'Salary');
+      const resolvedMerchant =
+        effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
+          ? effectiveToAccount.isCreditCard
+            ? `Card Payment · ${effectiveFromAccount.name} → ${effectiveToAccount.name}`
+            : `Transfer ${effectiveFromAccount.name} → ${effectiveToAccount.name}`
+          : isGenericFallbackMerchant
+            ? resolvedCategoryName
+            : parsed.merchant;
 
       const createdTx = await saveTransaction({
         type: effectiveType,
@@ -919,18 +971,8 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
           effectiveType === 'transfer'
             ? 'transfer'
             : effectiveCategory?.id ?? (effectiveType === 'income' ? 'income' : 'general'),
-        categoryName:
-          effectiveType === 'transfer'
-            ? 'Transfer'
-            : effectiveType === 'income'
-              ? resolvedIncomeCategoryName
-              : effectiveCategory?.name ?? parsed.inferredCategoryLabel,
-        merchant:
-          effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
-            ? effectiveToAccount.isCreditCard
-              ? `Card Payment · ${effectiveFromAccount.name} → ${effectiveToAccount.name}`
-              : `Transfer ${effectiveFromAccount.name} → ${effectiveToAccount.name}`
-            : parsed.merchant,
+        categoryName: resolvedCategoryName,
+        merchant: resolvedMerchant,
         note: noteInput.trim(),
         date: effectiveDate,
         time: timeInput || getCurrentTimeHHMM(),
@@ -1268,6 +1310,29 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 autoComplete="off"
                 className="focus-ring-none w-full bg-transparent text-base sm:text-[17px] font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#94A3B3] dark:placeholder:text-[#526273] focus:outline-none"
               />
+
+              {merchantSuggestions.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  <span className="shrink-0 text-[10px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+                    Recent:
+                  </span>
+                  {merchantSuggestions.map((s) => (
+                    <button
+                      key={s.merchant.toLowerCase()}
+                      type="button"
+                      onClick={() => applyMerchantSuggestion(s)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D4D2F0] dark:border-[#34315A] bg-[#F4F3FC] dark:bg-[#1E1B33] px-2.5 py-1 text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink transition"
+                    >
+                      <span>{s.merchant}</span>
+                      {s.categoryName && (
+                        <span className="text-[10px] text-[#738291] dark:text-[#8A99A8]">
+                          · {s.categoryName}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Inline Math Badge + FX conversion note + Hours-of-Work */}
               {(parsed.amountExpression ||
@@ -1776,7 +1841,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   aria-label="Transaction time"
                   value={timeInput}
                   onChange={(e) => setTimeInput(e.target.value)}
-                  className="focus-ring-none bg-transparent text-[11px] font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none w-[74px]"
+                  className="focus-ring-none bg-transparent text-[11px] font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none w-auto min-w-[66px] [&::-webkit-calendar-picker-indicator]:hidden"
                 />
               </label>
 
@@ -1874,6 +1939,31 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 </button>
               )}
             </div>
+
+            {!showTagsRow && recentTags.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <span className="shrink-0 text-[10px] font-medium text-[#738291] dark:text-[#6E7E8F]">
+                  Tags:
+                </span>
+                {recentTags.slice(0, 5).map((tag) => {
+                  const isActive = effectiveTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTagChip(tag)}
+                      className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                          isActive
+                            ? 'border-[#5E49A6] bg-[#5E49A6] text-white dark:border-[#8E7CC8] dark:bg-[#8E7CC8] dark:text-[#0F0D18]'
+                            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-[#7A73C4]'
+                      }`}
+                    >
+                      #{tag}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {effectiveType === 'expense' && showCashbackRow && (
               <div className="rounded-2xl border border-[#1F7A5A]/30 bg-[#EAF5F0]/55 dark:bg-[#132C23]/45 p-3 space-y-2.5">

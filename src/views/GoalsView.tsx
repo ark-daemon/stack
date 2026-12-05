@@ -177,7 +177,7 @@ export const GoalsView: React.FC = () => {
             Goals
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Track personal and shared savings milestones with target date pacing
+            Track personal and shared savings targets and see if you are on pace
           </p>
         </div>
 

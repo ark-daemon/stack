@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {evaluateAmountExpression, hasMathOperator, parseQuickEntry} from './quickEntry';
+import {
+  evaluateAmountExpression,
+  getMerchantSuggestions,
+  hasMathOperator,
+  parseQuickEntry,
+} from './quickEntry';
 import {STARTER_CATEGORIES} from './seedData';
-import type {Account, BudgetCategory} from '../types/finance';
+import type {Account, BudgetCategory, Transaction} from '../types/finance';
 
 const SAMPLE_ACCOUNTS: Account[] = [
   {
@@ -194,4 +199,94 @@ test('parseQuickEntry resolves commuter, rides, and coffee phrases against START
   assert.equal(matcha.valid, true);
   assert.equal(matcha.amount, 180);
   assert.equal(matcha.matchedCategory?.name, 'Coffee');
+});
+
+test('getMerchantSuggestions excludes transfers/reconciliations/exact matches and ranks prefix, count, and recency', () => {
+  const txs: (Partial<Pick<Transaction, 'categoryName'>> &
+    Pick<
+      Transaction,
+      'type' | 'merchant' | 'categoryId' | 'accountId' | 'date' | 'isReconciliation'
+    >)[] = [
+    {
+      type: 'expense',
+      merchant: 'Pickup Coffee',
+      categoryId: 'cat_coffee',
+      categoryName: 'Coffee',
+      accountId: 'acc_gotyme',
+      date: '2026-12-01',
+    },
+    {
+      type: 'expense',
+      merchant: 'Pickup Coffee',
+      categoryId: 'cat_food',
+      categoryName: 'Food & Dining',
+      accountId: 'acc_gotyme',
+      date: '2026-12-03',
+    },
+    {
+      type: 'expense',
+      merchant: 'Pickup Coffee',
+      categoryId: 'cat_food',
+      categoryName: 'Food & Dining',
+      accountId: 'acc_gotyme',
+      date: '2026-12-05',
+    },
+    {
+      type: 'expense',
+      merchant: 'Pick & Go Mart',
+      categoryId: 'cat_food',
+      categoryName: 'Food & Dining',
+      accountId: 'acc_bpi',
+      date: '2026-12-04',
+    },
+    {
+      type: 'expense',
+      merchant: 'Coffee Bean & Pick',
+      categoryId: 'cat_coffee',
+      categoryName: 'Coffee',
+      accountId: 'acc_bpi',
+      date: '2026-12-05',
+    },
+    {
+      type: 'expense',
+      merchant: 'Pick',
+      categoryId: 'cat_food',
+      accountId: 'acc_bpi',
+      date: '2026-12-05',
+    },
+    {
+      type: 'transfer',
+      merchant: 'Pickup Transfer',
+      categoryId: 'cat_transfer',
+      accountId: 'acc_bpi',
+      date: '2026-12-05',
+    },
+    {
+      type: 'expense',
+      isReconciliation: true,
+      merchant: 'Pickup Adjust',
+      categoryId: 'reconciliation',
+      accountId: 'acc_bpi',
+      date: '2026-12-05',
+    },
+    {
+      type: 'income',
+      merchant: 'Pick Freelance',
+      categoryId: 'cat_salary',
+      accountId: 'acc_bpi',
+      date: '2026-12-05',
+    },
+  ];
+
+  const results = getMerchantSuggestions(txs, 'expense', 'pick');
+  assert.deepEqual(
+    results.map((r) => r.merchant),
+    ['Pickup Coffee', 'Pick & Go Mart', 'Coffee Bean & Pick']
+  );
+  assert.equal(results[0].count, 3);
+  assert.equal(results[0].categoryId, 'cat_food');
+  assert.equal(results[0].accountId, 'acc_gotyme');
+
+  assert.deepEqual(getMerchantSuggestions(txs, 'transfer', 'pick'), []);
+  assert.deepEqual(getMerchantSuggestions(txs, 'expense', 'p'), []);
 });

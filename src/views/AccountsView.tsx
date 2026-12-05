@@ -810,7 +810,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
             Accounts
           </h1>
           <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Banks, e-wallets, credit cards, shared accounts, and nested savings pockets
+            Banks, e-wallets, credit cards, shared accounts, and savings pockets
           </p>
         </div>
 
@@ -1054,7 +1054,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
             No accounts in this view
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Add GoTyme, SeaBank, GCash, Maya, BPI, or Cash to organize your balances and nested savings pockets.
+            Add GoTyme, SeaBank, GCash, Maya, BPI, or Cash to track balances and savings pockets.
           </p>
           <button
             type="button"
