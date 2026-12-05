@@ -720,7 +720,7 @@ export const ReceivablesView: React.FC = () => {
                 type="checkbox"
                 checked={logReimbursementTx}
                 onChange={(e) => setLogReimbursementTx(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#5E49A6] shrink-0"
+                className="h-4 w-4 rounded accent-[#5F5296] shrink-0"
               />
             </label>
 

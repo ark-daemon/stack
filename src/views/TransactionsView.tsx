@@ -420,7 +420,7 @@ const SwipeableTxRow: React.FC<{
           aria-hidden="true"
           className={`absolute inset-y-0 left-0 right-0 flex items-center justify-start px-4 transition-colors duration-150 ${
             dupArmed
-              ? 'bg-[#5E49A6] text-white'
+              ? 'bg-[#5F5296] text-white'
               : 'bg-[#EBE5FF] dark:bg-[#2B2058] text-brand-ink dark:text-[#DDD5FE]'
           }`}
         >

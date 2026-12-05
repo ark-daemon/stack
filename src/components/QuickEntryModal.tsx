@@ -1954,7 +1954,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       onClick={() => toggleTagChip(tag)}
                       className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                           isActive
-                            ? 'border-[#5E49A6] bg-[#5E49A6] text-white dark:border-[#8E7CC8] dark:bg-[#8E7CC8] dark:text-[#0F0D18]'
+                            ? 'border-[#5F5296] bg-[#5F5296] text-white dark:border-[#8E7CC8] dark:bg-[#8E7CC8] dark:text-[#0F0D18]'
                             : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-[#7A73C4]'
                       }`}
                     >
