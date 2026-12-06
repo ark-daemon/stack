@@ -24,10 +24,19 @@ import {
 import {AnimatePresence, motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {CategoryIcon, StakdMark} from './CategoryIcon';
+import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
+import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {getCurrencyFlag} from '../lib/currencyMeta';
+import {
+  applyMerchantAutocomplete,
+  getMergedMerchantAutocomplete,
+  type AutocompleteSuggestion,
+} from '../lib/merchantCatalog';
+import {resolveCategoryForBucket} from '../lib/autoCategorize';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
   advanceDateByCadence,
@@ -50,16 +59,14 @@ import {prioritizeExpenseCategories} from '../lib/seedData';
 import {
   buildAccountOptions,
   evaluateAmountExpression,
-  getMerchantSuggestions,
   parseQuickEntry,
-  type MerchantSuggestion,
   type QuickEntryAccountOption,
 } from '../lib/quickEntry';
 import {useFluidSheet} from '../lib/triggerOrigin';
 import {
+  ACCOUNT_PRESETS,
   CATEGORY_COLOR_META,
   CURRENCIES,
-  DOLLAR_CURRENCIES,
   LIMITS,
   RECURRING_CADENCE_META,
   type BudgetCategory,
@@ -184,7 +191,6 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
   const [categorySearch, setCategorySearch] = useState('');
   const [accountSearch, setAccountSearch] = useState('');
-  const [currencySearch, setCurrencySearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [justSaved, setJustSaved] = useState(false);
@@ -196,7 +202,6 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const accountBtnRef = useRef<HTMLButtonElement>(null);
   const toAccountBtnRef = useRef<HTMLButtonElement>(null);
   const cadenceBtnRef = useRef<HTMLButtonElement>(null);
-  const currencySearchRef = useRef<HTMLInputElement>(null);
   const categorySearchRef = useRef<HTMLInputElement>(null);
   const accountSearchRef = useRef<HTMLInputElement>(null);
   const lastParsedCurrencyRef = useRef<CurrencyCode | null>(null);
@@ -258,7 +263,6 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     setActivePopover(null);
     setCategorySearch('');
     setAccountSearch('');
-    setCurrencySearch('');
     setError('');
     setJustSaved(false);
 
@@ -293,11 +297,6 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   }, [open, onClose, activePopover]);
 
   useEffect(() => {
-    if (activePopover === 'currency') {
-      setCurrencySearch('');
-      const t = window.setTimeout(() => currencySearchRef.current?.focus(), 35);
-      return () => window.clearTimeout(t);
-    }
     if (activePopover === 'category') {
       setCategorySearch('');
       const t = window.setTimeout(() => categorySearchRef.current?.focus(), 35);
@@ -500,21 +499,31 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
       .map(([tag]) => tag);
   }, [transactions]);
 
-  const merchantQuery = useMemo(() => {
-    if (effectiveType === 'transfer') return '';
-    const lowerRaw = rawInput.toLowerCase();
-    if (
-      (parsed.merchant === 'Quick Expense' && !lowerRaw.includes('quick')) ||
-      (parsed.merchant === 'Salary' && !lowerRaw.includes('salary'))
-    ) {
-      return '';
+  const accountTokens = useMemo(() => {
+    const tokens: string[] = [];
+    for (const acc of allAccountOptions) {
+      const lowerName = acc.name.trim().toLowerCase();
+      if (lowerName.length >= 2) tokens.push(lowerName);
+      const firstWord = lowerName.split(/\s+/)[0];
+      if (firstWord && firstWord.length >= 3) tokens.push(firstWord);
+      const presetObj = ACCOUNT_PRESETS.find((p) => p.id === acc.preset);
+      if (presetObj) tokens.push(...presetObj.keywords);
     }
-    return parsed.merchant;
-  }, [effectiveType, parsed.merchant, rawInput]);
+    return tokens;
+  }, [allAccountOptions]);
 
   const merchantSuggestions = useMemo(
-    () => getMerchantSuggestions(transactions, effectiveType, merchantQuery, 4),
-    [transactions, effectiveType, merchantQuery]
+    () =>
+      getMergedMerchantAutocomplete({
+        rawInput,
+        type: effectiveType,
+        transactions,
+        categories,
+        accountTokens,
+        resolveCategoryForBucket,
+        limit: 4,
+      }),
+    [rawInput, effectiveType, transactions, categories, accountTokens]
   );
 
   const frequentChips = useMemo<QuickChip[]>(() => {
@@ -722,13 +731,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     inputRef.current?.focus();
   };
 
-  const applyMerchantSuggestion = (suggestion: MerchantSuggestion) => {
+  const applyMerchantSuggestion = (suggestion: AutocompleteSuggestion) => {
     triggerHaptic('selection');
-    const amountToken = parsed.amountExpression || (parsed.amount > 0 ? String(parsed.amount) : '');
-    const prefix = amountToken ? `${effectiveType === 'income' ? '+' : ''}${amountToken} ` : '';
-    setRawInput(`${prefix}${suggestion.merchant}`);
-    if (suggestion.categoryId) setCategoryIdOverride(suggestion.categoryId);
-    if (suggestion.accountId) setAccountIdOverride(suggestion.accountId);
+    setRawInput((prev) => applyMerchantAutocomplete(prev, suggestion.merchant, accountTokens));
+    if (!categoryIdOverride && suggestion.categoryId && suggestion.source === 'history') {
+      setCategoryIdOverride(suggestion.categoryId);
+    }
+    if (!accountIdOverride && !parsed.matchedAccount && suggestion.accountId) {
+      setAccountIdOverride(suggestion.accountId);
+    }
+    inputRef.current?.focus();
   };
 
   const toggleTagChip = (tag: string) => {
@@ -1209,6 +1221,17 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     enterKeyHint="done"
                     value={rawInput}
                     onChange={(e) => setRawInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === 'Tab' &&
+                        !e.shiftKey &&
+                        merchantSuggestions.length > 0 &&
+                        activePopover === null
+                      ) {
+                        e.preventDefault();
+                        applyMerchantSuggestion(merchantSuggestions[0]);
+                      }
+                    }}
                     placeholder={placeholderText}
                     aria-label="Transaction smart line"
                     autoComplete="off"
@@ -1243,6 +1266,9 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] text-[#34364A] dark:text-[#E5E3F5]'
                     }`}
                   >
+                    <span aria-hidden="true" className="text-xs leading-none">
+                      {getCurrencyFlag(effectiveCurrency)}
+                    </span>
                     <span>{effectiveCurrency}</span>
                     <ChevronDown
                       className={`h-3 w-3 transition-transform duration-150 ${
@@ -1270,8 +1296,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       </span>
                     )}
                     {parsed.valid && parsed.merchant && effectiveType !== 'transfer' && (
-                      <span className="text-[#514E66] dark:text-[#A39EB8] truncate max-w-[160px]">
-                        · {parsed.merchant}
+                      <span className="inline-flex items-center gap-1.5 text-[#514E66] dark:text-[#A39EB8] min-w-0 max-w-[190px]">
+                        {hasMerchantLogo(parsed.merchant) && (
+                          <MerchantLogo
+                            name={parsed.merchant}
+                            color={effectiveCategory?.color ?? 'indigo'}
+                            size="xs"
+                            className="h-4.5 w-4.5 rounded-md shrink-0"
+                          />
+                        )}
+                        <span className="truncate">· {parsed.merchant}</span>
                       </span>
                     )}
                     {parsed.amountExpression && (
@@ -1293,19 +1327,30 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   </div>
                 )}
 
-                {/* Live Merchant History Suggestions */}
+                {/* Live Non-Blocking Merchant Autocomplete Bar */}
                 {merchantSuggestions.length > 0 && (
-                  <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  <div
+                    data-qe-autocomplete-bar
+                    className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"
+                  >
                     {merchantSuggestions.map((s) => (
                       <button
-                        key={s.merchant.toLowerCase()}
+                        key={`${s.source}_${s.merchant.toLowerCase()}`}
                         type="button"
+                        data-qe-autocomplete-pill
                         onClick={() => applyMerchantSuggestion(s)}
-                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#D4D2F0] dark:border-[#34315A] bg-white dark:bg-[#1B1830] px-2.5 text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink transition"
+                        className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-[#34315A] bg-white dark:bg-[#1B1830] pl-1.5 pr-2.5 text-[11px] font-medium text-[#1E1D26] dark:text-[#F2F1FA] hover:border-brand-ink transition"
                       >
-                        <span>{s.merchant}</span>
+                        <MerchantLogo
+                          name={s.merchant}
+                          size="xs"
+                          color={s.categoryColor ?? 'indigo'}
+                          fallbackIcon={s.categoryIcon ?? 'layers'}
+                          className="h-4.5 w-4.5 rounded-full"
+                        />
+                        <span className="font-semibold">{s.merchant}</span>
                         {s.categoryName && (
-                          <span className="text-[10px] text-[#738291] dark:text-[#8A99A8]">
+                          <span className="text-[10px] text-[#6E6C7A] dark:text-[#9B97B0]">
                             · {s.categoryName}
                           </span>
                         )}
@@ -2274,89 +2319,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         })}
       </FloatingPopover>
 
-      {/* Searchable Currency Popover */}
-      <FloatingPopover
+      {/* Full-Name Searchable Currency Dropdown Popover */}
+      <CurrencyPickerPopover
         open={activePopover === 'currency'}
         anchorRef={currencyBtnRef}
+        value={effectiveCurrency}
+        onChange={(code) => setCurrencyOverride(code)}
         onClose={() => setActivePopover(null)}
         align="right"
-        minWidth={268}
-        maxWidth={316}
-        className="p-2.5 space-y-2"
-      >
-        {parsed.currencyAmbiguous && (
-          <div className="space-y-1">
-            <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
-              Dollar Currencies
-            </p>
-            <div className="grid grid-cols-4 gap-1.5">
-              {DOLLAR_CURRENCIES.map((code) => (
-                <button
-                  key={`amb_${code}`}
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setCurrencyOverride(code);
-                    setActivePopover(null);
-                  }}
-                  className={`h-8 rounded-xl text-xs tabular-nums font-semibold transition ${
-                    effectiveCurrency === code
-                      ? 'bg-primary text-primary-foreground'
-                      : 'border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-1.5">
-          <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
-          <input
-            ref={currencySearchRef}
-            type="text"
-            value={currencySearch}
-            onChange={(e) => setCurrencySearch(e.target.value)}
-            placeholder="Search PHP, THB, JPY, USD…"
-            className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
-          />
-        </div>
-
-        <div className="grid grid-cols-4 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
-          {CURRENCIES.filter((c) => {
-            const q = currencySearch.trim().toLowerCase();
-            if (!q) return true;
-            return (
-              c.code.toLowerCase().includes(q) ||
-              c.label.toLowerCase().includes(q) ||
-              c.symbol.toLowerCase().includes(q)
-            );
-          }).map((c) => {
-            const active = effectiveCurrency === c.code;
-            return (
-              <button
-                key={c.code}
-                type="button"
-                title={`${c.code} (${c.label})`}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setCurrencyOverride(c.code);
-                  setActivePopover(null);
-                }}
-                className={`h-8 rounded-xl text-xs tabular-nums font-semibold transition ${
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45'
-                }`}
-              >
-                {c.code}
-              </button>
-            );
-          })}
-        </div>
-      </FloatingPopover>
+        showDollarDisambiguation={parsed.currencyAmbiguous}
+      />
 
       {/* 2-Level Grouped Category Popover */}
       <FloatingPopover

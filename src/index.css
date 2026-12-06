@@ -720,6 +720,51 @@ html.dark {
   overscroll-behavior-y: contain;
 }
 
+/* Native Emoji Picker (emoji-picker-react) theme & compact mobile bounds */
+.stakd-emoji-picker .EmojiPickerReact {
+  --epr-bg-color: #FFFFFF;
+  --epr-category-label-bg-color: rgba(255, 255, 255, 0.94);
+  --epr-picker-border-color: #ECEBF5;
+  --epr-search-input-bg-color: #F8F8FC;
+  --epr-search-border-color: #ECEBF5;
+  --epr-search-border-color-active: #6355D8;
+  --epr-hover-bg-color: #F2F0FE;
+  --epr-focus-bg-color: #E5E0FC;
+  --epr-highlight-color: #6355D8;
+  --epr-text-color: #1E1D26;
+  --epr-category-label-text-color: #6E6C7A;
+  --epr-emoji-size: 26px;
+  --epr-emoji-padding: 4px;
+  --epr-category-navigation-button-size: 22px;
+  --epr-horizontal-padding: 10px;
+  --epr-header-padding: 10px;
+  --epr-search-input-height: 36px;
+  --epr-search-input-border-radius: 12px;
+  --epr-picker-border-radius: 14px;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  font-family: inherit !important;
+}
+
+.dark .stakd-emoji-picker .EmojiPickerReact {
+  --epr-bg-color: #141222;
+  --epr-category-label-bg-color: rgba(20, 18, 34, 0.95);
+  --epr-picker-border-color: #27243A;
+  --epr-search-input-bg-color: #1B182E;
+  --epr-search-border-color: #27243A;
+  --epr-search-border-color-active: #C6C6FA;
+  --epr-hover-bg-color: #221E3A;
+  --epr-focus-bg-color: #2D284D;
+  --epr-highlight-color: #C6C6FA;
+  --epr-text-color: #F2F1FA;
+  --epr-category-label-text-color: #9B97B0;
+}
+
+.stakd-emoji-picker .epr-body {
+  overscroll-behavior: contain;
+}
+
 /* Horizontal mobile strips (1-Tap Routines, filter pills, Quick Starters): allow natural scroll without overscroll chaining */
 .mobile-h-scroll {
   overscroll-behavior-x: contain;

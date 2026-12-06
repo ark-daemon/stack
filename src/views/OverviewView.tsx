@@ -26,7 +26,7 @@ import {
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -1477,8 +1477,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           className="group flex items-center justify-between gap-2.5 rounded-2xl px-2.5 py-2.5 hover:bg-[#F7F6FC] dark:hover:bg-[#1B182C] transition cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            {!isTransfer && !isReconciliation && resolveMerchantBrand(tx.merchant) ? (
-                              <MerchantLogo name={tx.merchant} color={cat?.color ?? 'slate'} size="sm" />
+                            {!isTransfer && !isReconciliation ? (
+                              <MerchantLogo
+                                name={tx.merchant}
+                                color={cat?.color ?? 'slate'}
+                                size="sm"
+                                fallbackIcon={cat?.icon ?? 'layers'}
+                              />
                             ) : (
                               <span
                                 className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}

@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {Suspense, lazy, useEffect, useMemo, useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {ChevronDown, Search, X} from './icons';
 import {
@@ -16,96 +16,24 @@ import {
   type CategoryIconKey,
 } from '../types/finance';
 
-interface EmojiEntry {
-  emoji: string;
-  label: string;
-  keywords: string;
-}
+const LazyNativeEmojiPicker = lazy(() => import('./NativeEmojiPicker'));
 
-const CURATED_EMOJIS: EmojiEntry[] = [
-  // Food & Coffee
-  {emoji: '☕', label: 'Coffee', keywords: 'coffee cafe latte starbucks pickup zus'},
-  {emoji: '🧋', label: 'Milk Tea', keywords: 'boba milk tea coco gong cha drinks'},
-  {emoji: '🍜', label: 'Ramen / Noodles', keywords: 'ramen noodles pho soup dining food'},
-  {emoji: '🍔', label: 'Fast Food', keywords: 'burger jollibee mcdo kfc takeout'},
-  {emoji: '🍗', label: 'Chicken', keywords: 'chicken jollibee inasal bonchon frankies'},
-  {emoji: '🍕', label: 'Pizza', keywords: 'pizza greenwich snacks delivery'},
-  {emoji: '🍣', label: 'Japanese', keywords: 'sushi dining restaurant treat'},
-  {emoji: '🥗', label: 'Healthy Food', keywords: 'salad meal prep lunch dinner'},
-  {emoji: '🛒', label: 'Groceries', keywords: 'grocery supermarket puregold sm snr landers'},
-  {emoji: '🍰', label: 'Dessert', keywords: 'cake bakery pastry merienda'},
-  {emoji: '🍺', label: 'Drinks', keywords: 'beer bar hangout night out'},
-  // Transport & Commute
-  {emoji: '🚆', label: 'Train / MRT', keywords: 'mrt lrt train beep commute'},
-  {emoji: '🚌', label: 'Bus / Jeep', keywords: 'bus carousel jeepney commute'},
-  {emoji: '🛵', label: 'Moto Ride', keywords: 'angkas moveit joyride motorcycle'},
-  {emoji: '🚗', label: 'Car / Grab', keywords: 'grab car taxi drive parking'},
-  {emoji: '⛽', label: 'Fuel', keywords: 'gas fuel petron shell caltex'},
-  {emoji: '🛣️', label: 'Tolls / RFID', keywords: 'easytrip autosweep toll slex nlex'},
-  // Home & Bills
-  {emoji: '🏠', label: 'Home / Rent', keywords: 'house rent condo apartment mortgage'},
-  {emoji: '⚡', label: 'Electric', keywords: 'meralco electricity utility bills'},
-  {emoji: '💧', label: 'Water', keywords: 'maynilad manila water utility bills'},
-  {emoji: '📶', label: 'Internet / WiFi', keywords: 'pldt converge wifi fiber broadband'},
-  {emoji: '📱', label: 'Mobile / Load', keywords: 'globe smart dito gomo phone load'},
-  {emoji: '🔧', label: 'Repairs', keywords: 'tools fix maintenance home'},
-  {emoji: '🧺', label: 'Laundry', keywords: 'laundry cleaning chores'},
-  // Money & Goals
-  {emoji: '💰', label: 'Savings', keywords: 'money bag savings emergency fund salary'},
-  {emoji: '💵', label: 'Cash', keywords: 'allowance cash payroll income'},
-  {emoji: '💳', label: 'Credit Card', keywords: 'card installment payment'},
-  {emoji: '📈', label: 'Investments', keywords: 'stocks crypto chart portfolio'},
-  {emoji: '🏦', label: 'Bank / Loans', keywords: 'bank mortgage loan tax'},
-  {emoji: '🛡️', label: 'Insurance', keywords: 'shield protection hmo life'},
-  {emoji: '💼', label: 'Work', keywords: 'job freelance business income'},
-  {emoji: '🎯', label: 'Goal', keywords: 'target milestone bucket list'},
-  // Tech & Subscriptions
-  {emoji: '🎬', label: 'Movies / Netflix', keywords: 'netflix disney cinema streaming'},
-  {emoji: '🎵', label: 'Music / Spotify', keywords: 'spotify apple music concert'},
-  {emoji: '🎮', label: 'Gaming', keywords: 'steam valorant psn games'},
-  {emoji: '💻', label: 'Software / Tech', keywords: 'laptop chatgpt claude cursor icloud'},
-  {emoji: '📺', label: 'TV / YouTube', keywords: 'youtube streaming subscription'},
-  // Health & Care
-  {emoji: '💊', label: 'Pharmacy', keywords: 'medicine watsons mercury vitamins'},
-  {emoji: '🏥', label: 'Hospital', keywords: 'clinic doctor medical checkup'},
-  {emoji: '🦷', label: 'Dentist', keywords: 'dental teeth clinic'},
-  {emoji: '🏋️', label: 'Gym / Fitness', keywords: 'workout gym sports anytime fitness'},
-  {emoji: '💇', label: 'Haircut / Salon', keywords: 'barber salon grooming skincare'},
-  {emoji: '🧘', label: 'Wellness', keywords: 'spa massage self-care'},
-  // Shopping & Lifestyle
-  {emoji: '🛍️', label: 'Shopping', keywords: 'shopee lazada tiktok mall online'},
-  {emoji: '👕', label: 'Clothes', keywords: 'apparel uniqlo zara shirt fashion'},
-  {emoji: '👟', label: 'Shoes', keywords: 'sneakers nike adidas shopping'},
-  {emoji: '🎁', label: 'Gifts', keywords: 'present birthday celebration'},
-  {emoji: '📚', label: 'Education', keywords: 'books school tuition course'},
-  {emoji: '🐾', label: 'Pets', keywords: 'dog cat vet pet food'},
-  {emoji: '👶', label: 'Family / Baby', keywords: 'kids family parents baby'},
-  {emoji: '💐', label: 'Dates / Flowers', keywords: 'date anniversary partner love'},
-  {emoji: '📸', label: 'Hobbies', keywords: 'camera photography creative'},
-  // Travel
-  {emoji: '✈️', label: 'Flights', keywords: 'plane travel trip vacation japan'},
-  {emoji: '🏖️', label: 'Beach / Resort', keywords: 'beach getaway boracay palawan'},
-  {emoji: '🏨', label: 'Hotel', keywords: 'airbnb staycation accommodation'},
-  {emoji: '🧳', label: 'Luggage', keywords: 'travel packing itinerary'},
-  {emoji: '✨', label: 'Sparkles', keywords: 'personal treat misc special'},
-];
+function useDocumentDarkMode(): boolean {
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
+  );
 
-function extractFirstGrapheme(raw: string): string {
-  const clean = raw.trim();
-  if (!clean) return '';
-  const IntlWithSeg = Intl as typeof Intl & {
-    Segmenter?: new (
-      locale?: string,
-      options?: {granularity: 'grapheme'}
-    ) => {segment: (input: string) => Iterable<{segment: string}>};
-  };
-  if (typeof IntlWithSeg.Segmenter === 'function') {
-    const seg = new IntlWithSeg.Segmenter(undefined, {granularity: 'grapheme'});
-    for (const part of seg.segment(clean)) {
-      return part.segment;
-    }
-  }
-  return Array.from(clean)[0] ?? '';
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {attributes: true, attributeFilter: ['class']});
+    return () => observer.disconnect();
+  }, []);
+
+  return isDark;
 }
 
 export interface IconPickerProps {
@@ -128,7 +56,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
     isEmojiIcon(value) ? 'emoji' : 'icons'
   );
   const [search, setSearch] = useState('');
-  const [customEmojiInput, setCustomEmojiInput] = useState('');
+  const isDark = useDocumentDarkMode();
 
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.indigo;
   const query = search.trim().toLowerCase();
@@ -150,28 +78,11 @@ export const IconPicker: React.FC<IconPickerProps> = ({
     })).filter((g) => g.items.length > 0);
   }, [query]);
 
-  const filteredEmojis = useMemo(() => {
-    if (!query) return CURATED_EMOJIS;
-    return CURATED_EMOJIS.filter(
-      (item) =>
-        item.emoji.includes(query) ||
-        item.label.toLowerCase().includes(query) ||
-        item.keywords.toLowerCase().includes(query)
-    );
-  }, [query]);
-
   const handleSelect = (next: CategoryIconKey) => {
     triggerHaptic('selection');
     onChange(next);
     setOpen(false);
     setSearch('');
-  };
-
-  const applyCustomEmoji = () => {
-    const grapheme = extractFirstGrapheme(customEmojiInput);
-    if (!grapheme) return;
-    handleSelect(grapheme);
-    setCustomEmojiInput('');
   };
 
   return (
@@ -229,30 +140,37 @@ export const IconPicker: React.FC<IconPickerProps> = ({
             transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
             className="overflow-hidden"
           >
-            <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#100E1B] p-3 space-y-2.5 shadow-sm">
-              {/* Search + Icons/Emoji Tabs */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search icons or emojis..."
-                    aria-label="Search icons or emojis"
-                    className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#161326] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch('')}
-                      aria-label="Clear icon search"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#738291] hover:text-[#111820] dark:hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
+            <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#100E1B] p-2.5 sm:p-3 space-y-2.5 shadow-sm">
+              {/* Top Controls: Icons Search + Icons/Emoji Tabs */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                {tab === 'icons' ? (
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search icons..."
+                      aria-label="Search icons"
+                      enterKeyHint="search"
+                      className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#161326] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        aria-label="Clear icon search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#738291] hover:text-[#111820] dark:hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9B97B0] px-1">
+                    Full Unicode catalog · Native OS emojis
+                  </span>
+                )}
 
                 <div
                   role="tablist"
@@ -295,7 +213,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               </div>
 
               {tab === 'icons' ? (
-                <div className="max-h-52 overflow-y-auto pr-0.5 space-y-2.5">
+                <div className="max-h-52 overflow-y-auto overscroll-contain pr-0.5 space-y-2.5">
                   {groupedIcons.length === 0 ? (
                     <p className="py-4 text-center text-xs text-[#738291]">
                       No icons match "{search}". Try the Emoji tab!
@@ -332,63 +250,19 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {/* Quick custom OS emoji input */}
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={customEmojiInput}
-                      onChange={(e) => setCustomEmojiInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          applyCustomEmoji();
-                        }
-                      }}
-                      placeholder="Type or paste any emoji (e.g. 🥟, 🎸)"
-                      aria-label="Custom emoji"
-                      className="flex-1 min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#161326] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={!customEmojiInput.trim()}
-                      onClick={applyCustomEmoji}
-                      className="min-h-[34px] rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-45 transition"
-                    >
-                      Use
-                    </button>
-                  </div>
-
-                  <div className="max-h-48 overflow-y-auto pr-0.5">
-                    {filteredEmojis.length === 0 ? (
-                      <p className="py-4 text-center text-xs text-[#738291]">
-                        No preset emojis match "{search}". Paste any emoji above!
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-7 sm:grid-cols-9 gap-1.5">
-                        {filteredEmojis.map((item) => {
-                          const active = value === item.emoji;
-                          return (
-                            <button
-                              key={item.emoji}
-                              type="button"
-                              onClick={() => handleSelect(item.emoji)}
-                              title={item.label}
-                              aria-label={`${item.label} ${item.emoji}`}
-                              className={`flex min-h-[38px] items-center justify-center rounded-xl border text-lg leading-none transition ${
-                                active
-                                  ? 'border-brand-ink bg-accent'
-                                  : 'border-[#E2E0EC] dark:border-[#262338] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
-                              }`}
-                            >
-                              {item.emoji}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <Suspense
+                  fallback={
+                    <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-[#ECEBF5] dark:border-[#262338] bg-[#F8F8FC] dark:bg-[#141222] text-xs font-medium text-[#6E6C7A] dark:text-[#9B97B0]">
+                      Loading emoji catalog…
+                    </div>
+                  }
+                >
+                  <LazyNativeEmojiPicker
+                    isDark={isDark}
+                    height={320}
+                    onSelect={(emoji) => handleSelect(emoji)}
+                  />
+                </Suspense>
               )}
             </div>
           </motion.div>

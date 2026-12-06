@@ -19,7 +19,7 @@ import {
   matchInvestmentPlatform,
   type InvestmentPlatformGroup,
 } from '../lib/investmentPlatforms';
-import {buildCurrencyOptions} from '../lib/selectOptions';
+import {CurrencyPicker} from './CurrencyPicker';
 import {
   ASSET_CLASS_META,
   CURRENCIES,
@@ -537,14 +537,11 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Position Currency
             </label>
-            <SelectDropdown
+            <CurrencyPicker
               ariaLabel="Position currency"
               value={holdingCurrency}
-              onChange={(val) => setHoldingCurrency(val as CurrencyCode)}
-              options={buildCurrencyOptions(false)}
-              searchable
-              searchPlaceholder="Search PHP, USD, EUR, JPY…"
-              menuMinWidth={240}
+              onChange={setHoldingCurrency}
+              align="right"
               className="min-h-[44px]"
             />
           </div>

@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
-import {buildAccountSelectGroups, buildCurrencyOptions} from '../lib/selectOptions';
+import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
   CATEGORY_COLOR_META,
   CURRENCIES,
@@ -12,6 +12,7 @@ import {
   type Goal,
   type GoalStatus,
 } from '../types/finance';
+import {CurrencyPicker} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {IconPicker} from './IconPicker';
 import {SelectDropdown} from './SelectDropdown';
@@ -51,7 +52,6 @@ export const GoalModal: React.FC<GoalModalProps> = ({
 
   const isReadOnly = Boolean(editing && user && editing.ownerId !== user.uid);
   const currencySymbol = CURRENCIES.find((c) => c.code === goalCurrency)?.symbol ?? '₱';
-  const currencyOptions = useMemo(() => buildCurrencyOptions(true), []);
   const linkedAccountGroups = useMemo(
     () =>
       buildAccountSelectGroups({
@@ -237,16 +237,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Currency
             </label>
-            <SelectDropdown
+            <CurrencyPicker
               disabled={isReadOnly}
               value={goalCurrency}
-              onChange={(val) => setGoalCurrency(val as CurrencyCode)}
-              options={currencyOptions}
+              onChange={setGoalCurrency}
+              compactTrigger
               align="right"
-              menuMinWidth={240}
               ariaLabel="Currency"
-              searchPlaceholder="Search currency…"
-              className="tabular-nums"
             />
           </div>
         </div>

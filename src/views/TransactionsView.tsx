@@ -24,7 +24,7 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {FloatingPopover} from '../components/FloatingPopover';
-import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MerchantLogo, hasMerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -1302,12 +1302,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="flex items-center justify-between gap-2.5">
             {/* Left: Brand/Category Icon + Merchant + Tags + Note Indicator */}
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              {!isReconciliation && !isTransfer && resolveMerchantBrand(tx.merchant) ? (
+              {!isReconciliation && !isTransfer && hasMerchantLogo(tx.merchant) ? (
                 <MerchantLogo
                   name={tx.merchant}
                   color={cat?.color ?? 'slate'}
                   size={isCompact ? 'xs' : 'sm'}
                   className={isCompact ? 'h-8 w-8 rounded-xl' : 'h-9 w-9 rounded-xl'}
+                  fallbackIcon={cat?.icon ?? 'layers'}
                 />
               ) : (
                 <div

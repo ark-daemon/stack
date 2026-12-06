@@ -12,6 +12,22 @@ import {
   type TransactionType,
 } from '../types/finance';
 import {getTodayISO} from './format';
+import {
+  matchDictionaryBucket,
+  resolveCategoryForBucket,
+  suggestCategory,
+  type CategoryMatchSource,
+  type CategorySuggestionResult,
+} from './autoCategorize';
+import {termMatchesText} from './merchantCatalog';
+
+export {
+  matchDictionaryBucket,
+  resolveCategoryForBucket,
+  suggestCategory,
+  type CategoryMatchSource,
+  type CategorySuggestionResult,
+};
 
 export interface QuickEntryAccountOption {
   id: string;
@@ -26,14 +42,6 @@ export interface QuickEntryAccountOption {
   isCreditCard?: boolean;
   statementBalance?: number;
   creditLimit?: number;
-}
-
-export type CategoryMatchSource = 'history' | 'direct' | 'keyword' | 'fallback';
-
-export interface CategorySuggestionResult {
-  category: BudgetCategory;
-  source: CategoryMatchSource;
-  matchedTerm?: string;
 }
 
 export interface ParsedQuickEntry {
@@ -225,386 +233,28 @@ export function evaluateAmountExpression(raw: string): number | null {
 
 const INCOME_KEYWORDS = [
   'salary',
-  'payroll',
+  'sahod',
   'sweldo',
+  'payroll',
+  'payday',
+  '13th month',
   'bonus',
+  'incentive',
+  'commission',
   'freelance',
+  'sideline',
+  'client payment',
   'client',
   'dividend',
-  'interest',
-  'refund',
+  'interest earned',
   'cashback',
+  'rebate',
+  'refund',
+  'reimbursement',
+  'payout',
   'received',
   'income',
 ];
-
-const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; label: string}[] = [
-  {
-    keywords: [
-      'starbucks',
-      'sbux',
-      'sb',
-      'pickup coffee',
-      'pickup',
-      'zus',
-      'dunkin',
-      'tim hortons',
-      "bo's",
-      'bos coffee',
-      'highlands',
-      'coffee',
-      'latte',
-      'matcha',
-      'bubble tea',
-      'milk tea',
-      'milktea',
-      'boba',
-      'coco',
-      'gong cha',
-    ],
-    categoryHints: ['coffee', 'snack', 'dining', 'food'],
-    label: 'Coffee',
-  },
-  {
-    keywords: ['grabfood', 'foodpanda', 'deliveroo'],
-    categoryHints: ['delivery', 'dining', 'food'],
-    label: 'Delivery',
-  },
-  {
-    keywords: [
-      'grocery',
-      'groceries',
-      'sm supermarket',
-      'sm groceries',
-      'south groceries',
-      'savemore',
-      'puregold',
-      'robinsons',
-      's&r',
-      'snr',
-      'landers',
-      'palengke',
-      '7-eleven',
-      '711',
-      'lawson',
-      'uncle john',
-      'alfamart',
-    ],
-    categoryHints: ['grocer', 'food'],
-    label: 'Groceries',
-  },
-  {
-    keywords: ['snacks', 'snack', 'merienda', 'kwek'],
-    categoryHints: ['snack', 'coffee', 'dining', 'food'],
-    label: 'Snacks',
-  },
-  {
-    keywords: [
-      'jollibee',
-      'mcdo',
-      'mcdonalds',
-      "mcdonald's",
-      'kfc',
-      'chowking',
-      'mang inasal',
-      'greenwich',
-      'bonchon',
-      'frankies',
-      'kanto',
-      'samgyup',
-      'pho',
-      'ramen',
-      'lunch',
-      'dinner',
-      'breakfast',
-    ],
-    categoryHints: ['dining', 'food', 'eat', 'restaurant', 'snack'],
-    label: 'Dining',
-  },
-  {
-    keywords: [
-      'beep',
-      'mrt',
-      'lrt',
-      'pnr',
-      'carousel',
-      'edsa',
-      'jeepney',
-      'jeep',
-      'tricycle',
-      'trike',
-      'bus',
-      'uv',
-      'fx',
-      'filipay',
-      'commute',
-    ],
-    categoryHints: ['commute', 'transport', 'transit'],
-    label: 'Commute',
-  },
-  {
-    keywords: ['angkas', 'moveit', 'move it', 'joyride', 'grabcar', 'grab', 'indrive', 'taxi'],
-    categoryHints: ['rides', 'ride', 'transport', 'commute'],
-    label: 'Rides',
-  },
-  {
-    keywords: ['petron', 'shell', 'caltex', 'unioil', 'seaoil', 'cleanfuel', 'gas', 'fuel', 'diesel'],
-    categoryHints: ['fuel', 'transport', 'car'],
-    label: 'Fuel',
-  },
-  {
-    keywords: ['carwash', 'vulcanizing'],
-    categoryHints: ['car care', 'car', 'transport', 'upkeep'],
-    label: 'Car Care',
-  },
-  {
-    keywords: ['easytrip', 'autosweep', 'rfid', 'toll', 'slex', 'nlex', 'skyway', 'parking'],
-    categoryHints: ['tolls', 'park', 'transport', 'car'],
-    label: 'Tolls & Park',
-  },
-  {
-    keywords: ['meralco', 'electric', 'electricity'],
-    categoryHints: ['electric', 'utilit', 'bill', 'home'],
-    label: 'Electric',
-  },
-  {
-    keywords: ['maynilad', 'manila water', 'water'],
-    categoryHints: ['water', 'utilit', 'bill', 'home'],
-    label: 'Water',
-  },
-  {
-    keywords: ['pldt', 'converge', 'internet', 'wifi', 'fiber'],
-    categoryHints: ['internet', 'wifi', 'utilit', 'bill', 'home'],
-    label: 'Internet',
-  },
-  {
-    keywords: ['globe', 'smart', 'dito', 'gomo', 'load', 'promo'],
-    categoryHints: ['mobile', 'telco', 'load', 'bill', 'utilit'],
-    label: 'Mobile',
-  },
-  {
-    keywords: ['rent', 'condo', 'assoc dues', 'assoc', 'dues'],
-    categoryHints: ['rent', 'housing', 'condo', 'home', 'bill'],
-    label: 'Rent',
-  },
-  {
-    keywords: ['chatgpt', 'openai', 'claude', 'cursor', 'vercel', 'supabase', 'canva', 'adobe', 'icloud', 'gemini'],
-    categoryHints: ['cloud', 'apps', 'sub', 'digital', 'stream'],
-    label: 'Cloud & AI',
-  },
-  {
-    keywords: ['steam', 'psn', 'valorant'],
-    categoryHints: ['games', 'game', 'apps', 'digital', 'leisure'],
-    label: 'Games',
-  },
-  {
-    keywords: ['spotify', 'netflix', 'youtube', 'disney', 'apple', 'cinema', 'movie', 'date', 'flowers'],
-    categoryHints: ['streaming', 'apps', 'events', 'hangouts', 'dates', 'sub', 'leisure', 'shop'],
-    label: 'Streaming',
-  },
-  {
-    keywords: ['uniqlo', 'zara', 'h&m', 'shein', 'zalora', 'nike'],
-    categoryHints: ['clothes', 'apparel', 'shop', 'online', 'lifestyle'],
-    label: 'Clothes',
-  },
-  {
-    keywords: ['shopee', 'lazada', 'tiktok shop', 'tiktok', 'amazon'],
-    categoryHints: ['online', 'shop', 'lifestyle'],
-    label: 'Online',
-  },
-  {
-    keywords: ['mercury drug', 'mercury', 'watsons', 'southstar', 'tgp', 'rose pharmacy', 'pharmacy', 'medicine', 'vitamins'],
-    categoryHints: ['med', 'pharmacy', 'health', 'wellness'],
-    label: 'Meds',
-  },
-  {
-    keywords: ['hospital', 'clinic', 'dentist', 'doctor'],
-    categoryHints: ['doctor', 'medical', 'health', 'wellness'],
-    label: 'Doctor',
-  },
-  {
-    keywords: ['gym', 'anytime fitness', 'anytime'],
-    categoryHints: ['fitness', 'gym', 'health', 'wellness'],
-    label: 'Fitness',
-  },
-  {
-    keywords: ['haircut', 'barber', 'salon'],
-    categoryHints: ['self-care', 'care', 'personal', 'groom', 'lifestyle', 'health'],
-    label: 'Self-Care',
-  },
-  {
-    keywords: ['laundry'],
-    categoryHints: ['upkeep', 'home', 'self-care', 'personal', 'bill'],
-    label: 'Upkeep',
-  },
-  {
-    keywords: ['vet', 'pet'],
-    categoryHints: ['pet', 'health', 'personal', 'lifestyle'],
-    label: 'Pets',
-  },
-  {
-    keywords: ['cebu pacific', 'cebupac', 'pal', 'airasia', 'hotel', 'airbnb', 'flight', 'klook'],
-    categoryHints: ['travel', 'trip', 'vacation', 'getaway'],
-    label: 'Travel & Trips',
-  },
-];
-
-function keywordMatchesHaystack(haystack: string, keyword: string): boolean {
-  if (keyword.includes(' ') || keyword.includes('&') || keyword.includes('-') || keyword.includes("'")) {
-    return haystack.includes(keyword);
-  }
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
-}
-
-/**
- * Local, synchronous auto-category engine for Quick Entry:
- * Priority 1: User's own recent transaction history (learns personal merchants & notes).
- * Priority 2: Direct category name match, then built-in Everyday & PH keyword dictionary.
- */
-export function suggestCategory(
-  text: string,
-  recentTransactions: Pick<
-    Transaction,
-    'type' | 'merchant' | 'note' | 'categoryId' | 'date' | 'isReconciliation'
-  >[],
-  categories: BudgetCategory[],
-  txType: TransactionType = 'expense'
-): CategorySuggestionResult | null {
-  if (txType === 'transfer') return null;
-  const clean = text.trim().toLowerCase();
-  if (clean.length < 2) return null;
-
-  const pool =
-    txType === 'income'
-      ? categories.filter((c) => c.categoryType === 'income')
-      : categories.filter((c) => c.categoryType !== 'income');
-  if (pool.length === 0) return null;
-
-  const poolById = new Map(pool.map((c) => [c.id, c]));
-
-  // Strip numbers, currency symbols/words, and stop words to get clean searchable merchant text
-  const cleanedText = clean
-    .replace(/#[a-z0-9_-]+/gi, ' ')
-    .replace(/[₱$€£¥₩฿₫₹]/g, ' ')
-    .replace(/\b\d+(?:[.,]\d+)?[km]?\b/gi, ' ')
-    .replace(/\b(php|usd|thb|baht|jpy|yen|sgd|krw|won|eur|gbp|hkd|twd|aud|cad|pesos?|dollars?|euros?|pounds?)\b/gi, ' ')
-    .replace(/\b(at|on|via|using|from|to|for|today|yesterday)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (cleanedText.length < 2) return null;
-
-  const tokens = cleanedText.split(/[^a-z0-9&'-]+/).filter((t) => t.length >= 2);
-
-  // Priority 1: Strong User History match (exact or full-merchant phrase match)
-  const strongHistoryScores = new Map<string, {score: number; latestDate: string; term: string}>();
-  const weakHistoryScores = new Map<string, {score: number; latestDate: string; term: string}>();
-  for (const tx of recentTransactions) {
-    if (tx.isReconciliation || tx.type !== txType) continue;
-    if (!tx.categoryId || !poolById.has(tx.categoryId)) continue;
-    const pastMerchant = (tx.merchant || '').trim().toLowerCase();
-    const pastNote = (tx.note || '').trim().toLowerCase();
-    if (!pastMerchant && !pastNote) continue;
-
-    if (
-      pastMerchant.length >= 3 &&
-      (cleanedText.includes(pastMerchant) || pastMerchant.includes(cleanedText))
-    ) {
-      const weight = pastMerchant === cleanedText ? 6 : 4;
-      const prev = strongHistoryScores.get(tx.categoryId);
-      strongHistoryScores.set(tx.categoryId, {
-        score: (prev?.score ?? 0) + weight,
-        latestDate: !prev || tx.date > prev.latestDate ? tx.date : prev.latestDate,
-        term: prev && prev.score >= weight ? prev.term : pastMerchant,
-      });
-      continue;
-    }
-
-    let weakWeight = 0;
-    let weakTerm = '';
-    if (pastMerchant.length >= 3) {
-      const strongToken = tokens.find(
-        (tok) => tok.length >= 4 && keywordMatchesHaystack(pastMerchant, tok)
-      );
-      if (strongToken) {
-        weakWeight = 2;
-        weakTerm = strongToken;
-      }
-    }
-    if (weakWeight === 0 && pastNote.length >= 3) {
-      const noteToken = tokens.find(
-        (tok) => tok.length >= 4 && keywordMatchesHaystack(pastNote, tok)
-      );
-      if (noteToken) {
-        weakWeight = 1;
-        weakTerm = noteToken;
-      }
-    }
-    if (weakWeight > 0) {
-      const prev = weakHistoryScores.get(tx.categoryId);
-      weakHistoryScores.set(tx.categoryId, {
-        score: (prev?.score ?? 0) + weakWeight,
-        latestDate: !prev || tx.date > prev.latestDate ? tx.date : prev.latestDate,
-        term: prev && prev.score >= weakWeight ? prev.term : weakTerm,
-      });
-    }
-  }
-
-  const pickBestScore = (
-    scores: Map<string, {score: number; latestDate: string; term: string}>
-  ): CategorySuggestionResult | null => {
-    if (scores.size === 0) return null;
-    let bestId: string | null = null;
-    let bestScore = -1;
-    let bestDate = '';
-    let bestTerm = '';
-    for (const [catId, info] of scores.entries()) {
-      if (info.score > bestScore || (info.score === bestScore && info.latestDate > bestDate)) {
-        bestId = catId;
-        bestScore = info.score;
-        bestDate = info.latestDate;
-        bestTerm = info.term;
-      }
-    }
-    if (!bestId) return null;
-    const cat = poolById.get(bestId);
-    return cat ? {category: cat, source: 'history', matchedTerm: bestTerm} : null;
-  };
-
-  const strongHistoryHit = pickBestScore(strongHistoryScores);
-  if (strongHistoryHit) return strongHistoryHit;
-
-  // Priority 2A: Direct match against user's category names
-  const longTokens = tokens.filter((t) => t.length >= 3);
-  if (longTokens.length > 0) {
-    const directCat = pool.find((c) => {
-      const catWords = c.name.toLowerCase().split(/[^a-z0-9]+/);
-      return longTokens.some((tok) =>
-        catWords.some((w) => w.startsWith(tok) || (tok.startsWith(w) && w.length >= 3))
-      );
-    });
-    if (directCat) {
-      return {category: directCat, source: 'direct', matchedTerm: directCat.name};
-    }
-  }
-
-  // Priority 2B: Built-in Everyday & PH Keyword Dictionary
-  for (const rule of MERCHANT_CATEGORY_HINTS) {
-    const matchedKw = rule.keywords.find((kw) => keywordMatchesHaystack(cleanedText, kw));
-    if (matchedKw) {
-      for (const hint of rule.categoryHints) {
-        const foundCat = pool.find((c) => c.name.toLowerCase().includes(hint));
-        if (foundCat) {
-          return {category: foundCat, source: 'keyword', matchedTerm: matchedKw};
-        }
-      }
-    }
-  }
-
-  // Priority 2C: Weaker single-token history fallback
-  return pickBestScore(weakHistoryScores);
-}
 
 const WEEKDAYS: Record<string, number> = {
   sunday: 0,
@@ -1026,7 +676,7 @@ export function parseQuickEntry(
     }
   } else {
     const lowerFull = trimmed.toLowerCase();
-    if (type === 'expense' && INCOME_KEYWORDS.some((kw) => lowerFull.includes(kw))) {
+    if (type === 'expense' && INCOME_KEYWORDS.some((kw) => termMatchesText(lowerFull, kw))) {
       type = 'income';
     }
     const found = findAccountMatch(working, allAccountOptions);
@@ -1087,12 +737,9 @@ export function parseQuickEntry(
       categoryAutoMatched = true;
       categoryMatchSource = suggestion.source;
     } else if (type === 'expense') {
-      const lowerHaystack = searchHaystack.toLowerCase();
-      for (const rule of MERCHANT_CATEGORY_HINTS) {
-        if (rule.keywords.some((kw) => keywordMatchesHaystack(lowerHaystack, kw))) {
-          inferredCategoryLabel = rule.label;
-          break;
-        }
+      const fallbackBucket = matchDictionaryBucket(searchHaystack, 'expense');
+      if (fallbackBucket) {
+        inferredCategoryLabel = fallbackBucket.label;
       }
       if (typeCategories[0]) {
         matchedCategory = typeCategories[0];

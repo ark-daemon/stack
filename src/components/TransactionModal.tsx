@@ -53,7 +53,7 @@ import {
 import {AccountLogo} from './AccountLogo';
 import {CategoryIcon} from './CategoryIcon';
 import {DatePicker} from './DatePicker';
-import {MerchantLogo, resolveMerchantBrand} from './MerchantLogo';
+import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {SpaceDropdown} from './SpaceDropdown';
@@ -810,12 +810,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {/* Hero Summary Card */}
           <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-5 py-5 text-center">
             <div className="flex justify-center">
-              {editing.type !== 'transfer' && !editing.isReconciliation && resolveMerchantBrand(editing.merchant) ? (
+              {editing.type !== 'transfer' && !editing.isReconciliation && hasMerchantLogo(editing.merchant) ? (
                 <MerchantLogo
                   name={editing.merchant}
                   color={detailCategory?.color ?? 'slate'}
                   size="md"
                   className="h-12 w-12 rounded-2xl"
+                  fallbackIcon={detailCategory?.icon ?? 'layers'}
                 />
               ) : (
                 <span

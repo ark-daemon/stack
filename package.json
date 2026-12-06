@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/onboarding.test.ts src/lib/routines.test.ts src/lib/paydaySplit.test.ts src/lib/recurring.test.ts src/lib/supabaseStore.test.ts src/lib/triggerOrigin.test.ts src/lib/format.test.ts src/lib/quickEntry.test.ts src/lib/deviceDetect.test.ts src/lib/financeMetrics.test.ts src/lib/csvImport.test.ts src/lib/googleIdentity.test.ts"
+    "test": "tsx --test src/lib/onboarding.test.ts src/lib/routines.test.ts src/lib/paydaySplit.test.ts src/lib/recurring.test.ts src/lib/supabaseStore.test.ts src/lib/triggerOrigin.test.ts src/lib/format.test.ts src/lib/quickEntry.test.ts src/lib/autoCategorize.test.ts src/lib/deviceDetect.test.ts src/lib/financeMetrics.test.ts src/lib/csvImport.test.ts src/lib/googleIdentity.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -27,6 +27,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "echarts": "^6.1.0",
+    "emoji-picker-react": "^5.1.4",
     "eslint": "^10.15.0",
     "motion": "^14.14.0",
     "react": "^19.0.1",

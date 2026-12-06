@@ -8,7 +8,7 @@ import {
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
-import {buildCurrencyOptions} from '../lib/selectOptions';
+import {CurrencyPicker} from './CurrencyPicker';
 import {
   ACCOUNT_PRESETS,
   CATEGORY_COLOR_META,
@@ -84,7 +84,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [directorySearch, setDirectorySearch] = useState('');
   const institutionAnchorRef = useRef<HTMLDivElement>(null);
   const directorySearchRef = useRef<HTMLInputElement>(null);
-  const currencyOptions = useMemo(() => buildCurrencyOptions(true), []);
 
   const visibleAccountTypeOptions = useMemo(() => {
     if (investmentsEnabled || accountType === 'stocks' || accountType === 'crypto') {
@@ -690,15 +689,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Currency
             </label>
-            <SelectDropdown
+            <CurrencyPicker
               value={accCurrency}
-              onChange={(val) => setAccCurrency(val as CurrencyCode)}
-              options={currencyOptions}
+              onChange={setAccCurrency}
+              compactTrigger
               align="right"
-              menuMinWidth={240}
               ariaLabel="Currency"
-              searchPlaceholder="Search currency…"
-              className="tabular-nums"
             />
           </div>
         </div>

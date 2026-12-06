@@ -47,6 +47,7 @@ import {
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
+import {CurrencyPicker} from '../components/CurrencyPicker';
 import {DatePicker} from '../components/DatePicker';
 import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
 import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
@@ -1589,15 +1590,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Converts accounts and transactions across 160+ currencies
                 </p>
               </div>
-              <SelectDropdown
+              <CurrencyPicker
                 ariaLabel="Base Display Currency"
                 value={currency}
-                onChange={(val) => handleCurrencyChange(val as CurrencyCode)}
-                options={buildCurrencyOptions(false)}
+                onChange={handleCurrencyChange}
                 align="right"
-                menuMinWidth={260}
-                searchPlaceholder="Search 160+ currencies…"
-                className="min-h-[40px] sm:min-h-[44px] w-full sm:w-60 shrink-0"
+                className="min-h-[40px] sm:min-h-[44px] w-full sm:w-64 shrink-0"
               />
             </div>
 

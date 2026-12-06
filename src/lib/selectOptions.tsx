@@ -2,9 +2,9 @@ import React from 'react';
 import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
 import type {SelectOption, SelectOptionGroup} from '../components/SelectDropdown';
+import {CURRENCY_PICKER_ITEMS} from './currencyMeta';
 import {
   CATEGORY_COLOR_META,
-  CURRENCIES,
   type Account,
   type BudgetCategory,
   type CategoryGroup,
@@ -12,12 +12,17 @@ import {
 } from '../types/finance';
 
 export function buildCurrencyOptions(compactTrigger = true): SelectOption[] {
-  return CURRENCIES.map((c) => ({
+  return CURRENCY_PICKER_ITEMS.map((c) => ({
     value: c.code,
-    label: `${c.code} · ${c.label}`,
-    shortLabel: compactTrigger ? c.code : `${c.code} · ${c.label}`,
-    meta: c.symbol.trim(),
-    keywords: `${c.code} ${c.label} ${c.symbol}`,
+    label: `${c.code} · ${c.name}`,
+    shortLabel: compactTrigger ? `${c.flag} ${c.code}` : `${c.flag} ${c.code} · ${c.name}`,
+    meta: c.displaySymbol,
+    icon: (
+      <span aria-hidden="true" className="text-sm leading-none">
+        {c.flag}
+      </span>
+    ),
+    keywords: c.searchText,
   }));
 }
 
