@@ -16,6 +16,7 @@ import {DatePicker} from './DatePicker';
 import {IconPicker} from './IconPicker';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
+import {SpaceDropdown} from './SpaceDropdown';
 
 interface GoalModalProps {
   open: boolean;
@@ -161,23 +162,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {togetherSpace && !editing && (
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
-            {(['mine', 'together'] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setScope(opt)}
-                className={`min-h-[38px] rounded-xl text-xs font-medium transition truncate px-2 ${
-                  scope === opt
-                    ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                {opt === 'mine' ? 'Mine (Private)' : `${togetherSpace.name} (Shared)`}
-              </button>
-            ))}
-          </div>
+        {!editing && (
+          <SpaceDropdown
+            mode="picker"
+            value={scope}
+            onChange={setScope}
+            ariaLabel="Goal space"
+          />
         )}
 
         <div>

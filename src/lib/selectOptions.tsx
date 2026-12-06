@@ -7,6 +7,7 @@ import {
   CURRENCIES,
   type Account,
   type BudgetCategory,
+  type CategoryGroup,
   type CreditCard,
 } from '../types/finance';
 
@@ -164,4 +165,85 @@ export function buildCategorySelectOptions(
   }
 
   return list;
+}
+
+export function buildGroupedCategorySelectGroups(
+  categories: BudgetCategory[],
+  categoryGroups: CategoryGroup[],
+  opts?: {
+    allOptionLabel?: string;
+    allOptionValue?: string;
+    includeFallbackGeneral?: boolean;
+    categoryTypeFilter?: 'expense' | 'income';
+  }
+): SelectOptionGroup[] {
+  const result: SelectOptionGroup[] = [];
+
+  if (opts?.allOptionLabel !== undefined) {
+    result.push({
+      options: [
+        {
+          value: opts.allOptionValue ?? 'all',
+          label: opts.allOptionLabel,
+        },
+      ],
+    });
+  }
+
+  const filteredCats = opts?.categoryTypeFilter
+    ? categories.filter((c) => (c.categoryType ?? 'expense') === opts.categoryTypeFilter)
+    : categories;
+
+  if (filteredCats.length === 0 && opts?.includeFallbackGeneral) {
+    result.push({
+      options: [{value: 'general', label: 'General'}],
+    });
+    return result;
+  }
+
+  const orderedGroups = [...categoryGroups].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+  );
+  const groupIds = new Set(orderedGroups.map((g) => g.id));
+
+  const sortCats = (list: BudgetCategory[]) =>
+    [...list].sort(
+      (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+    );
+
+  const toOption = (cat: BudgetCategory, groupName?: string): SelectOption => {
+    const colorMeta = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.slate;
+    return {
+      value: cat.id,
+      label: cat.name,
+      keywords: `${cat.name} ${groupName ?? ''} ${cat.categoryType ?? 'expense'}`,
+      icon: (
+        <span
+          className={`flex h-5 w-5 items-center justify-center rounded-md ${colorMeta.bg} ${colorMeta.text}`}
+        >
+          <CategoryIcon icon={cat.icon} className="h-3 w-3" />
+        </span>
+      ),
+    };
+  };
+
+  for (const grp of orderedGroups) {
+    if (opts?.categoryTypeFilter && grp.groupType !== opts.categoryTypeFilter) continue;
+    const members = sortCats(filteredCats.filter((c) => c.groupId === grp.id));
+    if (members.length === 0) continue;
+    result.push({
+      label: grp.name,
+      options: members.map((c) => toOption(c, grp.name)),
+    });
+  }
+
+  const ungrouped = sortCats(filteredCats.filter((c) => !c.groupId || !groupIds.has(c.groupId)));
+  if (ungrouped.length > 0) {
+    result.push({
+      label: orderedGroups.length > 0 ? 'Other' : undefined,
+      options: ungrouped.map((c) => toOption(c, 'Other')),
+    });
+  }
+
+  return result;
 }

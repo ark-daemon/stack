@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -12,6 +13,7 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
@@ -54,6 +56,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const {
     user,
     profile,
+    categoryGroups,
     categories,
     transactions,
     savingsTargets,
@@ -68,6 +71,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [search, setSearch] = useState('');
   const [targetModalOpen, setTargetModalOpen] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(BUDGET_PAGE_SIZE);
+  const [expandedBudgetGroups, setExpandedBudgetGroups] = useState<Record<string, boolean>>({});
+  const [showUnbudgeted, setShowUnbudgeted] = useState(false);
 
   useEffect(() => {
     setVisibleLimit(BUDGET_PAGE_SIZE);
@@ -98,7 +103,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       }
     }
 
-    const expenseCategories = categories.filter((c) => c.categoryType !== 'income');
+    const expenseCategories = [...categories]
+      .filter((c) => c.categoryType !== 'income')
+      .sort(
+        (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+      );
     const budgeted = expenseCategories.reduce((sum, c) => sum + c.monthlyLimit, 0);
     const rows = expenseCategories.map((cat) => {
       const catSpent = spentByCat[cat.id] || 0;
@@ -114,6 +123,73 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       categoryRows: rows,
     };
   }, [categories, monthTransactions, convertToBase, currency]);
+
+  // Parent-level grouped budget sections (active budgeted/spent first; $0 unbudgeted tucked away)
+  const groupedBudgetLimits = useMemo(() => {
+    const orderedGroups = [...categoryGroups]
+      .filter((g) => g.groupType !== 'income')
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    const groupIds = new Set(orderedGroups.map((g) => g.id));
+
+    type CatRow = (typeof categoryRows)[number];
+    interface ParentBudgetGroup {
+      id: string;
+      name: string;
+      icon: string;
+      color: BudgetCategory['color'];
+      items: CatRow[];
+      activeItems: CatRow[];
+      unbudgetedItems: CatRow[];
+      totalLimit: number;
+      totalSpent: number;
+      remaining: number;
+      ratio: number;
+    }
+
+    const parentSections: ParentBudgetGroup[] = [];
+    for (const grp of orderedGroups) {
+      const items = categoryRows.filter((c) => c.groupId === grp.id);
+      if (items.length === 0) continue;
+      const totalLimit = items.reduce((s, c) => s + (c.monthlyLimit || 0), 0);
+      const totalSpent = items.reduce((s, c) => s + c.spent, 0);
+      parentSections.push({
+        id: grp.id,
+        name: grp.name,
+        icon: grp.icon,
+        color: grp.color,
+        items,
+        activeItems: items.filter((c) => c.monthlyLimit > 0 || c.spent > 0),
+        unbudgetedItems: items.filter((c) => c.monthlyLimit <= 0 && c.spent <= 0),
+        totalLimit,
+        totalSpent,
+        remaining: totalLimit - totalSpent,
+        ratio: totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0,
+      });
+    }
+
+    const ungrouped = categoryRows.filter((c) => !c.groupId || !groupIds.has(c.groupId));
+    if (ungrouped.length > 0) {
+      const totalLimit = ungrouped.reduce((s, c) => s + (c.monthlyLimit || 0), 0);
+      const totalSpent = ungrouped.reduce((s, c) => s + c.spent, 0);
+      parentSections.push({
+        id: '__ungrouped__',
+        name: 'Other Categories',
+        icon: 'layers',
+        color: 'slate',
+        items: ungrouped,
+        activeItems: ungrouped.filter((c) => c.monthlyLimit > 0 || c.spent > 0),
+        unbudgetedItems: ungrouped.filter((c) => c.monthlyLimit <= 0 && c.spent <= 0),
+        totalLimit,
+        totalSpent,
+        remaining: totalLimit - totalSpent,
+        ratio: totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0,
+      });
+    }
+
+    const activeGroups = parentSections.filter((g) => g.totalLimit > 0 || g.totalSpent > 0);
+    const unbudgetedCategories = categoryRows.filter((c) => c.monthlyLimit <= 0 && c.spent <= 0);
+    return {activeGroups, unbudgetedCategories};
+  }, [categoryGroups, categoryRows]);
 
   const filteredTransactions = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -210,90 +286,70 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     formatCurrency(val, currency, {...opts, masked: privacyMode});
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="hidden lg:block">
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
-          Budget
-        </h1>
-        <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-          Monthly allowances, category pace, and savings target
-        </p>
-      </div>
+    <div className="space-y-4">
+      {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+          <div>
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              Budget
+            </h1>
+            <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Monthly allowances, parent category pace, and savings target
+            </p>
+          </div>
 
-      {/* Month Bar & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAddCategory}
+              className="surface-card flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              New Category
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAddTransaction}
+              className="btn-primary hidden lg:inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              New Entry
+            </button>
+          </div>
+        </div>
+
+        {/* Standardized Left-Aligned Filter Bar (Month Stepper + Scalable Space Dropdown) */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="surface-card flex flex-1 sm:flex-initial items-center justify-between gap-1 rounded-2xl p-1">
+          <div className="surface-card inline-flex items-center justify-between gap-1 rounded-2xl p-1">
             <button
               type="button"
               onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
               aria-label="Previous month"
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] active:scale-[0.95] transition"
+              className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] active:scale-[0.95] transition"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap">
+            <span className="px-2.5 text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap">
               {formatMonthLabel(selectedMonth)}
             </span>
             <button
               type="button"
               onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
               aria-label="Next month"
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] active:scale-[0.95] transition"
+              className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] active:scale-[0.95] transition"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          {togetherSpace && (
-            <div className="surface-recessed inline-flex max-w-full overflow-x-auto no-scrollbar rounded-2xl p-1">
-              {(['all', 'mine', 'together'] as ScopeFilter[]).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  title={opt === 'together' ? togetherSpace.name : undefined}
-                  onClick={() => {
-                    if (scope !== opt) triggerHaptic('selection');
-                    setScope(opt);
-                  }}
-                  className={`relative min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
-                    scope === opt
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                  }`}
-                >
-                  <span
-                    className={`relative z-10 ${
-                      opt === 'together'
-                        ? 'inline-block max-w-[140px] sm:max-w-[200px] truncate align-bottom'
-                        : ''
-                    }`}
-                  >
-                    {opt === 'all' ? 'Combined' : opt === 'mine' ? 'Mine' : togetherSpace.name}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenAddCategory}
-            className="surface-card w-full sm:w-auto min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            New Category
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAddTransaction}
-            className="btn-primary hidden lg:inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            Log Transaction
-          </button>
+          <SpaceDropdown
+            mode="filter"
+            value={scope}
+            onChange={setScope}
+            ariaLabel="Filter budget by space"
+            className="min-h-[40px] rounded-2xl text-xs"
+          />
         </div>
       </div>
 
@@ -581,15 +637,15 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         )}
       </section>
 
-      {/* Category Limits */}
-      <section className="surface-card rounded-[28px] p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      {/* Grouped Parent-Level Category Limits (Active first; unbudgeted $0 tucked cleanly) */}
+      <section className="surface-card rounded-[24px] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Monthly Category Limits
             </h2>
             <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mt-0.5">
-              Tap any category to adjust its allowance
+              Grouped by parent category · tap a group to inspect or adjust subcategories
               {monthPace && (
                 <span className="ml-1.5 inline-flex items-center gap-1 text-[#738291] dark:text-[#6E7E8F]">
                   · <span className="inline-block h-2.5 w-[2px] rounded-full bg-[#111820]/45 dark:bg-white/55 align-middle" /> Day {monthPace.day}/{monthPace.daysInMonth} pace
@@ -599,99 +655,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </div>
         </div>
 
-        {categoryRows.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            {categoryRows.map((cat) => {
-              const isOver = cat.monthlyLimit > 0 && cat.spent > cat.monthlyLimit;
-              const isNear = !isOver && cat.ratio >= 80;
-              const colorMeta = CATEGORY_COLOR_META[cat.color] || CATEGORY_COLOR_META.sage;
-              const barClass = isOver
-                ? 'bg-[#C84050] dark:bg-[#F87D8A]'
-                : isNear
-                  ? 'bg-[#B87318] dark:bg-[#F0B95B]'
-                  : colorMeta.bar;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onEditCategory(cat)}
-                  className="group w-full text-left rounded-2xl border border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 hover:border-[#111820]/[0.12] dark:hover:border-white/[0.12] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] active:scale-[0.99] transition"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span
-                        className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${colorMeta.bg} ${colorMeta.text}`}
-                      >
-                        <CategoryIcon icon={cat.icon} className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            dir="auto"
-                            title={cat.name}
-                            className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate"
-                          >
-                            {cat.name}
-                          </span>
-                          <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-60 text-[#4E5D6C] dark:text-[#9AA8B6] shrink-0 transition" />
-                        </div>
-                        <p
-                          className={`text-xs tabular-nums ${
-                            cat.monthlyLimit <= 0
-                              ? 'text-[#738291] dark:text-[#6E7E8F]'
-                              : isOver
-                                ? 'text-[#C84050] dark:text-[#F87D8A] font-medium'
-                                : isNear
-                                  ? 'text-[#B87318] dark:text-[#F0B95B] font-medium'
-                                  : 'text-[#738291] dark:text-[#6E7E8F]'
-                          }`}
-                        >
-                          {cat.monthlyLimit <= 0
-                            ? 'No monthly limit'
-                            : isOver
-                              ? `Over budget by ${fmt(Math.abs(cat.remaining))}`
-                              : isNear
-                                ? `Near limit · ${fmt(cat.remaining)} left`
-                                : `${fmt(Math.max(0, cat.remaining))} left`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-right tabular-nums shrink-0">
-                      <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                        {fmt(cat.spent)}
-                      </p>
-                      {cat.monthlyLimit > 0 && (
-                        <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                          / {fmt(cat.monthlyLimit)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
-                    <div className="h-full w-full overflow-hidden rounded-full">
-                      <div
-                        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${barClass}`}
-                        style={{transform: `scaleX(${Math.min(100, Math.max(0, cat.ratio)) / 100})`}}
-                      />
-                    </div>
-                    {monthPace && cat.monthlyLimit > 0 && (
-                      <span
-                        title={`Month pace: Day ${monthPace.day} of ${monthPace.daysInMonth}`}
-                        className="pointer-events-none absolute -top-0.5 h-3 w-[2px] -translate-x-1/2 rounded-full bg-[#111820]/45 dark:bg-white/60"
-                        style={{left: `${monthPace.pct}%`}}
-                      />
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="surface-recessed rounded-2xl py-10 px-6 text-center">
-            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+        {categoryRows.length === 0 ? (
+          <div className="surface-recessed rounded-2xl py-8 px-6 text-center">
+            <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-brand-ink">
               <Target className="h-5 w-5" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -703,10 +669,244 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <button
               type="button"
               onClick={onOpenAddCategory}
-              className="btn-primary mt-4 min-h-[44px] rounded-2xl px-5 py-2 text-sm font-medium transition"
+              className="btn-primary mt-4 min-h-[42px] rounded-2xl px-5 py-2 text-sm font-medium transition"
             >
               Add First Category
             </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {groupedBudgetLimits.activeGroups.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+                {groupedBudgetLimits.activeGroups.map((grp) => {
+                  const isOver = grp.totalLimit > 0 && grp.totalSpent > grp.totalLimit;
+                  const isNear = !isOver && grp.totalLimit > 0 && grp.ratio >= 80;
+                  const colorMeta = CATEGORY_COLOR_META[grp.color] || CATEGORY_COLOR_META.sage;
+                  const barClass = isOver
+                    ? 'bg-[#C84050] dark:bg-[#F87D8A]'
+                    : isNear
+                      ? 'bg-[#B87318] dark:bg-[#F0B95B]'
+                      : colorMeta.bar;
+                  const isExpanded = Boolean(expandedBudgetGroups[grp.id]);
+                  const visibleSubs =
+                    grp.activeItems.length > 0 ? grp.activeItems : grp.items;
+
+                  return (
+                    <div
+                      key={grp.id}
+                      data-budget-group={grp.id}
+                      className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          setExpandedBudgetGroups((prev) => ({
+                            ...prev,
+                            [grp.id]: !prev[grp.id],
+                          }));
+                        }}
+                        aria-expanded={isExpanded}
+                        className="w-full p-3.5 text-left hover:bg-[#F1F0F6] dark:hover:bg-[#191628] transition"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span
+                              className={`icon-squircle mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
+                            >
+                              <CategoryIcon icon={grp.icon} className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  dir="auto"
+                                  className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+                                >
+                                  {grp.name}
+                                </span>
+                                <span className="rounded-full bg-white/80 dark:bg-[#231F36] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#A99EC9]">
+                                  {grp.activeItems.length}/{grp.items.length}
+                                </span>
+                              </div>
+                              <p
+                                className={`text-xs tabular-nums mt-0.5 ${
+                                  grp.totalLimit <= 0
+                                    ? 'text-[#738291] dark:text-[#8A99A8]'
+                                    : isOver
+                                      ? 'text-[#C84050] dark:text-[#F87D8A] font-medium'
+                                      : isNear
+                                        ? 'text-[#B87318] dark:text-[#F0B95B] font-medium'
+                                        : 'text-[#738291] dark:text-[#8A99A8]'
+                                }`}
+                              >
+                                {grp.totalLimit <= 0
+                                  ? 'Spent without a limit'
+                                  : isOver
+                                    ? `Over budget by ${fmt(Math.abs(grp.remaining))}`
+                                    : isNear
+                                      ? `Near limit · ${fmt(grp.remaining)} left`
+                                      : `${fmt(Math.max(0, grp.remaining))} left`}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-right tabular-nums">
+                              <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                                {fmt(grp.totalSpent)}
+                              </p>
+                              {grp.totalLimit > 0 && (
+                                <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                                  / {fmt(grp.totalLimit)}
+                                </p>
+                              )}
+                            </div>
+                            <ChevronDown
+                              className={`h-4 w-4 text-[#738291] transition-transform duration-150 ${
+                                isExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                          <div className="h-full w-full overflow-hidden rounded-full">
+                            <div
+                              className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-150 ${barClass}`}
+                              style={{
+                                transform: `scaleX(${Math.min(100, Math.max(0, grp.ratio)) / 100})`,
+                              }}
+                            />
+                          </div>
+                          {monthPace && grp.totalLimit > 0 && (
+                            <span
+                              title={`Month pace: Day ${monthPace.day} of ${monthPace.daysInMonth}`}
+                              className="pointer-events-none absolute -top-0.5 h-3 w-[2px] -translate-x-1/2 rounded-full bg-[#111820]/45 dark:bg-white/60"
+                              style={{left: `${monthPace.pct}%`}}
+                            />
+                          )}
+                        </div>
+                      </button>
+
+                      {/* Expandable Subcategory Rows */}
+                      {isExpanded && (
+                        <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/80 dark:bg-[#14121F]/80 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                          {visibleSubs.map((cat) => {
+                            const catTone =
+                              CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
+                            const catOver = cat.monthlyLimit > 0 && cat.spent > cat.monthlyLimit;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => onEditCategory(cat)}
+                                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1B182A] transition"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${catTone.bg} ${catTone.text}`}
+                                  >
+                                    <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                                      {cat.name}
+                                    </p>
+                                    <p
+                                      className={`text-[11px] tabular-nums ${
+                                        catOver
+                                          ? 'text-[#C84050] dark:text-[#F87D8A]'
+                                          : 'text-[#738291] dark:text-[#8A99A8]'
+                                      }`}
+                                    >
+                                      {cat.monthlyLimit > 0
+                                        ? catOver
+                                          ? `Over by ${fmt(Math.abs(cat.remaining))}`
+                                          : `${fmt(Math.max(0, cat.remaining))} left`
+                                        : 'Tap to set limit'}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                                    {fmt(cat.spent)}
+                                    {cat.monthlyLimit > 0 && (
+                                      <span className="font-normal text-[#738291]">
+                                        {' '}
+                                        / {fmt(cat.monthlyLimit)}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <Pencil className="h-3 w-3 text-[#738291]" />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="surface-recessed rounded-2xl py-6 px-4 text-center">
+                <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  No active monthly limits or spending yet
+                </p>
+                <p className="mt-0.5 text-xs text-[#738291] dark:text-[#8A99A8]">
+                  Pick a category below to set your first monthly allowance.
+                </p>
+              </div>
+            )}
+
+            {/* Collapsible Unbudgeted $0 Categories Section */}
+            {groupedBudgetLimits.unbudgetedCategories.length > 0 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setShowUnbudgeted((v) => !v);
+                  }}
+                  aria-expanded={showUnbudgeted}
+                  data-budget-unbudgeted-toggle
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-dashed border-[#C5C0DA] dark:border-[#342E4F] px-3 text-xs font-semibold text-brand-ink hover:bg-accent/50 transition"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    Set limit for another category ({groupedBudgetLimits.unbudgetedCategories.length})
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      showUnbudgeted ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {showUnbudgeted && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {groupedBudgetLimits.unbudgetedCategories.map((cat) => {
+                      const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => onEditCategory(cat)}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45 transition"
+                        >
+                          <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
+                          >
+                            <CategoryIcon icon={cat.icon} className="h-3 w-3" />
+                          </span>
+                          <span>{cat.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>

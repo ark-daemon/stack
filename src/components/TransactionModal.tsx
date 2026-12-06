@@ -46,13 +46,16 @@ import {
 } from '../types/finance';
 import {
   buildAccountSelectGroups,
-  buildCategorySelectOptions,
   buildCurrencyOptions,
+  buildGroupedCategorySelectGroups,
 } from '../lib/selectOptions';
+import {AccountLogo} from './AccountLogo';
 import {CategoryIcon} from './CategoryIcon';
 import {DatePicker} from './DatePicker';
+import {MerchantLogo, resolveMerchantBrand} from './MerchantLogo';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
+import {SpaceDropdown} from './SpaceDropdown';
 
 interface TransactionModalProps {
   open: boolean;
@@ -196,9 +199,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   );
 
   const currencyOptions = useMemo(() => buildCurrencyOptions(true), []);
-  const categoryOptions = useMemo(
-    () => buildCategorySelectOptions(expenseCategories, {includeFallbackGeneral: true}),
-    [expenseCategories]
+  const categorySelectGroups = useMemo(
+    () =>
+      buildGroupedCategorySelectGroups(expenseCategories, categoryGroups, {
+        includeFallbackGeneral: true,
+        categoryTypeFilter: 'expense',
+      }),
+    [expenseCategories, categoryGroups]
   );
 
   const recentTags = useMemo(() => {
@@ -653,6 +660,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     <SheetModal
       open={open}
       onClose={onClose}
+      desktopLayout="drawer"
+      maxWidthClass="sm:max-w-[468px]"
       title={
         editing
           ? isDetailsMode
@@ -800,21 +809,30 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {/* Hero Summary Card */}
           <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-5 py-5 text-center">
             <div className="flex justify-center">
-              <span
-                className={`icon-squircle flex h-12 w-12 items-center justify-center rounded-2xl ${
-                  editing.type === 'transfer'
-                    ? 'bg-[#EAF1FA] dark:bg-[#17263A] text-[#2563A8] dark:text-[#75B4F8]'
-                    : editing.type === 'income'
-                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                      : `${detailCatMeta.bg} ${detailCatMeta.text}`
-                }`}
-              >
-                {editing.type === 'transfer' ? (
-                  <ArrowLeftRight className="h-5 w-5" />
-                ) : (
-                  <CategoryIcon icon={detailCategory?.icon ?? 'layers'} className="h-5 w-5" />
-                )}
-              </span>
+              {editing.type !== 'transfer' && !editing.isReconciliation && resolveMerchantBrand(editing.merchant) ? (
+                <MerchantLogo
+                  name={editing.merchant}
+                  color={detailCategory?.color ?? 'slate'}
+                  size="md"
+                  className="h-12 w-12 rounded-2xl"
+                />
+              ) : (
+                <span
+                  className={`icon-squircle flex h-12 w-12 items-center justify-center rounded-2xl ${
+                    editing.type === 'transfer'
+                      ? 'bg-[#EAF1FA] dark:bg-[#17263A] text-[#2563A8] dark:text-[#75B4F8]'
+                      : editing.type === 'income'
+                        ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                        : `${detailCatMeta.bg} ${detailCatMeta.text}`
+                  }`}
+                >
+                  {editing.type === 'transfer' ? (
+                    <ArrowLeftRight className="h-5 w-5" />
+                  ) : (
+                    <CategoryIcon icon={detailCategory?.icon ?? 'layers'} className="h-5 w-5" />
+                  )}
+                </span>
+              )}
             </div>
             <p className="mt-2.5 text-base font-bold text-[#111820] dark:text-[#F1F5F9] break-words">
               {editing.merchant || editing.categoryName || 'Transaction'}
@@ -865,13 +883,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               <span className="text-xs font-medium uppercase tracking-wider text-[#738291] dark:text-[#8E9EAE]">
                 Account
               </span>
-              <span className="font-semibold text-right text-[#111820] dark:text-[#F1F5F9] truncate max-w-[65%]">
-                {editing.type === 'transfer'
-                  ? `${editing.accountName || fromAccount?.name || 'Source'} → ${
-                      editing.toAccountName || toAccount?.name || 'Destination'
-                    }`
-                  : editing.accountName || fromAccount?.name || 'Unlinked'}
-              </span>
+              {(() => {
+                const matchedAcc = accounts.find((a) => a.id === editing.accountId);
+                const matchedCard = !matchedAcc ? creditCards.find((c) => c.id === editing.accountId) : undefined;
+                const displayAccName =
+                  editing.type === 'transfer'
+                    ? `${editing.accountName || fromAccount?.name || 'Source'} → ${
+                        editing.toAccountName || toAccount?.name || 'Destination'
+                      }`
+                    : editing.accountName || fromAccount?.name || 'Unlinked';
+                return (
+                  <span className="inline-flex items-center gap-2 font-semibold text-right text-[#111820] dark:text-[#F1F5F9] max-w-[68%]">
+                    {(matchedAcc || matchedCard) && (
+                      <AccountLogo
+                        name={matchedAcc?.name ?? matchedCard?.name ?? displayAccName}
+                        institution={matchedAcc?.institution ?? matchedCard?.issuer ?? ''}
+                        preset={matchedAcc?.preset}
+                        accountType={matchedAcc?.accountType}
+                        isCreditCard={Boolean(matchedCard)}
+                        color={matchedAcc?.color ?? 'indigo'}
+                        size="xs"
+                      />
+                    )}
+                    <span className="truncate">{displayAccName}</span>
+                  </span>
+                );
+              })()}
             </div>
 
             {editing.type !== 'transfer' && (
@@ -879,8 +916,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <span className="text-xs font-medium uppercase tracking-wider text-[#738291] dark:text-[#8E9EAE]">
                   {editing.type === 'income' ? 'Source' : 'Category'}
                 </span>
-                <span className="font-semibold text-[#111820] dark:text-[#F1F5F9] truncate max-w-[65%]">
-                  {editing.categoryName || detailCategory?.name || 'No category'}
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#111820] dark:text-[#F1F5F9] max-w-[68%]">
+                  {detailCategory && (
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${detailCatMeta.bg} ${detailCatMeta.text}`}>
+                      <CategoryIcon icon={detailCategory.icon} className="h-3 w-3" />
+                    </span>
+                  )}
+                  <span className="truncate">
+                    {editing.categoryName || detailCategory?.name || 'No category'}
+                  </span>
                 </span>
               </div>
             )}
@@ -917,10 +961,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               <span className="text-xs font-medium uppercase tracking-wider text-[#738291] dark:text-[#8E9EAE]">
                 Space
               </span>
-              <span className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
+              <span className="font-semibold text-right text-[#111820] dark:text-[#F1F5F9]">
                 {editing.scope === 'together' && togetherSpace
-                  ? `${togetherSpace.name} (Shared)`
-                  : 'Mine (Private)'}
+                  ? `${togetherSpace.name}${editing.loggedByName ? ` · ${editing.loggedByName}` : ''}`
+                  : 'Personal (Just Me)'}
               </span>
             </div>
 
@@ -1040,28 +1084,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           ))}
         </div>
 
-        {togetherSpace && !editing && (
-          <div className="surface-recessed grid grid-cols-2 gap-1.5 rounded-2xl p-1">
-            {(['mine', 'together'] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setScope(opt);
-                }}
-                className={`relative min-h-[38px] rounded-xl text-xs font-medium truncate px-2 transition-colors duration-150 ${
-                  scope === opt
-                    ? 'bg-white dark:bg-[#262338] shadow-xs text-brand-ink'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                <span className="relative z-10">
-                  {opt === 'mine' ? 'Mine (Private)' : `${togetherSpace.name} (Shared)`}
-                </span>
-              </button>
-            ))}
-          </div>
+        {!editing && (
+          <SpaceDropdown
+            mode="picker"
+            value={scope}
+            onChange={setScope}
+            ariaLabel="Transaction space"
+          />
         )}
 
         {editing?.isReconciliation && (
@@ -1530,7 +1559,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     disabled={isReadOnlyMemberTx}
                     value={categoryId}
                     onChange={setCategoryId}
-                    options={categoryOptions}
+                    groups={categorySelectGroups}
                     ariaLabel="Category"
                     searchable
                     searchPlaceholder="Search categories…"

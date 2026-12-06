@@ -149,6 +149,7 @@ export interface CategoryInput {
   icon: CategoryIconKey;
   groupId?: string;
   categoryType?: 'expense' | 'income';
+  sortOrder?: number;
 }
 
 export interface TransactionInput {
@@ -468,8 +469,10 @@ interface FinanceContextValue {
   clearMonthSavingsTarget: (monthKey: string) => Promise<void>;
   saveCategoryGroup: (input: CategoryGroupInput, existingId?: string) => Promise<void>;
   deleteCategoryGroup: (id: string) => Promise<void>;
+  reorderCategoryGroups: (orderedIds: string[]) => Promise<void>;
   saveCategory: (input: CategoryInput, existingId?: string) => Promise<BudgetCategory | null>;
   deleteCategory: (id: string) => Promise<void>;
+  reorderCategories: (orderedIds: string[]) => Promise<void>;
   saveTransaction: (
     input: TransactionInput,
     existingId?: string,
@@ -552,6 +555,7 @@ interface FinanceContextValue {
   completeOnboardingSetup: (input: OnboardingSetupInput) => Promise<void>;
   saveRoutinePreset: (routine: RoutinePreset) => Promise<void>;
   deleteRoutinePreset: (routineId: string) => Promise<void>;
+  reorderRoutines: (orderedIds: string[]) => Promise<void>;
   logRoutinePreset: (
     routine: RoutinePreset,
     options?: {date?: string; scope?: 'mine' | 'together'}
@@ -565,6 +569,62 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 const LOCAL_THEME_KEY = 'stakd_theme_pref';
 const LOCAL_PRIVACY_KEY = 'stakd_privacy_pref';
+const LOCAL_GROUP_ORDER_KEY = 'stakd_cat_group_order_v1';
+const LOCAL_CAT_ORDER_KEY = 'stakd_cat_item_order_v1';
+
+function readOrderMap(storageKey: string): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeOrderMap(storageKey: string, map: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function applyCategoryGroupOrder(groups: CategoryGroup[]): CategoryGroup[] {
+  const localMap = readOrderMap(LOCAL_GROUP_ORDER_KEY);
+  return [...groups]
+    .map((g) => ({
+      ...g,
+      sortOrder: typeof localMap[g.id] === 'number' ? localMap[g.id] : g.sortOrder,
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+}
+
+function applyCategoryOrder(cats: BudgetCategory[]): BudgetCategory[] {
+  const localMap = readOrderMap(LOCAL_CAT_ORDER_KEY);
+  return [...cats]
+    .map((c) => ({
+      ...c,
+      sortOrder:
+        typeof localMap[c.id] === 'number'
+          ? localMap[c.id]
+          : typeof c.sortOrder === 'number'
+            ? c.sortOrder
+            : undefined,
+    }))
+    .sort(
+      (a, b) =>
+        (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+    );
+}
 
 function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'system';
@@ -1409,9 +1469,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onSnapshot(
         query(collection(db, catPath), where('ownerId', '==', uid)),
         (snap) => {
-          const rows = snap.docs
-            .map((d) => ({id: d.id, ...(d.data() as Omit<BudgetCategory, 'id'>)}))
-            .sort((a, b) => a.name.localeCompare(b.name));
+          const rows = applyCategoryOrder(
+            snap.docs.map((d) => ({id: d.id, ...(d.data() as Omit<BudgetCategory, 'id'>)}))
+          );
           setCategories(rows);
           markLoaded('categories');
         },
@@ -1559,9 +1619,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onSnapshot(
         query(collection(db, groupPath), where('ownerId', '==', uid)),
         (snap) => {
-          const rows = snap.docs
-            .map((d) => ({id: d.id, ...(d.data() as Omit<CategoryGroup, 'id'>)}))
-            .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+          const rows = applyCategoryGroupOrder(
+            snap.docs.map((d) => ({id: d.id, ...(d.data() as Omit<CategoryGroup, 'id'>)}))
+          );
           setCategoryGroups(rows);
           markLoaded('categoryGroups');
         },
@@ -2189,6 +2249,38 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user]
   );
 
+  const reorderCategoryGroups = useCallback(
+    async (orderedIds: string[]) => {
+      if (orderedIds.length === 0) return;
+      const orderMap = {...readOrderMap(LOCAL_GROUP_ORDER_KEY)};
+      orderedIds.forEach((id, idx) => {
+        orderMap[id] = idx;
+      });
+      writeOrderMap(LOCAL_GROUP_ORDER_KEY, orderMap);
+
+      setCategoryGroups((prev) =>
+        [...prev]
+          .map((g) => (typeof orderMap[g.id] === 'number' ? {...g, sortOrder: orderMap[g.id]} : g))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      );
+
+      if (!user) return;
+      try {
+        const batch = writeBatch(db);
+        orderedIds.forEach((id, idx) => {
+          batch.update(doc(db, 'users', user.uid, 'categoryGroups', id), {
+            sortOrder: idx,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+      } catch {
+        // Graceful fallback: local order already saved
+      }
+    },
+    [user]
+  );
+
   // Categories
   const saveCategory = useCallback(
     async (input: CategoryInput, existingId?: string): Promise<BudgetCategory | null> => {
@@ -2201,6 +2293,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const extra: Record<string, unknown> = {};
       if (input.groupId !== undefined) extra.groupId = clampString(input.groupId, LIMITS.ID_MAX);
       if (input.categoryType !== undefined) extra.categoryType = input.categoryType;
+      if (typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)) {
+        extra.sortOrder = clampNumber(input.sortOrder, 0, 10_000);
+      }
 
       try {
         if (existingId) {
@@ -2233,6 +2328,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           icon: input.icon,
           ...(input.groupId ? {groupId: clampString(input.groupId, LIMITS.ID_MAX)} : {}),
           categoryType: input.categoryType ?? 'expense',
+          ...(typeof input.sortOrder === 'number' ? {sortOrder: input.sortOrder} : {}),
         };
       } catch (error) {
         handleCloudError(
@@ -2254,6 +2350,41 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         await deleteDoc(doc(db, 'users', user.uid, 'budgetCategories', id));
       } catch (error) {
         handleCloudError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
+  );
+
+  const reorderCategories = useCallback(
+    async (orderedIds: string[]) => {
+      if (orderedIds.length === 0) return;
+      const orderMap = {...readOrderMap(LOCAL_CAT_ORDER_KEY)};
+      orderedIds.forEach((id, idx) => {
+        orderMap[id] = idx;
+      });
+      writeOrderMap(LOCAL_CAT_ORDER_KEY, orderMap);
+
+      setCategories((prev) =>
+        [...prev]
+          .map((c) => (typeof orderMap[c.id] === 'number' ? {...c, sortOrder: orderMap[c.id]} : c))
+          .sort(
+            (a, b) =>
+              (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+          )
+      );
+
+      if (!user) return;
+      try {
+        const batch = writeBatch(db);
+        orderedIds.forEach((id, idx) => {
+          batch.update(doc(db, 'users', user.uid, 'budgetCategories', id), {
+            sortOrder: idx,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+      } catch {
+        // Graceful fallback: local order already saved
       }
     },
     [user]
@@ -5611,6 +5742,25 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [profile?.routines, updatePreferences]
   );
 
+  const reorderRoutines = useCallback(
+    async (orderedIds: string[]) => {
+      const existing = profile?.routines ?? [];
+      if (existing.length < 2 || orderedIds.length === 0) return;
+      const byId = new Map(existing.map((r) => [r.id, r]));
+      const next: RoutinePreset[] = [];
+      for (const id of orderedIds) {
+        const found = byId.get(id);
+        if (found) {
+          next.push(found);
+          byId.delete(id);
+        }
+      }
+      for (const rest of byId.values()) next.push(rest);
+      await updatePreferences({routines: next});
+    },
+    [profile?.routines, updatePreferences]
+  );
+
   const logRoutinePreset = useCallback(
     async (
       routine: RoutinePreset,
@@ -5973,8 +6123,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       clearMonthSavingsTarget,
       saveCategoryGroup,
       deleteCategoryGroup,
+      reorderCategoryGroups,
       saveCategory,
       deleteCategory,
+      reorderCategories,
       saveTransaction,
       importTransactionsBatch,
       deleteTransaction,
@@ -6020,6 +6172,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       completeOnboardingSetup,
       saveRoutinePreset,
       deleteRoutinePreset,
+      reorderRoutines,
       logRoutinePreset,
       savePaydaySplitPlan,
       executePaydaySplit,
@@ -6088,8 +6241,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       clearMonthSavingsTarget,
       saveCategoryGroup,
       deleteCategoryGroup,
+      reorderCategoryGroups,
       saveCategory,
       deleteCategory,
+      reorderCategories,
       saveTransaction,
       importTransactionsBatch,
       deleteTransaction,
@@ -6135,6 +6290,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       completeOnboardingSetup,
       saveRoutinePreset,
       deleteRoutinePreset,
+      reorderRoutines,
       logRoutinePreset,
       savePaydaySplitPlan,
       executePaydaySplit,
@@ -6180,8 +6336,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const effectiveGoals = chosenSpace
       ? devGoalsOverride ?? devFixture.goals
       : (devGoalsOverride ?? devFixture.goals).filter((g) => g.scope !== 'together');
-    const effectiveCategoryGroups = devCategoryGroupsOverride ?? devFixture.categoryGroups;
-    const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
+    const effectiveCategoryGroups = applyCategoryGroupOrder(
+      devCategoryGroupsOverride ?? devFixture.categoryGroups
+    );
+    const effectiveCategories = applyCategoryOrder(
+      devCategoriesOverride ?? devFixture.categories
+    );
     const effectiveTransactions = chosenSpace
       ? devTransactionsOverride ?? devFixture.transactions
       : (devTransactionsOverride ?? devFixture.transactions).filter((t) => t.scope !== 'together');
@@ -6344,6 +6504,34 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               : {}),
           }));
         }
+      },
+      reorderCategoryGroups: async (orderedIds) => {
+        const orderMap = {...readOrderMap(LOCAL_GROUP_ORDER_KEY)};
+        orderedIds.forEach((id, idx) => {
+          orderMap[id] = idx;
+        });
+        writeOrderMap(LOCAL_GROUP_ORDER_KEY, orderMap);
+        setDevCategoryGroupsOverride(
+          applyCategoryGroupOrder(
+            effectiveCategoryGroups.map((g) =>
+              typeof orderMap[g.id] === 'number' ? {...g, sortOrder: orderMap[g.id]} : g
+            )
+          )
+        );
+      },
+      reorderCategories: async (orderedIds) => {
+        const orderMap = {...readOrderMap(LOCAL_CAT_ORDER_KEY)};
+        orderedIds.forEach((id, idx) => {
+          orderMap[id] = idx;
+        });
+        writeOrderMap(LOCAL_CAT_ORDER_KEY, orderMap);
+        setDevCategoriesOverride(
+          applyCategoryOrder(
+            effectiveCategories.map((c) =>
+              typeof orderMap[c.id] === 'number' ? {...c, sortOrder: orderMap[c.id]} : c
+            )
+          )
+        );
       },
       saveCategory: async (input, existingId) => {
         const docId = existingId || makeSafeDocId('cat');
@@ -6943,6 +7131,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ...prev,
           routines: current.filter((r) => r.id !== routineId),
         }));
+      },
+      reorderRoutines: async (orderedIds) => {
+        const current = devProfilePatchOverride?.routines ?? devFixture.profile.routines ?? [];
+        const byId = new Map(current.map((r) => [r.id, r]));
+        const next: RoutinePreset[] = [];
+        for (const id of orderedIds) {
+          const found = byId.get(id);
+          if (found) {
+            next.push(found);
+            byId.delete(id);
+          }
+        }
+        for (const rest of byId.values()) next.push(rest);
+        setDevProfilePatchOverride((prev) => ({...prev, routines: next}));
       },
       logRoutinePreset: async (routine, options) => {
         const targetScope: 'mine' | 'together' =

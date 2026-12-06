@@ -3,12 +3,14 @@ import {
   AirplaneTilt,
   Archive as PhArchive,
   ArrowCounterClockwise,
+  ArrowDown as PhArrowDown,
   ArrowDownLeft as PhArrowDownLeft,
   ArrowLeft as PhArrowLeft,
   ArrowRight as PhArrowRight,
   ArrowsClockwise,
   ArrowsLeftRight,
   ArrowSquareOut,
+  ArrowUp as PhArrowUp,
   ArrowUpRight as PhArrowUpRight,
   Baby as PhBaby,
   Backspace as PhBackspace,
@@ -28,6 +30,7 @@ import {
   CaretDown,
   CaretLeft,
   CaretRight,
+  CaretUp,
   ChartBar,
   Check as PhCheck,
   CheckCircle,
@@ -41,6 +44,7 @@ import {
   CurrencyBtc,
   DeviceMobile,
   DeviceMobileSlash,
+  DotsSixVertical,
   DotsThreeVertical,
   DownloadSimple,
   EnvelopeSimple,
@@ -73,6 +77,7 @@ import {
   Monitor as PhMonitor,
   Moon as PhMoon,
   MusicNotes,
+  Note,
   PauseCircle as PhPauseCircle,
   PawPrint as PhPawPrint,
   PencilSimple,
@@ -179,10 +184,12 @@ export const SlidersHorizontal = fromTabler(
 // --- Phosphor icons: warm, expressive default UI, navigation & categories ---
 export const AlertCircle = WarningCircle;
 export const Archive = PhArchive;
+export const ArrowDown = PhArrowDown;
 export const ArrowDownLeft = PhArrowDownLeft;
 export const ArrowLeft = PhArrowLeft;
 export const ArrowLeftRight = ArrowsLeftRight;
 export const ArrowRight = PhArrowRight;
+export const ArrowUp = PhArrowUp;
 export const ArrowUpRight = PhArrowUpRight;
 export const Baby = PhBaby;
 export const Backspace = PhBackspace;
@@ -206,6 +213,7 @@ export const CheckCircle2 = CheckCircle;
 export const ChevronDown = CaretDown;
 export const ChevronLeft = CaretLeft;
 export const ChevronRight = CaretRight;
+export const ChevronUp = CaretUp;
 export const Clock = PhClock;
 export const Coffee = PhCoffee;
 export const Coins = PhCoins;
@@ -228,6 +236,7 @@ export const Gamepad2 = GameController;
 export const Gift = PhGift;
 export const Globe2 = GlobeHemisphereWest;
 export const GraduationCap = PhGraduationCap;
+export const GripVertical = DotsSixVertical;
 export const Hash = PhHash;
 export const Heart = PhHeart;
 export const Home = House;
@@ -275,6 +284,7 @@ export const ShoppingCart = PhShoppingCart;
 export const Smartphone = DeviceMobile;
 export const Sparkles = Sparkle;
 export const Stethoscope = PhStethoscope;
+export const StickyNote = Note;
 export const Sun = PhSun;
 export const Tag = PhTag;
 export const Target = PhTarget;

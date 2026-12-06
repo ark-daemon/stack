@@ -18,6 +18,8 @@ import {
   Wallet,
 } from '../components/icons';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {SpaceDropdown} from '../components/SpaceDropdown';
+import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {
   buildAxisTooltipOption,
@@ -589,66 +591,35 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </div>
           )}
 
-          {togetherSpace && (
-            <div className="inline-flex rounded-2xl surface-card p-1 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none max-w-full">
-              <button
-                type="button"
-                onClick={() => {
-                  if (ownerFilter !== 'combined') triggerHaptic('selection');
-                  setOwnerFilter('combined');
-                }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                  ownerFilter === 'combined'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                <span className="relative z-10">Combined</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (ownerFilter !== 'mine') triggerHaptic('selection');
-                  setOwnerFilter('mine');
-                }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                  ownerFilter === 'mine'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                <span className="relative z-10">Mine</span>
-              </button>
-              {otherMembers.map((m) => {
-                const words = m.name.trim().split(/\s+/).filter(Boolean);
-                const firstName =
-                  words.find((w) => /[\p{L}\p{N}]/u.test(w)) ?? words[0] ?? 'Member';
-                return (
-                  <button
-                    key={m.uid}
-                    type="button"
-                    title={m.name}
-                    onClick={() => {
-                      if (ownerFilter !== m.uid) triggerHaptic('selection');
-                      setOwnerFilter(m.uid);
-                    }}
-                    className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                      ownerFilter === m.uid
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                    }`}
-                  >
-                    <span
-                      dir="auto"
-                      className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
-                    >
-                      {firstName}&apos;s
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <SpaceDropdown
+              mode="filter"
+              value={ownerFilter === 'mine' ? 'mine' : ownerFilter === 'combined' ? 'all' : 'together'}
+              onChange={(next) => {
+                if (next === 'all') setOwnerFilter('combined');
+                else if (next === 'mine') setOwnerFilter('mine');
+                else setOwnerFilter('combined');
+              }}
+              ariaLabel="Filter net worth by space"
+              className="min-h-[38px] rounded-2xl text-xs"
+            />
+            {otherMembers.length > 0 && (
+              <SelectDropdown
+                variant="toolbar"
+                ariaLabel="Filter net worth by member"
+                value={ownerFilter}
+                onChange={setOwnerFilter}
+                active={ownerFilter !== 'combined'}
+                menuMinWidth={185}
+                options={[
+                  {value: 'combined', label: 'All Members'},
+                  {value: 'mine', label: 'Personal Only'},
+                  ...otherMembers.map((m) => ({value: m.uid, label: m.name})),
+                ]}
+                className="min-h-[38px] rounded-2xl text-xs"
+              />
+            )}
+          </div>
         </div>
       )}
 

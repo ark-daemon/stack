@@ -5,8 +5,8 @@ import {advanceDateByCadence, formatLongDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   buildAccountSelectGroups,
-  buildCategorySelectOptions,
   buildCurrencyOptions,
+  buildGroupedCategorySelectGroups,
 } from '../lib/selectOptions';
 import {
   CURRENCIES,
@@ -21,6 +21,7 @@ import {
 import {DatePicker} from './DatePicker';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
+import {SpaceDropdown} from './SpaceDropdown';
 
 interface RecurringModalProps {
   open: boolean;
@@ -42,6 +43,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
     accounts,
     creditCards,
     categories,
+    categoryGroups,
     currency,
     togetherSpace,
     saveRecurringItem,
@@ -77,9 +79,13 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
     () => CADENCE_KEYS.map((k) => ({value: k, label: RECURRING_CADENCE_META[k].label})),
     []
   );
-  const categoryOptions = useMemo(
-    () => buildCategorySelectOptions(categories, {includeFallbackGeneral: true}),
-    [categories]
+  const categorySelectGroups = useMemo(
+    () =>
+      buildGroupedCategorySelectGroups(categories, categoryGroups, {
+        includeFallbackGeneral: true,
+        categoryTypeFilter: 'expense',
+      }),
+    [categories, categoryGroups]
   );
   const accountGroups = useMemo(
     () =>
@@ -215,7 +221,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           : 'Track subscriptions, rent, utilities, and scheduled paychecks'
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
           {(['expense', 'income'] as const).map((opt) => (
             <button
@@ -234,23 +240,14 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           ))}
         </div>
 
-        {togetherSpace && !editing && (
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
-            {(['mine', 'together'] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setScope(opt)}
-                className={`min-h-[38px] rounded-xl text-xs font-medium transition truncate px-2 ${
-                  scope === opt
-                    ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                {opt === 'mine' ? 'Mine (Private)' : `${togetherSpace.name} (Shared)`}
-              </button>
-            ))}
-          </div>
+        {!editing && (
+          <SpaceDropdown
+            mode="picker"
+            value={scope}
+            onChange={setScope}
+            disabled={isReadOnly}
+            ariaLabel="Recurring schedule space"
+          />
         )}
 
         <div>
@@ -348,8 +345,9 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 disabled={isReadOnly}
                 value={categoryId}
                 onChange={setCategoryId}
-                options={categoryOptions}
+                groups={categorySelectGroups}
                 ariaLabel="Category"
+                searchable
                 searchPlaceholder="Search categories…"
               />
             </div>

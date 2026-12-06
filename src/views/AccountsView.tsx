@@ -20,13 +20,15 @@ import {
 import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
 import {PocketModal} from '../components/PocketModal';
+import {SelectDropdown} from '../components/SelectDropdown';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {
   LIQUIDITY_TIER_META,
   isAccountLowBalance,
   resolveAccountLiquidityTier,
 } from '../lib/financeMetrics';
-import {formatCurrency, formatPossessiveName, formatShortDate} from '../lib/format';
+import {formatCurrency, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   type Account,
@@ -34,6 +36,7 @@ import {
   type CurrencyCode,
   type NavTab,
   type Pocket,
+  type ScopeFilter,
 } from '../types/finance';
 
 interface AccountsViewProps {
@@ -65,8 +68,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     convertToBase,
   } = useFinance();
 
-  // Per-member / scope filter: 'combined' | 'mine' | <memberUid>
-  const [ownerFilter, setOwnerFilter] = useState<string>('combined');
+  // Scalable Space + optional Member filter
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
+  const [memberFilter, setMemberFilter] = useState<string>('all');
   const [sharedCollapsed, setSharedCollapsed] = useState(false);
   const [privateCollapsed, setPrivateCollapsed] = useState(false);
   const [cardsCollapsed, setCardsCollapsed] = useState(false);
@@ -82,22 +86,42 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const [expandedAccountId, setExpandedAccountId] = useState<string | null>(null);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'compact' | 'cards'>(() => {
+  const [layoutMode, setLayoutMode] = useState<'list' | 'cards'>(() => {
     try {
-      const saved = window.localStorage.getItem('stakd_accounts_view_v1');
-      if (saved === 'compact' || saved === 'cards') return saved;
+      const saved = window.localStorage.getItem('stakd_accounts_layout_v1');
+      if (saved === 'list' || saved === 'cards') return saved;
     } catch {
       // ignore storage errors
     }
-    return typeof window !== 'undefined' && window.innerWidth < 640 ? 'compact' : 'cards';
+    return 'cards';
+  });
+  const [density, setDensity] = useState<'compact' | 'comfortable'>(() => {
+    try {
+      const saved = window.localStorage.getItem('stakd_accounts_density_v1');
+      if (saved === 'compact' || saved === 'comfortable') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'compact';
   });
 
-  const handleSetViewMode = (next: 'compact' | 'cards') => {
-    if (next === viewMode) return;
+  const handleSetLayoutMode = (next: 'list' | 'cards') => {
+    if (next === layoutMode) return;
     triggerHaptic('selection');
-    setViewMode(next);
+    setLayoutMode(next);
     try {
-      window.localStorage.setItem('stakd_accounts_view_v1', next);
+      window.localStorage.setItem('stakd_accounts_layout_v1', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleSetDensity = (next: 'compact' | 'comfortable') => {
+    if (next === density) return;
+    triggerHaptic('selection');
+    setDensity(next);
+    try {
+      window.localStorage.setItem('stakd_accounts_density_v1', next);
     } catch {
       // ignore storage errors
     }
@@ -109,17 +133,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   );
 
   const filteredAccounts = useMemo(() => {
-    if (ownerFilter === 'combined') return accounts;
-    if (ownerFilter === 'mine') {
-      return accounts.filter((a) => !user || a.ownerId === user.uid);
-    }
-    return accounts.filter((a) => a.ownerId === ownerFilter);
-  }, [accounts, ownerFilter, user]);
+    return accounts.filter((a) => {
+      if (scopeFilter === 'mine' && a.scope === 'together') return false;
+      if (scopeFilter === 'together' && a.scope !== 'together') return false;
+      if (memberFilter !== 'all' && a.ownerId !== memberFilter) return false;
+      return true;
+    });
+  }, [accounts, scopeFilter, memberFilter]);
 
   const visibleCreditCards = useMemo(() => {
-    if (ownerFilter !== 'combined' && ownerFilter !== 'mine') return [];
+    if (scopeFilter === 'together') return [];
+    if (memberFilter !== 'all' && user && memberFilter !== user.uid) return [];
     return creditCards;
-  }, [creditCards, ownerFilter]);
+  }, [creditCards, scopeFilter, memberFilter, user]);
 
   const sharedGroupAccounts = useMemo(
     () => filteredAccounts.filter((a) => a.scope === 'together'),
@@ -207,63 +233,187 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       .slice(0, 6);
     const isExpanded = expandedAccountId === acc.id;
 
-    if (viewMode === 'compact') {
+    if (density === 'compact') {
       const totalWithPockets = acc.balance + pocketsSum;
       return (
         <div
           key={`${acc.scope ?? 'mine'}_${acc.id}`}
-          className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition hover:bg-[#FAF9FE] dark:hover:bg-[#1B182A]"
+          data-account-card={acc.id}
+          className="surface-card rounded-2xl overflow-hidden transition"
         >
-          <button
-            type="button"
-            onClick={() => (isOwner ? openReconcileAccount(acc) : openEditAccount(acc))}
-            className="flex flex-1 items-center justify-between gap-3 min-w-0 text-left"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h3
-                  dir="auto"
-                  title={acc.name}
-                  className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
-                >
-                  {acc.name}
-                </h3>
-                {accPockets.length > 0 && (
-                  <span className="shrink-0 rounded-md bg-[#E6E6FA]/80 dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-brand-ink">
-                    +{accPockets.length}
-                  </span>
-                )}
-                {isAccountLowBalance(acc) && (
-                  <span className="shrink-0 h-1.5 w-1.5 rounded-full bg-[#B87318]" aria-label="Low balance" />
-                )}
-              </div>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                {formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
-              </p>
-              <p className="text-[10px] font-medium uppercase tracking-wide text-[#738291] dark:text-[#6E7E8F] truncate">
-                {acc.currency}
-                {acc.institution ? ` · ${acc.institution}` : ''}
-                {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
-              </p>
-            </div>
-            <AccountLogo
-              name={acc.name}
-              institution={acc.institution}
-              preset={acc.preset}
-              accountType={acc.accountType}
-              color={acc.color}
-              size="md"
-            />
-          </button>
-          {isOwner && (
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1B182A] transition">
             <button
               type="button"
-              onClick={() => openEditAccount(acc)}
-              aria-label={`Edit ${acc.name}`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+              onClick={() => {
+                triggerHaptic('selection');
+                setExpandedAccountId(isExpanded ? null : acc.id);
+              }}
+              aria-expanded={isExpanded}
+              className="flex flex-1 items-center gap-3 min-w-0 text-left"
             >
-              <Edit3 className="h-3.5 w-3.5" />
+              <AccountLogo
+                name={acc.name}
+                institution={acc.institution}
+                preset={acc.preset}
+                accountType={acc.accountType}
+                color={acc.color}
+                size="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h3
+                    dir="auto"
+                    title={acc.name}
+                    className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                  >
+                    {acc.name}
+                  </h3>
+                  {accPockets.length > 0 && (
+                    <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-brand-ink">
+                      {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
+                    </span>
+                  )}
+                  {isAccountLowBalance(acc) && (
+                    <span
+                      className="shrink-0 h-1.5 w-1.5 rounded-full bg-[#B87318]"
+                      aria-label="Low balance"
+                    />
+                  )}
+                </div>
+                <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
+                  {acc.institution || acc.currency}
+                  {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-sm font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  {formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
+                </p>
+                {acc.currency !== currency && (
+                  <p className="text-[10px] tabular-nums text-[#738291]">
+                    ≈ {formatCurrency(convertToBase(totalWithPockets, acc.currency), currency, {compact: true, masked: privacyMode})}
+                  </p>
+                )}
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
             </button>
+
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => openEditAccount(acc)}
+                aria-label={`Edit ${acc.name}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink transition"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Expandable Pockets + Recent Activity Drawer inside Compact Card */}
+          {isExpanded && (
+            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0F0D18]/85 px-3.5 py-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                  Spendable: <strong className="text-[#111820] dark:text-[#F1F5F9]">{formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}</strong>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => openReconcileAccount(acc)}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2 text-[11px] font-semibold text-brand-ink"
+                    >
+                      <Scale className="h-3 w-3" />
+                      Update balance
+                    </button>
+                  )}
+                  {isOwner && acc.scope !== 'together' && (
+                    <button
+                      type="button"
+                      onClick={() => openNewPocket(acc)}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-accent px-2 text-[11px] font-semibold text-brand-ink"
+                    >
+                      + Pocket
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {accPockets.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
+                    Savings Pockets ({accPockets.length})
+                  </p>
+                  {accPockets.map((pocket) => (
+                    <div
+                      key={pocket.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#14121F] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        {pocket.name}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-semibold tabular-nums text-brand-ink">
+                          {formatCurrency(pocket.balance, acc.currency, {masked: privacyMode})}
+                        </span>
+                        {isOwner && (
+                          <button
+                            type="button"
+                            onClick={() => openEditPocket(acc, pocket, 'transfer')}
+                            className="rounded-lg bg-[#F1F0F6] dark:bg-[#231F36] px-2 py-0.5 text-[10px] font-semibold text-brand-ink"
+                          >
+                            Move
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
+                  Recent Activity ({accLedger.length})
+                </p>
+                {accLedger.length === 0 ? (
+                  <p className="text-xs text-[#738291]">No recent transactions on this wallet.</p>
+                ) : (
+                  accLedger.slice(0, 4).map((tx) => {
+                    const isIncomingTransfer = tx.type === 'transfer' && tx.toAccountId === acc.id;
+                    const isPositive = tx.type === 'income' || isIncomingTransfer;
+                    const displayAmt = isIncomingTransfer && tx.toAmount ? tx.toAmount : tx.amount;
+                    const displayCurr =
+                      isIncomingTransfer && tx.toCurrency ? tx.toCurrency : tx.currency ?? currency;
+                    return (
+                      <div
+                        key={`${tx.scope ?? 'mine'}_${tx.id}`}
+                        className="flex items-center justify-between gap-2 text-xs py-1"
+                      >
+                        <span className="truncate text-[#111820] dark:text-[#F1F5F9]">
+                          {tx.merchant} ·{' '}
+                          <span className="text-[#738291]">{formatShortDate(tx.date)}</span>
+                        </span>
+                        <span
+                          className={`shrink-0 font-semibold tabular-nums ${
+                            isPositive
+                              ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                              : 'text-[#111820] dark:text-[#F1F5F9]'
+                          }`}
+                        >
+                          {isPositive ? '+' : '−'}
+                          {formatCurrency(displayAmt, displayCurr, {masked: privacyMode})}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           )}
         </div>
       );
@@ -520,69 +670,58 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           )}
         </div>
 
-        {/* Recent Activity toggle */}
-        <div className="mt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] pt-1.5">
-          <button
-            type="button"
-            onClick={() => setExpandedAccountId(isExpanded ? null : acc.id)}
-            aria-expanded={isExpanded}
-            className="flex w-full min-h-[42px] items-center justify-between rounded-xl px-1 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] active:bg-[#F1F0F6] dark:active:bg-[#1C192B] transition"
-          >
+        {/* Recent Activity (inline in Comfortable mode) */}
+        <div className="mt-3.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] pt-2.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
             <span>Recent Activity ({accLedger.length})</span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-            />
-          </button>
-
-          {isExpanded && (
-            <div className="animate-origin-top mt-2.5 space-y-2">
-              {accLedger.length === 0 ? (
-                <p className="break-words text-xs text-[#738291] dark:text-[#6E7E8F]">
-                  No transactions linked to {acc.name} yet.
-                </p>
-              ) : (
-                accLedger.map((tx) => {
-                  const isIncomingTransfer = tx.type === 'transfer' && tx.toAccountId === acc.id;
-                  const isPositive = tx.type === 'income' || isIncomingTransfer;
-                  const displayAmt = isIncomingTransfer && tx.toAmount ? tx.toAmount : tx.amount;
-                  const displayCurr =
-                    isIncomingTransfer && tx.toCurrency ? tx.toCurrency : tx.currency ?? currency;
-                  return (
-                    <div
-                      key={`${tx.scope ?? 'mine'}_${tx.id}`}
-                      className="flex items-center justify-between gap-2 text-xs py-1"
-                    >
-                      <div className="min-w-0">
-                        <p
-                          dir="auto"
-                          title={tx.merchant}
-                          className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
-                        >
-                          {tx.merchant}
-                        </p>
-                        <p
-                          title={`${formatShortDate(tx.date)} · ${tx.categoryName}`}
-                          className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
-                        >
-                          {formatShortDate(tx.date)} · {tx.categoryName}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 font-medium tabular-nums ${
-                          isPositive
-                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                            : 'text-[#111820] dark:text-[#F1F5F9]'
-                        }`}
+          </div>
+          <div className="space-y-1.5">
+            {accLedger.length === 0 ? (
+              <p className="break-words text-xs text-[#738291] dark:text-[#6E7E8F]">
+                No transactions linked to {acc.name} yet.
+              </p>
+            ) : (
+              accLedger.slice(0, 4).map((tx) => {
+                const isIncomingTransfer = tx.type === 'transfer' && tx.toAccountId === acc.id;
+                const isPositive = tx.type === 'income' || isIncomingTransfer;
+                const displayAmt = isIncomingTransfer && tx.toAmount ? tx.toAmount : tx.amount;
+                const displayCurr =
+                  isIncomingTransfer && tx.toCurrency ? tx.toCurrency : tx.currency ?? currency;
+                return (
+                  <div
+                    key={`${tx.scope ?? 'mine'}_${tx.id}`}
+                    className="flex items-center justify-between gap-2 text-xs py-0.5"
+                  >
+                    <div className="min-w-0">
+                      <p
+                        dir="auto"
+                        title={tx.merchant}
+                        className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
                       >
-                        {isPositive ? '+' : '−'}
-                        {formatCurrency(displayAmt, displayCurr, {masked: privacyMode})}
-                      </span>
+                        {tx.merchant}
+                      </p>
+                      <p
+                        title={`${formatShortDate(tx.date)} · ${tx.categoryName}`}
+                        className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
+                      >
+                        {formatShortDate(tx.date)} · {tx.categoryName}
+                      </p>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          )}
+                    <span
+                      className={`shrink-0 font-medium tabular-nums ${
+                        isPositive
+                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          : 'text-[#111820] dark:text-[#F1F5F9]'
+                      }`}
+                    >
+                      {isPositive ? '+' : '−'}
+                      {formatCurrency(displayAmt, displayCurr, {masked: privacyMode})}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
     );
@@ -823,77 +962,52 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 w-full">
-          {togetherSpace && (
-            <div className="surface-card inline-flex rounded-2xl p-1 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none max-w-full">
-              <button
-                type="button"
-                onClick={() => {
-                  if (ownerFilter !== 'combined') triggerHaptic('selection');
-                  setOwnerFilter('combined');
-                }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                  ownerFilter === 'combined'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                <span className="relative z-10">Combined</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (ownerFilter !== 'mine') triggerHaptic('selection');
-                  setOwnerFilter('mine');
-                }}
-                className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                  ownerFilter === 'mine'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                <span className="relative z-10">Mine</span>
-              </button>
-              {otherMembers.map((m) => (
-                <button
-                  key={m.uid}
-                  type="button"
-                  title={m.name}
-                  onClick={() => {
-                    if (ownerFilter !== m.uid) triggerHaptic('selection');
-                    setOwnerFilter(m.uid);
-                  }}
-                  className={`relative min-h-[38px] sm:min-h-[34px] rounded-xl px-3.5 sm:px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                    ownerFilter === m.uid
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                  }`}
-                >
-                  <span
-                    dir="auto"
-                    className="relative z-10 inline-block max-w-[120px] truncate align-bottom"
-                  >
-                    {formatPossessiveName(m.name)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2.5 w-full">
+          {/* Left-aligned scalable Space & Member dropdowns + List/Cards + Compact/Comfortable */}
+          <div className="flex flex-wrap items-center gap-2">
+            <SpaceDropdown
+              mode="filter"
+              value={scopeFilter}
+              onChange={(next) => {
+                setScopeFilter(next);
+                if (next === 'mine') setMemberFilter('all');
+              }}
+              ariaLabel="Filter accounts by space"
+              className="min-h-[38px] rounded-2xl text-xs"
+            />
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* List vs Cards view toggle */}
+            {otherMembers.length > 0 && scopeFilter !== 'mine' && (
+              <SelectDropdown
+                variant="toolbar"
+                ariaLabel="Filter accounts by member"
+                value={memberFilter}
+                onChange={setMemberFilter}
+                active={memberFilter !== 'all'}
+                menuMinWidth={180}
+                options={[
+                  {value: 'all', label: 'All Members'},
+                  ...spaceMembers.map((m) => ({
+                    value: m.uid,
+                    label: m.isMe ? `${m.name} (You)` : m.name,
+                  })),
+                ]}
+                className="min-h-[38px] rounded-2xl text-xs"
+              />
+            )}
+
+            {/* List vs Cards toggle */}
             <div
               role="group"
-              aria-label="Accounts view style"
-              className="surface-card inline-flex shrink-0 rounded-2xl p-1"
+              aria-label="Accounts layout"
+              className="surface-recessed inline-flex shrink-0 rounded-2xl p-1"
             >
               <button
                 type="button"
-                onClick={() => handleSetViewMode('compact')}
-                aria-pressed={viewMode === 'compact'}
+                onClick={() => handleSetLayoutMode('list')}
+                aria-pressed={layoutMode === 'list'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
-                  viewMode === 'compact'
-                    ? 'bg-primary text-primary-foreground'
+                  layoutMode === 'list'
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -902,11 +1016,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleSetViewMode('cards')}
-                aria-pressed={viewMode === 'cards'}
+                onClick={() => handleSetLayoutMode('cards')}
+                aria-pressed={layoutMode === 'cards'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
-                  viewMode === 'cards'
-                    ? 'bg-primary text-primary-foreground'
+                  layoutMode === 'cards'
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -915,26 +1029,54 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 flex-1 sm:flex-initial">
-              {onOpenTransfer && (
+            {/* Compact vs Comfortable density toggle */}
+            <div
+              role="group"
+              aria-label="Accounts density"
+              className="surface-recessed inline-flex shrink-0 rounded-2xl p-1"
+            >
+              {(
+                [
+                  {id: 'compact', label: 'Compact'},
+                  {id: 'comfortable', label: 'Comfortable'},
+                ] as const
+              ).map((opt) => (
                 <button
+                  key={opt.id}
                   type="button"
-                  onClick={() => onOpenTransfer()}
-                  className="surface-card inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+                  onClick={() => handleSetDensity(opt.id)}
+                  aria-pressed={density === opt.id}
+                  className={`inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
+                    density === opt.id
+                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
                 >
-                  <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
-                  Transfer
+                  {opt.label}
                 </button>
-              )}
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+            {onOpenTransfer && (
               <button
                 type="button"
-                onClick={openNewAccount}
-                className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium active:scale-[0.98] transition whitespace-nowrap`}
+                onClick={() => onOpenTransfer()}
+                className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
               >
-                <Plus className="h-4 w-4" />
-                Add Account
+                <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
+                Transfer
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={openNewAccount}
+              className={`${onOpenTransfer ? '' : 'col-span-2'} btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium active:scale-[0.98] transition whitespace-nowrap`}
+            >
+              <Plus className="h-4 w-4" />
+              Add Account
+            </button>
           </div>
         </div>
       </div>
@@ -1105,8 +1247,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
               {!sharedCollapsed && (
                 <div
-                  className={`animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 ${
-                    viewMode === 'compact' ? 'gap-2 sm:gap-2.5' : 'gap-3.5 sm:gap-4'
+                  className={`animate-origin-top-left grid items-start ${
+                    layoutMode === 'list'
+                      ? 'grid-cols-1 gap-2'
+                      : density === 'compact'
+                        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
+                        : 'grid-cols-1 lg:grid-cols-2 gap-3.5'
                   }`}
                 >
                   {sharedGroupAccounts.map(renderAccountCard)}
@@ -1146,8 +1292,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
               {!privateCollapsed && (
                 <div
-                  className={`animate-origin-top-left grid grid-cols-1 lg:grid-cols-2 ${
-                    viewMode === 'compact' ? 'gap-2 sm:gap-2.5' : 'gap-3.5 sm:gap-4'
+                  className={`animate-origin-top-left grid items-start ${
+                    layoutMode === 'list'
+                      ? 'grid-cols-1 gap-2'
+                      : density === 'compact'
+                        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
+                        : 'grid-cols-1 lg:grid-cols-2 gap-3.5'
                   }`}
                 >
                   {personalGroupAccounts.map(renderAccountCard)}

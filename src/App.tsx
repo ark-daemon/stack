@@ -211,6 +211,7 @@ const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'overview',
   'portfolio',
   'accounts',
+  'budget',
   'goals',
   'receivables',
   'transactions',

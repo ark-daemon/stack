@@ -10,6 +10,7 @@ interface SheetModalProps {
   title: string;
   subtitle?: string;
   maxWidthClass?: string;
+  desktopLayout?: 'center' | 'drawer';
   onClose: () => void;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -20,6 +21,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   title,
   subtitle,
   maxWidthClass = 'sm:max-w-lg',
+  desktopLayout = 'center',
   onClose,
   footer,
   children,
@@ -47,12 +49,16 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
   if (!rendered || typeof document === 'undefined') return null;
 
+  const isDrawer = desktopLayout === 'drawer';
+
   return createPortal(
     <motion.div
       style={backdropStyle}
-      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
-        open ? '' : 'pointer-events-none'
-      }`}
+      className={`fixed inset-0 z-50 flex ${
+        isDrawer
+          ? 'items-end justify-center sm:items-stretch sm:justify-end p-0'
+          : 'items-end sm:items-center justify-center p-0 sm:p-4'
+      } glass-backdrop ${open ? '' : 'pointer-events-none'}`}
       onClick={() => {
         if (open) onClose();
       }}
@@ -64,7 +70,11 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         ref={panelRef}
         data-sheet-panel
         style={panelStyle}
-        className={`w-full ${maxWidthClass} max-h-[85dvh] sm:max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
+        className={`w-full ${maxWidthClass} ${
+          isDrawer
+            ? 'max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
+            : 'max-h-[85dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border'
+        } flex flex-col bg-white dark:bg-[#14121F] border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}

@@ -596,24 +596,48 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
 
   const groupedCategories = useMemo(() => {
     const q = categorySearch.trim().toLowerCase();
-    const list = (
+    const sortCats = (cats: BudgetCategory[]) =>
+      [...cats].sort(
+        (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+      );
+    const orderedGroups = [...categoryGroups].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+    );
+    const prioritizedGroups =
+      effectiveType === 'income'
+        ? [
+            ...orderedGroups.filter((g) => g.groupType === 'income'),
+            ...orderedGroups.filter((g) => g.groupType !== 'income'),
+          ]
+        : [
+            ...orderedGroups.filter((g) => g.groupType !== 'income'),
+            ...orderedGroups.filter((g) => g.groupType === 'income'),
+          ];
+
+    const pool = (
       effectiveType === 'income'
         ? [...incomeCategories, ...expenseCategories]
         : [...expenseCategories, ...incomeCategories]
     ).filter((c) => !q || c.name.toLowerCase().includes(q));
 
-    const groupNameById = new Map(categoryGroups.map((g) => [g.id, g.name]));
-    const sections = new Map<string, BudgetCategory[]>();
+    const result: {label: string; items: BudgetCategory[]}[] = [];
+    const placedIds = new Set<string>();
 
-    for (const cat of list) {
-      const groupLabel =
-        (cat.groupId && groupNameById.get(cat.groupId)) ||
-        (cat.categoryType === 'income' ? 'Income' : 'Categories');
-      const existing = sections.get(groupLabel);
-      if (existing) existing.push(cat);
-      else sections.set(groupLabel, [cat]);
+    for (const grp of prioritizedGroups) {
+      const items = sortCats(pool.filter((c) => c.groupId === grp.id));
+      if (items.length === 0) continue;
+      items.forEach((c) => placedIds.add(c.id));
+      result.push({label: grp.name, items});
     }
-    return Array.from(sections.entries()).map(([label, items]) => ({label, items}));
+
+    const ungrouped = sortCats(pool.filter((c) => !placedIds.has(c.id)));
+    if (ungrouped.length > 0) {
+      result.push({
+        label: effectiveType === 'income' ? 'Income' : 'Other Categories',
+        items: ungrouped,
+      });
+    }
+    return result;
   }, [categorySearch, effectiveType, expenseCategories, incomeCategories, categoryGroups]);
 
   const groupedAccounts = useMemo(() => {

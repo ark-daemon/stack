@@ -7,9 +7,11 @@ import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart'
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
 import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
-import {Gift} from '../components/icons';
-import {DatePicker} from '../components/DatePicker';
+import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
+import {CategoryIcon} from '../components/CategoryIcon';
+import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
 import {SelectDropdown} from '../components/SelectDropdown';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {computeCashbackSummary, isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
@@ -86,18 +88,26 @@ function enumerateMonths(startMonth: string, endMonth: string): string[] {
   return out;
 }
 
-const PALETTE = ['#7A73C4', '#2E7FB5', '#C48228', '#B4B4F2', '#C84B59', '#288B90', '#9E56AC', '#5C6B7A'];
+const PALETTE = [
+  '#7A73C4',
+  '#2E7FB5',
+  '#C48228',
+  '#B4B4F2',
+  '#C84B59',
+  '#288B90',
+  '#9E56AC',
+  '#5C6B7A',
+];
 
 export const InsightsView: React.FC = () => {
   const {
     transactions,
     categories,
+    categoryGroups,
     accounts,
-    recurringItems,
     currency,
     theme,
     privacyMode,
-    togetherSpace,
     spaceMembers,
     convertToBase,
   } = useFinance();
@@ -109,7 +119,7 @@ export const InsightsView: React.FC = () => {
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [memberFilter, setMemberFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
-  const [mobileSection, setMobileSection] = useState<'spending' | 'cashflow' | 'upcoming'>('spending');
+  const [tagFilter, setTagFilter] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const currentMonth = getCurrentMonthKey();
@@ -142,17 +152,39 @@ export const InsightsView: React.FC = () => {
     for (let i = count - 1; i >= 0; i--) {
       list.push(shiftMonthKey(currentMonth, -i));
     }
-    const startISO = `${list[0]}-01`;
-    const endISO = `${currentMonth}-31`;
     return {
-      rangeStartISO: startISO,
-      rangeEndISO: endISO,
+      rangeStartISO: `${list[0]}-01`,
+      rangeEndISO: `${currentMonth}-31`,
       monthKeys: list,
       useDailyBuckets: false,
       periodLabel: period,
     };
   }, [period, todayISO, customStart, customEnd, currentMonth]);
 
+  // All tags available in the workspace for the #Tags filter dropdown
+  const tagDropdownOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tx of transactions) {
+      for (const raw of tx.tags ?? []) {
+        const clean = raw.replace(/^#/, '').trim().toLowerCase();
+        if (!clean) continue;
+        counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries()).sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    );
+    return [
+      {value: 'all', label: 'All #Tags'},
+      ...sorted.map(([tag, count]) => ({
+        value: tag,
+        label: `#${tag}`,
+        meta: `${count}`,
+      })),
+    ];
+  }, [transactions]);
+
+  // Base transactions in range + space/member/wallet/tag filters
   const filteredTx = useMemo(() => {
     return transactions.filter((t) => {
       if (isExcludedFromCashflow(t)) return false;
@@ -161,9 +193,27 @@ export const InsightsView: React.FC = () => {
       if (scopeFilter === 'together' && t.scope !== 'together') return false;
       if (memberFilter !== 'all' && t.ownerId !== memberFilter) return false;
       if (accountFilter !== 'all' && t.accountId !== accountFilter) return false;
+      if (tagFilter !== 'all') {
+        const txTags = (t.tags ?? []).map((raw) => raw.replace(/^#/, '').trim().toLowerCase());
+        if (!txTags.includes(tagFilter)) return false;
+      }
       return true;
     });
-  }, [transactions, rangeStartISO, rangeEndISO, scopeFilter, memberFilter, accountFilter]);
+  }, [
+    transactions,
+    rangeStartISO,
+    rangeEndISO,
+    scopeFilter,
+    memberFilter,
+    accountFilter,
+    tagFilter,
+  ]);
+
+  // Transactions scoped by optional interactive category slice click
+  const categoryScopedTx = useMemo(() => {
+    if (!selectedCategory) return filteredTx;
+    return filteredTx.filter((t) => t.categoryName === selectedCategory);
+  }, [filteredTx, selectedCategory]);
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -179,7 +229,7 @@ export const InsightsView: React.FC = () => {
   // 1. Spending Over Time (Cumulative curve across filtered dates)
   const cumulativeSpendingData = useMemo(() => {
     const byDate = new Map<string, number>();
-    for (const tx of filteredTx) {
+    for (const tx of categoryScopedTx) {
       if (tx.type !== 'expense') continue;
       const amt = convertToBase(tx.amount, tx.currency ?? currency);
       byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + amt);
@@ -188,9 +238,22 @@ export const InsightsView: React.FC = () => {
     let running = 0;
     return sortedDates.map((d) => {
       running += byDate.get(d) ?? 0;
-      return {date: formatShortDate(d), total: Math.round(running * 100) / 100};
+      return {
+        iso: d,
+        date: formatShortDate(d),
+        dayTotal: Math.round((byDate.get(d) ?? 0) * 100) / 100,
+        total: Math.round(running * 100) / 100,
+      };
     });
-  }, [filteredTx, convertToBase, currency]);
+  }, [categoryScopedTx, convertToBase, currency]);
+
+  const scopedTotalSpend = useMemo(
+    () =>
+      cumulativeSpendingData.length > 0
+        ? cumulativeSpendingData[cumulativeSpendingData.length - 1].total
+        : 0,
+    [cumulativeSpendingData]
+  );
 
   // 2. Category Breakdown Donut
   const categoryBreakdown = useMemo(() => {
@@ -214,11 +277,11 @@ export const InsightsView: React.FC = () => {
     return {rows, totalSpend};
   }, [filteredTx, convertToBase, currency, categoryColorMap]);
 
-  // 3. Top Merchants + concentration headline
+  // 3. Top Merchants (respects interactive Donut selection too!)
   const topMerchants = useMemo(() => {
     const map = new Map<string, {amount: number; count: number}>();
     let totalSpend = 0;
-    for (const tx of filteredTx) {
+    for (const tx of categoryScopedTx) {
       if (tx.type !== 'expense') continue;
       const amt = convertToBase(tx.amount, tx.currency ?? currency);
       const cur = map.get(tx.merchant) ?? {amount: 0, count: 0};
@@ -235,12 +298,12 @@ export const InsightsView: React.FC = () => {
         share: totalSpend > 0 ? (stats.amount / totalSpend) * 100 : 0,
       }))
       .sort((a, b) => b.amount - a.amount)
-      .slice(0, 6);
+      .slice(0, 5);
     const top3Share = sorted.slice(0, 3).reduce((s, r) => s + r.share, 0);
     return {rows: sorted, top3Share};
-  }, [filteredTx, convertToBase, currency]);
+  }, [categoryScopedTx, convertToBase, currency]);
 
-  // 4, 5, 6. Period series (daily buckets for 1W/short custom, monthly otherwise): Income vs Expenses, Net Cash Flow, Savings Rate
+  // 4, 5, 6. Period series: Income vs Expenses, Net Cash Flow, Savings Rate
   const monthlySeries = useMemo(() => {
     if (useDailyBuckets) {
       const days = enumerateDaysISO(rangeStartISO, rangeEndISO);
@@ -286,36 +349,110 @@ export const InsightsView: React.FC = () => {
     });
   }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, convertToBase, currency]);
 
-  // 7. Upcoming Recurring (Next 30 days)
-  const upcomingRecurring = useMemo(() => {
-    const today = getTodayISO();
-    const limitDate = new Date();
-    limitDate.setDate(limitDate.getDate() + 30);
-    const limitISO = `${limitDate.getFullYear()}-${String(limitDate.getMonth() + 1).padStart(2, '0')}-${String(limitDate.getDate()).padStart(2, '0')}`;
+  const periodNetSummary = useMemo(() => {
+    let income = 0;
+    let expenses = 0;
+    for (const p of monthlySeries) {
+      income += p.income;
+      expenses += p.expenses;
+    }
+    const net = income - expenses;
+    const rate = income > 0 ? (net / income) * 100 : 0;
+    return {income, expenses, net, rate};
+  }, [monthlySeries]);
 
-    const items = recurringItems
-      .filter((r) => {
-        if (r.status !== 'active') return false;
-        if (scopeFilter === 'mine' && r.scope === 'together') return false;
-        if (scopeFilter === 'together' && r.scope !== 'together') return false;
-        return r.nextDueDate <= limitISO;
-      })
-      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  // 7. Budget Pace (NEW: Planned vs Actual horizontal bars by Parent Category with day-of-month pace marker)
+  const budgetPace = useMemo(() => {
+    const now = new Date();
+    const day = now.getDate();
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const pacePct = Math.min(96, Math.max(4, (day / daysInMonth) * 100));
 
-    const totalBills = items
-      .filter((r) => r.type === 'expense')
-      .reduce((s, r) => s + convertToBase(r.amount, r.currency), 0);
+    const monthSpentByCatId = new Map<string, number>();
+    for (const tx of transactions) {
+      if (tx.monthKey !== currentMonth || tx.type !== 'expense' || isExcludedFromCashflow(tx)) {
+        continue;
+      }
+      if (scopeFilter === 'mine' && tx.scope === 'together') continue;
+      if (scopeFilter === 'together' && tx.scope !== 'together') continue;
+      if (memberFilter !== 'all' && tx.ownerId !== memberFilter) continue;
+      if (accountFilter !== 'all' && tx.accountId !== accountFilter) continue;
+      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      monthSpentByCatId.set(tx.categoryId, (monthSpentByCatId.get(tx.categoryId) ?? 0) + amt);
+    }
 
-    return {items, totalBills, today};
-  }, [recurringItems, scopeFilter, convertToBase]);
+    const expenseGroups = [...categoryGroups]
+      .filter((g) => g.groupType !== 'income')
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    const groupById = new Map(expenseGroups.map((g) => [g.id, g]));
+
+    const rowsMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        icon: string;
+        color: keyof typeof CATEGORY_COLOR_META;
+        planned: number;
+        actual: number;
+      }
+    >();
+
+    for (const cat of categories) {
+      if (cat.categoryType === 'income') continue;
+      const spent = monthSpentByCatId.get(cat.id) ?? 0;
+      const limit = cat.monthlyLimit || 0;
+      if (limit <= 0 && spent <= 0) continue;
+
+      const parent = cat.groupId ? groupById.get(cat.groupId) : undefined;
+      const key = parent ? parent.id : `cat_${cat.id}`;
+      const existing = rowsMap.get(key) ?? {
+        id: key,
+        name: parent ? parent.name : cat.name,
+        icon: parent ? parent.icon : cat.icon,
+        color: parent ? parent.color : cat.color,
+        planned: 0,
+        actual: 0,
+      };
+      existing.planned += limit;
+      existing.actual += spent;
+      rowsMap.set(key, existing);
+    }
+
+    const rows = Array.from(rowsMap.values())
+      .filter((r) => r.planned > 0)
+      .map((r) => ({
+        ...r,
+        pct: r.planned > 0 ? (r.actual / r.planned) * 100 : 0,
+      }))
+      .sort((a, b) => b.pct - a.pct)
+      .slice(0, 6);
+
+    const totalPlanned = rows.reduce((s, r) => s + r.planned, 0);
+    const totalActual = rows.reduce((s, r) => s + r.actual, 0);
+
+    return {rows, day, daysInMonth, pacePct, totalPlanned, totalActual};
+  }, [
+    transactions,
+    currentMonth,
+    scopeFilter,
+    memberFilter,
+    accountFilter,
+    categories,
+    categoryGroups,
+    convertToBase,
+    currency,
+  ]);
 
   // 8. Tag Leaderboard
   const tagLeaderboard = useMemo(() => {
     const map = new Map<string, {amount: number; count: number}>();
-    for (const tx of filteredTx) {
+    for (const tx of categoryScopedTx) {
       if (!tx.tags || tx.tags.length === 0) continue;
       const amt = convertToBase(tx.amount, tx.currency ?? currency);
-      for (const tag of tx.tags) {
+      for (const raw of tx.tags) {
+        const tag = raw.replace(/^#/, '').trim().toLowerCase();
+        if (!tag) continue;
         const cur = map.get(tag) ?? {amount: 0, count: 0};
         cur.amount += amt;
         cur.count += 1;
@@ -326,7 +463,7 @@ export const InsightsView: React.FC = () => {
       .map(([tag, stats]) => ({tag, ...stats}))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 6);
-  }, [filteredTx, convertToBase, currency]);
+  }, [categoryScopedTx, convertToBase, currency]);
 
   const isDark = theme === 'dark';
 
@@ -337,20 +474,20 @@ export const InsightsView: React.FC = () => {
         colors: {light: ['#C84050'], dark: ['#F87D8A']},
       },
     }),
-    [],
+    []
   );
 
   const spendingChartOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
         colorMap: {total: isDark ? '#F87D8A' : '#C84050'},
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
       }),
     }),
-    [isDark, currency, privacyMode],
+    [isDark, currency, privacyMode]
   );
 
   const categoryConfig = useMemo<ChartConfig>(() => {
@@ -386,13 +523,13 @@ export const InsightsView: React.FC = () => {
       income: {label: 'Income', colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']}},
       expenses: {label: 'Expenses', colors: {light: ['#C84050'], dark: ['#F87D8A']}},
     }),
-    [],
+    []
   );
 
   const incomeExpenseOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
         showCursor: false,
@@ -403,39 +540,53 @@ export const InsightsView: React.FC = () => {
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
       }),
     }),
-    [isDark, currency, privacyMode],
+    [isDark, currency, privacyMode]
   );
 
   const netCashflowData = useMemo(
     () => monthlySeries.map((m) => ({...m, zero: 0})),
-    [monthlySeries],
+    [monthlySeries]
   );
 
+  const isPositiveNet = periodNetSummary.net >= 0;
   const netCashflowConfig = useMemo<ChartConfig>(
     () => ({
       zero: {label: 'Zero', colors: {light: ['#9AA8B6'], dark: ['#52506A']}},
-      net: {label: 'Net Cash Flow', colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']}},
+      net: {
+        label: 'Net Cash Flow',
+        colors: isPositiveNet
+          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
+          : {light: ['#C84050'], dark: ['#F87D8A']},
+      },
     }),
-    [],
+    [isPositiveNet]
   );
 
   const netCashflowOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
         ignoreSeriesKeys: ['zero'],
-        colorMap: {net: isDark ? '#4ADEA8' : '#1F7A5A'},
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+        colorMap: {
+          net: isPositiveNet
+            ? isDark
+              ? '#4ADEA8'
+              : '#1F7A5A'
+            : isDark
+              ? '#F87D8A'
+              : '#C84050',
+        },
+        formatValue: (val) => formatCurrency(val, currency, {signed: true, masked: privacyMode}),
       }),
     }),
-    [isDark, currency, privacyMode],
+    [isDark, isPositiveNet, currency, privacyMode]
   );
 
   const savingsRateData = useMemo(
     () => monthlySeries.map((m) => ({...m, benchmark: 20})),
-    [monthlySeries],
+    [monthlySeries]
   );
 
   const savingsRateBarsData = useMemo(
@@ -458,7 +609,7 @@ export const InsightsView: React.FC = () => {
           borderRadius: entry.savingsRate >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
         },
       })),
-    [monthlySeries, isDark],
+    [monthlySeries, isDark]
   );
 
   const savingsRateConfig = useMemo<ChartConfig>(
@@ -472,18 +623,18 @@ export const InsightsView: React.FC = () => {
         colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']},
       },
     }),
-    [],
+    []
   );
 
   const hasNegativeSavingsRate = useMemo(
     () => monthlySeries.some((m) => m.savingsRate < 0),
-    [monthlySeries],
+    [monthlySeries]
   );
 
   const savingsRateOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 6, right: 10, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
         min: hasNegativeSavingsRate ? undefined : 0,
@@ -496,24 +647,25 @@ export const InsightsView: React.FC = () => {
         formatValue: (val) => (privacyMode ? '••••' : `${val.toFixed(1)}%`),
       }),
     }),
-    [isDark, privacyMode, hasNegativeSavingsRate],
+    [isDark, privacyMode, hasNegativeSavingsRate]
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header + Global Controls (filters stacked cleanly left-aligned under title/subtitle) */}
+    <div className="space-y-4">
+      {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
       <div className="space-y-3">
         <div>
           <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
             Insights
           </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            How fast you spend, top shops, monthly cashflow, and savings rate
+          <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Spending pace, category mix, cash flow, budget limits, and #tags
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-          <div className="grid grid-cols-6 sm:inline-flex rounded-2xl surface-card p-1">
+        {/* Timeframe pills + Scalable Space, Wallets, #Tags dropdowns */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-6 sm:inline-flex rounded-2xl surface-card p-1 w-full sm:w-auto">
             {PERIOD_OPTIONS.map((p) => (
               <button
                 key={p.key}
@@ -522,163 +674,194 @@ export const InsightsView: React.FC = () => {
                   if (period !== p.key) triggerHaptic('selection');
                   setPeriod(p.key);
                 }}
-                className={`relative min-h-[38px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                className={`min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
                   period === p.key
                     ? 'bg-primary text-primary-foreground'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
-                <span className="relative z-10">{p.label}</span>
+                {p.label}
               </button>
             ))}
           </div>
 
-          {period === 'CUSTOM' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="w-[156px]">
-                <DatePicker value={customStart} onChange={setCustomStart} />
-              </div>
-              <span className="text-xs text-[#738291] dark:text-[#6E7E8F]">to</span>
-              <div className="w-[156px]">
-                <DatePicker value={customEnd} onChange={setCustomEnd} />
-              </div>
-            </div>
-          )}
+          <SpaceDropdown
+            mode="filter"
+            value={scopeFilter}
+            onChange={setScopeFilter}
+            ariaLabel="Filter insights by space"
+            className="min-h-[40px] rounded-xl text-xs"
+          />
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            {togetherSpace && (
-              <SelectDropdown
-                variant="toolbar"
-                ariaLabel="Filter insights by workspace scope"
-                value={scopeFilter}
-                onChange={(val) => setScopeFilter(val as ScopeFilter)}
-                active={scopeFilter !== 'all'}
-                menuMinWidth={175}
-                options={[
-                  {value: 'all', label: 'Combined'},
-                  {value: 'mine', label: 'Mine'},
-                  {value: 'together', label: togetherSpace.name},
-                ]}
-                className="min-h-[44px] w-full sm:w-auto rounded-2xl text-xs"
-              />
-            )}
+          <SelectDropdown
+            variant="toolbar"
+            ariaLabel="Filter insights by wallet"
+            value={accountFilter}
+            onChange={setAccountFilter}
+            active={accountFilter !== 'all'}
+            menuMinWidth={230}
+            searchable
+            searchPlaceholder="Search wallets…"
+            groups={buildAccountSelectGroups({
+              accounts,
+              includeSharedGrouping: false,
+              includeCreditCards: false,
+              emptyOptionLabel: 'All Wallets',
+              emptyOptionValue: 'all',
+            })}
+            className="min-h-[40px] rounded-xl text-xs"
+          />
 
-            {spaceMembers.length > 1 && (
-              <SelectDropdown
-                variant="toolbar"
-                ariaLabel="Filter insights by member"
-                value={memberFilter}
-                onChange={setMemberFilter}
-                active={memberFilter !== 'all'}
-                menuMinWidth={195}
-                options={[
-                  {value: 'all', label: 'All Members'},
-                  ...spaceMembers.map((m) => ({
-                    value: m.uid,
-                    label: m.isMe ? `${m.name} (You)` : m.name,
-                  })),
-                ]}
-                className="min-h-[44px] w-full sm:w-auto rounded-2xl text-xs"
-              />
-            )}
+          <SelectDropdown
+            variant="toolbar"
+            ariaLabel="Filter insights by tag"
+            value={tagFilter}
+            onChange={setTagFilter}
+            active={tagFilter !== 'all'}
+            menuMinWidth={185}
+            leadingIcon={<Hash className="h-3.5 w-3.5 text-brand-ink" />}
+            options={tagDropdownOptions}
+            className="min-h-[40px] rounded-xl text-xs"
+          />
 
+          {spaceMembers.length > 1 && (
             <SelectDropdown
               variant="toolbar"
-              ariaLabel="Filter insights by account"
-              value={accountFilter}
-              onChange={setAccountFilter}
-              active={accountFilter !== 'all'}
-              align="right"
-              menuMinWidth={230}
-              searchPlaceholder="Search accounts…"
-              groups={buildAccountSelectGroups({
-                accounts,
-                includeSharedGrouping: false,
-                includeCreditCards: false,
-                emptyOptionLabel: 'All Accounts',
-                emptyOptionValue: 'all',
-              })}
-              className={`min-h-[44px] w-full sm:w-auto rounded-2xl text-xs ${
-                !togetherSpace && spaceMembers.length <= 1 ? 'col-span-2 sm:col-span-1' : ''
-              }`}
+              ariaLabel="Filter insights by member"
+              value={memberFilter}
+              onChange={setMemberFilter}
+              active={memberFilter !== 'all'}
+              menuMinWidth={190}
+              options={[
+                {value: 'all', label: 'All Members'},
+                ...spaceMembers.map((m) => ({
+                  value: m.uid,
+                  label: m.isMe ? `${m.name} (You)` : m.name,
+                })),
+              ]}
+              className="min-h-[40px] rounded-xl text-xs"
+            />
+          )}
+        </div>
+
+        {/* Non-Truncating Full-Width Custom Date Inputs */}
+        {period === 'CUSTOM' && (
+          <div
+            data-insights-custom-dates
+            className="flex flex-col sm:flex-row sm:items-center gap-2"
+          >
+            <input
+              type="date"
+              aria-label="Custom start date"
+              value={customStart}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="surface-card min-h-[40px] w-full sm:w-[196px] rounded-xl px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
+            />
+            <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8] hidden sm:inline">
+              to
+            </span>
+            <input
+              type="date"
+              aria-label="Custom end date"
+              value={customEnd}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="surface-card min-h-[40px] w-full sm:w-[196px] rounded-xl px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
             />
           </div>
-        </div>
+        )}
+
+        {/* Active interactive filter pills (Donut category / #Tag) */}
+        {(selectedCategory || tagFilter !== 'all') && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {selectedCategory && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-brand-ink"
+              >
+                <span>Category: {selectedCategory}</span>
+                <X className="h-3 w-3" />
+              </button>
+            )}
+            {tagFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setTagFilter('all')}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-brand-ink"
+              >
+                <span>#{tagFilter}</span>
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Mobile sticky section switcher (keeps charts scannable without endless scrolling) */}
-      <div className="lg:hidden sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F7F7FA]/86 dark:bg-[#0C0B12]/86 backdrop-blur-lg">
-        <div className="grid grid-cols-3 rounded-2xl surface-card p-1">
-          {(
-            [
-              {id: 'spending', label: 'Spending'},
-              {id: 'cashflow', label: 'Cashflow'},
-              {id: 'upcoming', label: 'Bills & Tags'},
-            ] as const
-          ).map((sec) => (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => {
-                if (mobileSection !== sec.id) triggerHaptic('selection');
-                setMobileSection(sec.id);
-              }}
-              className={`relative min-h-[38px] rounded-xl px-2 text-xs font-medium transition-colors duration-150 ${
-                mobileSection === sec.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-              }`}
-            >
-              <span className="relative z-10">{sec.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Cashback Earned Summary Strip (shown whenever rebates exist in selected period) */}
+      {/* Cashback Earned Strip */}
       {periodCashback.total > 0 && (
-        <div className="surface-card rounded-2xl sm:rounded-3xl px-4 py-3 flex items-center justify-between gap-3 border border-[#1F7A5A]/15 dark:border-[#4ADEA8]/15 bg-[#F4FBF8] dark:bg-[#10221C]">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F5ED] dark:bg-[#16382B] text-[#1F7A5A] dark:text-[#4ADEA8]">
+        <div className="surface-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 border border-[#1F7A5A]/15 dark:border-[#4ADEA8]/15 bg-[#F4FBF8] dark:bg-[#10221C]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E3F5ED] dark:bg-[#16382B] text-[#1F7A5A] dark:text-[#4ADEA8]">
               <Gift className="h-4 w-4" weight="duotone" />
             </span>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                Cashback earned · {periodLabel}
-              </p>
-              <p className="text-[11px] text-[#4E5D6C] dark:text-[#8FB9A8]">
-                {periodCashback.count} {periodCashback.count === 1 ? 'rebate' : 'rebates'} credited back from expenses
-              </p>
-            </div>
+            <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+              Cashback earned ({periodLabel}) · {periodCashback.count}{' '}
+              {periodCashback.count === 1 ? 'rebate' : 'rebates'}
+            </p>
           </div>
-          <span className="shrink-0 text-sm sm:text-lg font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+          <span className="shrink-0 text-sm font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
             {formatCurrency(periodCashback.total, currency, {signed: true, masked: privacyMode})}
           </span>
         </div>
       )}
 
-      {/* 8-Chart Responsive Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* 1. Spending Over Time (Cumulative) */}
+      {/* Full-Width 3-Column Desktop Grid (8 Upgraded Cards) */}
+      <div
+        data-insights-grid
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      >
+        {/* 1. Spending Over Time (with crisp sparse-data state if < 2 points) */}
         <section
-          className={`${mobileSection === 'spending' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="spending-over-time"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 Spending Over Time
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Total spending over {periodLabel}</p>
+              <p className="text-xs text-[#738291] dark:text-[#8A99A8] truncate">
+                {selectedCategory ? `${selectedCategory} · ` : ''}
+                Cumulative spend · {periodLabel}
+              </p>
             </div>
-            <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-              {formatCurrency(categoryBreakdown.totalSpend, currency, {masked: privacyMode})}
+            <span className="shrink-0 text-sm font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+              {formatCurrency(scopedTotalSpend, currency, {masked: privacyMode})}
             </span>
           </div>
 
-          <div className="h-52 sm:h-56">
-            {cumulativeSpendingData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-                No expenses recorded in this period
+          <div className="h-52 w-full shrink-0">
+            {cumulativeSpendingData.length < 2 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                  <TrendingUp className="h-4 w-4" />
+                </span>
+                {cumulativeSpendingData.length === 1 ? (
+                  <>
+                    <p className="mt-2.5 text-base font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      {formatCurrency(cumulativeSpendingData[0].total, currency, {
+                        masked: privacyMode,
+                      })}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#738291] dark:text-[#8A99A8]">
+                      Logged on {cumulativeSpendingData[0].date}. Add expenses on 2+ days to plot a curve.
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-[#738291] dark:text-[#8A99A8]">
+                    No expenses recorded in {periodLabel} yet.
+                  </p>
+                )}
               </div>
             ) : (
               <EChartsLineChart
@@ -702,9 +885,6 @@ export const InsightsView: React.FC = () => {
                 />
                 <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
                 <EChartsLineChart.Line dataKey="total" strokeWidth={2.5}>
-                  {cumulativeSpendingData.length <= 1 ? (
-                    <EChartsLineChart.Dot variant="colored-border" />
-                  ) : null}
                   <EChartsLineChart.ActiveDot variant="border" />
                 </EChartsLineChart.Line>
               </EChartsLineChart>
@@ -712,24 +892,25 @@ export const InsightsView: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. Category Breakdown Donut */}
+        {/* 2. Category Breakdown Donut (interactive click-to-filter) */}
         <section
-          className={`${mobileSection === 'spending' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="category-breakdown"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="flex items-start justify-between gap-2 mb-4">
-            <div>
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 Category Breakdown
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                Tap a category or slice to inspect · {periodLabel}
+              <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
+                Click a slice to filter · {periodLabel}
               </p>
             </div>
             {selectedCategory && (
               <button
                 type="button"
                 onClick={() => setSelectedCategory(null)}
-                className="min-h-[30px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-2.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                className="min-h-[28px] rounded-xl bg-accent px-2.5 text-[11px] font-semibold text-brand-ink"
               >
                 Reset
               </button>
@@ -737,137 +918,143 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {categoryBreakdown.rows.length === 0 ? (
-            <div className="flex h-56 items-center justify-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-              No category spend in this period
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] text-xs text-[#738291] dark:text-[#8A99A8]">
+              No category spend in {periodLabel}
             </div>
-          ) : (() => {
-            const activeSlice = selectedCategory
-              ? categoryBreakdown.rows.find((r) => r.name === selectedCategory) ?? null
-              : null;
-            return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div className="relative h-52">
-                  <EChartsPieChart
-                    data={categoryBreakdown.rows}
-                    config={categoryConfig}
-                    dataKey="value"
-                    nameKey="key"
-                    selectedSector={activeSlice?.key ?? null}
-                    onSelectionChange={(sel) => {
-                      if (!sel) {
-                        setSelectedCategory(null);
-                        return;
-                      }
-                      const matched = categoryBreakdown.rows.find((r) => r.key === sel.dataKey);
-                      setSelectedCategory(matched ? matched.name : null);
-                    }}
-                    className="h-full w-full"
-                    chartOptions={categoryPieOptions}
-                  >
-                    <EChartsPieChart.Pie
-                      innerRadius="60%"
-                      outerRadius="88%"
-                      cornerRadius={5}
-                      paddingAngle={3}
-                      isClickable
-                    />
-                    <EChartsPieChart.Tooltip variant="frosted-glass" roundness="xl" />
-                  </EChartsPieChart>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                    <span className="max-w-[96px] truncate text-[10px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-                      {activeSlice ? activeSlice.name : 'Total'}
-                    </span>
-                    <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                      {formatCurrency(
-                        activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
-                        currency,
-                        {compact: true, masked: privacyMode},
-                      )}
-                    </span>
-                    {activeSlice && (
-                      <span className="text-[10px] font-medium tabular-nums text-brand-ink">
-                        {activeSlice.pct.toFixed(0)}%
+          ) : (
+            (() => {
+              const activeSlice = selectedCategory
+                ? categoryBreakdown.rows.find((r) => r.name === selectedCategory) ?? null
+                : null;
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <div className="relative h-48 w-full">
+                    <EChartsPieChart
+                      data={categoryBreakdown.rows}
+                      config={categoryConfig}
+                      dataKey="value"
+                      nameKey="key"
+                      selectedSector={activeSlice?.key ?? null}
+                      onSelectionChange={(sel) => {
+                        if (!sel) {
+                          setSelectedCategory(null);
+                          return;
+                        }
+                        const matched = categoryBreakdown.rows.find((r) => r.key === sel.dataKey);
+                        setSelectedCategory(matched ? matched.name : null);
+                      }}
+                      className="h-full w-full"
+                      chartOptions={categoryPieOptions}
+                    >
+                      <EChartsPieChart.Pie
+                        innerRadius="60%"
+                        outerRadius="88%"
+                        cornerRadius={5}
+                        paddingAngle={3}
+                        isClickable
+                      />
+                      <EChartsPieChart.Tooltip variant="frosted-glass" roundness="xl" />
+                    </EChartsPieChart>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-5">
+                      <span className="max-w-[90px] truncate text-[10px] uppercase tracking-wider text-[#738291]">
+                        {activeSlice ? activeSlice.name : 'Total'}
                       </span>
-                    )}
+                      <span className="text-sm font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        {formatCurrency(
+                          activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
+                          currency,
+                          {compact: true, masked: privacyMode}
+                        )}
+                      </span>
+                      {activeSlice && (
+                        <span className="text-[10px] font-semibold tabular-nums text-brand-ink">
+                          {activeSlice.pct.toFixed(0)}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 max-h-48 overflow-y-auto pr-0.5">
+                    {categoryBreakdown.rows.map((row) => {
+                      const isSelected = activeSlice?.name === row.name;
+                      return (
+                        <button
+                          key={row.name}
+                          type="button"
+                          title={row.name}
+                          onClick={() =>
+                            setSelectedCategory((prev) => (prev === row.name ? null : row.name))
+                          }
+                          aria-pressed={isSelected}
+                          className={`no-press flex w-full min-h-[32px] items-center justify-between gap-2 rounded-xl px-2 text-left text-xs transition ${
+                            isSelected
+                              ? 'bg-accent text-brand-ink font-semibold'
+                              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{backgroundColor: row.color}}
+                            />
+                            <span
+                              dir="auto"
+                              className={`truncate ${
+                                isSelected
+                                  ? 'text-brand-ink'
+                                  : 'text-[#4E5D6C] dark:text-[#CBD5E1]'
+                              }`}
+                            >
+                              {row.name}
+                            </span>
+                          </div>
+                          <span className="shrink-0 tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                            {row.pct.toFixed(0)}%
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-
-                <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-                  {categoryBreakdown.rows.map((row) => {
-                    const isSelected = activeSlice?.name === row.name;
-                    return (
-                      <button
-                        key={row.name}
-                        type="button"
-                        title={row.name}
-                        onClick={() =>
-                          setSelectedCategory((prev) => (prev === row.name ? null : row.name))
-                        }
-                        aria-pressed={isSelected}
-                        className={`no-press flex w-full min-h-[38px] items-center justify-between gap-2 rounded-xl px-2.5 text-left text-xs transition ${
-                          isSelected
-                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                            : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{backgroundColor: row.color}}
-                          />
-                          <span
-                            dir="auto"
-                            className={`truncate ${
-                              isSelected
-                                ? 'font-semibold text-brand-ink'
-                                : 'text-[#4E5D6C] dark:text-[#CBD5E1]'
-                            }`}
-                          >
-                            {row.name}
-                          </span>
-                        </div>
-                        <span className="shrink-0 tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                          {row.pct.toFixed(0)}%
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
+              );
+            })()
+          )}
         </section>
 
         {/* 3. Top Merchants */}
         <section
-          className={`${mobileSection === 'spending' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="top-merchants"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="mb-4">
+          <div className="mb-3">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Top Merchants
             </h2>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-              {topMerchants.rows.length === 1
-                ? `Top merchant makes up ${topMerchants.top3Share.toFixed(0)}% of your spending`
-                : topMerchants.rows.length > 1
-                  ? `Top ${Math.min(3, topMerchants.rows.length)} merchants make up ${topMerchants.top3Share.toFixed(0)}% of your spending`
+            <p className="text-xs text-[#738291] dark:text-[#8A99A8] truncate">
+              {selectedCategory
+                ? `Inside ${selectedCategory}`
+                : topMerchants.rows.length > 0
+                  ? `Top ${Math.min(3, topMerchants.rows.length)} account for ${topMerchants.top3Share.toFixed(0)}% of spend`
                   : 'Highest spend destinations'}
             </p>
           </div>
 
           {topMerchants.rows.length === 0 ? (
-            <div className="flex h-52 items-center justify-center text-xs text-[#738291] dark:text-[#6E7E8F]">
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] text-xs text-[#738291] dark:text-[#8A99A8]">
               No merchants recorded yet
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 flex-1">
               {topMerchants.rows.map((m) => {
                 const maxVal = topMerchants.rows[0].amount || 1;
-                const widthPct = Math.max(4, (m.amount / maxVal) * 100);
+                const widthPct = Math.max(6, (m.amount / maxVal) * 100);
                 return (
                   <div key={m.merchant} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {resolveMerchantBrand(m.merchant) && (
+                          <MerchantLogo name={m.merchant} size="xs" className="h-5 w-5 rounded-md" />
+                        )}
                         <span
                           dir="auto"
                           title={m.merchant}
@@ -875,8 +1062,8 @@ export const InsightsView: React.FC = () => {
                         >
                           {m.merchant}
                         </span>
-                        <span className="shrink-0 font-normal text-[#738291] dark:text-[#6E7E8F]">
-                          · {m.count}×
+                        <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                          {m.count}× · {Math.round(m.share)}%
                         </span>
                       </div>
                       <span className="shrink-0 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
@@ -898,16 +1085,19 @@ export const InsightsView: React.FC = () => {
 
         {/* 4. Income vs Expenses */}
         <section
-          className={`${mobileSection === 'cashflow' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="income-vs-expenses"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="mb-4">
+          <div className="mb-3">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-              Income vs Expenses
+              Income vs. Expenses
             </h2>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Monthly inflow vs outflow comparison</p>
+            <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
+              Inflow vs. outflow · {periodLabel}
+            </p>
           </div>
 
-          <div className="h-52 sm:h-56">
+          <div className="h-52 w-full shrink-0">
             <EChartsBarChart
               data={monthlySeries}
               config={incomeExpenseConfig}
@@ -937,63 +1127,120 @@ export const InsightsView: React.FC = () => {
 
         {/* 5. Net Cash Flow */}
         <section
-          className={`${mobileSection === 'cashflow' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="net-cash-flow"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-              Net Cash Flow
-            </h2>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Monthly surplus or deficit</p>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                Net Cash Flow
+              </h2>
+              <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
+                Surplus or deficit · {periodLabel}
+              </p>
+            </div>
+            <span
+              className={`shrink-0 text-xs font-bold tabular-nums ${
+                isPositiveNet
+                  ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                  : 'text-[#C84050] dark:text-[#F87D8A]'
+              }`}
+            >
+              {formatCurrency(periodNetSummary.net, currency, {
+                signed: true,
+                compact: Math.abs(periodNetSummary.net) >= 100_000,
+                masked: privacyMode,
+              })}
+            </span>
           </div>
 
-          <div className="h-52 sm:h-56">
-            <EChartsAreaChart
-              data={netCashflowData}
-              config={netCashflowConfig}
-              xDataKey="month"
-              curveType="monotone"
-              className="h-full w-full"
-              chartOptions={netCashflowOptions}
-            >
-              <EChartsAreaChart.Grid />
-              <EChartsAreaChart.XAxis dataKey="month" hideDots />
-              <EChartsAreaChart.YAxis
-                hideDots
-                tickFormatter={(v) =>
-                  formatCurrency(Number(v ?? 0), currency, {
-                    compact: true,
+          <div className="h-52 w-full shrink-0">
+            {netCashflowData.length < 2 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+                <p
+                  className={`text-lg font-bold tabular-nums ${
+                    isPositiveNet
+                      ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                  }`}
+                >
+                  {formatCurrency(periodNetSummary.net, currency, {
+                    signed: true,
                     masked: privacyMode,
-                  })
-                }
-              />
-              <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
-              <EChartsAreaChart.Area
-                dataKey="zero"
-                variant="none"
-                strokeVariant="dashed"
-                strokeWidth={1}
-              />
-              <EChartsAreaChart.Area dataKey="net" variant="gradient" strokeVariant="solid" strokeWidth={2.5}>
-                <EChartsAreaChart.ActiveDot variant="border" />
-              </EChartsAreaChart.Area>
-            </EChartsAreaChart>
+                  })}
+                </p>
+                <p className="mt-1 text-xs text-[#738291] dark:text-[#8A99A8]">
+                  Switch to 3M or 6M to compare net flow across multiple months.
+                </p>
+              </div>
+            ) : (
+              <EChartsAreaChart
+                data={netCashflowData}
+                config={netCashflowConfig}
+                xDataKey="month"
+                curveType="monotone"
+                className="h-full w-full"
+                chartOptions={netCashflowOptions}
+              >
+                <EChartsAreaChart.Grid />
+                <EChartsAreaChart.XAxis dataKey="month" hideDots />
+                <EChartsAreaChart.YAxis
+                  hideDots
+                  tickFormatter={(v) =>
+                    formatCurrency(Number(v ?? 0), currency, {
+                      compact: true,
+                      masked: privacyMode,
+                    })
+                  }
+                />
+                <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+                <EChartsAreaChart.Area
+                  dataKey="zero"
+                  variant="none"
+                  strokeVariant="dashed"
+                  strokeWidth={1}
+                />
+                <EChartsAreaChart.Area
+                  dataKey="net"
+                  variant="gradient"
+                  strokeVariant="solid"
+                  strokeWidth={2.5}
+                >
+                  <EChartsAreaChart.ActiveDot variant="border" />
+                </EChartsAreaChart.Area>
+              </EChartsAreaChart>
+            )}
           </div>
         </section>
 
-        {/* 6. Savings Rate */}
+        {/* 6. Savings Rate (with dashed 20% benchmark) */}
         <section
-          className={`${mobileSection === 'cashflow' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="savings-rate"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 Savings Rate
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Percentage of income saved · 20% benchmark</p>
+              <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
+                Dashed 20% benchmark · {periodLabel}
+              </p>
             </div>
+            <span
+              className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${
+                periodNetSummary.rate >= 20
+                  ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                  : periodNetSummary.rate >= 0
+                    ? 'bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]'
+                    : 'bg-[#FCEEEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+              }`}
+            >
+              {privacyMode ? '••%' : `${periodNetSummary.rate.toFixed(0)}%`}
+            </span>
           </div>
 
-          <div className="h-52 sm:h-56">
+          <div className="h-52 w-full shrink-0">
             <EChartsComposedChart
               data={savingsRateData}
               config={savingsRateConfig}
@@ -1012,7 +1259,7 @@ export const InsightsView: React.FC = () => {
                 dataKey="savingsRate"
                 radius={6}
                 barProps={{
-                  barMaxWidth: 34,
+                  barMaxWidth: 32,
                   data: savingsRateBarsData,
                 }}
               />
@@ -1034,61 +1281,105 @@ export const InsightsView: React.FC = () => {
           </div>
         </section>
 
-        {/* 7. Upcoming Recurring (30d) */}
+        {/* 7. Budget Pace (NEW: Planned vs Actual by Parent Group + Day-of-Month Pace Marker) */}
         <section
-          className={`${mobileSection === 'upcoming' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="budget-pace"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-start justify-between gap-2 mb-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                Upcoming Recurring (30d)
+                Budget Pace
               </h2>
-              <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Scheduled bills & paychecks due soon</p>
+              <p className="text-xs text-[#738291] dark:text-[#8A99A8] inline-flex items-center gap-1.5">
+                <span>Planned vs. actual</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <span className="inline-block h-2.5 w-[2px] rounded-full bg-[#111820]/55 dark:bg-white/65" />
+                  Day {budgetPace.day}/{budgetPace.daysInMonth}
+                </span>
+              </p>
             </div>
-            <span className="shrink-0 text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Bills {formatCurrency(upcomingRecurring.totalBills, currency, {masked: privacyMode})}
-            </span>
+            {budgetPace.totalPlanned > 0 && (
+              <span className="shrink-0 text-xs font-bold tabular-nums text-[#4E5D6C] dark:text-[#CBD5E1]">
+                {privacyMode
+                  ? '••%'
+                  : `${Math.round((budgetPace.totalActual / budgetPace.totalPlanned) * 100)}%`}
+              </span>
+            )}
           </div>
 
-          {upcomingRecurring.items.length === 0 ? (
-            <div className="flex h-44 items-center justify-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-              No recurring items due in the next 30 days
+          {budgetPace.rows.length === 0 ? (
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                <Target className="h-4 w-4" />
+              </span>
+              <p className="mt-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                No monthly limits set yet
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                Set allowances in Budget to track your daily spend pace here.
+              </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#111820]/[0.06] dark:divide-white/[0.06]">
-              {upcomingRecurring.items.slice(0, 6).map((item) => {
-                const overdue = item.nextDueDate < upcomingRecurring.today;
+            <div className="space-y-3 flex-1">
+              {budgetPace.rows.map((row) => {
+                const isOver = row.actual > row.planned;
+                const isAheadOfPace = !isOver && row.pct > budgetPace.pacePct + 12;
+                const tone = CATEGORY_COLOR_META[row.color] ?? CATEGORY_COLOR_META.sage;
+                const barClass = isOver
+                  ? 'bg-[#C84050] dark:bg-[#F87D8A]'
+                  : isAheadOfPace
+                    ? 'bg-[#B87318] dark:bg-[#F0B95B]'
+                    : 'bg-[#1F7A5A] dark:bg-[#4ADEA8]';
                 return (
-                  <div
-                    key={`${item.scope ?? 'mine'}_${item.id}`}
-                    className="flex items-center justify-between gap-3 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p
-                        dir="auto"
-                        title={item.title}
-                        className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                      >
-                        {item.title}
-                      </p>
-                      <p
-                        title={`${overdue ? 'Overdue · ' : ''}${formatShortDate(item.nextDueDate)} · ${item.categoryName}`}
-                        className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
-                      >
-                        {overdue ? 'Overdue · ' : ''}
-                        {formatShortDate(item.nextDueDate)} · {item.categoryName}
-                      </p>
+                  <div key={row.id} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
+                        >
+                          <CategoryIcon icon={row.icon} className="h-3 w-3" />
+                        </span>
+                        <span className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
+                          {row.name}
+                        </span>
+                      </div>
+                      <span className="shrink-0 tabular-nums text-[11px]">
+                        <strong
+                          className={
+                            isOver
+                              ? 'text-[#C84050] dark:text-[#F87D8A]'
+                              : 'text-[#111820] dark:text-[#F1F5F9]'
+                          }
+                        >
+                          {formatCurrency(row.actual, currency, {
+                            compact: row.actual >= 100_000,
+                            masked: privacyMode,
+                          })}
+                        </strong>
+                        <span className="text-[#738291] dark:text-[#8A99A8]">
+                          {' '}
+                          / {formatCurrency(row.planned, currency, {
+                            compact: row.planned >= 100_000,
+                            masked: privacyMode,
+                          })}
+                        </span>
+                      </span>
                     </div>
-                    <span
-                      className={`shrink-0 text-sm font-semibold tabular-nums ${
-                        item.type === 'income'
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                          : 'text-[#111820] dark:text-[#F1F5F9]'
-                      }`}
-                    >
-                      {item.type === 'income' ? '+' : '-'}
-                      {formatCurrency(item.amount, item.currency, {masked: privacyMode})}
-                    </span>
+                    <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                      <div className="h-full w-full overflow-hidden rounded-full">
+                        <div
+                          className={`h-full rounded-full transition-all duration-150 ${barClass}`}
+                          style={{width: `${Math.min(100, Math.max(2, row.pct))}%`}}
+                        />
+                      </div>
+                      <span
+                        title={`Day ${budgetPace.day} of ${budgetPace.daysInMonth} pace`}
+                        className="pointer-events-none absolute -top-0.5 h-3 w-[2px] -translate-x-1/2 rounded-full bg-[#111820]/55 dark:bg-white/65"
+                        style={{left: `${budgetPace.pacePct}%`}}
+                      />
+                    </div>
                   </div>
                 );
               })}
@@ -1098,36 +1389,52 @@ export const InsightsView: React.FC = () => {
 
         {/* 8. Tag Leaderboard */}
         <section
-          className={`${mobileSection === 'upcoming' ? 'block' : 'hidden lg:block'} surface-card rounded-[28px] p-4 sm:p-6`}
+          data-insight-card="tag-leaderboard"
+          className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
         >
-          <div className="mb-4">
+          <div className="mb-3">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Tag Leaderboard
             </h2>
-            <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">Top #tags across transactions · {periodLabel}</p>
+            <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
+              Top #tags by spend · tap to filter
+            </p>
           </div>
 
           {tagLeaderboard.length === 0 ? (
-            <div className="flex h-44 items-center justify-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-              Add #tags in Quick Entry or transactions to track trips & projects
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                <Hash className="h-4 w-4" />
+              </span>
+              <p className="mt-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                No #tags tracked in {periodLabel}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                Try adding #commute, #dates, #coffee, or #late-tax in New Entry.
+              </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5 flex-1">
               {tagLeaderboard.map((row) => {
                 const maxVal = tagLeaderboard[0].amount || 1;
-                const widthPct = Math.max(6, (row.amount / maxVal) * 100);
+                const widthPct = Math.max(8, (row.amount / maxVal) * 100);
+                const active = tagFilter === row.tag;
                 return (
-                  <div key={row.tag} className="space-y-1">
+                  <button
+                    key={row.tag}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setTagFilter((prev) => (prev === row.tag ? 'all' : row.tag));
+                    }}
+                    className={`w-full rounded-xl p-1.5 -mx-1.5 text-left transition ${
+                      active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span
-                          dir="auto"
-                          title={`#${row.tag}`}
-                          className="truncate tabular-nums font-medium text-brand-ink"
-                        >
-                          #{row.tag}
-                        </span>
-                        <span className="shrink-0 font-sans text-[#738291] dark:text-[#6E7E8F]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate font-semibold text-brand-ink">#{row.tag}</span>
+                        <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#8A99A8]">
                           · {row.count} {row.count === 1 ? 'entry' : 'entries'}
                         </span>
                       </div>
@@ -1135,13 +1442,13 @@ export const InsightsView: React.FC = () => {
                         {formatCurrency(row.amount, currency, {masked: privacyMode})}
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
+                    <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-brand-track"
                         style={{width: `${widthPct}%`}}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

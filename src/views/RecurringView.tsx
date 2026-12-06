@@ -1,9 +1,13 @@
 import React, {useMemo, useState} from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Calendar as CalendarIcon,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Edit3,
+  GripVertical,
   Layers,
   List,
   PauseCircle,
@@ -14,9 +18,10 @@ import {
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
 import {RecurringModal} from '../components/RecurringModal';
-import {SelectDropdown} from '../components/SelectDropdown';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {computeNextPaydayDate} from '../lib/financeMetrics';
 import {getRoutineTotal} from '../lib/routines';
 import {
   formatCurrency,
@@ -45,12 +50,14 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const {
     profile,
     recurringItems,
+    paydaySchedule,
     currency,
     privacyMode,
     togetherSpace,
     convertToBase,
     markRecurringPaid,
     logRoutinePreset,
+    reorderRoutines,
     deleteTransaction,
   } = useFinance();
   const {showToast} = useToast();
@@ -63,9 +70,24 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringItem | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [draggingRoutineId, setDraggingRoutineId] = useState<string | null>(null);
+  const [dragOverRoutineId, setDragOverRoutineId] = useState<string | null>(null);
   const routines = profile?.routines ?? [];
 
   const todayISO = getTodayISO();
+  const {nextPaydayISO} = useMemo(
+    () => computeNextPaydayDate(todayISO, paydaySchedule),
+    [todayISO, paydaySchedule]
+  );
+
+  const handleMoveRoutine = (fromIdx: number, toIdx: number) => {
+    if (toIdx < 0 || toIdx >= routines.length || fromIdx === toIdx) return;
+    triggerHaptic('selection');
+    const ids = routines.map((r) => r.id);
+    const [moved] = ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, moved);
+    void reorderRoutines(ids);
+  };
 
   const filtered = useMemo(() => {
     return recurringItems
@@ -80,11 +102,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const summary = useMemo(() => {
     let monthlyBills = 0;
     let monthlyIncome = 0;
-    let dueSoonCount = 0;
-
-    const plus7 = new Date();
-    plus7.setDate(plus7.getDate() + 7);
-    const plus7ISO = `${plus7.getFullYear()}-${String(plus7.getMonth() + 1).padStart(2, '0')}-${String(plus7.getDate()).padStart(2, '0')}`;
+    let dueThisCutoffCount = 0;
 
     for (const item of filtered) {
       if (item.status !== 'active') continue;
@@ -92,33 +110,29 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       const baseAmt = convertToBase(item.amount, item.currency) * mult;
       if (item.type === 'expense') monthlyBills += baseAmt;
       else monthlyIncome += baseAmt;
-      if (item.nextDueDate <= plus7ISO) dueSoonCount += 1;
+      if (item.nextDueDate <= nextPaydayISO) dueThisCutoffCount += 1;
     }
 
     return {
       monthlyBills,
       annualBills: monthlyBills * 12,
       monthlyIncome,
-      dueSoonCount,
+      dueThisCutoffCount,
     };
-  }, [filtered, convertToBase]);
+  }, [filtered, convertToBase, nextPaydayISO]);
 
   const sections = useMemo(() => {
-    const plus7 = new Date();
-    plus7.setDate(plus7.getDate() + 7);
-    const plus7ISO = `${plus7.getFullYear()}-${String(plus7.getMonth() + 1).padStart(2, '0')}-${String(plus7.getDate()).padStart(2, '0')}`;
-
-    const dueSoon: RecurringItem[] = [];
-    const active: RecurringItem[] = [];
+    const dueThisCutoff: RecurringItem[] = [];
+    const later: RecurringItem[] = [];
     const paused: RecurringItem[] = [];
 
     for (const item of filtered) {
       if (item.status === 'paused') paused.push(item);
-      else if (item.nextDueDate <= plus7ISO) dueSoon.push(item);
-      else active.push(item);
+      else if (item.nextDueDate <= nextPaydayISO) dueThisCutoff.push(item);
+      else later.push(item);
     }
-    return {dueSoon, active, paused};
-  }, [filtered]);
+    return {dueThisCutoff, later, paused};
+  }, [filtered, nextPaydayISO]);
 
   const calendarCells = useMemo(() => {
     const [yStr, mStr] = monthKey.split('-');
@@ -331,7 +345,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
-              <span>Recurring Bills</span>
+              <span>Scheduled Bills</span>
             </button>
             <button
               type="button"
@@ -387,23 +401,13 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 </button>
               </div>
 
-              {togetherSpace && (
-                <SelectDropdown
-                  variant="toolbar"
-                  ariaLabel="Filter recurring items by scope"
-                  value={scopeFilter}
-                  onChange={(val) => setScopeFilter(val as ScopeFilter)}
-                  active={scopeFilter !== 'all'}
-                  align="left"
-                  menuMinWidth={175}
-                  options={[
-                    {value: 'all', label: 'Combined'},
-                    {value: 'mine', label: 'Personal'},
-                    {value: 'together', label: togetherSpace.name},
-                  ]}
-                  className="min-h-[38px] rounded-2xl text-xs"
-                />
-              )}
+              <SpaceDropdown
+                mode="filter"
+                value={scopeFilter}
+                onChange={setScopeFilter}
+                ariaLabel="Filter recurring items by space"
+                className="min-h-[38px] rounded-2xl text-xs"
+              />
             </>
           )}
         </div>
@@ -437,53 +441,136 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {routines.map((routine) => {
+              {routines.map((routine, idx) => {
                 const total = getRoutineTotal(routine);
+                const isDragOver = dragOverRoutineId === routine.id && draggingRoutineId !== routine.id;
                 return (
                   <div
                     key={routine.id}
-                    className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-4 flex items-center justify-between gap-3"
+                    draggable={routines.length > 1}
+                    onDragStart={() => setDraggingRoutineId(routine.id)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (draggingRoutineId && draggingRoutineId !== routine.id) {
+                        setDragOverRoutineId(routine.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverRoutineId === routine.id) setDragOverRoutineId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (draggingRoutineId && draggingRoutineId !== routine.id) {
+                        const fromIdx = routines.findIndex((r) => r.id === draggingRoutineId);
+                        if (fromIdx >= 0) handleMoveRoutine(fromIdx, idx);
+                      }
+                      setDraggingRoutineId(null);
+                      setDragOverRoutineId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingRoutineId(null);
+                      setDragOverRoutineId(null);
+                    }}
+                    className={`rounded-2xl border p-4 space-y-3 transition ${
+                      isDragOver
+                        ? 'border-brand-ink bg-accent/40'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                    }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-brand-ink">
-                        <CategoryIcon icon={routine.icon} className="h-4.5 w-4.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate text-[#111820] dark:text-[#F1F5F9]">
-                          {routine.name}
-                        </p>
-                        <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
-                          {routine.legs.length} {routine.legs.length === 1 ? 'item' : 'items'} ·{' '}
-                          {formatCurrency(total, currency, {masked: privacyMode})}
-                        </p>
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {routines.length > 1 && (
+                          <span
+                            title="Drag to reorder"
+                            className="cursor-grab text-[#9AA8B6] hover:text-brand-ink shrink-0"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </span>
+                        )}
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-brand-ink">
+                          <CategoryIcon icon={routine.icon} className="h-4.5 w-4.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold truncate text-[#111820] dark:text-[#F1F5F9]">
+                            {routine.name}
+                          </p>
+                          <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                            {routine.legs.length} {routine.legs.length === 1 ? 'leg' : 'legs'} ·{' '}
+                            {formatCurrency(total, currency, {masked: privacyMode})}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {routines.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveRoutine(idx, idx - 1)}
+                              aria-label={`Move ${routine.name} up`}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === routines.length - 1}
+                              onClick={() => handleMoveRoutine(idx, idx + 1)}
+                              aria-label={`Move ${routine.name} down`}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {onOpenManageRoutines && (
+                          <button
+                            type="button"
+                            onClick={onOpenManageRoutines}
+                            aria-label={`Edit ${routine.name}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] hover:text-brand-ink transition"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('impact');
-                        void logRoutinePreset(routine).then(({count, createdTransactions}) => {
-                          if (count <= 0) return;
-                          showToast(`Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`, {
-                            tone: 'success',
-                            durationMs: 4800,
-                            actionLabel: createdTransactions?.length ? 'Undo' : undefined,
-                            onAction: createdTransactions?.length
-                              ? async () => {
-                                  for (const tx of createdTransactions) {
-                                    await deleteTransaction(tx);
-                                  }
-                                  showToast(`Removed ${routine.name}`);
-                                }
-                              : undefined,
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
+                      <p className="truncate text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                        {routine.legs.map((l) => l.label).join(' + ')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('impact');
+                          void logRoutinePreset(routine).then(({count, createdTransactions}) => {
+                            if (count <= 0) return;
+                            showToast(
+                              `Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`,
+                              {
+                                tone: 'success',
+                                durationMs: 4800,
+                                actionLabel: createdTransactions?.length ? 'Undo' : undefined,
+                                onAction: createdTransactions?.length
+                                  ? async () => {
+                                      for (const tx of createdTransactions) {
+                                        await deleteTransaction(tx);
+                                      }
+                                      showToast(`Removed ${routine.name}`);
+                                    }
+                                  : undefined,
+                              }
+                            );
                           });
-                        });
-                      }}
-                      className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shrink-0"
-                    >
-                      <Play className="h-3 w-3" weight="fill" />
-                      <span>Log</span>
-                    </button>
+                        }}
+                        className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shrink-0"
+                      >
+                        <Play className="h-3 w-3" weight="fill" />
+                        <span>Run now</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -530,9 +617,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           </p>
         </div>
         <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Due Within 7 Days</p>
+          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+            Due This Cutoff · {formatShortDate(nextPaydayISO)}
+          </p>
           <p className="mt-1.5 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-brand-ink">
-            {summary.dueSoonCount}
+            {summary.dueThisCutoffCount}
           </p>
         </div>
       </div>
@@ -561,36 +650,39 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           </button>
         </div>
       ) : viewMode === 'list' ? (
-        <div className="space-y-5">
-          {sections.dueSoon.length > 0 && (
-            <section className="surface-card rounded-[28px] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+        <div className="space-y-4">
+          {sections.dueThisCutoff.length > 0 && (
+            <section className="surface-card rounded-[24px] overflow-hidden">
+              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
-                  Overdue &amp; Due Soon ({sections.dueSoon.length})
+                  Due This Cutoff ({sections.dueThisCutoff.length})
                 </h2>
+                <span className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
+                  Through {formatShortDate(nextPaydayISO)}
+                </span>
               </div>
               <div className="list-inset">
-                {sections.dueSoon.map(renderRow)}
+                {sections.dueThisCutoff.map(renderRow)}
               </div>
             </section>
           )}
 
-          {sections.active.length > 0 && (
-            <section className="surface-card rounded-[28px] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+          {sections.later.length > 0 && (
+            <section className="surface-card rounded-[24px] overflow-hidden">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
-                  Active Schedules ({sections.active.length})
+                  Later ({sections.later.length})
                 </h2>
               </div>
               <div className="list-inset">
-                {sections.active.map(renderRow)}
+                {sections.later.map(renderRow)}
               </div>
             </section>
           )}
 
           {sections.paused.length > 0 && (
-            <section className="surface-card rounded-[28px] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+            <section className="surface-card rounded-[24px] overflow-hidden">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                   Paused ({sections.paused.length})
                 </h2>

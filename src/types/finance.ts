@@ -249,6 +249,7 @@ export interface BudgetCategory {
   icon: CategoryIconKey;
   groupId?: string;
   categoryType?: 'expense' | 'income';
+  sortOrder?: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

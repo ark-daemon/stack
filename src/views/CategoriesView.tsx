@@ -1,5 +1,14 @@
-import React, {useMemo, useState} from 'react';
-import {ChevronDown, FolderPlus, Pencil, Plus, Sparkles} from '../components/icons';
+import React, {useMemo, useRef, useState} from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  FolderPlus,
+  GripVertical,
+  Pencil,
+  Plus,
+  Sparkles,
+} from '../components/icons';
 import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
@@ -7,6 +16,7 @@ import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {formatCurrency, getCurrentMonthKey} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
 import {
   CATEGORY_COLOR_META,
   type BudgetCategory,
@@ -22,9 +32,35 @@ export const CategoriesView: React.FC = () => {
     privacyMode,
     convertToBase,
     seedStarterCategories,
+    reorderCategoryGroups,
+    reorderCategories,
   } = useFinance();
   const {showToast} = useToast();
   const [seedingStarter, setSeedingStarter] = useState(false);
+
+  // Default collapsed: empty map means every parent group starts collapsed
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<CategoryGroup | null>(null);
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState<BudgetCategory | null>(null);
+  const [defaultGroupId, setDefaultGroupId] = useState<string | undefined>(undefined);
+  const [defaultCatType, setDefaultCatType] = useState<'expense' | 'income'>('expense');
+
+  // Drag state for groups & subcategories
+  const [draggingGroupId, setDraggingGroupId] = useState<string | null>(null);
+  const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
+  const [draggingCat, setDraggingCat] = useState<{id: string; groupId: string} | null>(null);
+  const [dragOverCatId, setDragOverCatId] = useState<string | null>(null);
+  const touchDragRef = useRef<{
+    kind: 'group' | 'cat';
+    id: string;
+    groupId?: string;
+    startY: number;
+  } | null>(null);
+
+  const currentMonth = getCurrentMonthKey();
 
   const handleLoadStarterCategories = async () => {
     if (seedingStarter) return;
@@ -44,17 +80,6 @@ export const CategoriesView: React.FC = () => {
     }
   };
 
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
-  const [groupModalOpen, setGroupModalOpen] = useState(false);
-  const [editingGroup, setEditingGroup] = useState<CategoryGroup | null>(null);
-  const [catModalOpen, setCatModalOpen] = useState(false);
-  const [editingCat, setEditingCat] = useState<BudgetCategory | null>(null);
-  const [defaultGroupId, setDefaultGroupId] = useState<string | undefined>(undefined);
-  const [defaultCatType, setDefaultCatType] = useState<'expense' | 'income'>('expense');
-
-  const currentMonth = getCurrentMonthKey();
-
   const spentThisMonthByCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const tx of transactions) {
@@ -65,204 +90,444 @@ export const CategoriesView: React.FC = () => {
     return map;
   }, [transactions, currentMonth, convertToBase, currency]);
 
+  const orderedAllGroups = useMemo(
+    () =>
+      [...categoryGroups].sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+      ),
+    [categoryGroups]
+  );
+
+  const orderedAllCategories = useMemo(
+    () =>
+      [...categories].sort(
+        (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
+      ),
+    [categories]
+  );
+
   const groupedSections = useMemo(() => {
-    const groupIds = new Set(categoryGroups.map((g) => g.id));
-    const sections = categoryGroups
+    const groupIds = new Set(orderedAllGroups.map((g) => g.id));
+    const sections = orderedAllGroups
       .filter((g) => typeFilter === 'all' || g.groupType === typeFilter)
       .map((group) => ({
         group,
-        items: categories.filter((c) => c.groupId === group.id),
+        items: orderedAllCategories.filter((c) => c.groupId === group.id),
       }));
 
-    const ungrouped = categories.filter((c) => {
+    const ungrouped = orderedAllCategories.filter((c) => {
       if (c.groupId && groupIds.has(c.groupId)) return false;
       if (typeFilter === 'all') return true;
       return (c.categoryType ?? 'expense') === typeFilter;
     });
     return {sections, ungrouped};
-  }, [categoryGroups, categories, typeFilter]);
+  }, [orderedAllGroups, orderedAllCategories, typeFilter]);
 
-  const toggleCollapse = (key: string) => {
-    setCollapsed((prev) => ({...prev, [key]: !prev[key]}));
+  const collapsibleKeys = useMemo(() => {
+    const keys = groupedSections.sections.map((s) => s.group.id);
+    if (groupedSections.ungrouped.length > 0) keys.push('__ungrouped__');
+    return keys;
+  }, [groupedSections]);
+
+  const anyExpanded = collapsibleKeys.some((k) => Boolean(expandedGroups[k]));
+
+  const toggleExpand = (key: string) => {
+    triggerHaptic('selection');
+    setExpandedGroups((prev) => ({...prev, [key]: !prev[key]}));
   };
 
-  const renderCategoryRow = (cat: BudgetCategory, nested = false) => {
+  const handleToggleExpandAll = () => {
+    triggerHaptic('selection');
+    if (anyExpanded) {
+      setExpandedGroups({});
+    } else {
+      const next: Record<string, boolean> = {};
+      collapsibleKeys.forEach((k) => {
+        next[k] = true;
+      });
+      setExpandedGroups(next);
+    }
+  };
+
+  // Reorder parent groups (supports both drag-and-drop and up/down buttons)
+  const commitGroupMove = (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return;
+    const allIds = orderedAllGroups.map((g) => g.id);
+    const fromIdx = allIds.indexOf(sourceId);
+    const toIdx = allIds.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    triggerHaptic('selection');
+    const next = [...allIds];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    void reorderCategoryGroups(next);
+  };
+
+  const moveGroupByOffset = (groupId: string, delta: -1 | 1) => {
+    const visibleIds = groupedSections.sections.map((s) => s.group.id);
+    const idx = visibleIds.indexOf(groupId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= visibleIds.length) return;
+    commitGroupMove(groupId, visibleIds[targetIdx]);
+  };
+
+  // Reorder subcategories within a parent group (or ungrouped list)
+  const commitCategoryMove = (sourceId: string, targetId: string, groupItems: BudgetCategory[]) => {
+    if (sourceId === targetId) return;
+    const subIds = groupItems.map((c) => c.id);
+    const fromSub = subIds.indexOf(sourceId);
+    const toSub = subIds.indexOf(targetId);
+    if (fromSub < 0 || toSub < 0 || fromSub === toSub) return;
+    triggerHaptic('selection');
+
+    const reorderedSub = [...subIds];
+    const [moved] = reorderedSub.splice(fromSub, 1);
+    reorderedSub.splice(toSub, 0, moved);
+
+    // Map reordered subset back into global ordered category list
+    const subSet = new Set(subIds);
+    let cursor = 0;
+    const globalNext = orderedAllCategories.map((cat) => {
+      if (!subSet.has(cat.id)) return cat.id;
+      const nextId = reorderedSub[cursor];
+      cursor += 1;
+      return nextId;
+    });
+    void reorderCategories(globalNext);
+  };
+
+  const moveCategoryByOffset = (
+    catId: string,
+    delta: -1 | 1,
+    groupItems: BudgetCategory[]
+  ) => {
+    const idx = groupItems.findIndex((c) => c.id === catId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= groupItems.length) return;
+    commitCategoryMove(catId, groupItems[targetIdx].id, groupItems);
+  };
+
+  // Touch drag support on grip handles
+  const handleTouchMoveOnPage = (e: React.TouchEvent) => {
+    const active = touchDragRef.current;
+    if (!active || e.touches.length === 0) return;
+    const touch = e.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
+    if (!el) return;
+    if (active.kind === 'group') {
+      const targetSec = el.closest<HTMLElement>('[data-category-group-id]');
+      const tid = targetSec?.dataset.categoryGroupId;
+      if (tid && tid !== active.id) setDragOverGroupId(tid);
+    } else {
+      const targetRow = el.closest<HTMLElement>('[data-category-row-id]');
+      const tid = targetRow?.dataset.categoryRowId;
+      const tGrp = targetRow?.dataset.categoryRowGroup;
+      if (tid && tid !== active.id && tGrp === active.groupId) {
+        setDragOverCatId(tid);
+      }
+    }
+  };
+
+  const handleTouchEndOnPage = () => {
+    const active = touchDragRef.current;
+    if (!active) return;
+    if (active.kind === 'group' && dragOverGroupId && dragOverGroupId !== active.id) {
+      commitGroupMove(active.id, dragOverGroupId);
+    } else if (active.kind === 'cat' && dragOverCatId && dragOverCatId !== active.id) {
+      const items =
+        active.groupId === '__ungrouped__'
+          ? groupedSections.ungrouped
+          : groupedSections.sections.find((s) => s.group.id === active.groupId)?.items ?? [];
+      commitCategoryMove(active.id, dragOverCatId, items);
+    }
+    touchDragRef.current = null;
+    setDraggingGroupId(null);
+    setDragOverGroupId(null);
+    setDraggingCat(null);
+    setDragOverCatId(null);
+  };
+
+  const renderCategoryRow = (
+    cat: BudgetCategory,
+    groupItems: BudgetCategory[],
+    groupKey: string,
+    index: number,
+    nested = false
+  ) => {
     const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
     const spent = spentThisMonthByCategory.get(cat.id) ?? 0;
     const isIncome = cat.categoryType === 'income';
+    const isDraggingThis = draggingCat?.id === cat.id;
+    const isDragTarget =
+      dragOverCatId === cat.id &&
+      draggingCat?.groupId === groupKey &&
+      draggingCat?.id !== cat.id;
 
     return (
-      <button
+      <div
         key={cat.id}
-        type="button"
-        onClick={() => {
-          setEditingCat(cat);
-          setDefaultGroupId(cat.groupId);
-          setDefaultCatType(cat.categoryType ?? 'expense');
-          setCatModalOpen(true);
+        data-category-row-id={cat.id}
+        data-category-row-group={groupKey}
+        draggable={groupItems.length > 1}
+        onDragStart={(e) => {
+          e.stopPropagation();
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', `cat:${cat.id}`);
+          setDraggingCat({id: cat.id, groupId: groupKey});
         }}
-        className={`relative flex w-full items-center justify-between gap-2.5 ${
-          nested ? 'pl-8 sm:pl-10 pr-3.5 sm:pr-5 py-2.5 min-h-[48px]' : 'px-3.5 sm:px-5 py-2.5 min-h-[50px]'
-        } text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition`}
+        onDragOver={(e) => {
+          if (!draggingCat || draggingCat.groupId !== groupKey) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (draggingCat.id !== cat.id) setDragOverCatId(cat.id);
+        }}
+        onDragLeave={() => {
+          if (dragOverCatId === cat.id) setDragOverCatId(null);
+        }}
+        onDrop={(e) => {
+          if (!draggingCat || draggingCat.groupId !== groupKey) return;
+          e.preventDefault();
+          e.stopPropagation();
+          commitCategoryMove(draggingCat.id, cat.id, groupItems);
+          setDraggingCat(null);
+          setDragOverCatId(null);
+        }}
+        onDragEnd={() => {
+          setDraggingCat(null);
+          setDragOverCatId(null);
+        }}
+        className={`relative flex w-full items-center justify-between gap-2 ${
+          nested ? 'pl-3 sm:pl-4 pr-3 sm:pr-4 py-2 min-h-[46px]' : 'px-3 sm:px-4 py-2 min-h-[48px]'
+        } transition-colors duration-120 ${
+          isDragTarget
+            ? 'bg-accent/55 ring-1 ring-inset ring-brand-ink/40'
+            : isDraggingThis
+              ? 'opacity-45 bg-[#F8F7FC] dark:bg-[#1C192B]'
+              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+        }`}
       >
-        {nested && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-4 sm:left-5 top-0 bottom-0 w-px bg-[#D7D2EE] dark:bg-[#2E2750]"
-          >
-            <span className="absolute top-1/2 left-0 w-2.5 h-px bg-[#D7D2EE] dark:bg-[#2E2750]" />
-          </span>
-        )}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
-          >
-            <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
-          </div>
-          <div className="min-w-0">
-            <p
-              dir="auto"
-              title={cat.name}
-              className="truncate text-[13px] sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {groupItems.length > 1 && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label={`Drag to reorder ${cat.name}`}
+              title="Drag to reorder"
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                touchDragRef.current = {
+                  kind: 'cat',
+                  id: cat.id,
+                  groupId: groupKey,
+                  startY: e.touches[0]?.clientY ?? 0,
+                };
+                setDraggingCat({id: cat.id, groupId: groupKey});
+              }}
+              className="touch-none cursor-grab active:cursor-grabbing flex h-7 w-6 shrink-0 items-center justify-center rounded-lg text-[#9AA8B6] hover:text-brand-ink"
             >
-              {cat.name}
-            </p>
-            <p
-              title={
-                isIncome
-                  ? 'Income subcategory'
+              <GripVertical className="h-3.5 w-3.5" />
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingCat(cat);
+              setDefaultGroupId(cat.groupId);
+              setDefaultCatType(cat.categoryType ?? 'expense');
+              setCatModalOpen(true);
+            }}
+            className="flex flex-1 items-center gap-2.5 min-w-0 text-left"
+          >
+            <div
+              className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
+            >
+              <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <p
+                dir="auto"
+                title={cat.name}
+                className="truncate text-[13px] sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+              >
+                {cat.name}
+              </p>
+              <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                {isIncome
+                  ? 'Income'
                   : cat.monthlyLimit > 0
-                    ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}/mo`
-                    : 'No monthly limit'
-              }
-              className={`text-[11px] ${
-                !isIncome && cat.monthlyLimit > 0 ? 'tabular-nums' : ''
-              } text-[#738291] dark:text-[#6E7E8F]`}
-            >
-              {isIncome ? (
-                'Income'
-              ) : cat.monthlyLimit > 0 ? (
-                <>
-                  Limit{' '}
-                  {formatCurrency(cat.monthlyLimit, currency, {
-                    compact: cat.monthlyLimit >= 100_000,
-                    masked: privacyMode,
-                  })}
-                  /mo
-                </>
-              ) : (
-                'No limit'
-              )}
-            </p>
-          </div>
+                    ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {
+                        compact: cat.monthlyLimit >= 100_000,
+                        masked: privacyMode,
+                      })}/mo`
+                    : 'No limit'}
+              </p>
+            </div>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {spent > 0 && (
-            <span className="text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <span className="text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] mr-1">
               {formatCurrency(spent, currency, {masked: privacyMode})}
             </span>
           )}
-          <Pencil className="h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
+          {groupItems.length > 1 && (
+            <div className="flex items-center">
+              <button
+                type="button"
+                disabled={index === 0}
+                onClick={() => moveCategoryByOffset(cat.id, -1, groupItems)}
+                aria-label={`Move ${cat.name} up`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={index === groupItems.length - 1}
+                onClick={() => moveCategoryByOffset(cat.id, 1, groupItems)}
+                aria-label={`Move ${cat.name} down`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditingCat(cat);
+              setDefaultGroupId(cat.groupId);
+              setDefaultCatType(cat.categoryType ?? 'expense');
+              setCatModalOpen(true);
+            }}
+            aria-label={`Edit ${cat.name}`}
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink transition"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
         </div>
-      </button>
+      </div>
     );
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
-            Categories
-          </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Group your income and spending categories to match your budget
-          </p>
-        </div>
+    <div
+      className="space-y-4"
+      onTouchMove={handleTouchMoveOnPage}
+      onTouchEnd={handleTouchEndOnPage}
+      onTouchCancel={handleTouchEndOnPage}
+    >
+      {/* Header + Left-Aligned Filter Bar Directly Under Title & Subtitle */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              Categories
+            </h1>
+            <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Drag to put favorites first — reflected in Quick Entry, Budget, and Bills
+            </p>
+          </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-          {categories.length < 15 && (
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            {categories.length < 15 && (
+              <button
+                type="button"
+                disabled={seedingStarter}
+                onClick={() => void handleLoadStarterCategories()}
+                className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                {seedingStarter ? 'Loading…' : 'Starter Pack'}
+              </button>
+            )}
             <button
               type="button"
-              disabled={seedingStarter}
-              onClick={() => void handleLoadStarterCategories()}
-              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs font-medium whitespace-nowrap text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] disabled:opacity-60 transition"
+              onClick={() => {
+                setEditingGroup(null);
+                setGroupModalOpen(true);
+              }}
+              className="surface-card flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              {seedingStarter ? 'Loading…' : 'Starter Pack'}
+              <FolderPlus className="h-4 w-4 shrink-0" />
+              Add Group
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCat(null);
+                setDefaultGroupId(orderedAllGroups[0]?.id);
+                setDefaultCatType('expense');
+                setCatModalOpen(true);
+              }}
+              className="btn-primary flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap transition"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              Add Category
+            </button>
+          </div>
+        </div>
+
+        {/* Standardized left-aligned filter tabs + Expand/Collapse all */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="surface-recessed inline-flex rounded-2xl p-1">
+            {(
+              [
+                {id: 'all', label: 'All'},
+                {id: 'expense', label: 'Expense'},
+                {id: 'income', label: 'Income'},
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setTypeFilter(tab.id);
+                }}
+                className={`min-h-[32px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                  typeFilter === tab.id
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {collapsibleKeys.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleExpandAll}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-brand-ink hover:bg-accent/60 transition"
+            >
+              <span>{anyExpanded ? 'Collapse all' : 'Expand all'}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setEditingGroup(null);
-              setGroupModalOpen(true);
-            }}
-            className="surface-card flex-1 sm:flex-initial inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
-          >
-            <FolderPlus className="h-4 w-4 shrink-0" />
-            Add Group
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingCat(null);
-              setDefaultGroupId(categoryGroups[0]?.id);
-              setDefaultCatType('expense');
-              setCatModalOpen(true);
-            }}
-            className="btn-primary flex-1 sm:flex-initial inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap transition"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            Add Category
-          </button>
         </div>
       </div>
 
-      {/* Expense / Income Filter Tabs */}
-      <div className="surface-card grid grid-cols-3 sm:inline-flex rounded-2xl p-1">
-        {(
-          [
-            {id: 'all', label: 'All'},
-            {id: 'expense', label: 'Expense'},
-            {id: 'income', label: 'Income'},
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setTypeFilter(tab.id)}
-            className={`min-h-[34px] rounded-xl px-3.5 text-xs font-semibold transition ${
-              typeFilter === tab.id
-                ? 'bg-primary text-primary-foreground'
-                : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Collapsible Groups / Empty State */}
+      {/* Collapsible, Draggable Parent Groups */}
       {groupedSections.sections.length === 0 && groupedSections.ungrouped.length === 0 ? (
-        <div className="surface-card rounded-[28px] p-10 text-center">
-          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+        <div className="surface-card rounded-[24px] p-10 text-center">
+          <div className="icon-squircle mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-brand-ink">
             <FolderPlus className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
             No categories or groups yet
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Create collapsible category groups for Living Expenses, Bills, or Income to track monthly budgets.
+            Create collapsible category groups for Food, Transport, Bills, or Income.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               disabled={seedingStarter}
               onClick={() => void handleLoadStarterCategories()}
-              className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap disabled:opacity-60"
+              className="btn-primary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium whitespace-nowrap disabled:opacity-60"
             >
               <Sparkles className="h-4 w-4" />
               {seedingStarter ? 'Loading Starter Pack…' : 'Load Starter Categories'}
@@ -273,154 +538,242 @@ export const CategoriesView: React.FC = () => {
                 setEditingGroup(null);
                 setGroupModalOpen(true);
               }}
-              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
+              className="surface-card inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
             >
               <FolderPlus className="h-4 w-4" />
               Add Group
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingCat(null);
-                setDefaultGroupId(undefined);
-                setDefaultCatType('expense');
-                setCatModalOpen(true);
-              }}
-              className="surface-card inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
-            >
-              <Plus className="h-4 w-4" />
-              Add Category
-            </button>
           </div>
         </div>
       ) : (
-      <div className="space-y-4">
-        {groupedSections.sections.map(({group, items}) => {
-          const isCollapsed = Boolean(collapsed[group.id]);
-          const tone = CATEGORY_COLOR_META[group.color] ?? CATEGORY_COLOR_META.sage;
-          const totalLimit = items.reduce((s, c) => s + (c.monthlyLimit || 0), 0);
+        <div className="space-y-2.5">
+          {groupedSections.sections.map(({group, items}, idx) => {
+            const isExpanded = Boolean(expandedGroups[group.id]);
+            const tone = CATEGORY_COLOR_META[group.color] ?? CATEGORY_COLOR_META.sage;
+            const totalLimit = items.reduce((s, c) => s + (c.monthlyLimit || 0), 0);
+            const isDraggingThis = draggingGroupId === group.id;
+            const isDragTarget = dragOverGroupId === group.id && draggingGroupId !== group.id;
 
-          return (
-            <section
-              key={group.id}
-              className="surface-card rounded-2xl sm:rounded-[28px] overflow-hidden"
-            >
-              <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 bg-[#EFEBFD]/60 dark:bg-[#1E1838] border-b border-brand-ink/[0.12] dark:border-brand-ink/[0.2]">
-                <button
-                  type="button"
-                  onClick={() => toggleCollapse(group.id)}
-                  aria-expanded={!isCollapsed}
-                  className="no-press flex flex-1 items-center gap-2.5 min-w-0 min-h-[38px] text-left"
+            return (
+              <section
+                key={group.id}
+                data-category-group-id={group.id}
+                draggable={groupedSections.sections.length > 1}
+                onDragStart={(e) => {
+                  if (draggingCat) return;
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', `grp:${group.id}`);
+                  setDraggingGroupId(group.id);
+                }}
+                onDragOver={(e) => {
+                  if (!draggingGroupId || draggingCat) return;
+                  e.preventDefault();
+                  if (draggingGroupId !== group.id) setDragOverGroupId(group.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverGroupId === group.id) setDragOverGroupId(null);
+                }}
+                onDrop={(e) => {
+                  if (!draggingGroupId || draggingCat) return;
+                  e.preventDefault();
+                  commitGroupMove(draggingGroupId, group.id);
+                  setDraggingGroupId(null);
+                  setDragOverGroupId(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingGroupId(null);
+                  setDragOverGroupId(null);
+                }}
+                className={`surface-card rounded-2xl overflow-hidden transition ${
+                  isDragTarget
+                    ? 'ring-2 ring-brand-ink/55 bg-accent/20'
+                    : isDraggingThis
+                      ? 'opacity-50'
+                      : ''
+                }`}
+              >
+                <div
+                  className={`flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 ${
+                    isExpanded
+                      ? 'bg-[#F8F7FC] dark:bg-[#19152B] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]'
+                      : ''
+                  }`}
                 >
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-brand-ink transition-transform duration-200 ${
-                      isCollapsed ? '-rotate-90' : ''
-                    }`}
-                  />
-                  <span
-                    className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
-                  >
-                    <CategoryIcon icon={group.icon} className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      dir="auto"
-                      title={group.name}
-                      className="block truncate text-sm font-bold text-[#111820] dark:text-[#F1F5F9]"
+                  <div className="flex flex-1 items-center gap-2 min-w-0">
+                    {groupedSections.sections.length > 1 && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Drag to reorder ${group.name} group`}
+                        title="Drag to reorder group"
+                        onTouchStart={(e) => {
+                          e.stopPropagation();
+                          touchDragRef.current = {
+                            kind: 'group',
+                            id: group.id,
+                            startY: e.touches[0]?.clientY ?? 0,
+                          };
+                          setDraggingGroupId(group.id);
+                        }}
+                        className="touch-none cursor-grab active:cursor-grabbing flex h-8 w-6 shrink-0 items-center justify-center rounded-lg text-[#9AA8B6] hover:text-brand-ink"
+                      >
+                        <GripVertical className="h-4 w-4" />
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(group.id)}
+                      aria-expanded={isExpanded}
+                      data-group-toggle={group.id}
+                      className="no-press flex flex-1 items-center gap-2.5 min-w-0 min-h-[38px] text-left"
                     >
-                      {group.name}
-                    </span>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-brand-ink/80">
-                      Group · {items.length} {items.length === 1 ? 'subcategory' : 'subcategories'}
-                    </span>
-                  </span>
-                </button>
+                      <span
+                        className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.bg} ${tone.text}`}
+                      >
+                        <CategoryIcon icon={group.icon} className="h-4 w-4" />
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          dir="auto"
+                          title={group.name}
+                          className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                        >
+                          {group.name}
+                        </span>
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#231F36] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                          {items.length}
+                        </span>
+                      </div>
+                    </button>
+                  </div>
 
-                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                  {group.groupType === 'expense' && totalLimit > 0 && (
-                    <span className="text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] mr-1">
-                      <span className="sm:hidden">
-                        {formatCurrency(totalLimit, currency, {compact: true, masked: privacyMode})}/mo
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                    {group.groupType === 'expense' && totalLimit > 0 && (
+                      <span className="hidden sm:inline text-xs tabular-nums text-[#738291] dark:text-[#8A99A8] mr-1">
+                        {formatCurrency(totalLimit, currency, {
+                          compact: totalLimit >= 100_000,
+                          masked: privacyMode,
+                        })}
+                        /mo
                       </span>
-                      <span className="hidden sm:inline">
-                        {formatCurrency(totalLimit, currency, {masked: privacyMode})}/mo
-                      </span>
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingCat(null);
-                      setDefaultGroupId(group.id);
-                      setDefaultCatType(group.groupType);
-                      setCatModalOpen(true);
-                    }}
-                    title="Add category to group"
-                    aria-label={`Add category to ${group.name}`}
-                    className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingGroup(group);
-                      setGroupModalOpen(true);
-                    }}
-                    title="Edit group"
-                    aria-label={`Edit ${group.name}`}
-                    className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
+                    )}
+
+                    {groupedSections.sections.length > 1 && (
+                      <div className="flex items-center">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveGroupByOffset(group.id, -1)}
+                          aria-label={`Move ${group.name} group up`}
+                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === groupedSections.sections.length - 1}
+                          onClick={() => moveGroupByOffset(group.id, 1)}
+                          aria-label={`Move ${group.name} group down`}
+                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCat(null);
+                        setDefaultGroupId(group.id);
+                        setDefaultCatType(group.groupType);
+                        setCatModalOpen(true);
+                      }}
+                      title="Add category to group"
+                      aria-label={`Add category to ${group.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingGroup(group);
+                        setGroupModalOpen(true);
+                      }}
+                      title="Edit group"
+                      aria-label={`Edit ${group.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(group.id)}
+                      aria-label={isExpanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-150 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {!isCollapsed && (
-                <div className="animate-origin-top-left divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
-                  {items.length === 0 ? (
-                    <div className="pl-9 pr-5 py-3 text-xs text-[#738291] dark:text-[#6E7E8F]">
-                      No subcategories yet. Tap + to add one.
-                    </div>
-                  ) : (
-                    items.map((cat) => renderCategoryRow(cat, true))
+                {isExpanded && (
+                  <div className="divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                    {items.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                        No subcategories yet. Tap + to add one.
+                      </div>
+                    ) : (
+                      items.map((cat, catIdx) =>
+                        renderCategoryRow(cat, items, group.id, catIdx, true)
+                      )
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {groupedSections.ungrouped.length > 0 && (
+            <section className="surface-card rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleExpand('__ungrouped__')}
+                aria-expanded={Boolean(expandedGroups['__ungrouped__'])}
+                className="no-press flex w-full items-center justify-between px-4 py-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#19152B] transition"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    Other Categories
+                  </span>
+                  <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#231F36] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                    {groupedSections.ungrouped.length}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
+                    expandedGroups['__ungrouped__'] ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {expandedGroups['__ungrouped__'] && (
+                <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                  {groupedSections.ungrouped.map((cat, idx) =>
+                    renderCategoryRow(cat, groupedSections.ungrouped, '__ungrouped__', idx, false)
                   )}
                 </div>
               )}
             </section>
-          );
-        })}
-
-        {groupedSections.ungrouped.length > 0 && (
-          <section className="surface-card rounded-[28px] overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleCollapse('__ungrouped__')}
-              aria-expanded={!collapsed['__ungrouped__']}
-              className="no-press flex w-full items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#111820]/[0.06] dark:border-white/[0.06] text-left"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-200 ${
-                    collapsed['__ungrouped__'] ? '-rotate-90' : ''
-                  }`}
-                />
-                <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  Other Categories
-                </span>
-                <span className="shrink-0 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                  · {groupedSections.ungrouped.length}
-                </span>
-              </div>
-            </button>
-            {!collapsed['__ungrouped__'] && (
-              <div className="animate-origin-top-left list-inset-compact">
-                {groupedSections.ungrouped.map((cat) => renderCategoryRow(cat, false))}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+          )}
+        </div>
       )}
 
       <CategoryGroupModal

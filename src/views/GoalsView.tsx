@@ -7,6 +7,7 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {GoalModal} from '../components/GoalModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
@@ -195,27 +196,15 @@ export const GoalsView: React.FC = () => {
           </button>
         </div>
 
-        {togetherSpace && (
-          <div className="inline-flex rounded-2xl surface-recessed p-1 max-w-full overflow-x-auto no-scrollbar">
-            {(['all', 'mine', 'together'] as ScopeFilter[]).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => {
-                  if (scopeFilter !== opt) triggerHaptic('selection');
-                  setScopeFilter(opt);
-                }}
-                className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors ${
-                  scopeFilter === opt
-                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                {opt === 'all' ? 'Combined' : opt === 'mine' ? 'Mine' : togetherSpace.name}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <SpaceDropdown
+            mode="filter"
+            value={scopeFilter}
+            onChange={setScopeFilter}
+            ariaLabel="Filter goals by space"
+            className="min-h-[38px] rounded-2xl text-xs"
+          />
+        </div>
       </div>
 
       {/* Summary Strip */}
