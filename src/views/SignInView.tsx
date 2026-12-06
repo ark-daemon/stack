@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useState} from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
 } from '../components/icons';
 import desktopNetworthImg from '../assets/showcase/desktop-networth.webp';
 import mobileQuickentryImg from '../assets/showcase/mobile-quickentry.webp';
+import {AuthModal} from '../components/AuthModal';
 import {StakdMark} from '../components/CategoryIcon';
 import stakdPuppyPeek from '../assets/brand/stakd-puppy-peek.webp';
 import {ContactModal} from '../components/ContactModal';
@@ -23,13 +24,7 @@ import {
 } from '../components/LegalCenterModal';
 import {StakdHeroStage} from '../components/stageshow/StakdHeroStage';
 import {useFinance} from '../context/FinanceContext';
-import {
-  generateGoogleNoncePair,
-  loadGoogleIdentityScript,
-  type GoogleCredentialResponse,
-  type GoogleIdentityApi,
-} from '../lib/googleIdentity';
-import {googleClientId} from '../lib/supabase';
+import {triggerHaptic} from '../lib/haptics';
 import {APP_STAGE_LABEL, CURRENCIES} from '../types/finance';
 
 const TRUST_ITEMS = [
@@ -39,133 +34,22 @@ const TRUST_ITEMS = [
   {icon: Download, title: 'Easy export', sub: 'Download CSV or JSON anytime'},
 ] as const;
 
-const GoogleMark: React.FC = () => (
-  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.88-3c-1.07.72-2.45 1.16-4.06 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.28 14.29a7.12 7.12 0 0 1 0-4.58V6.62H1.29a11.99 11.99 0 0 0 0 10.76l3.99-3.09Z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96Z"
-    />
-  </svg>
-);
-
 export const SignInView: React.FC = () => {
-  const {
-    signInWithGoogle,
-    signInWithGoogleToken,
-    authError: contextAuthError,
-  } = useFinance();
+  const {authError: contextAuthError} = useFinance();
 
-  const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [gisReady, setGisReady] = useState(false);
-
-  const gisApiRef = useRef<GoogleIdentityApi | null>(null);
-  const rawNonceRef = useRef<string | undefined>(undefined);
-  const tokenHandlerRef = useRef<(res: GoogleCredentialResponse) => void>(() => {});
-
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalDocTab>('privacy');
   const [contactOpen, setContactOpen] = useState(false);
-
-  const combinedError = contextAuthError || authError;
 
   const openLegal = (tab: LegalDocTab) => {
     setLegalTab(tab);
     setLegalOpen(true);
   };
 
-  const handleClassicGoogleSignIn = useCallback(async () => {
-    setSigningIn(true);
-    setAuthError('');
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in could not be completed.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Sign-in was interrupted. Allow pop-ups and try again.');
-      }
-    } finally {
-      setSigningIn(false);
-    }
-  }, [signInWithGoogle]);
-
-  const initGisSession = useCallback(async (api: GoogleIdentityApi) => {
-    const {rawNonce, hashedNonce} = await generateGoogleNoncePair();
-    rawNonceRef.current = rawNonce;
-    api.initialize({
-      client_id: googleClientId,
-      callback: (res) => tokenHandlerRef.current(res),
-      ...(hashedNonce ? {nonce: hashedNonce} : {}),
-      context: 'signin',
-      ux_mode: 'popup',
-      use_fedcm_for_prompt: true,
-    });
-  }, []);
-
-  tokenHandlerRef.current = async (response: GoogleCredentialResponse) => {
-    if (!response.credential) {
-      setAuthError('Google sign-in did not finish. Try again.');
-      return;
-    }
-    setSigningIn(true);
-    setAuthError('');
-    const usedRawNonce = rawNonceRef.current;
-    try {
-      await signInWithGoogleToken(response.credential, usedRawNonce);
-    } finally {
-      setSigningIn(false);
-      if (gisApiRef.current) {
-        void initGisSession(gisApiRef.current);
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (!googleClientId) {
-      setGisReady(false);
-      return;
-    }
-    let cancelled = false;
-    loadGoogleIdentityScript()
-      .then((api) => {
-        if (cancelled) return;
-        gisApiRef.current = api;
-        setGisReady(true);
-        void initGisSession(api);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setGisReady(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initGisSession]);
-
-  const handleHeaderOrFeatureSignIn = () => {
-    if (gisReady && gisApiRef.current) {
-      setAuthError('');
-      gisApiRef.current.prompt((notification) => {
-        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
-          void handleClassicGoogleSignIn();
-        }
-      });
-      return;
-    }
-    void handleClassicGoogleSignIn();
+  const openSignInModal = () => {
+    triggerHaptic('selection');
+    setAuthModalOpen(true);
   };
 
   return (
@@ -211,14 +95,11 @@ export const SignInView: React.FC = () => {
             </button>
             <button
               type="button"
-              disabled={signingIn}
-              onClick={handleHeaderOrFeatureSignIn}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-4.5 text-sm font-semibold text-[#34364A] shadow-[0_8px_18px_-8px_rgba(95,82,150,0.38)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 disabled:opacity-60 transition whitespace-nowrap"
+              data-landing-signin-btn
+              onClick={openSignInModal}
+              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-4.5 text-sm font-semibold text-[#34364A] shadow-[0_8px_18px_-8px_rgba(95,82,150,0.38)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 transition whitespace-nowrap"
             >
-              <span className="btn-label-stack">
-                <span data-hidden={signingIn ? 'true' : undefined}>Sign in</span>
-                <span data-hidden={!signingIn ? 'true' : undefined}>Signing in…</span>
-              </span>
+              Sign in
             </button>
           </div>
         </div>
@@ -240,13 +121,13 @@ export const SignInView: React.FC = () => {
                 Keep your banks, daily spending, bills, and shared budgets in one place.
               </p>
 
-              {combinedError && (
+              {contextAuthError && !authModalOpen && (
                 <p
                   role="alert"
                   className="mx-auto max-w-md flex items-center justify-center gap-2 rounded-2xl bg-[#FCEEEF] px-4 py-2.5 text-xs font-medium text-[#A62938]"
                 >
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{combinedError}</span>
+                  <span>{contextAuthError}</span>
                 </p>
               )}
 
@@ -269,17 +150,12 @@ export const SignInView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    disabled={signingIn}
-                    onClick={handleHeaderOrFeatureSignIn}
-                    className="relative z-10 min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-7 text-[15px] font-semibold text-[#34364A] shadow-[0_14px_32px_-10px_rgba(95,82,150,0.42)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+                    data-hero-start-free-btn
+                    onClick={openSignInModal}
+                    className="relative z-10 min-h-[52px] min-w-[196px] inline-flex items-center justify-center gap-2 rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-8 text-[15px] font-semibold text-[#34364A] shadow-[0_14px_32px_-10px_rgba(95,82,150,0.42)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 transition"
                   >
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs">
-                      <GoogleMark />
-                    </span>
-                    <span className="btn-label-stack">
-                      <span data-hidden={signingIn ? 'true' : undefined}>Continue with Google</span>
-                      <span data-hidden={!signingIn ? 'true' : undefined}>Connecting to Google…</span>
-                    </span>
+                    <span>Start Free</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -396,7 +272,7 @@ export const SignInView: React.FC = () => {
                   </p>
                   <button
                     type="button"
-                    onClick={handleHeaderOrFeatureSignIn}
+                    onClick={openSignInModal}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#113528] hover:text-[#1B7354] transition"
                   >
                     <span>Start tracking free</span>
@@ -503,7 +379,7 @@ export const SignInView: React.FC = () => {
                   </p>
                   <button
                     type="button"
-                    onClick={handleHeaderOrFeatureSignIn}
+                    onClick={openSignInModal}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#181433] hover:text-[#4B3F7D] transition"
                   >
                     <span>Set up a shared space</span>
@@ -529,7 +405,7 @@ export const SignInView: React.FC = () => {
                   </p>
                   <button
                     type="button"
-                    onClick={handleHeaderOrFeatureSignIn}
+                    onClick={openSignInModal}
                     className="pt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#D9D6FF] hover:text-white transition"
                   >
                     <span>Check your net worth</span>
@@ -565,19 +441,17 @@ export const SignInView: React.FC = () => {
               Start your stack today.
             </h2>
             <p className="mx-auto max-w-[42ch] text-[15px] sm:text-base text-[#555563]">
-              Sign in with Google on phone or desktop. Export your records to CSV or JSON anytime.
+              Free on phone and desktop. Export your records to CSV or JSON anytime.
             </p>
             <div className="pt-1 flex flex-col items-center gap-2">
               <button
                 type="button"
-                disabled={signingIn}
-                onClick={handleHeaderOrFeatureSignIn}
-                className="min-h-[52px] inline-flex items-center justify-center gap-3 rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-7 text-[15px] font-semibold text-[#34364A] shadow-[0_14px_32px_-10px_rgba(95,82,150,0.42)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 disabled:opacity-60 transition"
+                data-bottom-start-free-btn
+                onClick={openSignInModal}
+                className="min-h-[52px] min-w-[196px] inline-flex items-center justify-center gap-2 rounded-full bg-[#D6D6FF] border border-[#5F5296]/22 px-8 text-[15px] font-semibold text-[#34364A] shadow-[0_14px_32px_-10px_rgba(95,82,150,0.42)] hover:bg-[#C9C9FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A73C4] focus-visible:ring-offset-2 transition"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs">
-                  <GoogleMark />
-                </span>
-                <span>{signingIn ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                <span>Start Free</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -638,6 +512,12 @@ export const SignInView: React.FC = () => {
           </p>
         </div>
       </footer>
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onOpenLegal={openLegal}
+      />
 
       <LegalCenterModal
         open={legalOpen}

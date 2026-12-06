@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import {generateGoogleNoncePair} from './googleIdentity';
+import {generateGoogleNonce} from './googleNonce';
 
-test('generateGoogleNoncePair builds a random raw nonce and matching SHA-256 hex digest', async () => {
-  const first = await generateGoogleNoncePair();
+test('generateGoogleNonce builds a random raw nonce and matching SHA-256 hex digest', async () => {
+  const first = await generateGoogleNonce();
   const second = await generateGoogleNoncePair();
 
   assert.match(first.rawNonce, /^[a-f0-9]{64}$/);

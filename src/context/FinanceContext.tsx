@@ -450,7 +450,8 @@ interface FinanceContextValue {
   convertToBase: (amount: number, from: CurrencyCode) => number;
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
-  signInWithGoogleToken: (idToken: string, rawNonce?: string) => Promise<void>;
+  signInWithGoogleToken: (idToken: string, rawNonce?: string) => Promise<{ok: boolean; error?: string}>;
+  signInWithMagicLink: (email: string) => Promise<{ok: boolean; error?: string}>;
   signOutUser: () => Promise<void>;
   toggleTheme: () => Promise<void>;
   togglePrivacyMode: () => Promise<void>;
@@ -1901,7 +1902,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
     try {
       const redirectTo =
-        typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined;
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}${window.location.search}`
+          : undefined;
       const {error} = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -1925,13 +1928,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [pendingInvite]);
 
   const signInWithGoogleToken = useCallback(
-    async (idToken: string, rawNonce?: string) => {
+    async (idToken: string, rawNonce?: string): Promise<{ok: boolean; error?: string}> => {
       setAuthError(null);
       if (!supabase || !isSupabaseConfigured) {
-        setAuthError(
-          'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.'
-        );
-        return;
+        const msg =
+          'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.';
+        setAuthError(msg);
+        return {ok: false, error: msg};
       }
 
       savePendingInvite(pendingInvite);
@@ -1943,14 +1946,71 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ...(rawNonce ? {nonce: rawNonce} : {}),
         });
         if (error) {
-          setAuthError(error.message || 'Unable to verify Google sign-in right now. Try the classic option below.');
+          const msg =
+            error.message || 'Unable to verify Google sign-in right now. Try the redirect option below.';
+          setAuthError(msg);
+          return {ok: false, error: msg};
         }
+        return {ok: true};
       } catch (error) {
         const message =
           error instanceof Error
             ? error.message
-            : 'Unable to verify Google sign-in right now. Try the classic option below.';
+            : 'Unable to verify Google sign-in right now. Try the redirect option below.';
         setAuthError(message);
+        return {ok: false, error: message};
+      }
+    },
+    [pendingInvite]
+  );
+
+  const signInWithMagicLink = useCallback(
+    async (email: string): Promise<{ok: boolean; error?: string}> => {
+      const cleaned = email.trim().toLowerCase();
+      if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+        return {ok: false, error: 'Enter a valid email address.'};
+      }
+      if (!supabase || !isSupabaseConfigured) {
+        return {
+          ok: false,
+          error:
+            'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.',
+        };
+      }
+
+      savePendingInvite(pendingInvite);
+
+      try {
+        const emailRedirectTo =
+          typeof window !== 'undefined'
+            ? `${window.location.origin}${window.location.search}`
+            : undefined;
+        const {error} = await supabase.auth.signInWithOtp({
+          email: cleaned,
+          options: {
+            emailRedirectTo,
+          },
+        });
+        if (error) {
+          const lower = (error.message || '').toLowerCase();
+          if (lower.includes('rate') || lower.includes('too many') || error.status === 429) {
+            return {
+              ok: false,
+              error: 'Too many link requests. Wait a minute and try again.',
+            };
+          }
+          return {
+            ok: false,
+            error: error.message || 'Could not send sign-in link right now. Please try again.',
+          };
+        }
+        return {ok: true};
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Could not send sign-in link right now. Please try again.';
+        return {ok: false, error: message};
       }
     },
     [pendingInvite]
@@ -6479,6 +6539,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       authError,
       signInWithGoogle,
       signInWithGoogleToken,
+      signInWithMagicLink,
       signOutUser,
       toggleTheme,
       togglePrivacyMode,
@@ -6601,6 +6662,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       authError,
       signInWithGoogle,
       signInWithGoogleToken,
+      signInWithMagicLink,
       signOutUser,
       toggleTheme,
       togglePrivacyMode,

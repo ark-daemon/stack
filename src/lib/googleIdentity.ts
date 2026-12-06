@@ -1,7 +1,6 @@
-export interface GoogleNoncePair {
-  rawNonce: string;
-  hashedNonce: string | null;
-}
+import {generateGoogleNonce, type GoogleNoncePair} from './googleNonce';
+
+export {generateGoogleNonce, generateGoogleNonce as generateGoogleNoncePair, type GoogleNoncePair};
 
 export interface GoogleCredentialResponse {
   credential?: string;
@@ -25,6 +24,7 @@ export interface GoogleIdentityApi {
     nonce?: string;
     context?: 'signin' | 'signup' | 'use';
     ux_mode?: 'popup' | 'redirect';
+    itp_support?: boolean;
     use_fedcm_for_prompt?: boolean;
   }) => void;
   renderButton: (
@@ -54,30 +54,13 @@ declare global {
 }
 
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+const GIS_LOAD_TIMEOUT_MS = 8000;
 let gisLoadPromise: Promise<GoogleIdentityApi> | null = null;
 
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** Generates a random raw nonce + its SHA-256 lowercase hex digest for Google Identity Services. */
-export async function generateGoogleNoncePair(): Promise<GoogleNoncePair> {
-  const buf = new Uint8Array(32);
-  globalThis.crypto.getRandomValues(buf);
-  const rawNonce = bytesToHex(buf);
-
-  if (!globalThis.crypto?.subtle) {
-    return {rawNonce, hashedNonce: null};
-  }
-  const encoded = new TextEncoder().encode(rawNonce);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded);
-  return {
-    rawNonce,
-    hashedNonce: bytesToHex(new Uint8Array(digest)),
-  };
-}
-
-/** Loads Google Identity Services (`gsi/client`) once and resolves `window.google.accounts.id`. */
+/**
+ * Loads Google Identity Services (`gsi/client`) lazily once and resolves `window.google.accounts.id`.
+ * Fails silently with a rejected promise (no console errors) if offline or blocked by tracker blockers.
+ */
 export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return Promise.reject(new Error('Google Sign-In requires a browser window.'));
@@ -91,10 +74,18 @@ export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
   }
 
   gisLoadPromise = new Promise<GoogleIdentityApi>((resolve, reject) => {
-    const scriptEl = document.querySelector<HTMLScriptElement>(
-      `script[src="${GIS_SCRIPT_SRC}"]`
-    );
+    let settled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      gisLoadPromise = null;
+      reject(new Error('Google Sign-In timed out.'));
+    }, GIS_LOAD_TIMEOUT_MS);
+
     const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
       const api = window.google?.accounts?.id;
       if (api) {
         resolve(api);
@@ -103,12 +94,23 @@ export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
         reject(new Error('Google Sign-In did not initialize.'));
       }
     };
+
     const fail = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
       gisLoadPromise = null;
       reject(new Error('Could not load Google Sign-In script.'));
     };
 
+    const scriptEl = document.querySelector<HTMLScriptElement>(
+      `script[src="${GIS_SCRIPT_SRC}"]`
+    );
     if (scriptEl) {
+      if (window.google?.accounts?.id) {
+        finish();
+        return;
+      }
       scriptEl.addEventListener('load', finish, {once: true});
       scriptEl.addEventListener('error', fail, {once: true});
       return;
