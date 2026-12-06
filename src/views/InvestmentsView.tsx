@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from '../components/icons';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -531,7 +532,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             <p
               data-portfolio-total-value
               data-total-raw={summary.totalValue.toFixed(2)}
-              className="mt-1 text-[clamp(1.65rem,7vw,2.65rem)] sm:text-4xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+              className="mt-1 money-hero text-[clamp(1.65rem,7vw,2.65rem)] sm:text-4xl leading-[1.12] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
             >
               <AnimatedCurrency value={summary.totalValue} currency={currency} masked={privacyMode} />
             </p>
@@ -820,8 +821,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         </div>
 
                         <div className="text-right tabular-nums shrink-0">
-                          <p className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                            {fmt(item.marketValueBase)}
+                          <p className="text-sm sm:text-base font-medium text-[#1E1D26] dark:text-[#F2F1FA]">
+                            <MoneyText value={fmt(item.marketValueBase)} />
                           </p>
                           <div className="mt-0.5 flex items-center justify-end gap-1.5">
                             {isForeign && !privacyMode && (

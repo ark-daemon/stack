@@ -33,6 +33,7 @@ import {
   type AppIcon,
 } from './components/icons';
 import {StakdMark} from './components/CategoryIcon';
+import {DesktopSidebar} from './components/DesktopSidebar';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {NotificationsSheet, useNotificationAlertCount} from './components/NotificationsSheet';
 import {OfflineIndicator} from './components/PWAInstallButton';
@@ -1002,17 +1003,6 @@ const StakdShell: React.FC = () => {
 
   const isWalletsTabActive = activeTab === 'accounts' || activeTab === 'portfolio';
   const isMobileMoreTabActive = SECONDARY_MOBILE_TABS.has(activeTab);
-  const isDesktopMoreTabActive =
-    activeTab === 'investments' ||
-    activeTab === 'budget' ||
-    activeTab === 'goals' ||
-    activeTab === 'receivables' ||
-    activeTab === 'insights' ||
-    activeTab === 'categories' ||
-    activeTab === 'credit_cards' ||
-    activeTab === 'loans' ||
-    activeTab === 'insurance' ||
-    activeTab === 'forex';
   const showMobileBackHeader = SECONDARY_MOBILE_TABS.has(activeTab);
 
   const alreadyInPendingSpace = Boolean(
@@ -1020,7 +1010,7 @@ const StakdShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F7FA] dark:bg-[#0C0B12] text-[#111820] dark:text-[#F1F5F9]">
+    <div className="min-h-[100dvh] bg-[#F8F8FC] dark:bg-[#0C0B12] text-[#1E1D26] dark:text-[#F2F1FA]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
@@ -1028,166 +1018,28 @@ const StakdShell: React.FC = () => {
         Skip to main content
       </a>
 
-      <div ref={registerAppCanvas} className="app-canvas min-h-[100dvh]">
-      {/* Desktop Frosted-Glass Pocket Deck Top Bar (Replaces 14-item sidebar) */}
-      <header
-        data-scrolled={isScrolled ? 'true' : 'false'}
-        className="hidden lg:block sticky top-0 z-30 glass-chrome-top"
-      >
-        <div className="mx-auto max-w-[1380px] h-16 px-6 lg:px-8 flex items-center justify-between gap-4">
-          {/* Left: Puppy Mascot + Wordmark + Space Switcher */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => navigateTo('overview')}
-              className="flex items-center gap-2.5 shrink-0 text-left focus-visible:outline-none rounded-xl"
-            >
-              <StakdMark className="h-8 w-8 shrink-0" />
-              <span className="font-display text-lg font-bold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
-                stakd
-              </span>
-            </button>
+      {/* Desktop Fixed 240px Always-Open Left Sidebar (>= 1024px) */}
+      <DesktopSidebar
+        activeTab={activeTab}
+        isWalletsTabActive={isWalletsTabActive}
+        togetherSpace={togetherSpace}
+        privacyMode={privacyMode}
+        theme={theme}
+        notificationAlertCount={notificationAlertCount}
+        dueSoonRecurringCount={dueSoonRecurringCount}
+        openReceivablesCount={openReceivablesCount}
+        activeModules={sidebarModules}
+        onNavigate={navigateTo}
+        onOpenQuickEntry={openQuickEntry}
+        onOpenSpaceSwitcher={() => setSpaceSwitcherOpen(true)}
+        onTogglePrivacy={handleTogglePrivacy}
+        onOpenNotifications={() => setNotificationsOpen(true)}
+        onToggleTheme={handleToggleTheme}
+        onOpenTrackMore={() => setTrackMoreOpen(true)}
+      />
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setSpaceSwitcherOpen(true);
-              }}
-              aria-label="Switch active space"
-              title={togetherSpace ? togetherSpace.name : 'Personal (Just Me)'}
-              className="inline-flex min-h-[34px] max-w-[190px] items-center gap-1.5 rounded-full border border-[#15102A]/[0.09] dark:border-white/[0.11] bg-white/80 dark:bg-[#1B182C]/85 px-3 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition"
-            >
-              {togetherSpace ? (
-                <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
-              ) : (
-                <User className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
-              )}
-              <span className="truncate">{togetherSpace ? togetherSpace.name : 'Personal'}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-65" />
-            </button>
-          </div>
-
-          {/* Center: 5-Tab Top Pill Bar (Overview · Wallets · Activity · Bills & Routines · More) */}
-          <nav
-            aria-label="Primary navigation"
-            className="inline-flex items-center gap-1 rounded-full bg-[#F1F0F7]/90 dark:bg-[#1A172B]/90 border border-[#15102A]/[0.06] dark:border-white/[0.08] p-1"
-          >
-            {(
-              [
-                {id: 'overview', label: 'Overview', tab: 'overview' as NavTab, active: activeTab === 'overview'},
-                {id: 'wallets', label: 'Wallets', tab: 'accounts' as NavTab, active: isWalletsTabActive},
-                {id: 'activity', label: 'Activity', tab: 'transactions' as NavTab, active: activeTab === 'transactions'},
-                {
-                  id: 'bills',
-                  label: 'Bills & Routines',
-                  tab: 'recurring' as NavTab,
-                  active: activeTab === 'recurring',
-                  badge: dueSoonRecurringCount,
-                },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                data-tour={`nav-${item.tab}`}
-                onClick={() => navigateTo(item.tab)}
-                aria-current={item.active ? 'page' : undefined}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  item.active
-                    ? 'bg-white dark:bg-[#2A2447] text-brand-ink shadow-xs'
-                    : 'text-[#514E66] dark:text-[#A39EC0] hover:text-[#141224] dark:hover:text-white'
-                }`}
-              >
-                <span>{item.label}</span>
-                {'badge' in item && item.badge > 0 && (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1 text-[10px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setMobileMoreOpen(true);
-              }}
-              aria-expanded={mobileMoreOpen}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                isDesktopMoreTabActive
-                  ? 'bg-white dark:bg-[#2A2447] text-brand-ink shadow-xs'
-                  : 'text-[#514E66] dark:text-[#A39EC0] hover:text-[#141224] dark:hover:text-white'
-              }`}
-            >
-              <span>More</span>
-              {openReceivablesCount > 0 && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1F7A5A] dark:bg-[#4ADEA8]" />
-              )}
-            </button>
-          </nav>
-
-          {/* Right: Plain Privacy Eye + Notifications + Settings Gear + Log Entry CTA */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              data-tour="privacy-toggle"
-              onClick={handleTogglePrivacy}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B8B3D2] hover:bg-[#F1F0F6] dark:hover:bg-white/10 hover:text-[#141224] dark:hover:text-white transition"
-            >
-              {privacyMode ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-            </button>
-
-            <button
-              type="button"
-              data-tour="notifications-bell"
-              onClick={() => {
-                triggerHaptic('selection');
-                setNotificationsOpen(true);
-              }}
-              aria-label="Open notifications"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B8B3D2] hover:bg-[#F1F0F6] dark:hover:bg-white/10 hover:text-[#141224] dark:hover:text-white transition"
-            >
-              <Bell className="h-[18px] w-[18px]" />
-              {notificationAlertCount > 0 && (
-                <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white">
-                  {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-tour="nav-settings"
-              onClick={() => navigateTo('settings')}
-              aria-label="Open settings"
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-                activeTab === 'settings'
-                  ? 'bg-accent text-brand-ink'
-                  : 'text-[#514E66] dark:text-[#B8B3D2] hover:bg-[#F1F0F6] dark:hover:bg-white/10 hover:text-[#141224] dark:hover:text-white'
-              }`}
-            >
-              <Settings className="h-[18px] w-[18px]" weight={activeTab === 'settings' ? 'fill' : 'regular'} />
-            </button>
-
-            <button
-              type="button"
-              data-trigger="quick-entry"
-              data-tour="quick-entry"
-              onClick={openQuickEntry}
-              className="btn-primary ml-1 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" weight="bold" />
-              <span>Log Entry</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Compact Sticky Top Bar: Mascot + Space Switcher (or Back) on Left; Plain Privacy Eye + Bell on Right */}
+      <div ref={registerAppCanvas} className="app-canvas min-h-[100dvh] lg:pl-[240px]">
+      {/* Mobile Compact Sticky Top Bar (< 1024px): Mascot + Space Switcher (or Back) on Left; Plain Privacy Eye + Bell on Right */}
       <header
         data-scrolled={isScrolled ? 'true' : 'false'}
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"

@@ -1,5 +1,5 @@
 export const CHART_FONT_FAMILY =
-  'Figtree, -apple-system, BlinkMacSystemFont, sans-serif';
+  '"Figtree Variable", -apple-system, BlinkMacSystemFont, sans-serif';
 
 function escapeTooltipHtml(value: string): string {
   return value
@@ -239,14 +239,34 @@ export interface BuildYAxisOptions {
   isDark: boolean;
   min?: number;
   max?: number;
+  splitNumber?: number;
   tickFormatter?: (value: number) => string;
 }
 
+/** Creates a per-render-pass formatter that drops duplicate compact labels (e.g. two stacked ₱1.2M ticks). */
+export function createDeduplicatedTickFormatter(
+  tickFormatter: (value: number) => string
+): (value: number, index?: number) => string {
+  let seen = new Set<string>();
+  return (value: number, index?: number) => {
+    if (index === 0 || index === undefined) {
+      seen = new Set<string>();
+    }
+    const formatted = tickFormatter(value);
+    if (!formatted) return '';
+    if (seen.has(formatted)) return '';
+    seen.add(formatted);
+    return formatted;
+  };
+}
+
 export function buildYAxisOption(opts: BuildYAxisOptions) {
-  const {isDark, min, max, tickFormatter} = opts;
+  const {isDark, min, max, splitNumber = 4, tickFormatter} = opts;
+  const dedupedFormatter = tickFormatter ? createDeduplicatedTickFormatter(tickFormatter) : undefined;
   return {
     type: 'value' as const,
     show: true,
+    splitNumber,
     ...(min !== undefined ? {min} : {}),
     ...(max !== undefined ? {max} : {}),
     axisLine: {show: false},
@@ -264,7 +284,8 @@ export function buildYAxisOption(opts: BuildYAxisOptions) {
       fontFamily: CHART_FONT_FAMILY,
       fontSize: 10,
       margin: 8,
-      ...(tickFormatter ? {formatter: tickFormatter} : {}),
+      hideOverlap: true,
+      ...(dedupedFormatter ? {formatter: dedupedFormatter} : {}),
     },
   };
 }

@@ -881,9 +881,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6 max-w-3xl pb-8">
-      <div>
-        <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+    <div data-settings-view className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 pb-8">
+      <div className="lg:text-center">
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
           Settings
         </h1>
         <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -2668,12 +2668,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {
                   id: 'navigating',
                   title: '1. Navigating Stakd',
-                  subtitle: 'Pocket Deck Home, top pill bar, frosted mobile dock & More hub',
+                  subtitle: 'Desktop left sidebar, Pocket Deck Home, mobile dock & More hub',
                   icon: Wallet,
                   bullets: [
-                    'Home hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets ▾ drawer to filter your recent activity by any bank or e-wallet.',
-                    'Primary navigation: Jump smoothly between Overview (Home), Wallets (Accounts + Net Worth), Activity, Bills & Routines, and the 3×2 More hub.',
-                    'More hub: Access Budget, Goals, Recurring, Owed to You, Insights, Categories, and any enabled Track More modules in one tap.',
+                    'Desktop left sidebar: Jump in one click to Core pages (Overview, Wallets, Activity, Bills & Routines), Plan & Tools (Budget, Goals, Owed to You, Insights, Categories), and enabled Track More modules, or click Customize to hide and reorder tools.',
+                    'Home hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets ▾ drawer to filter recent activity by any bank or e-wallet.',
+                    'Mobile dock & More hub: On phones, switch between Home, Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
                   ],
                 },
                 {

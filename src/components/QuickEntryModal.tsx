@@ -1096,7 +1096,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
             <div className="flex items-center gap-2.5 min-w-0">
               <StakdMark className="h-7 w-7 shrink-0" />
               <div className="flex items-center gap-2 min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
                   New Entry
                 </h2>
                 <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1257,12 +1257,12 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs tabular-nums">
                     {parsed.valid && (
                       <span
-                        className={`font-bold ${
+                        className={`font-semibold ${
                           effectiveType === 'income'
                             ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                             : effectiveType === 'transfer'
-                              ? 'text-[#2563A8] dark:text-[#75B4F8]'
-                              : 'text-[#C84050] dark:text-[#F87D8A]'
+                              ? 'text-[#6355D8] dark:text-[#C7BFFE]'
+                              : 'text-[#1E1D26] dark:text-[#F2F1FA]'
                         }`}
                       >
                         {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}

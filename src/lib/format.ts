@@ -302,6 +302,16 @@ export function formatMonthLabel(monthKey: string, short = false): string {
   }).format(date);
 }
 
+/** Formats YYYY-MM as unambiguous short month + 4-digit year (e.g. "Dec 2026") so it is never misread as a calendar day. */
+export function formatShortMonthYear(monthKey: string): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const date = new Date(Number(yStr), Number(mStr) - 1, 1);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function formatShortDate(isoDate: string, format?: DateFormatPreference): string {
   return formatAppDate(isoDate, {format, style: 'short'});
 }

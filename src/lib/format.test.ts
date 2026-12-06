@@ -6,12 +6,14 @@ import {
   formatCurrency,
   formatFxRate,
   formatPossessiveName,
+  formatShortMonthYear,
   formatTimeLabel,
   getGreeting,
   getInitials,
   shiftIsoDate,
 } from './format';
 import {DEFAULT_ACCENT_HEX, normalizeHexColor} from './accentTheme';
+import {splitMoneyCents} from '../components/MoneyText';
 
 test('getInitials handles accents, suffixes, emojis, CJK, RTL, and whitespace safely', () => {
   assert.equal(getInitials('Aleksandra Wiśniewska-Kowalczyk'), 'AW');
@@ -97,4 +99,13 @@ test('formatAppDate supports words, dmy, mdy, and iso formats cleanly', () => {
   assert.equal(formatAppDate('2026-12-06', {format: 'dmy', style: 'short'}), '06/12/2026');
   assert.equal(formatAppDate('2026-12-06', {format: 'mdy', style: 'weekday'}), 'Sun, 12/06/2026');
   assert.equal(formatAppDate('2026-12-06', {format: 'iso', style: 'today'}), 'Sunday · 2026-12-06');
+  assert.equal(formatShortMonthYear('2026-12'), 'Dec 2026');
+});
+
+test('splitMoneyCents separates trailing cents while leaving compact and masked strings intact', () => {
+  assert.deepEqual(splitMoneyCents('₱245,486.00'), {whole: '₱245,486', fraction: '.00'});
+  assert.deepEqual(splitMoneyCents('−₱3,920.50'), {whole: '−₱3,920', fraction: '.50'});
+  assert.deepEqual(splitMoneyCents('+$5,800.25'), {whole: '+$5,800', fraction: '.25'});
+  assert.deepEqual(splitMoneyCents('₱1.2M'), {whole: '₱1.2M', fraction: null});
+  assert.deepEqual(splitMoneyCents('•••••'), {whole: '•••••', fraction: null});
 });

@@ -25,6 +25,7 @@ import {
 import {CategoryIcon} from '../components/CategoryIcon';
 import {FloatingPopover} from '../components/FloatingPopover';
 import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
@@ -1187,10 +1188,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
               {hasActivity && cell.net !== 0 ? (
                 <span
-                  className={`text-[10px] font-semibold tracking-tight tabular-nums truncate w-full leading-tight ${
+                  className={`text-[10px] font-medium tracking-tight tabular-nums truncate w-full leading-tight ${
                     cell.net > 0
                       ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                      : 'text-[#1E1D26] dark:text-[#E5E3F5]'
                   }`}
                 >
                   {formatCalendarCompact(cell.net, currency, {
@@ -1458,20 +1459,25 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <div className="text-right">
                 <p
+                  data-tx-amount
+                  data-tx-type={tx.type}
                   className={`${
                     isCompact ? 'text-[13px]' : 'text-sm'
-                  } font-semibold tabular-nums leading-tight ${
+                  } font-medium tabular-nums leading-tight ${
                     isReconciliation
-                      ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      ? 'text-[#6E6C7A] dark:text-[#9AA8B6]'
                       : isIncome
                         ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                        : isTransfer
-                          ? 'text-[#111820] dark:text-[#F1F5F9]'
-                          : 'text-[#C84050] dark:text-[#F87D8A]'
+                        : 'text-[#1E1D26] dark:text-[#F2F1FA]'
                   }`}
                 >
-                  {isIncome ? '+' : isTransfer ? '' : '−'}
-                  {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                  <MoneyText
+                    value={`${isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(
+                      tx.amount,
+                      txCurr,
+                      {masked: privacyMode}
+                    )}`}
+                  />
                 </p>
 
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
@@ -1616,15 +1622,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenQuickEntry}
-              className="btn-primary hidden lg:inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap shrink-0"
-            >
-              <Plus className="h-4 w-4" />
-              New Entry
-            </button>
           </div>
         </div>
 
@@ -1894,45 +1891,50 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Sleek Borderless Summary Ribbon */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-[#15102A]/[0.07] dark:border-white/[0.08] py-2.5 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-[#ECEBF5] dark:border-white/[0.08] py-2.5 px-1">
         <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-7 gap-y-1.5">
           <div className="flex items-baseline gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#6E6C7A] dark:text-[#8A99A8]">
               Net
             </span>
             <span
-              className={`text-sm sm:text-base font-bold tabular-nums ${
+              className={`text-sm sm:text-base font-semibold tabular-nums ${
                 kpis.net >= 0
                   ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                  : 'text-[#C84050] dark:text-[#F87D8A]'
+                  : 'text-[#1E1D26] dark:text-[#F2F1FA]'
               }`}
             >
-              {formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+              <MoneyText
+                value={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+              />
             </span>
           </div>
 
           <div className="flex items-baseline gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#6E6C7A] dark:text-[#8A99A8]">
               In
             </span>
             <span className="text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-              {formatCurrency(kpis.income, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(kpis.income, currency, {masked: privacyMode})} />
             </span>
           </div>
 
           <div className="flex items-baseline gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#6E6C7A] dark:text-[#8A99A8]">
               Out
             </span>
-            <span className="text-sm sm:text-base font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-              {formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+            <span
+              data-activity-out-total
+              className="text-sm sm:text-base font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
+            >
+              <MoneyText value={formatCurrency(kpis.expenses, currency, {masked: privacyMode})} />
             </span>
             {kpis.expenseDeltaPct !== null && !privacyMode && (
               <span
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
                   kpis.expenseDeltaPct <= 0
                     ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                    : 'bg-[#FCEEEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+                    : 'bg-[#F2F0FE] dark:bg-[#231E3E] text-[#6E6C7A] dark:text-[#B4AFCC]'
                 }`}
               >
                 {kpis.expenseDeltaPct > 0 ? '+' : ''}
@@ -2069,25 +2071,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {group.expense > 0 && (
-                        <span className="rounded-lg bg-[#FCEEEF] dark:bg-[#3A1921] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                          −
-                          {formatCurrency(group.expense, currency, {
-                            compact: group.expense >= 100_000,
-                            masked: privacyMode,
-                          })}
+                        <span className="rounded-lg bg-[#F2F0FE] dark:bg-[#231E3E] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
+                          <MoneyText
+                            value={`−${formatCurrency(group.expense, currency, {
+                              compact: group.expense >= 100_000,
+                              masked: privacyMode,
+                            })}`}
+                          />
                         </span>
                       )}
                       {group.income > 0 && (
-                        <span className="rounded-lg bg-[#EAF5F0] dark:bg-[#132C23] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                          +
-                          {formatCurrency(group.income, currency, {
-                            compact: group.income >= 100_000,
-                            masked: privacyMode,
-                          })}
+                        <span className="rounded-lg bg-[#EAF5F0] dark:bg-[#132C23] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                          <MoneyText
+                            value={`+${formatCurrency(group.income, currency, {
+                              compact: group.income >= 100_000,
+                              masked: privacyMode,
+                            })}`}
+                          />
                         </span>
                       )}
                       {group.expense === 0 && group.income === 0 && (
-                        <span className="rounded-lg bg-[#F1F0F6] dark:bg-[#1C192B] px-2 py-0.5 text-[11px] font-semibold text-[#738291]">
+                        <span className="rounded-lg bg-[#F2F0FE] dark:bg-[#1C192B] px-2 py-0.5 text-[11px] font-medium text-[#6E6C7A]">
                           Transfer
                         </span>
                       )}

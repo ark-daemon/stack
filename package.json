@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/lexend": "^5.3.1",
     "@number-flow/react": "^0.6.2",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.49.1",

@@ -17,6 +17,7 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MoneyText} from '../components/MoneyText';
 import {RecurringModal} from '../components/RecurringModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -257,14 +258,17 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 sm:shrink-0">
           <span
-            className={`text-sm font-semibold tabular-nums whitespace-nowrap ${
+            className={`text-sm font-medium tabular-nums whitespace-nowrap ${
               isIncome
                 ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                : 'text-[#111820] dark:text-[#F1F5F9]'
+                : 'text-[#1E1D26] dark:text-[#F2F1FA]'
             }`}
           >
-            {isIncome ? '+' : '−'}
-            {formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+            <MoneyText
+              value={`${isIncome ? '+' : '−'}${formatCurrency(item.amount, item.currency, {
+                masked: privacyMode,
+              })}`}
+            />
           </span>
 
           {item.status === 'active' && (
@@ -586,33 +590,37 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Monthly Bills Run Rate</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
-            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate"
           >
             <span className="xl:hidden">
-              {formatCurrency(summary.monthlyBills, currency, {
-                compact: Math.abs(summary.monthlyBills) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(summary.monthlyBills, currency, {
+                  compact: Math.abs(summary.monthlyBills) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden xl:inline">
-              {formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">12-Month Commitment</p>
+          <p className="text-xs font-medium text-[#6E6C7A] dark:text-[#6E7E8F]">12-Month Commitment</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.annualBills, currency)}
-            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate"
           >
             <span className="xl:hidden">
-              {formatCurrency(summary.annualBills, currency, {
-                compact: Math.abs(summary.annualBills) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(summary.annualBills, currency, {
+                  compact: Math.abs(summary.annualBills) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden xl:inline">
-              {formatCurrency(summary.annualBills, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.annualBills, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -817,7 +825,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                           className={`truncate rounded-lg px-1.5 py-0.5 text-left text-[10px] font-medium ${
                             item.type === 'income'
                               ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+                              : 'bg-[#F2F0FE] dark:bg-[#231E3E] text-[#1E1D26] dark:text-[#E5E3F5]'
                           }`}
                         >
                           {item.title}

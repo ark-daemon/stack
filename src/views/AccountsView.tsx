@@ -19,6 +19,7 @@ import {
 } from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
+import {MoneyText} from '../components/MoneyText';
 import {PocketModal} from '../components/PocketModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SpaceDropdown} from '../components/SpaceDropdown';
@@ -286,8 +287,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-sm font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                  {formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
+                <p className="text-sm font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
+                  <MoneyText
+                    value={formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
+                  />
                 </p>
                 {acc.currency !== currency && (
                   <p className="text-[10px] tabular-nums text-[#738291]">
@@ -533,8 +536,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                {formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}
+              <p className="text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
+                <MoneyText value={formatCurrency(acc.balance, acc.currency, {masked: privacyMode})} />
               </p>
               {acc.currency !== currency && (
                 <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
@@ -1109,16 +1112,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
           <p
             title={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
-            className="mt-1 text-[clamp(1.25rem,5.4vw,1.65rem)] sm:text-2xl xl:text-[26px] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 text-[clamp(1.25rem,5.4vw,1.65rem)] sm:text-2xl xl:text-[26px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.combinedBase, currency, {
-                compact: Math.abs(totals.combinedBase) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.combinedBase, currency, {
+                  compact: Math.abs(totals.combinedBase) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})} />
             </span>
           </p>
           <p className="hidden sm:block mt-1 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
@@ -1130,16 +1135,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spendable</p>
           <p
             title={formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
-            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.spendableBase, currency, {
-                compact: Math.abs(totals.spendableBase) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.spendableBase, currency, {
+                  compact: Math.abs(totals.spendableBase) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(totals.spendableBase, currency, {masked: privacyMode})} />
             </span>
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-[#738291] dark:text-[#6E7E8F] truncate">Everyday bills &amp; transfers</p>
@@ -1149,16 +1156,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Savings Pockets</p>
           <p
             title={formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
-            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-brand-ink"
+            className="mt-1 text-[clamp(1rem,4.5vw,1.25rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-brand-ink"
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.pocketsBase, currency, {
-                compact: Math.abs(totals.pocketsBase) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.pocketsBase, currency, {
+                  compact: Math.abs(totals.pocketsBase) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})} />
             </span>
           </p>
           <p className="mt-1 text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">
@@ -1178,13 +1187,15 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               }`}
             >
               <span className="sm:hidden">
-                {formatCurrency(totals.cardDebtBase, currency, {
-                  compact: Math.abs(totals.cardDebtBase) >= 100_000,
-                  masked: privacyMode,
-                })}
+                <MoneyText
+                  value={formatCurrency(totals.cardDebtBase, currency, {
+                    compact: Math.abs(totals.cardDebtBase) >= 100_000,
+                    masked: privacyMode,
+                  })}
+                />
               </span>
               <span className="hidden sm:inline">
-                {formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})}
+                <MoneyText value={formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})} />
               </span>
             </p>
             <p className="mt-1 text-[11px] sm:text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F] truncate">

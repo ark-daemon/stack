@@ -4,10 +4,11 @@ export interface AccentPreset {
   hex: string;
 }
 
-export const DEFAULT_ACCENT_HEX = '#D6D6FF';
+export const DEFAULT_ACCENT_HEX = '#E5E0FC';
+const LEGACY_DEFAULT_ACCENT_HEX = '#D6D6FF';
 
 export const ACCENT_PRESETS: AccentPreset[] = [
-  {id: 'lilac', label: 'Soft Lilac', hex: '#D6D6FF'},
+  {id: 'lilac', label: 'Soft Lilac', hex: '#E5E0FC'},
   {id: 'sky', label: 'Sky Mist', hex: '#CBE4FF'},
   {id: 'mint', label: 'Sage Mint', hex: '#C6EFE0'},
   {id: 'peach', label: 'Warm Peach', hex: '#FDE0C6'},
@@ -75,7 +76,7 @@ export function applyAccentColorToRoot(hexInput: string | undefined, isDark: boo
   const root = document.documentElement;
   const hex = normalizeHexColor(hexInput);
 
-  if (hex === DEFAULT_ACCENT_HEX) {
+  if (hex === DEFAULT_ACCENT_HEX || hex === LEGACY_DEFAULT_ACCENT_HEX) {
     // Restore crisp handcrafted default Soft Lilac tokens cleanly
     const props = [
       '--primary',

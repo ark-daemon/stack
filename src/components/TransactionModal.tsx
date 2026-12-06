@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from './icons';
+import {MoneyText} from './MoneyText';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {
@@ -834,20 +835,24 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </span>
               )}
             </div>
-            <p className="mt-2.5 text-base font-bold text-[#111820] dark:text-[#F1F5F9] break-words">
+            <p className="mt-2.5 text-base font-semibold text-[#1E1D26] dark:text-[#F2F1FA] break-words">
               {editing.merchant || editing.categoryName || 'Transaction'}
             </p>
             <p
-              className={`mt-1 text-2xl sm:text-3xl font-bold tabular-nums tracking-tight ${
+              className={`mt-1 money-hero text-2xl sm:text-3xl font-semibold tabular-nums tracking-[-0.025em] ${
                 editing.type === 'income'
                   ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                   : editing.type === 'transfer'
-                    ? 'text-[#2563A8] dark:text-[#75B4F8]'
-                    : 'text-[#C84050] dark:text-[#F87D8A]'
+                    ? 'text-[#6355D8] dark:text-[#C7BFFE]'
+                    : 'text-[#1E1D26] dark:text-[#F2F1FA]'
               }`}
             >
-              {editing.type === 'expense' ? '−' : editing.type === 'income' ? '+' : ''}
-              {formatCurrency(editing.amount, detailCurrency)}
+              <MoneyText
+                value={`${editing.type === 'expense' ? '−' : editing.type === 'income' ? '+' : ''}${formatCurrency(
+                  editing.amount,
+                  detailCurrency
+                )}`}
+              />
             </p>
             {detailCurrency !== currency && (
               <p className="mt-1 text-xs tabular-nums text-[#738291] dark:text-[#8E9EAE]">

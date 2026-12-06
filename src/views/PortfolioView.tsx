@@ -420,7 +420,17 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     const pad =
       high === low
         ? Math.max(Math.abs(high) * 0.08, 1000)
-        : (high - low) * 0.16;
+        : (high - low) * 0.14;
+    const rawMin = low - pad;
+    const rawMax = high + pad;
+    const rawSpan = Math.max(rawMax - rawMin, 1);
+    const roughStep = rawSpan / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+    const norm = roughStep / mag;
+    const niceMult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+    const step = niceMult * mag;
+    const niceMin = Math.floor(rawMin / step) * step;
+    const niceMax = Math.ceil(rawMax / step) * step;
 
     return {
       startValue,
@@ -431,7 +441,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       isPositive: diff >= 0,
       high,
       low,
-      yDomain: [low - pad, high + pad] as [number, number],
+      yDomain: [niceMin, niceMax] as [number, number],
     };
   }, [chartSeries, breakdown.netWorth]);
 
@@ -618,7 +628,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1 text-[clamp(1.65rem,7.2vw,2.75rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
+            <p className="mt-1 money-hero text-[clamp(1.65rem,7.2vw,2.75rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words">
               <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
             {!privacyMode && (

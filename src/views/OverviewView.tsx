@@ -27,6 +27,7 @@ import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
@@ -48,6 +49,7 @@ import {
   formatDayHeading,
   formatFullTodayLabel,
   formatMonthLabel,
+  formatShortMonthYear,
   formatPercent,
   formatShortDate,
   formatTimeLabel,
@@ -698,16 +700,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {activePulseDay.shortLabel}: {fmt(activePulseDay.amount)}
             </span>
           ) : (
-            <span className="rounded-full bg-[#E9F8F1] dark:bg-[#143025] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+            <span
+              data-pulse-period-pill
+              className="rounded-full bg-[#E9F8F1] dark:bg-[#143025] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]"
+            >
               {monthSummary.income > 0
                 ? `${Math.max(0, Math.round(monthSummary.savingsRate))}% kept`
-                : formatMonthLabel(selectedMonth, true)}
+                : formatShortMonthYear(selectedMonth)}
             </span>
           )}
         </div>
-        <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#141224] dark:text-[#F4F3FB]">
-          {fmt(monthSummary.expenses)}
-          <span className="ml-1.5 font-sans text-xs font-medium text-[#76728C] dark:text-[#8E89A8]">
+        <p className="mt-1.5 money-hero text-2xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA]">
+          <MoneyText value={fmt(monthSummary.expenses)} />
+          <span className="ml-1.5 font-sans text-xs font-normal tracking-normal text-[#6E6C7A] dark:text-[#8E89A8]">
             spent in {formatMonthLabel(selectedMonth)}
           </span>
         </p>
@@ -778,10 +783,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Dynamic Context Greeting + Date + Quick Home Settings Toggle */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="font-display text-xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
             {greetingText}, {firstName}
           </h1>
-          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#738291] dark:text-[#8A99A8]">
+          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#6E6C7A] dark:text-[#8A99A8]">
             {formatFullTodayLabel()}
           </p>
         </div>
@@ -916,7 +921,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* SINGLE SOFT LILAC HERO CARD */}
         <div
-          className="lg:col-span-7 rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 border border-brand-ink/[0.14] dark:border-white/[0.1] bg-gradient-to-br from-[#F3F2FF] via-[#EAE9FF] to-[#D9D9FF] dark:from-[#1D1933] dark:via-[#171429] dark:to-[#131120] text-[#1E1F30] dark:text-[#F4F3FB] shadow-[0_12px_30px_-20px_rgba(95,82,150,0.28)] dark:shadow-none flex flex-col justify-between"
+          className="lg:col-span-7 rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 border border-[#E5E0FC] dark:border-white/[0.1] bg-gradient-to-br from-[#F7F6FF] via-[#F2F0FE] to-[#E5E0FC] dark:from-[#1D1933] dark:via-[#171429] dark:to-[#131120] text-[#1E1D26] dark:text-[#F2F1FA] shadow-[0_10px_28px_-18px_rgba(99,85,216,0.22)] dark:shadow-none flex flex-col justify-between"
         >
           <div>
             {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
@@ -982,13 +987,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             {/* Main Balance */}
             <div className="mt-3.5 sm:mt-4">
-              <p className="text-[11px] sm:text-xs font-medium text-[#54526E] dark:text-white/65">
+              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-white/65">
                 {heroMode === 'cash'
                   ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                   : 'Cash + investments minus liabilities'}
               </p>
-              <p className="mt-0.5 font-display text-3xl sm:text-[42px] font-bold tabular-nums tracking-tight leading-tight text-[#141224] dark:text-white">
-                {fmt(heroMode === 'cash' ? readyCashTotal : netWorth)}
+              <p
+                data-hero-balance
+                className="mt-0.5 money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-white"
+              >
+                <MoneyText value={fmt(heroMode === 'cash' ? readyCashTotal : netWorth)} />
               </p>
             </div>
 
@@ -1051,8 +1059,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <span className="font-medium opacity-85">
                       {isShortfall ? 'Shortfall' : 'Safe to Spend'}
                     </span>
-                    <strong className="tabular-nums font-bold text-[#141224] dark:text-white">
-                      {fmt(safeToSpend.safeToSpend)}
+                    <strong className="tabular-nums font-semibold text-[#1E1D26] dark:text-white">
+                      <MoneyText value={fmt(safeToSpend.safeToSpend)} />
                     </strong>
                   </span>
 
@@ -1393,7 +1401,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="lg:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-sm sm:text-base font-bold text-[#141224] dark:text-[#F4F3FB]">
+              <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
                 Recent Activity
               </h2>
               {activeFilterAccount && (
@@ -1511,18 +1519,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           <div className="flex items-center gap-2 shrink-0">
                             <div className="text-right">
                               <p
-                                className={`text-xs sm:text-sm font-bold tabular-nums ${
+                                className={`text-xs sm:text-sm font-medium tabular-nums ${
                                   isReconciliation
-                                    ? 'text-[#514E66] dark:text-[#A39EB8]'
+                                    ? 'text-[#6E6C7A] dark:text-[#A39EB8]'
                                     : isIncome
-                                      ? 'text-[#187954] dark:text-[#6EE7B7]'
-                                      : isTransfer
-                                        ? 'text-[#141224] dark:text-[#F4F3FB]'
-                                        : 'text-[#141224] dark:text-[#F4F3FB]'
+                                      ? 'text-[#1F7A5A] dark:text-[#6EE7B7]'
+                                      : 'text-[#1E1D26] dark:text-[#F2F1FA]'
                                 }`}
                               >
-                                {isIncome ? '+' : isTransfer ? '' : '−'}
-                                {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                                <MoneyText
+                                  value={`${isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(
+                                    tx.amount,
+                                    txCurr,
+                                    {masked: privacyMode}
+                                  )}`}
+                                />
                               </p>
                               {typeof tx.cashback === 'number' && tx.cashback > 0 && (
                                 <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
@@ -1569,7 +1580,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           {/* 1-Tap Routines */}
           <section className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#141224] dark:text-[#F4F3FB]">
+              <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
                 1-Tap Routines
               </h2>
               <button
@@ -1631,7 +1642,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           {/* Upcoming Bills + Owed to You */}
           <section className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-bold text-[#141224] dark:text-[#F4F3FB]">
+              <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
                 Upcoming Bills
               </h2>
               {openReceivablesSummary.count > 0 ? (

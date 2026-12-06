@@ -29,7 +29,7 @@ export default defineConfig(() => {
           description:
             'Soft modern PWA for PHP & 17-currency live FX, accounts & savings pockets, monthly budgets, multi-asset portfolio, Track More modules, and Together couple sharing.',
           theme_color: '#FFFFFF',
-          background_color: '#F7F7FA',
+          background_color: '#F8F8FC',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

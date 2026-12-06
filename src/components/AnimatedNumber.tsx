@@ -159,7 +159,7 @@ export const AnimatedCurrency: React.FC<AnimatedCurrencyProps> = ({
         transformTiming={NUMBER_FLOW_TIMING}
         spinTiming={NUMBER_FLOW_TIMING}
         respectMotionPreference
-        className={`privacy-dissolve tabular-nums ${className}`}
+        className={`privacy-dissolve tabular-nums ${!compact && !zeroDec ? 'money-muted-cents' : ''} ${className}`}
         data-masked="false"
       />
     );
@@ -184,7 +184,7 @@ export const AnimatedCurrency: React.FC<AnimatedCurrencyProps> = ({
       transformTiming={NUMBER_FLOW_TIMING}
       spinTiming={NUMBER_FLOW_TIMING}
       respectMotionPreference
-      className={`privacy-dissolve tabular-nums ${className}`}
+      className={`privacy-dissolve tabular-nums ${!compact && !zeroDec ? 'money-muted-cents' : ''} ${className}`}
       data-masked="false"
     />
   );
