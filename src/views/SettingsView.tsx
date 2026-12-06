@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Bell,
   BellOff,
@@ -25,6 +26,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   Scale,
   Coins,
   ShieldCheck,
@@ -33,11 +35,14 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  TrendingUp,
   Upload,
   User,
   Users,
   Vibrate,
   VibrateOff,
+  Wallet,
+  X,
   type AppIcon,
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
@@ -47,7 +52,9 @@ import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
 import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
 import {PWAInstallButton} from '../components/PWAInstallButton';
 import {SelectDropdown} from '../components/SelectDropdown';
-import {useFinance} from '../context/FinanceContext';
+import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
+import {isSpaceInviteExpired, useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {
   ACCENT_PRESETS,
@@ -62,10 +69,12 @@ import {
   resolveEffectiveHourlyRate,
 } from '../lib/financeMetrics';
 import {
+  DATE_FORMAT_OPTIONS,
   exportCombinedDataCsvAsync,
   exportFullBackupJson,
   exportPortfolioCsvAsync,
   exportTransactionsCsvAsync,
+  formatAppDate,
   formatCurrency,
   formatShortDate,
   getAvatarColorClass,
@@ -91,8 +100,11 @@ import {
   APP_STAGE_LABEL,
   LIMITS,
   type CurrencyCode,
+  type DateFormatPreference,
+  type InviteExpiryPreset,
   type NotificationPrefs,
   type PaydaySchedulePreset,
+  type ScopeFilter,
 } from '../types/finance';
 
 type PersonalSectionKey = 'profile' | 'notifications' | 'workflow' | 'data' | 'account';
@@ -218,6 +230,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     togetherSpace,
     spaceMembers,
     currency,
+    dateFormat,
     theme,
     themePreference,
     privacyMode,
@@ -230,8 +243,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setActiveSpace,
     createTogetherSpace,
     joinTogetherSpace,
+    regenerateSpaceInvite,
+    revokeSpaceInvite,
     renameTogetherSpace,
     leaveTogetherSpace,
+    deleteMyAccount,
     seedSampleData,
     clearAllData,
     signOutUser,
@@ -384,12 +400,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }, [profile?.monthlyNetIncome, profile?.workHoursPerMonth]);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [busyAction, setBusyAction] = useState<'sample' | 'clear' | 'name' | 'space' | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    'sample' | 'clear' | 'name' | 'space' | 'invite' | 'delete_account' | null
+  >(null);
   const [legalOpen, setLegalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalDocTab>('privacy');
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [deleteAccountError, setDeleteAccountError] = useState('');
 
   // Multi-space management state
   const [spaceNameInput, setSpaceNameInput] = useState('');
+  const [createInviteExpiry, setCreateInviteExpiry] = useState<InviteExpiryPreset>('7d');
+  const [manageInviteExpiry, setManageInviteExpiry] = useState<InviteExpiryPreset>('7d');
   const [joinInput, setJoinInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [spaceError, setSpaceError] = useState('');
@@ -398,6 +421,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [renamingSpace, setRenamingSpace] = useState(false);
   const [renameValue, setRenameValue] = useState('');
+  const [openGuideId, setOpenGuideId] = useState<string | null>('navigating');
 
   useEffect(() => {
     setRenamingSpace(false);
@@ -445,8 +469,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const isExportingCsv = exportState !== null && !exportState.done;
   const [exportRangePreset, setExportRangePreset] = useState<
-    'all' | 'this_month' | '30d' | '90d' | 'this_year' | 'custom'
+    'all' | 'this_month' | '30d' | 'this_year' | 'custom'
   >('all');
+  const [exportSpaceFilter, setExportSpaceFilter] = useState<ScopeFilter>('all');
   const [exportStartDate, setExportStartDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(1);
@@ -469,13 +494,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       d.setDate(d.getDate() - 29);
       return {start: toIso(d), end: todayIso, label: 'Last 30 days'};
     }
-    if (exportRangePreset === '90d') {
-      const d = new Date(today);
-      d.setDate(d.getDate() - 89);
-      return {start: toIso(d), end: todayIso, label: 'Last 90 days'};
-    }
     if (exportRangePreset === 'this_year') {
-      return {start: `${today.getFullYear()}-01-01`, end: todayIso, label: String(today.getFullYear())};
+      return {start: `${today.getFullYear()}-01-01`, end: todayIso, label: 'This year'};
     }
     const start = exportStartDate || null;
     const end = exportEndDate || null;
@@ -484,24 +504,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       end,
       label:
         start && end
-          ? `${formatShortDate(start)} – ${formatShortDate(end)}`
+          ? `${formatAppDate(start, {format: dateFormat})} – ${formatAppDate(end, {format: dateFormat})}`
           : start
-            ? `From ${formatShortDate(start)}`
+            ? `From ${formatAppDate(start, {format: dateFormat})}`
             : end
-              ? `Until ${formatShortDate(end)}`
+              ? `Until ${formatAppDate(end, {format: dateFormat})}`
               : 'Custom range',
     };
-  }, [exportRangePreset, exportStartDate, exportEndDate]);
+  }, [exportRangePreset, exportStartDate, exportEndDate, dateFormat]);
+
+  const exportAccounts = useMemo(() => {
+    if (exportSpaceFilter === 'all') return accounts;
+    if (exportSpaceFilter === 'mine') return accounts.filter((a) => a.scope !== 'together');
+    return accounts.filter((a) => a.scope === 'together');
+  }, [accounts, exportSpaceFilter]);
 
   const exportTransactions = useMemo(() => {
     const {start, end} = resolvedExportBounds;
-    if (!start && !end) return transactions;
     return transactions.filter((tx) => {
+      if (exportSpaceFilter === 'mine' && tx.scope === 'together') return false;
+      if (exportSpaceFilter === 'together' && tx.scope !== 'together') return false;
       if (start && tx.date < start) return false;
       if (end && tx.date > end) return false;
       return true;
     });
-  }, [transactions, resolvedExportBounds]);
+  }, [transactions, resolvedExportBounds, exportSpaceFilter]);
 
   const scheduleExportReset = () => {
     if (exportResetTimerRef.current !== null) {
@@ -531,9 +558,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       done: false,
     });
     try {
-      await exportCombinedDataCsvAsync(exportTransactions, holdings, currency, ({percent, stage}) => {
-        setExportState({kind: 'combined', percent, stage, done: percent >= 100});
-      });
+      await exportCombinedDataCsvAsync(
+        exportTransactions,
+        holdings,
+        currency,
+        ({percent, stage}) => {
+          setExportState({kind: 'combined', percent, stage, done: percent >= 100});
+        },
+        dateFormat
+      );
       triggerHaptic('success');
       flashNotice(
         `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) and ${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`
@@ -564,9 +597,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       done: false,
     });
     try {
-      await exportTransactionsCsvAsync(exportTransactions, currency, ({percent, stage}) => {
-        setExportState({kind: 'transactions', percent, stage, done: percent >= 100});
-      });
+      await exportTransactionsCsvAsync(
+        exportTransactions,
+        currency,
+        ({percent, stage}) => {
+          setExportState({kind: 'transactions', percent, stage, done: percent >= 100});
+        },
+        dateFormat
+      );
       triggerHaptic('success');
       flashNotice(
         `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) as CSV.`
@@ -612,13 +650,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleExportFullBackupJson = () => {
+  const handleExportFullBackupJson = (overrideAll = false) => {
     exportFullBackupJson({
       currency,
-      accounts,
+      accounts: overrideAll ? accounts : exportAccounts,
       pockets,
       categories,
-      transactions: exportTransactions,
+      transactions: overrideAll ? transactions : exportTransactions,
       recurringItems,
       goals,
       holdings,
@@ -636,7 +674,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       savingsTargets,
     });
     triggerHaptic('success');
-    flashNotice(`JSON backup downloaded (${resolvedExportBounds.label}).`);
+    flashNotice(
+      overrideAll
+        ? 'Full JSON backup downloaded.'
+        : `JSON backup downloaded (${resolvedExportBounds.label}).`
+    );
   };
 
   const handleSaveName = async (e: React.FormEvent) => {
@@ -665,10 +707,73 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setBusyAction('space');
     try {
-      const created = await createTogetherSpace(spaceNameInput.trim() || 'Shared Space');
+      const created = await createTogetherSpace(
+        spaceNameInput.trim() || 'Shared Space',
+        createInviteExpiry
+      );
       if (created) {
         setSpaceNameInput('');
         flashNotice(`"${created.name}" created. Share the invite link with your group.`);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRegenerateInvite = async () => {
+    if (!togetherSpace) return;
+    setBusyAction('invite');
+    try {
+      const res = await regenerateSpaceInvite(togetherSpace.id, manageInviteExpiry);
+      if (res.ok) {
+        triggerHaptic('success');
+        const label =
+          manageInviteExpiry === 'never'
+            ? 'New invite link generated (never expires).'
+            : `New invite link generated (expires in ${
+                manageInviteExpiry === '24h'
+                  ? '24 hours'
+                  : manageInviteExpiry === '7d'
+                    ? '7 days'
+                    : '30 days'
+              }).`;
+        flashNotice(label);
+      } else {
+        showToast(res.error || 'Could not regenerate invite link.', {tone: 'danger'});
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRevokeInvite = async () => {
+    if (!togetherSpace) return;
+    setBusyAction('invite');
+    try {
+      const res = await revokeSpaceInvite(togetherSpace.id);
+      if (res.ok) {
+        triggerHaptic('warning');
+        showToast('Invite link revoked. Old links can no longer join this space.');
+      } else {
+        showToast(res.error || 'Could not revoke invite link.', {tone: 'danger'});
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteConfirmInput.trim() !== 'DELETE') return;
+    setBusyAction('delete_account');
+    setDeleteAccountError('');
+    try {
+      const res = await deleteMyAccount();
+      if (res.ok) {
+        setDeleteAccountOpen(false);
+        setDeleteConfirmInput('');
+        showToast('Your account and personal data have been permanently deleted.');
+      } else {
+        setDeleteAccountError(res.error || 'Could not delete account right now.');
       }
     } finally {
       setBusyAction(null);
@@ -722,8 +827,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const inviteIsRevoked = Boolean(
+    togetherSpace && (togetherSpace.inviteRevoked || !togetherSpace.inviteCode)
+  );
+  const inviteIsExpired = Boolean(
+    togetherSpace && !inviteIsRevoked && isSpaceInviteExpired(togetherSpace)
+  );
+  const inviteIsUsable = Boolean(togetherSpace && !inviteIsRevoked && !inviteIsExpired);
+
   const inviteUrl =
-    togetherSpace && typeof window !== 'undefined'
+    togetherSpace && inviteIsUsable && typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}?space=${encodeURIComponent(
           togetherSpace.id
         )}&code=${encodeURIComponent(togetherSpace.inviteCode)}`
@@ -1058,42 +1171,121 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Invite Link */}
+              {/* Invite Link with Expiration, Regenerate, and Revoke */}
               {spaceMembers.length < LIMITS.MAX_SPACE_MEMBERS && (
-                <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2.5">
-                  <p className="break-words text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    Invite People to {togetherSpace.name}
-                  </p>
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    Anyone with this link can join this shared space. Great for partners, family, roommates, or group trips. Your personal accounts stay private.
-                  </p>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={inviteUrl}
-                      className="w-full sm:flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 tabular-nums text-xs text-[#111820] dark:text-[#F1F5F9]"
-                    />
-                    <button
-                      type="button"
-                      onClick={copyInviteLink}
-                      className="btn-primary relative inline-flex min-h-[44px] min-w-[108px] w-full sm:w-auto shrink-0 items-center justify-center rounded-xl px-4 text-xs font-medium"
+                <div
+                  data-space-invite-card
+                  className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="break-words text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      Invite People to {togetherSpace.name}
+                    </p>
+                    <span
+                      data-invite-status-pill
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        inviteIsRevoked || inviteIsExpired
+                          ? 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                          : togetherSpace.inviteExpiresAt
+                            ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
+                            : 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      }`}
                     >
-                      <span className="btn-label-stack">
-                        <span data-hidden={copiedLink ? 'true' : undefined}>
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>Copy Link</span>
-                        </span>
-                        <span data-hidden={!copiedLink ? 'true' : undefined}>
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Copied</span>
-                        </span>
-                      </span>
-                    </button>
+                      {inviteIsRevoked
+                        ? 'Revoked'
+                        : inviteIsExpired
+                          ? 'Expired'
+                          : togetherSpace.inviteExpiresAt
+                            ? `Expires ${formatAppDate(togetherSpace.inviteExpiresAt.slice(0, 10), {
+                                format: dateFormat,
+                              })}`
+                            : 'Never expires'}
+                    </span>
                   </div>
-                  <p className="tabular-nums text-[11px] text-[#738291] dark:text-[#6E7E8F] break-all">
-                    Space ID: {togetherSpace.id} · Invite Code: {togetherSpace.inviteCode}
+
+                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    {inviteIsRevoked
+                      ? 'This invite link is disabled. Generate a new link whenever you want to invite someone.'
+                      : inviteIsExpired
+                        ? 'This invite link has expired. Regenerate a fresh link to invite new members.'
+                        : 'Anyone with this link can join this shared space before it expires. Your personal accounts stay private.'}
                   </p>
+
+                  {inviteIsUsable && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        aria-label="Space invite link"
+                        value={inviteUrl}
+                        className="w-full sm:flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 tabular-nums text-xs text-[#111820] dark:text-[#F1F5F9]"
+                      />
+                      <button
+                        type="button"
+                        onClick={copyInviteLink}
+                        className="btn-primary relative inline-flex min-h-[42px] min-w-[108px] w-full sm:w-auto shrink-0 items-center justify-center rounded-xl px-4 text-xs font-medium"
+                      >
+                        <span className="btn-label-stack">
+                          <span data-hidden={copiedLink ? 'true' : undefined}>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>Copy Link</span>
+                          </span>
+                          <span data-hidden={!copiedLink ? 'true' : undefined}>
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Copied</span>
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  {isOwnerOfActiveSpace && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="w-40">
+                        <SelectDropdown
+                          ariaLabel="Invite link expiration"
+                          value={manageInviteExpiry}
+                          onChange={(val) => setManageInviteExpiry(val as InviteExpiryPreset)}
+                          options={[
+                            {value: '24h', label: 'Expires in 24 hours'},
+                            {value: '7d', label: 'Expires in 7 days'},
+                            {value: '30d', label: 'Expires in 30 days'},
+                            {value: 'never', label: 'Never expires'},
+                          ]}
+                          menuMinWidth={180}
+                          className="min-h-[38px] text-xs"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        data-regenerate-invite-btn
+                        disabled={busyAction === 'invite'}
+                        onClick={() => void handleRegenerateInvite()}
+                        className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 text-brand-ink" />
+                        <span>{inviteIsRevoked ? 'Generate New Link' : 'Regenerate Link'}</span>
+                      </button>
+                      {!inviteIsRevoked && (
+                        <button
+                          type="button"
+                          data-revoke-invite-btn
+                          disabled={busyAction === 'invite'}
+                          onClick={() => void handleRevokeInvite()}
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-3 text-xs font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] disabled:opacity-50 transition"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          <span>Revoke Link</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {inviteIsUsable && (
+                    <p className="tabular-nums text-[11px] text-[#738291] dark:text-[#6E7E8F] break-all">
+                      Space ID: {togetherSpace.id} · Invite Code: {togetherSpace.inviteCode}
+                    </p>
+                  )}
                 </div>
               )}
             </section>
@@ -1125,6 +1317,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onChange={(e) => setSpaceNameInput(e.target.value)}
                   placeholder="e.g. Partner Fund, Family, Japan Trip"
                   className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+                <SelectDropdown
+                  ariaLabel="New space invite expiration"
+                  value={createInviteExpiry}
+                  onChange={(val) => setCreateInviteExpiry(val as InviteExpiryPreset)}
+                  options={[
+                    {value: '24h', label: 'Invite expires in 24 hours'},
+                    {value: '7d', label: 'Invite expires in 7 days (default)'},
+                    {value: '30d', label: 'Invite expires in 30 days'},
+                    {value: 'never', label: 'Invite never expires'},
+                  ]}
+                  className="min-h-[40px] text-xs"
                 />
                 <button
                   type="submit"
@@ -1191,9 +1395,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <SettingsAccordionCard
             id="profile"
             title="Profile & Appearance"
-            subtitle={`${profile?.displayName || 'Workspace'} · ${currency} · ${
-              themePreference === 'system' ? 'Auto theme' : themePreference === 'dark' ? 'Dark' : 'Light'
-            }`}
+            subtitle={`${profile?.displayName || 'Workspace'} · ${currency} · ${formatAppDate(
+              getTodayISO(),
+              {format: dateFormat}
+            )}`}
             icon={User}
             open={openPersonalSection === 'profile'}
             onToggle={togglePersonalSection}
@@ -1386,6 +1591,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 searchPlaceholder="Search 160+ currencies…"
                 className="min-h-[40px] sm:min-h-[44px] w-full sm:w-60 shrink-0"
               />
+            </div>
+
+            {/* Changeable Date Format Selector (App-Wide) */}
+            <div
+              data-date-format-section
+              className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    Date Format
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Updates dates immediately across Home, Activity, Recurring, Insights, Portfolio &amp; exports
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
+                  Today: {formatAppDate(getTodayISO(), {format: dateFormat})}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DATE_FORMAT_OPTIONS.map((opt) => {
+                  const selected = dateFormat === opt.key;
+                  const liveSample = formatAppDate(getTodayISO(), {format: opt.key});
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      data-date-format-option={opt.key}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        void updatePreferences({dateFormat: opt.key as DateFormatPreference});
+                        flashNotice(`Date format set to ${opt.label} (${liveSample}).`);
+                      }}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                        selected
+                          ? 'border-brand-ink bg-[#EFEBFD]/85 dark:bg-[#241B47]/85'
+                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                          {opt.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
+                          {liveSample}
+                        </p>
+                      </div>
+                      {selected && <Check className="h-4 w-4 shrink-0 text-brand-ink" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1898,7 +2157,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <SettingsAccordionCard
             id="data"
             title="Import, Export & Backup"
-            subtitle={`${exportTransactions.length} tx selected (${resolvedExportBounds.label}) · CSV & JSON`}
+            subtitle={`${exportTransactions.length} transactions · ${exportAccounts.length} accounts matched (${resolvedExportBounds.label})`}
             icon={Download}
             open={openPersonalSection === 'data'}
             onToggle={togglePersonalSection}
@@ -1929,25 +2188,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
-            {/* Date Range Filter for Downloads */}
-            <div className="surface-recessed rounded-2xl p-3 sm:p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+            {/* Date Range & Space Filter for Downloads */}
+            <div className="surface-recessed rounded-2xl p-3 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   <Calendar className="h-3.5 w-3.5 text-brand-ink" />
-                  Date range for download
+                  Date range &amp; space filter
                 </span>
-                <span className="text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8E9EAE]">
-                  {exportTransactions.length} of {transactions.length} tx
+                <span
+                  data-export-summary-badge
+                  className="rounded-full bg-white dark:bg-[#14121F] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink"
+                >
+                  {exportTransactions.length}{' '}
+                  {exportTransactions.length === 1 ? 'transaction' : 'transactions'} ·{' '}
+                  {exportAccounts.length} {exportAccounts.length === 1 ? 'account' : 'accounts'}{' '}
+                  matched
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
                     {id: 'all', label: 'All time'},
                     {id: 'this_month', label: 'This month'},
-                    {id: '30d', label: 'Last 30d'},
-                    {id: '90d', label: 'Last 90d'},
+                    {id: '30d', label: 'Last 30 days'},
                     {id: 'this_year', label: 'This year'},
                     {id: 'custom', label: 'Custom'},
                   ] as const
@@ -1957,11 +2221,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       key={opt.id}
                       type="button"
+                      data-export-preset={opt.id}
                       onClick={() => {
                         triggerHaptic('selection');
                         setExportRangePreset(opt.id);
                       }}
-                      className={`min-h-[32px] rounded-xl border px-2.5 text-xs font-semibold transition ${
+                      className={`min-h-[34px] rounded-xl border px-3 text-xs font-semibold transition ${
                         active
                           ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1971,19 +2236,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   );
                 })}
+
+                <SpaceDropdown
+                  mode="filter"
+                  value={exportSpaceFilter}
+                  onChange={setExportSpaceFilter}
+                  ariaLabel="Filter export by space"
+                  className="min-h-[34px] rounded-xl text-xs"
+                />
               </div>
 
               {exportRangePreset === 'custom' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   <div>
                     <label className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
-                      From
+                      Start date
                     </label>
                     <DatePicker value={exportStartDate} onChange={setExportStartDate} />
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
-                      To
+                      End date
                     </label>
                     <DatePicker value={exportEndDate} onChange={setExportEndDate} />
                   </div>
@@ -2100,11 +2373,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 disabled={isExportingCsv}
-                onClick={handleExportFullBackupJson}
+                onClick={() => handleExportFullBackupJson(false)}
                 className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-60 transition"
               >
                 <FileJson className="h-3.5 w-3.5 text-brand-ink" />
-                Full JSON Backup
+                Download Full JSON Backup
               </button>
             </div>
 
@@ -2208,6 +2481,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Danger Zone: Delete Account */}
+            <div
+              data-danger-zone
+              className="mt-2 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 bg-[#FCEEEF]/55 dark:bg-[#32171D]/45 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-[#C84050] dark:text-[#F87D8A]" />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-[#C84050] dark:text-[#F87D8A]">
+                    Danger Zone
+                  </p>
+                  <p className="mt-0.5 text-[11px] sm:text-xs text-[#6B333C] dark:text-[#E5B4BB] leading-relaxed">
+                    Permanently delete your account, wallets, transactions, budgets, goals, portfolio positions, and shared space membership.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-open-delete-account
+                onClick={() => {
+                  setDeleteConfirmInput('');
+                  setDeleteAccountError('');
+                  setDeleteAccountOpen(true);
+                }}
+                className="min-h-[40px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C84050] px-4 text-xs font-semibold text-white hover:bg-[#B23645] transition whitespace-nowrap"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete Account</span>
+              </button>
+            </div>
           </SettingsAccordionCard>
 
           <LegalCenterModal
@@ -2216,21 +2520,109 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChangeTab={setLegalTab}
             onClose={() => setLegalOpen(false)}
           />
+
+          {/* Delete Account Confirmation Modal */}
+          <SheetModal
+            open={deleteAccountOpen}
+            onClose={() => {
+              if (busyAction !== 'delete_account') {
+                setDeleteAccountOpen(false);
+                setDeleteConfirmInput('');
+                setDeleteAccountError('');
+              }
+            }}
+            title="Delete Your Account?"
+            subtitle="This action is permanent and cannot be undone"
+          >
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 bg-[#FCEEEF]/70 dark:bg-[#32171D]/60 p-3.5 space-y-2 text-xs text-[#5E232B] dark:text-[#F2C3CA]">
+                <p className="font-semibold text-[#C84050] dark:text-[#F87D8A]">
+                  The following data will be permanently deleted:
+                </p>
+                <ul className="list-disc pl-4 space-y-1 leading-relaxed">
+                  <li>All personal wallets, savings pockets, and reconciliation history</li>
+                  <li>All transactions, recurring bills, 1-tap routines, and category groups</li>
+                  <li>All budgets, savings goals, portfolio positions, and Track More records</li>
+                  <li>Your membership in shared spaces (and any spaces you solely own)</li>
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                data-delete-backup-shortcut
+                onClick={() => handleExportFullBackupJson(true)}
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 transition"
+              >
+                <FileJson className="h-4 w-4 text-brand-ink" />
+                <span>Download JSON backup first</span>
+              </button>
+
+              <div>
+                <label
+                  htmlFor="delete-account-confirm-input"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Type <span className="font-mono font-bold text-[#C84050] dark:text-[#F87D8A]">DELETE</span> to confirm
+                </label>
+                <input
+                  id="delete-account-confirm-input"
+                  type="text"
+                  autoComplete="off"
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder="Type DELETE"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#C84050] focus:outline-none focus:ring-2 focus:ring-[#C84050]/20 transition"
+                />
+              </div>
+
+              {deleteAccountError && (
+                <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+                  {deleteAccountError}
+                </p>
+              )}
+
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={busyAction === 'delete_account'}
+                  onClick={() => {
+                    setDeleteAccountOpen(false);
+                    setDeleteConfirmInput('');
+                  }}
+                  className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-confirm-delete-account
+                  disabled={deleteConfirmInput.trim() !== 'DELETE' || busyAction === 'delete_account'}
+                  onClick={() => void handleConfirmDeleteAccount()}
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#B23645] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>
+                    {busyAction === 'delete_account' ? 'Deleting…' : 'Permanently Delete Account'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </SheetModal>
         </div>
       ) : (
-        <div className="space-y-4 sm:space-y-6">
-          {/* Interactive Tour Hero Card */}
+        <div className="space-y-4 sm:space-y-5" data-tutorial-tab>
+          {/* Pocket Deck Interactive Walkthrough Hero */}
           <section className="surface-hero rounded-2xl sm:rounded-[28px] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 max-w-lg">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
                 <Compass className="h-4 w-4" />
-                <span>Interactive Walkthrough</span>
+                <span>Pocket Deck Guide</span>
               </div>
               <h2 className="text-base sm:text-xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
-                Updated {LIVE_TOUR_STEPS.length}-step spotlight tour
+                Master Stakd in 2 minutes
               </h2>
               <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                Follow the live spotlight across Fast Entry, List &amp; Cards views, Today Ledger, Net Worth privacy, Alerts, and Settings, or tap any tool below.
+                Explore the 5 quick guides below or launch the live spotlight tour across Home, Wallets, Activity, Bills &amp; Routines, and the More hub.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch gap-2 shrink-0">
@@ -2241,7 +2633,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="btn-primary min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl px-4 text-xs sm:text-sm font-semibold whitespace-nowrap"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  <span>Start Full Tour ({LIVE_TOUR_STEPS.length})</span>
+                  <span>Start Spotlight Tour ({LIVE_TOUR_STEPS.length})</span>
                 </button>
               )}
               {onOpenSetupWizard && (
@@ -2251,67 +2643,130 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#262040] transition whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-brand-ink" />
-                  <span>Run 4-Step Setup Wizard</span>
+                  <span>Run Setup Wizard</span>
                 </button>
               )}
             </div>
           </section>
 
-          {/* Jump to Any Button Guide */}
-          <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                Jump to a Specific Button or Feature
-              </h2>
-              <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Click any item to launch the spotlight directly on that button
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {LIVE_TOUR_STEPS.map((step, idx) => {
-                const Icon = step.icon;
-                return (
+          {/* 5 Collapsible Pocket Deck Visual Guide Cards */}
+          <div className="space-y-2.5">
+            {(
+              [
+                {
+                  id: 'navigating',
+                  title: '1. Navigating Stakd',
+                  subtitle: 'Pocket Deck Home, top pill bar, frosted mobile dock & More hub',
+                  icon: Wallet,
+                  bullets: [
+                    'Home hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets ▾ drawer to filter your recent activity by any bank or e-wallet.',
+                    'Primary navigation: Jump smoothly between Overview (Home), Wallets (Accounts + Net Worth), Activity, Bills & Routines, and the 3×2 More hub.',
+                    'More hub: Access Budget, Goals, Recurring, Owed to You, Insights, Categories, and any enabled Track More modules in one tap.',
+                  ],
+                },
+                {
+                  id: 'logging',
+                  title: '2. Logging in 3 Seconds',
+                  subtitle: 'Smart typing, live currency parser, mobile math strip & 1-Tap Routines',
+                  icon: Sparkles,
+                  bullets: [
+                    'Type naturally in Log Entry: Try "245 pickup coffee gotyme", "145+85 lunch", or "baht 105 snacks" — Stakd parses the amount, wallet, currency, and suggests a category automatically.',
+                    'Mobile bottom math strip: On phones, use the compact +, −, ×, ÷ keypad right above the keyboard without switching apps.',
+                    '1-Tap Routines: Save multi-leg habits like your daily commute or work lunch under Bills & Routines → 1-Tap Routines, then log every leg in a single tap (with Undo).',
+                  ],
+                },
+                {
+                  id: 'spaces',
+                  title: '3. Personal vs. Shared Spaces',
+                  subtitle: 'Switch to Personal (Just Me) anytime, Private wallets & expiring invites',
+                  icon: Users,
+                  bullets: [
+                    'Personal (Just Me) always stays one tap away in the top Space switcher and in every page’s Space dropdown.',
+                    'Keep personal wallets private: Choose Personal when adding a wallet or entry so partners or trip members never see your private accounts.',
+                    'Expiring & revocable invite links: In Settings → Spaces, set links to expire after 24 hours, 7 days, or 30 days, and regenerate or revoke a link anytime.',
+                  ],
+                },
+                {
+                  id: 'customizing',
+                  title: '4. Customizing Stakd',
+                  subtitle: 'Safe to Spend, Privacy Eye, custom accents, date formats & Track More',
+                  icon: SlidersHorizontal,
+                  bullets: [
+                    'Safe to Spend & Privacy Eye: Turn Safe to Spend on or off in Settings → Personal → Payday, Routines & Modules, and tap the top-bar Eye icon anytime (or press H) to mask balances as •••• while commuting.',
+                    'Personal style: Pick a custom hex Accent Color, switch between 4 Date Formats, customize category icons or emojis, and drag-and-drop category order.',
+                    'Track More modules: Turn Portfolio, Credit Cards, Loans & OLA, Insurance, and Forex on or off anytime via More → Track More without ever losing saved data.',
+                  ],
+                },
+                {
+                  id: 'portfolio-backups',
+                  title: '5. Migrating Investments & Backups',
+                  subtitle: 'Ongoing Portfolio positions with "Already owned" & date-range exports',
+                  icon: TrendingUp,
+                  bullets: [
+                    'Migrate existing holdings safely: Enable Portfolio in Track More, add stocks, ETFs, crypto, Pag-IBIG MP2, bonds, or real estate, and leave "Already owned — don’t deduct from cash wallet" ON so your bank balances stay accurate.',
+                    'Update prices in seconds: Tap any holding in Portfolio to update its current price or add/trim shares — unrealized P&L and Net Worth recalculate live.',
+                    'Date-range CSV & JSON backups: Open Settings → Personal → Import, Export & Backup to filter by date range and space, then download clean CSV sheets or a full JSON backup.',
+                  ],
+                },
+              ] as const
+            ).map((guide) => {
+              const Icon = guide.icon;
+              const isOpen = openGuideId === guide.id;
+              return (
+                <section
+                  key={guide.id}
+                  data-tutorial-guide={guide.id}
+                  className="surface-card rounded-2xl sm:rounded-[24px] overflow-hidden"
+                >
                   <button
-                    key={step.id}
                     type="button"
-                    onClick={() => onStartTour?.(step.id)}
-                    className="group flex items-start justify-between gap-3 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 text-left hover:border-brand-ink/35 dark:hover:border-brand-ink/35 hover:bg-[#E6E6FA]/70 dark:hover:bg-[#1E1834] transition"
+                    aria-expanded={isOpen}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setOpenGuideId((prev) => (prev === guide.id ? null : guide.id));
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#1C192B]/50 transition"
                   >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span className="icon-squircle mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#1C1830] text-brand-ink shadow-xs">
-                        <Icon className="h-4 w-4" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+                        <Icon className="h-4.5 w-4.5" weight="duotone" />
                       </span>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          <p
-                            title={step.title}
-                            className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
-                          >
-                            {step.title}
-                          </p>
-                          {step.shortcut && (
-                            <kbd className="desktop-kbd-only shrink-0 rounded border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
-                              {step.shortcut}
-                            </kbd>
-                          )}
-                        </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                          {step.body}
+                        <h3 className="text-sm sm:text-[15px] font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                          {guide.title}
+                        </h3>
+                        <p className="mt-0.5 text-[11px] sm:text-xs text-[#738291] dark:text-[#8E9EAE] truncate">
+                          {guide.subtitle}
                         </p>
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 mt-1 shrink-0 text-[#9A95B2] group-hover:text-brand-ink group-hover:translate-x-0.5 transition" />
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#738291] dark:text-[#8E9EAE] transition-transform duration-150 ${
+                        isOpen ? 'rotate-180 text-brand-ink' : ''
+                      }`}
+                    />
                   </button>
-                );
-              })}
-            </div>
-          </section>
+                  {isOpen && (
+                    <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] px-4 py-3.5 sm:px-5 sm:py-4">
+                      <ul className="space-y-2.5">
+                        {guide.bullets.map((line) => (
+                          <li
+                            key={line}
+                            className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed"
+                          >
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-track" />
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
 
-          {/* Quick Reference: Shortcuts (desktop pointer devices) & Natural-Language Syntax */}
+          {/* Quick Reference: Shortcuts (desktop pointer devices) & Smart Entry Examples */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <section className="hidden lg:block surface-card rounded-[28px] p-5 space-y-3.5">
               <div className="flex items-center gap-2.5">
@@ -2325,11 +2780,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="divide-y divide-[#15102A]/[0.06] dark:divide-white/[0.06]">
                 {[
-                  {label: 'Open Quick Entry', keys: 'N'},
-                  {label: 'Toggle Privacy Mode (hide balances)', keys: 'H'},
+                  {label: 'Open Log Entry', keys: 'N'},
+                  {label: 'Toggle Global Privacy Eye', keys: 'H'},
                   {label: 'Open Quick Jump Search', keys: '⌘K'},
-                  {label: 'Step through Interactive Tour', keys: '← / →'},
-                  {label: 'Close modal or tour', keys: 'ESC'},
+                  {label: 'Step through Spotlight Tour', keys: '← / →'},
+                  {label: 'Close modal or sheet', keys: 'ESC'},
                 ].map((row) => (
                   <div
                     key={row.label}
@@ -2356,10 +2811,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="space-y-2">
                 {[
-                  {cmd: '245 coffee yesterday gotyme', desc: 'Expense · auto-dated & categorized'},
-                  {cmd: '145+85 lunch split', desc: 'Inline math · adds or divides on the fly'},
-                  {cmd: '+58k payroll bpi', desc: 'Income · prefix with + or k shorthand'},
-                  {cmd: '3k transfer from BPI to GoTyme', desc: 'Transfer · moves money without skewing spending'},
+                  {cmd: '245 pickup coffee gotyme', desc: 'Expense · auto-picks category & wallet'},
+                  {cmd: '145+85 lunch', desc: 'Inline math · adds or splits on the fly'},
+                  {cmd: 'baht 105 snacks', desc: 'Live currency · auto-switches to THB'},
+                  {cmd: '3k transfer bpi to gotyme', desc: 'Transfer · moves money without skewing spend'},
                 ].map((ex) => (
                   <div
                     key={ex.cmd}

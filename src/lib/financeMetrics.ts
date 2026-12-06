@@ -284,10 +284,23 @@ export function resolveAccountLiquidityTier(
 export function inferHoldingLiquidityTier(
   h: Pick<Holding, 'assetClass' | 'name' | 'symbol' | 'institution'>
 ): LiquidityTier {
-  if (h.assetClass === 'stocks' || h.assetClass === 'crypto') {
+  if (
+    h.assetClass === 'stocks' ||
+    h.assetClass === 'etfs' ||
+    h.assetClass === 'crypto' ||
+    h.assetClass === 'gold'
+  ) {
     return 'marketable';
   }
-  if (h.assetClass === 'real_estate' || h.assetClass === 'debt') {
+  if (
+    h.assetClass === 'fixed_income' ||
+    h.assetClass === 'govt_savings' ||
+    h.assetClass === 'real_estate' ||
+    h.assetClass === 'vehicles' ||
+    h.assetClass === 'business' ||
+    h.assetClass === 'other' ||
+    h.assetClass === 'debt'
+  ) {
     return 'locked';
   }
   const haystack = `${h.name ?? ''} ${h.symbol ?? ''} ${h.institution ?? ''}`;
@@ -462,12 +475,12 @@ export function computeSafeToSpend(params: {
   for (const h of holdings) {
     if (h.assetClass !== 'cash') continue;
     if (resolveHoldingLiquidityTier(h) !== 'liquid') continue;
-    const amountBase = getHoldingMarketValue(h);
+    const amountBase = convertToBase(getHoldingMarketValue(h), h.currency ?? baseCurrency);
     if (amountBase <= 0) continue;
     liquidSources.push({
       id: `hold_${h.id}`,
       name: h.name,
-      subtitle: h.institution || baseCurrency,
+      subtitle: h.institution || h.currency || baseCurrency,
       amountBase,
     });
   }

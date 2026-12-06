@@ -1,6 +1,6 @@
 import React, {useMemo, useRef, useState} from 'react';
 import {Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, X} from './icons';
-import {formatShortDate, getTodayISO} from '../lib/format';
+import {formatAppDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {FloatingPopover} from './FloatingPopover';
 
@@ -50,13 +50,10 @@ function formatDisplayDate(iso: string, variant: 'field' | 'card' | 'icon', toda
   const parsed = parseISODate(iso);
   if (!parsed) return '';
   const currentYear = Number(todayIso.slice(0, 4));
-  if (variant === 'card') {
-    if (parsed.year !== currentYear) {
-      return `${SHORT_MONTHS[parsed.month]} ${parsed.day}, ${parsed.year}`;
-    }
-    return formatShortDate(iso);
+  if (variant === 'card' && parsed.year === currentYear) {
+    return formatAppDate(iso, {style: 'short'});
   }
-  return `${SHORT_MONTHS[parsed.month]} ${parsed.day}, ${parsed.year}`;
+  return formatAppDate(iso, {style: 'full'});
 }
 
 interface DatePickerProps {

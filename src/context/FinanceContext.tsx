@@ -23,10 +23,12 @@ import {
   collection,
   db,
   deleteDoc,
+  deleteMyAccountRpc,
   doc,
   getDoc,
   getDocs,
   joinTogetherSpaceRpc,
+  manageSpaceInviteRpc,
   onSnapshot,
   query,
   resetStoreCache,
@@ -40,11 +42,13 @@ import {
   advanceDateByCadence,
   clampNumber,
   clampString,
+  getActiveDateFormat,
   getCurrentMonthKey,
   getCurrentTimeHHMM,
   getTodayISO,
   makeInviteCode,
   makeSafeDocId,
+  setActiveDateFormat,
   shiftMonthKey,
 } from '../lib/format';
 import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
@@ -98,12 +102,15 @@ import {
   type CommuteStyle,
   type CreditCard,
   type CurrencyCode,
+  type DateFormatPreference,
   type ForexPosition,
   type Goal,
   type GoalStatus,
   type Holding,
+  type HoldingEntryMode,
   type InsurancePolicy,
   type InsurancePolicyType,
+  type InviteExpiryPreset,
   type LiquidityTier,
   type Loan,
   type LoanPaymentFrequency,
@@ -236,9 +243,14 @@ export interface HoldingInput {
   quantity: number;
   unitPrice: number;
   costBasis: number;
+  currency?: CurrencyCode;
+  entryMode?: HoldingEntryMode;
   apr: number;
   institution: string;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
+  deductAccountId?: string;
 }
 
 export interface AccountInput {
@@ -421,6 +433,7 @@ interface FinanceContextValue {
   pendingInvite: PendingInvite | null;
   dismissPendingInvite: () => void;
   currency: CurrencyCode;
+  dateFormat: DateFormatPreference;
   theme: 'light' | 'dark';
   themePreference: ThemeMode;
   privacyMode: boolean;
@@ -446,6 +459,7 @@ interface FinanceContextValue {
     displayName?: string;
     nameConfirmed?: boolean;
     currency?: CurrencyCode;
+    dateFormat?: DateFormatPreference;
     theme?: ThemeMode;
     onboardingComplete?: boolean;
     privacyMode?: boolean;
@@ -546,10 +560,16 @@ interface FinanceContextValue {
   saveForexPosition: (input: ForexPositionInput, existingId?: string) => Promise<void>;
   deleteForexPosition: (id: string) => Promise<void>;
   setActiveSpace: (spaceId: string) => Promise<void>;
-  createTogetherSpace: (spaceName?: string) => Promise<TogetherSpace | null>;
+  createTogetherSpace: (spaceName?: string, expiry?: InviteExpiryPreset) => Promise<TogetherSpace | null>;
   joinTogetherSpace: (spaceId: string, inviteCode: string) => Promise<{ok: boolean; error?: string}>;
+  regenerateSpaceInvite: (
+    spaceId: string,
+    expiry: InviteExpiryPreset
+  ) => Promise<{ok: boolean; inviteCode?: string; inviteExpiresAt?: string | null; error?: string}>;
+  revokeSpaceInvite: (spaceId: string) => Promise<{ok: boolean; error?: string}>;
   renameTogetherSpace: (spaceId: string, newName: string) => Promise<void>;
   leaveTogetherSpace: (spaceId?: string) => Promise<void>;
+  deleteMyAccount: () => Promise<{ok: boolean; error?: string}>;
   seedSampleData: () => Promise<void>;
   seedStarterCategories: () => Promise<{addedGroups: number; addedCategories: number}>;
   completeOnboardingSetup: (input: OnboardingSetupInput) => Promise<void>;
@@ -640,6 +660,51 @@ function getSystemPrefersDark(): boolean {
 
 const LOCAL_SAFE_TO_SPEND_KEY = 'stakd_show_safe_to_spend';
 const LOCAL_ACTIVE_SPACE_KEY = 'stakd_active_space_id';
+const LOCAL_SPACE_INVITE_META_KEY = 'stakd_space_invite_meta_v1';
+
+interface LocalInviteMeta {
+  inviteCode?: string;
+  inviteExpiresAt?: string | null;
+  inviteRevoked?: boolean;
+}
+
+function readLocalInviteMetaMap(): Record<string, LocalInviteMeta> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_SPACE_INVITE_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, LocalInviteMeta>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalInviteMeta(spaceId: string, meta: LocalInviteMeta): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readLocalInviteMetaMap();
+    map[spaceId] = meta;
+    window.localStorage.setItem(LOCAL_SPACE_INVITE_META_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function computeInviteExpiresAt(preset: InviteExpiryPreset): string | null {
+  const now = Date.now();
+  if (preset === '24h') return new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  if (preset === '7d') return new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
+  if (preset === '30d') return new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+  return null;
+}
+
+export function isSpaceInviteExpired(space: Pick<TogetherSpace, 'inviteExpiresAt' | 'inviteRevoked' | 'inviteCode'>): boolean {
+  if (space.inviteRevoked || !space.inviteCode) return true;
+  if (!space.inviteExpiresAt) return false;
+  const ts = Date.parse(space.inviteExpiresAt);
+  return Number.isFinite(ts) && ts <= Date.now();
+}
 
 function getInitialPrivacy(): boolean {
   if (typeof window === 'undefined') return false;
@@ -984,6 +1049,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(readPendingInviteFromUrl);
 
   const [localTheme, setLocalTheme] = useState<ThemeMode>(getInitialTheme);
+  const [localDateFormat, setLocalDateFormat] = useState<DateFormatPreference>(getActiveDateFormat);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
   const [localShowSafeToSpend, setLocalShowSafeToSpend] = useState<boolean>(
@@ -994,6 +1060,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     ALLOW_DEMO_FIXTURE ? readBreakUiModeFromUrl() : null
   );
   const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
+  const [devDateFormat, setDevDateFormat] = useState<DateFormatPreference>(getActiveDateFormat);
   const [devPrivacy, setDevPrivacy] = useState<boolean>(getInitialPrivacy);
   const [devShowSafeToSpend, setDevShowSafeToSpend] = useState<boolean>(getInitialShowSafeToSpend);
   const [devAccentColor, setDevAccentColor] = useState<string>(getInitialAccentColor);
@@ -1004,6 +1071,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devAccountsOverride, setDevAccountsOverride] = useState<Account[] | null>(null);
   const [devPocketsOverride, setDevPocketsOverride] = useState<Pocket[] | null>(null);
   const [devGoalsOverride, setDevGoalsOverride] = useState<Goal[] | null>(null);
+  const [devHoldingsOverride, setDevHoldingsOverride] = useState<Holding[] | null>(null);
+  const [devSpacesOverride, setDevSpacesOverride] = useState<TogetherSpace[] | null>(null);
   const [devCategoryGroupsOverride, setDevCategoryGroupsOverride] = useState<CategoryGroup[] | null>(null);
   const [devCategoriesOverride, setDevCategoriesOverride] = useState<BudgetCategory[] | null>(null);
   const [devProfilePatchOverride, setDevProfilePatchOverride] = useState<Partial<UserProfile> | null>(null);
@@ -1029,6 +1098,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevAccountsOverride(null);
     setDevPocketsOverride(null);
     setDevGoalsOverride(null);
+    setDevHoldingsOverride(null);
+    setDevSpacesOverride(null);
     setDevCategoryGroupsOverride(null);
     setDevCategoriesOverride(null);
     setDevProfilePatchOverride(null);
@@ -1056,6 +1127,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         : 'light'
       : themePreference;
   const currency: CurrencyCode = profile?.currency ?? 'PHP';
+  const dateFormat: DateFormatPreference = profile?.dateFormat ?? localDateFormat;
+  const effectiveDateFormat: DateFormatPreference =
+    ALLOW_DEMO_FIXTURE && breakUiMode ? devDateFormat : dateFormat;
   const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
   const showSafeToSpend: boolean = profile?.showSafeToSpend ?? localShowSafeToSpend;
   const accentColor: string = normalizeHexColor(profile?.accentColor ?? localAccentColor);
@@ -1076,7 +1150,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const hasInvestmentData = useMemo(
     () =>
-      holdings.some((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto') ||
+      holdings.some((h) => h.assetClass !== 'cash' && h.assetClass !== 'debt') ||
       personalAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto') ||
       sharedAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto'),
     [holdings, personalAccounts, sharedAccounts]
@@ -1251,6 +1325,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       // ignore storage quota errors
     }
   }, [effectiveAccentColor, effectiveTheme]);
+
+  useEffect(() => {
+    setActiveDateFormat(effectiveDateFormat);
+  }, [effectiveDateFormat]);
 
   // Listen to Supabase Auth state
   useEffect(() => {
@@ -1664,8 +1742,29 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onSnapshot(
         query(collection(db, 'spaces'), where('memberIds', 'array-contains', uid)),
         (snap) => {
+          const localInviteMap = readLocalInviteMetaMap();
           const rows = snap.docs
-            .map((d) => ({id: d.id, ...(d.data() as Omit<TogetherSpace, 'id'>)}))
+            .map((d) => {
+              const raw = {id: d.id, ...(d.data() as Omit<TogetherSpace, 'id'>)};
+              const localMeta = localInviteMap[d.id];
+              if (
+                localMeta &&
+                raw.inviteExpiresAt === undefined &&
+                raw.inviteRevoked === undefined
+              ) {
+                return {
+                  ...raw,
+                  ...(localMeta.inviteCode !== undefined ? {inviteCode: localMeta.inviteCode} : {}),
+                  ...(localMeta.inviteExpiresAt !== undefined
+                    ? {inviteExpiresAt: localMeta.inviteExpiresAt}
+                    : {}),
+                  ...(localMeta.inviteRevoked !== undefined
+                    ? {inviteRevoked: localMeta.inviteRevoked}
+                    : {}),
+                };
+              }
+              return raw;
+            })
             .sort((a, b) => a.name.localeCompare(b.name));
           setSpaces(rows);
           markLoaded('spaces');
@@ -1846,6 +1945,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       displayName?: string;
       nameConfirmed?: boolean;
       currency?: CurrencyCode;
+      dateFormat?: DateFormatPreference;
       theme?: ThemeMode;
       onboardingComplete?: boolean;
       privacyMode?: boolean;
@@ -1865,6 +1965,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       notificationPrefs?: NotificationPrefs;
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
+      if (patch.dateFormat) {
+        setActiveDateFormat(patch.dateFormat);
+        setLocalDateFormat(patch.dateFormat);
+      }
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
       if (patch.showSafeToSpend !== undefined) setLocalShowSafeToSpend(patch.showSafeToSpend);
       if (patch.accentColor !== undefined) {
@@ -1885,6 +1989,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                 ? {nameConfirmed: Boolean(patch.nameConfirmed)}
                 : {}),
               ...(patch.currency !== undefined ? {currency: patch.currency} : {}),
+              ...(patch.dateFormat !== undefined ? {dateFormat: patch.dateFormat} : {}),
               ...(patch.theme !== undefined ? {theme: patch.theme} : {}),
               ...(patch.onboardingComplete !== undefined
                 ? {onboardingComplete: Boolean(patch.onboardingComplete)}
@@ -1941,6 +2046,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           payload.nameConfirmed = Boolean(patch.nameConfirmed);
         }
         if (patch.currency !== undefined) payload.currency = patch.currency;
+        if (patch.dateFormat !== undefined) payload.dateFormat = patch.dateFormat;
         if (patch.theme !== undefined) payload.theme = patch.theme;
         if (patch.onboardingComplete !== undefined) {
           payload.onboardingComplete = Boolean(patch.onboardingComplete);
@@ -2129,7 +2235,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }, 0);
       const holdingAssets = nextHoldings
         .filter((h) => h.assetClass !== 'debt')
-        .reduce((sum, h) => sum + getHoldingMarketValue(h), 0);
+        .reduce((sum, h) => sum + convertToBase(getHoldingMarketValue(h), h.currency ?? currency), 0);
       const forexAssets = forexPositions.reduce(
         (sum, fx) => sum + convertToBase(fx.amount, fx.foreignCurrency),
         0
@@ -2137,7 +2243,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       const holdingDebt = nextHoldings
         .filter((h) => h.assetClass === 'debt')
-        .reduce((sum, h) => sum + getHoldingMarketValue(h), 0);
+        .reduce((sum, h) => sum + convertToBase(getHoldingMarketValue(h), h.currency ?? currency), 0);
       const cardDebt = creditCards.reduce(
         (sum, c) => sum + convertToBase(c.statementBalance, c.currency),
         0
@@ -4196,7 +4302,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const path = `users/${user.uid}/holdings/${docId}`;
       const ref = doc(db, 'users', user.uid, 'holdings', docId);
 
-      const usesUnits = input.assetClass === 'stocks' || input.assetClass === 'crypto';
+      const resolvedMode: HoldingEntryMode =
+        input.entryMode ??
+        (input.assetClass === 'stocks' ||
+        input.assetClass === 'etfs' ||
+        input.assetClass === 'crypto' ||
+        input.assetClass === 'gold'
+          ? 'units'
+          : 'lump_sum');
+      const usesUnits = resolvedMode === 'units';
       const safeName = clampString(input.name, LIMITS.HOLDING_NAME_MAX) || 'Untitled Holding';
       const safeSymbol = clampString(input.symbol.toUpperCase(), LIMITS.SYMBOL_MAX);
       const safeQuantity = usesUnits
@@ -4204,14 +4318,88 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         : 1;
       const safeUnitPrice = clampNumber(input.unitPrice, 0, LIMITS.UNIT_PRICE_MAX);
       const safeCostBasis = clampNumber(input.costBasis, 0, LIMITS.QUANTITY_MAX);
+      const safeCurrency: CurrencyCode = input.currency || currency;
       const safeApr = clampNumber(input.apr, 0, LIMITS.APR_MAX);
       const safeInstitution = clampString(input.institution || '', LIMITS.INSTITUTION_MAX);
       const safeNote = clampString(input.note || '', LIMITS.NOTE_MAX);
       const tierField =
         input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {};
+      const resolvedScope: 'mine' | 'together' =
+        input.scope === 'together' && (input.spaceId || activeSpaceId) ? 'together' : 'mine';
+      const resolvedSpaceId =
+        resolvedScope === 'together' ? input.spaceId || activeSpaceId : undefined;
 
       try {
-        if (existingId) {
+        const deductAcc =
+          !existingId && input.deductAccountId
+            ? accounts.find((a) => a.id === input.deductAccountId) ?? null
+            : null;
+        const deductCostNative =
+          safeCostBasis > 0 ? safeCostBasis : usesUnits ? safeQuantity * safeUnitPrice : safeUnitPrice;
+
+        if (deductAcc && deductCostNative > 0) {
+          const batch = writeBatch(db);
+          batch.set(ref, {
+            ownerId: user.uid,
+            assetClass: input.assetClass,
+            ...tierField,
+            name: safeName,
+            symbol: safeSymbol,
+            quantity: safeQuantity,
+            unitPrice: safeUnitPrice,
+            costBasis: safeCostBasis,
+            currency: safeCurrency,
+            entryMode: resolvedMode,
+            apr: safeApr,
+            institution: safeInstitution,
+            note: safeNote,
+            scope: resolvedScope,
+            ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+
+          const deductInAccCurrency = clampNumber(
+            convertAmount(deductCostNative, safeCurrency, deductAcc.currency, fxRates),
+            0,
+            LIMITS.QUANTITY_MAX
+          );
+          const nextBalance = Math.round((deductAcc.balance - deductInAccCurrency) * 100) / 100;
+          const accRef =
+            deductAcc.scope === 'together' && deductAcc.spaceId
+              ? doc(db, 'spaces', deductAcc.spaceId, 'accounts', deductAcc.id)
+              : doc(db, 'users', user.uid, 'accounts', deductAcc.id);
+          batch.update(accRef, {balance: nextBalance, updatedAt: serverTimestamp()});
+
+          const today = getTodayISO();
+          const txId = makeSafeDocId('tx');
+          const txRef =
+            deductAcc.scope === 'together' && deductAcc.spaceId
+              ? doc(db, 'spaces', deductAcc.spaceId, 'transactions', txId)
+              : doc(db, 'users', user.uid, 'transactions', txId);
+          batch.set(txRef, {
+            ownerId: user.uid,
+            type: 'transfer',
+            amount: deductInAccCurrency,
+            categoryId: 'investment',
+            categoryName: 'Investment',
+            merchant: safeSymbol ? `Bought ${safeSymbol} (${safeName})` : `Bought ${safeName}`,
+            note: safeInstitution ? `Portfolio buy on ${safeInstitution}` : 'Portfolio purchase',
+            date: today,
+            time: getCurrentTimeHHMM(),
+            monthKey: today.slice(0, 7),
+            accountId: deductAcc.id,
+            accountName: deductAcc.name,
+            currency: deductAcc.currency,
+            tags: ['portfolio'],
+            scope: deductAcc.scope ?? 'mine',
+            ...(deductAcc.spaceId ? {spaceId: deductAcc.spaceId} : {}),
+            ...(deductAcc.memberIds ? {memberIds: deductAcc.memberIds} : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          await batch.commit();
+        } else if (existingId) {
           await updateDoc(ref, {
             assetClass: input.assetClass,
             ...tierField,
@@ -4220,9 +4408,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             quantity: safeQuantity,
             unitPrice: safeUnitPrice,
             costBasis: safeCostBasis,
+            currency: safeCurrency,
+            entryMode: resolvedMode,
             apr: safeApr,
             institution: safeInstitution,
             note: safeNote,
+            scope: resolvedScope,
+            ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {spaceId: ''}),
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -4235,9 +4427,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             quantity: safeQuantity,
             unitPrice: safeUnitPrice,
             costBasis: safeCostBasis,
+            currency: safeCurrency,
+            entryMode: resolvedMode,
             apr: safeApr,
             institution: safeInstitution,
             note: safeNote,
+            scope: resolvedScope,
+            ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -4253,9 +4449,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           quantity: safeQuantity,
           unitPrice: safeUnitPrice,
           costBasis: safeCostBasis,
+          currency: safeCurrency,
+          entryMode: resolvedMode,
           apr: safeApr,
           institution: safeInstitution,
           note: safeNote,
+          scope: resolvedScope,
+          ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
         };
         const nextHoldings = existingId
           ? holdings.map((h) => (h.id === existingId ? simulatedHolding : h))
@@ -4269,7 +4469,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user, holdings, syncCurrentSnapshot]
+    [user, holdings, accounts, currency, activeSpaceId, fxRates, syncCurrentSnapshot]
   );
 
   const deleteHolding = useCallback(
@@ -4991,7 +5191,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const createTogetherSpace = useCallback(
-    async (spaceName?: string): Promise<TogetherSpace | null> => {
+    async (spaceName?: string, expiry: InviteExpiryPreset = '7d'): Promise<TogetherSpace | null> => {
       if (!user) return null;
       const existingJoined = Array.from(
         new Set([
@@ -5006,6 +5206,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       const newSpaceId = makeSafeDocId('spc');
       const inviteCode = makeInviteCode();
+      const inviteExpiresAt = computeInviteExpiresAt(expiry);
       const myName =
         clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
         'You';
@@ -5021,6 +5222,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         memberRoles: {[user.uid]: 'owner' as SpaceRole},
         primaryCurrency: currency,
         inviteCode,
+        inviteExpiresAt,
+        inviteRevoked: false,
         status: 'active',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -5034,6 +5237,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       try {
         await batch.commit();
+        writeLocalInviteMeta(newSpaceId, {
+          inviteCode,
+          inviteExpiresAt,
+          inviteRevoked: false,
+        });
         setLocalActiveSpaceId(newSpaceId);
         return {
           id: newSpaceId,
@@ -5044,6 +5252,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           memberRoles: {[user.uid]: 'owner'},
           primaryCurrency: currency,
           inviteCode,
+          inviteExpiresAt,
+          inviteRevoked: false,
           status: 'active',
         };
       } catch (error) {
@@ -5052,6 +5262,79 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
     },
     [user, profile?.displayName, profile?.joinedSpaceIds, profile?.togetherSpaceId, spaces, currency]
+  );
+
+  const regenerateSpaceInvite = useCallback(
+    async (
+      targetSpaceId: string,
+      expiry: InviteExpiryPreset
+    ): Promise<{ok: boolean; inviteCode?: string; inviteExpiresAt?: string | null; error?: string}> => {
+      if (!user) return {ok: false, error: 'Please sign in first.'};
+      const newCode = makeInviteCode();
+      const expiresAt = computeInviteExpiresAt(expiry);
+      try {
+        const res = await manageSpaceInviteRpc({
+          spaceId: targetSpaceId,
+          action: 'regenerate',
+          newCode,
+          expiresAt,
+        });
+        if (res.ok || res.usedFallback) {
+          const finalCode = res.inviteCode || newCode;
+          const finalExp = res.inviteExpiresAt !== undefined ? res.inviteExpiresAt : expiresAt;
+          writeLocalInviteMeta(targetSpaceId, {
+            inviteCode: finalCode,
+            inviteExpiresAt: finalExp,
+            inviteRevoked: false,
+          });
+          setSpaces((prev) =>
+            prev.map((s) =>
+              s.id === targetSpaceId
+                ? {...s, inviteCode: finalCode, inviteExpiresAt: finalExp, inviteRevoked: false}
+                : s
+            )
+          );
+          return {ok: true, inviteCode: finalCode, inviteExpiresAt: finalExp};
+        }
+        return {ok: false, error: res.error || 'Could not regenerate invite link.'};
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, `spaces/${targetSpaceId}/invite`);
+        return {ok: false, error: 'Could not regenerate invite link.'};
+      }
+    },
+    [user]
+  );
+
+  const revokeSpaceInvite = useCallback(
+    async (targetSpaceId: string): Promise<{ok: boolean; error?: string}> => {
+      if (!user) return {ok: false, error: 'Please sign in first.'};
+      try {
+        const res = await manageSpaceInviteRpc({
+          spaceId: targetSpaceId,
+          action: 'revoke',
+        });
+        if (res.ok || res.usedFallback) {
+          writeLocalInviteMeta(targetSpaceId, {
+            inviteCode: '',
+            inviteExpiresAt: null,
+            inviteRevoked: true,
+          });
+          setSpaces((prev) =>
+            prev.map((s) =>
+              s.id === targetSpaceId
+                ? {...s, inviteCode: '', inviteExpiresAt: null, inviteRevoked: true}
+                : s
+            )
+          );
+          return {ok: true};
+        }
+        return {ok: false, error: res.error || 'Could not revoke invite link.'};
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, `spaces/${targetSpaceId}/invite`);
+        return {ok: false, error: 'Could not revoke invite link.'};
+      }
+    },
+    [user]
   );
 
   const joinTogetherSpace = useCallback(
@@ -5286,7 +5569,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     let holdingAssets = 0;
     let holdingLiab = 0;
     for (const h of SAMPLE_HOLDINGS) {
-      const val = getHoldingMarketValue(h);
+      const val = convertToBase(getHoldingMarketValue(h), h.currency ?? currency);
       if (h.assetClass === 'debt') holdingLiab += val;
       else holdingAssets += val;
 
@@ -5298,9 +5581,16 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         quantity: h.quantity,
         unitPrice: h.unitPrice,
         costBasis: h.costBasis,
+        currency: h.currency ?? currency,
+        entryMode:
+          h.entryMode ??
+          (h.assetClass === 'stocks' || h.assetClass === 'etfs' || h.assetClass === 'crypto'
+            ? 'units'
+            : 'lump_sum'),
         apr: h.apr,
         institution: h.institution,
         note: h.note,
+        scope: 'mine',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -6059,6 +6349,59 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, [user]);
 
+  const deleteMyAccount = useCallback(async (): Promise<{ok: boolean; error?: string}> => {
+    if (!user) return {ok: false, error: 'Not signed in.'};
+    const uid = user.uid;
+    const wipeLocalStorage = () => {
+      if (typeof window === 'undefined') return;
+      try {
+        const toRemove: string[] = [];
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i);
+          if (k && (k.startsWith('stakd_') || k.startsWith('vela_'))) {
+            toRemove.push(k);
+          }
+        }
+        toRemove.forEach((k) => window.localStorage.removeItem(k));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    try {
+      const rpcRes = await deleteMyAccountRpc();
+      if (!rpcRes.ok && !rpcRes.usedFallback) {
+        return {ok: false, error: rpcRes.error || 'Could not delete account right now.'};
+      }
+
+      if (rpcRes.usedFallback) {
+        for (const sp of spaces) {
+          try {
+            await leaveTogetherSpace(sp.id);
+          } catch {
+            // continue cleanup
+          }
+        }
+        await clearAllData();
+        try {
+          await deleteDoc(doc(db, 'users', uid));
+        } catch {
+          // ignore if already removed
+        }
+      }
+
+      wipeLocalStorage();
+      resetStoreCache();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      return {ok: true};
+    } catch (error) {
+      handleCloudError(error, OperationType.DELETE, `users/${uid}/deleteAccount`);
+      return {ok: false, error: 'Could not delete account right now. Please try again.'};
+    }
+  }, [user, spaces, leaveTogetherSpace, clearAllData]);
+
   const value = useMemo<FinanceContextValue>(
     () => ({
       user,
@@ -6096,6 +6439,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       pendingInvite,
       dismissPendingInvite,
       currency,
+      dateFormat,
       theme,
       themePreference,
       privacyMode,
@@ -6165,8 +6509,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setActiveSpace,
       createTogetherSpace,
       joinTogetherSpace,
+      regenerateSpaceInvite,
+      revokeSpaceInvite,
       renameTogetherSpace,
       leaveTogetherSpace,
+      deleteMyAccount,
       seedSampleData,
       seedStarterCategories,
       completeOnboardingSetup,
@@ -6214,6 +6561,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       pendingInvite,
       dismissPendingInvite,
       currency,
+      dateFormat,
       theme,
       themePreference,
       privacyMode,
@@ -6283,8 +6631,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setActiveSpace,
       createTogetherSpace,
       joinTogetherSpace,
+      regenerateSpaceInvite,
+      revokeSpaceInvite,
       renameTogetherSpace,
       leaveTogetherSpace,
+      deleteMyAccount,
       seedSampleData,
       seedStarterCategories,
       completeOnboardingSetup,
@@ -6305,16 +6656,17 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const effectiveValue = useMemo<FinanceContextValue>(() => {
     if (!ALLOW_DEMO_FIXTURE || !devFixture) return value;
+    const effectiveSpaces = devSpacesOverride ?? devFixture.spaces;
     const chosenSpaceId =
       devActiveSpaceId === 'mine'
         ? ''
-        : devActiveSpaceId && devFixture.spaces.some((s) => s.id === devActiveSpaceId)
+        : devActiveSpaceId && effectiveSpaces.some((s) => s.id === devActiveSpaceId)
           ? devActiveSpaceId
           : devFixture.activeSpaceId;
     const chosenSpace =
       devActiveSpaceId === 'mine'
         ? null
-        : devFixture.spaces.find((s) => s.id === chosenSpaceId) ?? devFixture.togetherSpace;
+        : effectiveSpaces.find((s) => s.id === chosenSpaceId) ?? effectiveSpaces[0] ?? null;
     const chosenMembers: SpaceMemberInfo[] = chosenSpace
       ? chosenSpace.memberIds.map((id) => ({
           uid: id,
@@ -6336,6 +6688,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const effectiveGoals = chosenSpace
       ? devGoalsOverride ?? devFixture.goals
       : (devGoalsOverride ?? devFixture.goals).filter((g) => g.scope !== 'together');
+    const effectiveHoldings = devHoldingsOverride ?? devFixture.holdings;
     const effectiveCategoryGroups = applyCategoryGroupOrder(
       devCategoryGroupsOverride ?? devFixture.categoryGroups
     );
@@ -6353,7 +6706,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
     const effectiveDisabledMods = devDisabledModulesOverride ?? (devFixture.profile.disabledModules ?? []);
     const devHasInvestments =
-      devFixture.holdings.some((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto') ||
+      effectiveHoldings.some((h) => h.assetClass !== 'cash' && h.assetClass !== 'debt') ||
       effectiveAccounts.some((a) => a.accountType === 'stocks' || a.accountType === 'crypto');
     const devInvestmentsEnabled =
       effectiveEnabledMods.includes('investments') ||
@@ -6377,6 +6730,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         ...devFixture.profile,
         ...devProfilePatchOverride,
         theme: devTheme,
+        dateFormat: devDateFormat,
         privacyMode: devPrivacy,
         showSafeToSpend: devShowSafeToSpend,
         accentColor: normalizeHexColor(devAccentColor),
@@ -6401,18 +6755,19 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       goals: effectiveGoals,
       personalGoals: effectiveGoals.filter((g) => g.scope !== 'together'),
       sharedGoals: effectiveGoals.filter((g) => g.scope === 'together'),
-      holdings: devFixture.holdings,
+      holdings: effectiveHoldings,
       snapshots: devFixture.snapshots,
       savingsTargets: devFixture.savingsTargets,
       creditCards: devFixture.creditCards,
       insurancePolicies: devFixture.insurancePolicies,
       forexPositions: devFixture.forexPositions,
-      spaces: devFixture.spaces,
+      spaces: effectiveSpaces,
       activeSpaceId: chosenSpaceId,
       togetherSpace: chosenSpace,
       spaceMembers: chosenMembers,
       partnerName: computedPartner,
       currency: effectiveDevCurrency,
+      dateFormat: devDateFormat,
       theme: effectiveTheme,
       themePreference: effectiveThemePreference,
       privacyMode: devPrivacy,
@@ -6451,6 +6806,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       },
       updatePreferences: async (patch) => {
         if (patch.theme) setDevTheme(patch.theme);
+        if (patch.dateFormat) {
+          setActiveDateFormat(patch.dateFormat);
+          setDevDateFormat(patch.dateFormat);
+        }
         if (typeof patch.privacyMode === 'boolean') setDevPrivacy(patch.privacyMode);
         if (typeof patch.showSafeToSpend === 'boolean') {
           setDevShowSafeToSpend(patch.showSafeToSpend);
@@ -7415,11 +7774,161 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           );
         }
       },
+      saveHolding: async (input, existingId) => {
+        const docId = existingId || makeSafeDocId('hld');
+        const resolvedMode: HoldingEntryMode =
+          input.entryMode ??
+          (input.assetClass === 'stocks' ||
+          input.assetClass === 'etfs' ||
+          input.assetClass === 'crypto' ||
+          input.assetClass === 'gold'
+            ? 'units'
+            : 'lump_sum');
+        const usesUnits = resolvedMode === 'units';
+        const safeQty = usesUnits ? clampNumber(input.quantity, 0, LIMITS.QUANTITY_MAX) : 1;
+        const safeUnit = clampNumber(input.unitPrice, 0, LIMITS.UNIT_PRICE_MAX);
+        const safeCost = clampNumber(input.costBasis, 0, LIMITS.QUANTITY_MAX);
+        const safeCurr = input.currency || effectiveDevCurrency;
+        const resolvedScope: 'mine' | 'together' =
+          input.scope === 'together' && (input.spaceId || chosenSpaceId) ? 'together' : 'mine';
+        const resolvedSpaceId =
+          resolvedScope === 'together' ? input.spaceId || chosenSpaceId : undefined;
+        const nextHolding: Holding = {
+          id: docId,
+          ownerId: devFixture.user.uid,
+          assetClass: input.assetClass,
+          ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
+          name: clampString(input.name, LIMITS.HOLDING_NAME_MAX) || 'Untitled Holding',
+          symbol: clampString(input.symbol.toUpperCase(), LIMITS.SYMBOL_MAX),
+          quantity: safeQty,
+          unitPrice: safeUnit,
+          costBasis: safeCost,
+          currency: safeCurr,
+          entryMode: resolvedMode,
+          apr: clampNumber(input.apr, 0, LIMITS.APR_MAX),
+          institution: clampString(input.institution || '', LIMITS.INSTITUTION_MAX),
+          note: clampString(input.note || '', LIMITS.NOTE_MAX),
+          scope: resolvedScope,
+          ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
+        };
+        setDevHoldingsOverride((prev) => {
+          const base = prev ?? devFixture.holdings;
+          return existingId
+            ? base.map((h) => (h.id === existingId ? {...h, ...nextHolding} : h))
+            : [nextHolding, ...base];
+        });
+        if (!existingId && input.deductAccountId) {
+          const deductAcc = effectiveAccounts.find((a) => a.id === input.deductAccountId);
+          const costNative = safeCost > 0 ? safeCost : usesUnits ? safeQty * safeUnit : safeUnit;
+          if (deductAcc && costNative > 0) {
+            const deductAmt = convertAmount(costNative, safeCurr, deductAcc.currency, fxRates);
+            setDevAccountsOverride((prev) =>
+              (prev ?? devFixture.accounts).map((a) =>
+                a.id === deductAcc.id
+                  ? {...a, balance: Math.round((a.balance - deductAmt) * 100) / 100}
+                  : a
+              )
+            );
+            const today = getTodayISO();
+            const buyTx: Transaction = {
+              id: makeSafeDocId('tx'),
+              ownerId: devFixture.user.uid,
+              type: 'transfer',
+              amount: Math.round(deductAmt * 100) / 100,
+              categoryId: 'investment',
+              categoryName: 'Investment',
+              merchant: nextHolding.symbol
+                ? `Bought ${nextHolding.symbol} (${nextHolding.name})`
+                : `Bought ${nextHolding.name}`,
+              note: nextHolding.institution
+                ? `Portfolio buy on ${nextHolding.institution}`
+                : 'Portfolio purchase',
+              date: today,
+              time: getCurrentTimeHHMM(),
+              monthKey: today.slice(0, 7),
+              accountId: deductAcc.id,
+              accountName: deductAcc.name,
+              currency: deductAcc.currency,
+              tags: ['portfolio'],
+              scope: deductAcc.scope ?? 'mine',
+            };
+            setDevTransactionsOverride((prev) => [buyTx, ...(prev ?? devFixture.transactions)]);
+          }
+        }
+      },
+      deleteHolding: async (id) => {
+        setDevHoldingsOverride((prev) => (prev ?? devFixture.holdings).filter((h) => h.id !== id));
+      },
+      createTogetherSpace: async (spaceName, expiry = '7d') => {
+        const newSpaceId = makeSafeDocId('spc');
+        const created: TogetherSpace = {
+          id: newSpaceId,
+          name: clampString(spaceName || 'Shared Space', 60) || 'Shared Space',
+          createdBy: devFixture.user.uid,
+          memberIds: [devFixture.user.uid],
+          memberNames: {[devFixture.user.uid]: devFixture.profile.displayName || 'You'},
+          memberRoles: {[devFixture.user.uid]: 'owner'},
+          primaryCurrency: effectiveDevCurrency,
+          inviteCode: makeInviteCode(),
+          inviteExpiresAt: computeInviteExpiresAt(expiry),
+          inviteRevoked: false,
+          status: 'active',
+        };
+        setDevSpacesOverride([...effectiveSpaces, created]);
+        setDevActiveSpaceId(newSpaceId);
+        return created;
+      },
+      regenerateSpaceInvite: async (targetSpaceId, expiry) => {
+        const newCode = makeInviteCode();
+        const expiresAt = computeInviteExpiresAt(expiry);
+        setDevSpacesOverride(
+          effectiveSpaces.map((s) =>
+            s.id === targetSpaceId
+              ? {...s, inviteCode: newCode, inviteExpiresAt: expiresAt, inviteRevoked: false}
+              : s
+          )
+        );
+        return {ok: true, inviteCode: newCode, inviteExpiresAt: expiresAt};
+      },
+      revokeSpaceInvite: async (targetSpaceId) => {
+        setDevSpacesOverride(
+          effectiveSpaces.map((s) =>
+            s.id === targetSpaceId
+              ? {...s, inviteCode: '', inviteExpiresAt: null, inviteRevoked: true}
+              : s
+          )
+        );
+        return {ok: true};
+      },
+      joinTogetherSpace: async (rawSpaceId, rawCode) => {
+        const cleanSpaceId = rawSpaceId.trim();
+        const cleanCode = rawCode.trim().toUpperCase();
+        const matched = effectiveSpaces.find((s) => s.id === cleanSpaceId);
+        if (!matched) {
+          return {
+            ok: false,
+            error: 'This invite link has expired or was revoked. Ask the space owner for a new one.',
+          };
+        }
+        if (isSpaceInviteExpired(matched) || matched.inviteCode.toUpperCase() !== cleanCode) {
+          return {
+            ok: false,
+            error: 'This invite link has expired or was revoked. Ask the space owner for a new one.',
+          };
+        }
+        setDevActiveSpaceId(matched.id);
+        dismissPendingInvite();
+        return {ok: true};
+      },
+      deleteMyAccount: async () => {
+        return {ok: true};
+      },
     };
   }, [
     value,
     devFixture,
     devTheme,
+    devDateFormat,
     devPrivacy,
     devShowSafeToSpend,
     devAccentColor,
@@ -7430,6 +7939,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devAccountsOverride,
     devPocketsOverride,
     devGoalsOverride,
+    devHoldingsOverride,
+    devSpacesOverride,
     devCategoryGroupsOverride,
     devCategoriesOverride,
     devProfilePatchOverride,
@@ -7440,6 +7951,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     fxRates,
     effectiveTheme,
     effectiveThemePreference,
+    dismissPendingInvite,
   ]);
 
   return (

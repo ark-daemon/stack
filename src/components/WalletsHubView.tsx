@@ -90,6 +90,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = ({
       ) : (
         <PortfolioView
           embedded
+          onNavigate={onNavigate}
           onOpenAddHolding={onOpenAddHolding}
           onEditHolding={onEditHolding}
         />

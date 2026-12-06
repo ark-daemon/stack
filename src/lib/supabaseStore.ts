@@ -85,6 +85,8 @@ export interface SpaceRow {
   member_roles?: Record<string, string> | null;
   primary_currency?: string | null;
   invite_code: string;
+  invite_expires_at?: string | null;
+  invite_revoked?: boolean | null;
   status: string;
   created_at?: string;
   updated_at?: string;
@@ -99,6 +101,8 @@ export function spaceRowToDoc(row: SpaceRow): Record<string, unknown> {
     memberRoles: row.member_roles ?? {},
     primaryCurrency: row.primary_currency ?? 'PHP',
     inviteCode: row.invite_code,
+    ...(row.invite_expires_at !== undefined ? {inviteExpiresAt: row.invite_expires_at} : {}),
+    ...(row.invite_revoked !== undefined ? {inviteRevoked: Boolean(row.invite_revoked)} : {}),
     status: row.status === 'pending' ? 'pending' : 'active',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -118,6 +122,10 @@ export function spaceDocToRow(
     member_roles: (data.memberRoles as Record<string, string>) ?? {},
     primary_currency: typeof data.primaryCurrency === 'string' ? data.primaryCurrency : 'PHP',
     invite_code: String(data.inviteCode ?? ''),
+    ...(data.inviteExpiresAt !== undefined
+      ? {invite_expires_at: typeof data.inviteExpiresAt === 'string' ? data.inviteExpiresAt : null}
+      : {}),
+    ...(data.inviteRevoked !== undefined ? {invite_revoked: Boolean(data.inviteRevoked)} : {}),
     status: data.status === 'pending' ? 'pending' : 'active',
   };
 }
@@ -129,6 +137,9 @@ export function buildSpacePatchRow(patch: Record<string, unknown>): Record<strin
   if ('memberNames' in patch) row.member_names = patch.memberNames;
   if ('memberRoles' in patch) row.member_roles = patch.memberRoles;
   if ('primaryCurrency' in patch) row.primary_currency = patch.primaryCurrency;
+  if ('inviteCode' in patch) row.invite_code = patch.inviteCode;
+  if ('inviteExpiresAt' in patch) row.invite_expires_at = patch.inviteExpiresAt ?? null;
+  if ('inviteRevoked' in patch) row.invite_revoked = Boolean(patch.inviteRevoked);
   if ('status' in patch) row.status = patch.status;
   row.updated_at = new Date().toISOString();
   return row;
@@ -727,7 +738,24 @@ async function persistSetDoc(
     const {error} = await client
       .from('spaces')
       .upsert({...row, updated_at: nowIso}, {onConflict: 'id'});
-    if (error) throw error;
+    if (error) {
+      // Graceful fallback before optional invite_expires_at / invite_revoked migration is applied
+      const msg = String(error.message || '').toLowerCase();
+      if (
+        error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        msg.includes('invite_expires_at') ||
+        msg.includes('invite_revoked')
+      ) {
+        const {invite_expires_at: _e, invite_revoked: _r, ...legacyRow} = row;
+        const retry = await client
+          .from('spaces')
+          .upsert({...legacyRow, updated_at: nowIso}, {onConflict: 'id'});
+        if (retry.error) throw retry.error;
+        return;
+      }
+      throw error;
+    }
     return;
   }
 
@@ -1236,6 +1264,81 @@ export async function joinTogetherSpaceRpc(
 
   return {
     ok: Boolean(result.ok),
+    error: result.error,
+  };
+}
+
+export async function manageSpaceInviteRpc(params: {
+  spaceId: string;
+  action: 'regenerate' | 'revoke';
+  newCode?: string;
+  expiresAt?: string | null;
+}): Promise<{ok: boolean; usedFallback?: boolean; inviteCode?: string; inviteExpiresAt?: string | null; inviteRevoked?: boolean; error?: string}> {
+  const client = requireClient();
+  const {data, error} = await client.rpc('manage_space_invite', {
+    p_space_id: params.spaceId,
+    p_action: params.action,
+    p_new_code: params.newCode ?? null,
+    p_expires_at: params.expiresAt ?? null,
+  });
+
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    if (
+      error.code === '42883' ||
+      error.code === 'PGRST202' ||
+      msg.includes('manage_space_invite') ||
+      msg.includes('does not exist')
+    ) {
+      return {ok: false, usedFallback: true, error: error.message};
+    }
+    throw error;
+  }
+
+  const result = (data ?? {ok: false}) as {
+    ok?: boolean;
+    inviteCode?: string;
+    inviteExpiresAt?: string | null;
+    inviteRevoked?: boolean;
+    error?: string;
+  };
+
+  if (result.ok) {
+    localWriteUntil.delete('spaces');
+    activeListeners.forEach((listener) => {
+      if (listener.scopeKey === 'spaces') {
+        void listener.refresh();
+      }
+    });
+  }
+
+  return {
+    ok: Boolean(result.ok),
+    inviteCode: result.inviteCode,
+    inviteExpiresAt: result.inviteExpiresAt ?? null,
+    inviteRevoked: Boolean(result.inviteRevoked),
+    error: result.error,
+  };
+}
+
+export async function deleteMyAccountRpc(): Promise<{ok: boolean; usedFallback?: boolean; error?: string}> {
+  const client = requireClient();
+  const {data, error} = await client.rpc('delete_my_account');
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    if (
+      error.code === '42883' ||
+      error.code === 'PGRST202' ||
+      msg.includes('delete_my_account') ||
+      msg.includes('does not exist')
+    ) {
+      return {ok: false, usedFallback: true, error: error.message};
+    }
+    throw error;
+  }
+  const result = (data ?? {ok: true}) as {ok?: boolean; error?: string};
+  return {
+    ok: result.ok !== false,
     error: result.error,
   };
 }

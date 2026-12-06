@@ -1,0 +1,1118 @@
+import React, {useMemo, useState} from 'react';
+import {
+  Check,
+  Edit3,
+  Eye,
+  EyeOff,
+  Plus,
+  Search,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from '../components/icons';
+import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
+import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
+import {
+  LIQUIDITY_TIER_META,
+  resolveHoldingLiquidityTier,
+} from '../lib/financeMetrics';
+import {formatAppDate, formatCurrency, formatPercent} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
+import {AssetClassIcon, PlatformLogo} from '../lib/investmentPlatforms';
+import {
+  ASSET_CLASS_META,
+  PORTFOLIO_ASSET_CLASSES,
+  type AssetClass,
+  type Holding,
+  type ScopeFilter,
+  getHoldingMarketValue,
+} from '../types/finance';
+
+interface InvestmentsViewProps {
+  onOpenAddPosition: (defaultClass?: AssetClass) => void;
+  onEditPosition: (holding: Holding) => void;
+}
+
+type GroupMode = 'asset_class' | 'platform' | 'all';
+
+interface EnrichedHolding {
+  holding: Holding;
+  nativeCurrency: NonNullable<Holding['currency']>;
+  usesUnits: boolean;
+  marketValueNative: number;
+  costBasisNative: number;
+  marketValueBase: number;
+  costBasisBase: number;
+  pnlBase: number;
+  pnlPct: number | null;
+  avgBuyNative: number | null;
+}
+
+export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
+  onOpenAddPosition,
+  onEditPosition,
+}) => {
+  const {
+    holdings,
+    currency,
+    dateFormat,
+    privacyMode,
+    togglePrivacyMode,
+    convertToBase,
+    saveHolding,
+    deleteHolding,
+  } = useFinance();
+  const {showToast} = useToast();
+
+  const [spaceFilter, setSpaceFilter] = useState<ScopeFilter>('all');
+  const [groupMode, setGroupMode] = useState<GroupMode>('asset_class');
+  const [classFilter, setClassFilter] = useState<AssetClass | 'all'>('all');
+  const [search, setSearch] = useState('');
+  const [hoveredSlice, setHoveredSlice] = useState<AssetClass | null>(null);
+
+  // Selected holding for Position Details drawer / bottom sheet
+  const [selectedHoldingId, setSelectedHoldingId] = useState<string | null>(null);
+  const [quickPriceInput, setQuickPriceInput] = useState('');
+  const [tradeMode, setTradeMode] = useState<'add' | 'trim'>('add');
+  const [tradeQtyInput, setTradeQtyInput] = useState('');
+  const [tradePriceInput, setTradePriceInput] = useState('');
+  const [busyDetailAction, setBusyDetailAction] = useState<'price' | 'trade' | 'delete' | null>(null);
+
+  const fmt = (val: number, opts?: {signed?: boolean; compact?: boolean}) =>
+    formatCurrency(val, currency, {...opts, masked: privacyMode});
+
+  // Portfolio positions exclude legacy 'debt' liabilities
+  const portfolioHoldings = useMemo<EnrichedHolding[]>(() => {
+    return holdings
+      .filter((h) => h.assetClass !== 'debt')
+      .filter((h) => {
+        if (spaceFilter === 'all') return true;
+        if (spaceFilter === 'mine') return h.scope !== 'together';
+        return h.scope === 'together';
+      })
+      .map((h) => {
+        const nativeCurrency = h.currency ?? currency;
+        const meta = ASSET_CLASS_META[h.assetClass] ?? ASSET_CLASS_META.other;
+        const usesUnits = h.entryMode ? h.entryMode === 'units' : meta.usesUnits;
+        const marketValueNative = getHoldingMarketValue(h);
+        const costBasisNative = h.costBasis > 0 ? h.costBasis : marketValueNative;
+        const marketValueBase = convertToBase(marketValueNative, nativeCurrency);
+        const costBasisBase = convertToBase(costBasisNative, nativeCurrency);
+        const pnlBase = marketValueBase - costBasisBase;
+        const pnlPct = costBasisBase > 0.005 ? (pnlBase / costBasisBase) * 100 : null;
+        const avgBuyNative =
+          usesUnits && h.quantity > 0 ? costBasisNative / h.quantity : null;
+        return {
+          holding: h,
+          nativeCurrency,
+          usesUnits,
+          marketValueNative,
+          costBasisNative,
+          marketValueBase,
+          costBasisBase,
+          pnlBase,
+          pnlPct,
+          avgBuyNative,
+        };
+      })
+      .sort((a, b) => b.marketValueBase - a.marketValueBase);
+  }, [holdings, spaceFilter, currency, convertToBase]);
+
+  // Hero Totals & Allocation Bar Slices
+  const summary = useMemo(() => {
+    const totalValue = portfolioHoldings.reduce((s, item) => s + item.marketValueBase, 0);
+    const totalCost = portfolioHoldings.reduce((s, item) => s + item.costBasisBase, 0);
+    const totalPnl = totalValue - totalCost;
+    const totalPnlPct = totalCost > 0.005 ? (totalPnl / totalCost) * 100 : null;
+
+    const byClass = new Map<AssetClass, {value: number; count: number}>();
+    for (const item of portfolioHoldings) {
+      const cls = item.holding.assetClass;
+      const cur = byClass.get(cls) ?? {value: 0, count: 0};
+      cur.value += item.marketValueBase;
+      cur.count += 1;
+      byClass.set(cls, cur);
+    }
+
+    const slices = Array.from(byClass.entries())
+      .map(([assetClass, stats]) => ({
+        assetClass,
+        meta: ASSET_CLASS_META[assetClass] ?? ASSET_CLASS_META.other,
+        value: stats.value,
+        count: stats.count,
+        pct: totalValue > 0 ? (stats.value / totalValue) * 100 : 0,
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    return {totalValue, totalCost, totalPnl, totalPnlPct, slices};
+  }, [portfolioHoldings]);
+
+  // Filtered holdings by search and optional clicked allocation slice
+  const filteredHoldings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return portfolioHoldings.filter((item) => {
+      if (classFilter !== 'all' && item.holding.assetClass !== classFilter) return false;
+      if (!q) return true;
+      const h = item.holding;
+      const clsLabel = (ASSET_CLASS_META[h.assetClass]?.label ?? '').toLowerCase();
+      return (
+        h.name.toLowerCase().includes(q) ||
+        h.symbol.toLowerCase().includes(q) ||
+        h.institution.toLowerCase().includes(q) ||
+        h.note.toLowerCase().includes(q) ||
+        clsLabel.includes(q)
+      );
+    });
+  }, [portfolioHoldings, classFilter, search]);
+
+  // Grouping logic
+  const groupedSections = useMemo(() => {
+    if (groupMode === 'all') {
+      return [
+        {
+          id: 'all',
+          title: 'All Holdings',
+          subtitle: `${filteredHoldings.length} ${filteredHoldings.length === 1 ? 'position' : 'positions'}`,
+          totalBase: filteredHoldings.reduce((s, i) => s + i.marketValueBase, 0),
+          items: filteredHoldings,
+        },
+      ];
+    }
+
+    if (groupMode === 'platform') {
+      const map = new Map<string, EnrichedHolding[]>();
+      for (const item of filteredHoldings) {
+        const key = item.holding.institution.trim() || 'Direct / Unassigned';
+        const list = map.get(key) ?? [];
+        list.push(item);
+        map.set(key, list);
+      }
+      return Array.from(map.entries())
+        .map(([platform, items]) => ({
+          id: `plat_${platform}`,
+          title: platform,
+          platform,
+          subtitle: `${items.length} ${items.length === 1 ? 'position' : 'positions'}`,
+          totalBase: items.reduce((s, i) => s + i.marketValueBase, 0),
+          items,
+        }))
+        .sort((a, b) => b.totalBase - a.totalBase);
+    }
+
+    // By Asset Class
+    const map = new Map<AssetClass, EnrichedHolding[]>();
+    for (const item of filteredHoldings) {
+      const cls = item.holding.assetClass;
+      const list = map.get(cls) ?? [];
+      list.push(item);
+      map.set(cls, list);
+    }
+    return Array.from(map.entries())
+      .map(([cls, items]) => {
+        const meta = ASSET_CLASS_META[cls] ?? ASSET_CLASS_META.other;
+        return {
+          id: `cls_${cls}`,
+          title: meta.label,
+          assetClass: cls,
+          subtitle: `${items.length} ${items.length === 1 ? 'position' : 'positions'}`,
+          totalBase: items.reduce((s, i) => s + i.marketValueBase, 0),
+          items,
+        };
+      })
+      .sort((a, b) => b.totalBase - a.totalBase);
+  }, [filteredHoldings, groupMode]);
+
+  const selectedItem = useMemo(
+    () => portfolioHoldings.find((i) => i.holding.id === selectedHoldingId) ?? null,
+    [portfolioHoldings, selectedHoldingId]
+  );
+
+  const openDetails = (item: EnrichedHolding) => {
+    triggerHaptic('selection');
+    setSelectedHoldingId(item.holding.id);
+    setQuickPriceInput(String(item.holding.unitPrice));
+    setTradeMode('add');
+    setTradeQtyInput('');
+    setTradePriceInput(String(item.holding.unitPrice));
+  };
+
+  const handleQuickUpdatePrice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedItem) return;
+    const nextPrice = parseFloat(quickPriceInput);
+    if (!Number.isFinite(nextPrice) || nextPrice < 0) return;
+    setBusyDetailAction('price');
+    try {
+      const h = selectedItem.holding;
+      await saveHolding(
+        {
+          assetClass: h.assetClass,
+          liquidityTier: h.liquidityTier,
+          name: h.name,
+          symbol: h.symbol,
+          quantity: h.quantity,
+          unitPrice: nextPrice,
+          costBasis: h.costBasis,
+          currency: selectedItem.nativeCurrency,
+          entryMode: selectedItem.usesUnits ? 'units' : 'lump_sum',
+          apr: h.apr,
+          institution: h.institution,
+          note: h.note,
+          scope: h.scope,
+          spaceId: h.spaceId,
+        },
+        h.id
+      );
+      triggerHaptic('success');
+      showToast(
+        `Updated ${h.symbol || h.name} to ${formatCurrency(nextPrice, selectedItem.nativeCurrency)}`,
+        {tone: 'success'}
+      );
+    } finally {
+      setBusyDetailAction(null);
+    }
+  };
+
+  const handleAddOrTrim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedItem) return;
+    const delta = parseFloat(tradeQtyInput);
+    if (!Number.isFinite(delta) || delta <= 0) return;
+
+    const h = selectedItem.holding;
+    setBusyDetailAction('trade');
+    try {
+      if (selectedItem.usesUnits) {
+        const tradePrice = parseFloat(tradePriceInput);
+        const effectivePrice =
+          Number.isFinite(tradePrice) && tradePrice >= 0 ? tradePrice : h.unitPrice;
+        if (tradeMode === 'add') {
+          const nextQty = Math.round((h.quantity + delta) * 1_000_000) / 1_000_000;
+          const nextCost =
+            Math.round((selectedItem.costBasisNative + delta * effectivePrice) * 100) / 100;
+          await saveHolding(
+            {
+              assetClass: h.assetClass,
+              liquidityTier: h.liquidityTier,
+              name: h.name,
+              symbol: h.symbol,
+              quantity: nextQty,
+              unitPrice: effectivePrice,
+              costBasis: nextCost,
+              currency: selectedItem.nativeCurrency,
+              entryMode: 'units',
+              apr: h.apr,
+              institution: h.institution,
+              note: h.note,
+              scope: h.scope,
+              spaceId: h.spaceId,
+            },
+            h.id
+          );
+          setQuickPriceInput(String(effectivePrice));
+          showToast(`Added ${delta} ${h.symbol || 'units'} to ${h.name}`, {tone: 'success'});
+        } else {
+          const nextQty = Math.max(0, Math.round((h.quantity - delta) * 1_000_000) / 1_000_000);
+          const ratio = h.quantity > 0 ? nextQty / h.quantity : 0;
+          const nextCost = Math.round(selectedItem.costBasisNative * ratio * 100) / 100;
+          await saveHolding(
+            {
+              assetClass: h.assetClass,
+              liquidityTier: h.liquidityTier,
+              name: h.name,
+              symbol: h.symbol,
+              quantity: nextQty,
+              unitPrice: effectivePrice,
+              costBasis: nextCost,
+              currency: selectedItem.nativeCurrency,
+              entryMode: 'units',
+              apr: h.apr,
+              institution: h.institution,
+              note: h.note,
+              scope: h.scope,
+              spaceId: h.spaceId,
+            },
+            h.id
+          );
+          setQuickPriceInput(String(effectivePrice));
+          showToast(`Trimmed ${delta} ${h.symbol || 'units'} from ${h.name}`, {tone: 'success'});
+        }
+      } else {
+        // Lump sum add / withdraw
+        const nextVal =
+          tradeMode === 'add'
+            ? Math.round((h.unitPrice + delta) * 100) / 100
+            : Math.max(0, Math.round((h.unitPrice - delta) * 100) / 100);
+        const nextCost =
+          tradeMode === 'add'
+            ? Math.round((selectedItem.costBasisNative + delta) * 100) / 100
+            : Math.max(0, Math.round((selectedItem.costBasisNative - delta) * 100) / 100);
+        await saveHolding(
+          {
+            assetClass: h.assetClass,
+            liquidityTier: h.liquidityTier,
+            name: h.name,
+            symbol: h.symbol,
+            quantity: 1,
+            unitPrice: nextVal,
+            costBasis: nextCost,
+            currency: selectedItem.nativeCurrency,
+            entryMode: 'lump_sum',
+            apr: h.apr,
+            institution: h.institution,
+            note: h.note,
+            scope: h.scope,
+            spaceId: h.spaceId,
+          },
+          h.id
+        );
+        setQuickPriceInput(String(nextVal));
+        showToast(
+          tradeMode === 'add'
+            ? `Added ${formatCurrency(delta, selectedItem.nativeCurrency)} to ${h.name}`
+            : `Withdrew ${formatCurrency(delta, selectedItem.nativeCurrency)} from ${h.name}`,
+          {tone: 'success'}
+        );
+      }
+      setTradeQtyInput('');
+      triggerHaptic('success');
+    } finally {
+      setBusyDetailAction(null);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (!selectedItem) return;
+    const removed = selectedItem.holding;
+    setBusyDetailAction('delete');
+    try {
+      await deleteHolding(removed.id);
+      setSelectedHoldingId(null);
+      triggerHaptic('warning');
+      showToast(`Deleted ${removed.name}`, {
+        actionLabel: 'Undo',
+        onAction: async () => {
+          await saveHolding({
+            assetClass: removed.assetClass,
+            liquidityTier: removed.liquidityTier,
+            name: removed.name,
+            symbol: removed.symbol,
+            quantity: removed.quantity,
+            unitPrice: removed.unitPrice,
+            costBasis: removed.costBasis,
+            currency: removed.currency,
+            entryMode: removed.entryMode,
+            apr: removed.apr,
+            institution: removed.institution,
+            note: removed.note,
+            scope: removed.scope,
+            spaceId: removed.spaceId,
+          });
+          showToast(`Restored ${removed.name}`, {tone: 'success'});
+        },
+      });
+    } finally {
+      setBusyDetailAction(null);
+    }
+  };
+
+  const activeTooltipSlice = useMemo(() => {
+    const target = hoveredSlice ?? (classFilter !== 'all' ? classFilter : null);
+    if (!target) return null;
+    return summary.slices.find((s) => s.assetClass === target) ?? null;
+  }, [hoveredSlice, classFilter, summary.slices]);
+
+  return (
+    <div className="space-y-4 sm:space-y-5 pb-8" data-portfolio-view>
+      {/* Header + Primary CTA */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              Portfolio
+            </h1>
+            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Investments, cost basis, and unrealized P&amp;L across all asset classes
+            </p>
+          </div>
+          <button
+            type="button"
+            data-add-position-btn
+            onClick={() => onOpenAddPosition(classFilter === 'all' ? 'stocks' : classFilter)}
+            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-4 w-4" weight="bold" />
+            <span>Add Position</span>
+          </button>
+        </div>
+
+        {/* Standardized left-aligned compact controls directly under title & subtitle */}
+        <div className="flex flex-wrap items-center gap-2">
+          <SpaceDropdown
+            mode="filter"
+            value={spaceFilter}
+            onChange={setSpaceFilter}
+            ariaLabel="Filter portfolio by space"
+            className="min-h-[38px] rounded-2xl text-xs"
+          />
+
+          <div
+            role="tablist"
+            aria-label="Portfolio grouping"
+            className="inline-flex rounded-2xl surface-recessed p-1 gap-0.5"
+          >
+            {(
+              [
+                {key: 'asset_class', label: 'By Asset Class'},
+                {key: 'platform', label: 'By Platform'},
+                {key: 'all', label: 'All Holdings'},
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="tab"
+                aria-selected={groupMode === opt.key}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setGroupMode(opt.key);
+                }}
+                className={`min-h-[32px] rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition whitespace-nowrap ${
+                  groupMode === opt.key
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 min-w-[200px] sm:max-w-[280px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter by ticker, name, or broker…"
+              aria-label="Filter holdings by ticker, name, or broker"
+              className="w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] pl-9 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Soft Consumer Portfolio Hero Card */}
+      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
+                Total Portfolio Value · {portfolioHoldings.length}{' '}
+                {portfolioHoldings.length === 1 ? 'position' : 'positions'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void togglePrivacyMode();
+                }}
+                aria-label={privacyMode ? 'Show portfolio values' : 'Hide portfolio values'}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#6B6E82] dark:text-[#9AA8B6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+              >
+                {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <p
+              data-portfolio-total-value
+              data-total-raw={summary.totalValue.toFixed(2)}
+              className="mt-1 text-[clamp(1.65rem,7vw,2.65rem)] sm:text-4xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            >
+              <AnimatedCurrency value={summary.totalValue} currency={currency} masked={privacyMode} />
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5 sm:text-right">
+            <div>
+              <p className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
+                Total Cost Basis
+              </p>
+              <p className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                {fmt(summary.totalCost)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
+                Unrealized P&amp;L
+              </p>
+              <div className="mt-0.5">
+                <span
+                  data-portfolio-total-pnl
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs sm:text-sm font-semibold tabular-nums ${
+                    summary.totalPnl >= 0
+                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                  }`}
+                >
+                  {summary.totalPnl >= 0 ? (
+                    <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <TrendingDown className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span>{fmt(summary.totalPnl, {signed: true})}</span>
+                  {summary.totalPnlPct !== null && !privacyMode && (
+                    <span>({formatPercent(summary.totalPnlPct, true)})</span>
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Segmented Horizontal Allocation Bar */}
+        {summary.slices.length > 0 && (
+          <div className="space-y-2.5 pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Asset Allocation
+              </span>
+              {activeTooltipSlice ? (
+                <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  {activeTooltipSlice.meta.label}: {fmt(activeTooltipSlice.value)} (
+                  {formatPercent(activeTooltipSlice.pct)})
+                </span>
+              ) : (
+                <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                  Tap a slice to filter
+                </span>
+              )}
+            </div>
+
+            <div
+              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C192B] gap-0.5"
+              onMouseLeave={() => setHoveredSlice(null)}
+            >
+              {summary.slices.map((slice) => {
+                const isSelected = classFilter === slice.assetClass;
+                const dimmed = classFilter !== 'all' && !isSelected;
+                return (
+                  <button
+                    key={slice.assetClass}
+                    type="button"
+                    aria-label={`${slice.meta.label}: ${formatPercent(slice.pct)}`}
+                    onMouseEnter={() => setHoveredSlice(slice.assetClass)}
+                    onFocus={() => setHoveredSlice(slice.assetClass)}
+                    onBlur={() => setHoveredSlice(null)}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setClassFilter((prev) =>
+                        prev === slice.assetClass ? 'all' : slice.assetClass
+                      );
+                    }}
+                    style={{
+                      width: `${Math.max(slice.pct, 2)}%`,
+                      backgroundColor: slice.meta.chartColor,
+                    }}
+                    className={`no-press h-full transition-opacity duration-150 first:rounded-l-full last:rounded-r-full ${
+                      dimmed ? 'opacity-30' : 'opacity-100 hover:opacity-90'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {summary.slices.map((slice) => {
+                const active = classFilter === slice.assetClass;
+                return (
+                  <button
+                    key={slice.assetClass}
+                    type="button"
+                    onMouseEnter={() => setHoveredSlice(slice.assetClass)}
+                    onMouseLeave={() => setHoveredSlice(null)}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setClassFilter((prev) =>
+                        prev === slice.assetClass ? 'all' : slice.assetClass
+                      );
+                    }}
+                    className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-brand-ink bg-accent text-brand-ink'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[#14121F]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{backgroundColor: slice.meta.chartColor}}
+                    />
+                    <span>{slice.meta.shortLabel}</span>
+                    <span className="tabular-nums font-semibold">
+                      {Math.round(slice.pct)}%
+                    </span>
+                  </button>
+                );
+              })}
+              {classFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setClassFilter('all')}
+                  className="inline-flex min-h-[28px] items-center rounded-full px-2 text-[11px] font-semibold text-brand-ink hover:underline"
+                >
+                  Clear filter
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Holdings Groups or Empty State */}
+      {filteredHoldings.length === 0 ? (
+        <section className="surface-card rounded-[28px] py-10 px-6 text-center flex flex-col items-center">
+          <span className="icon-squircle flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+            <TrendingUp className="h-6 w-6" weight="duotone" />
+          </span>
+          <h2 className="mt-3 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+            {portfolioHoldings.length === 0
+              ? 'Bring your investments into one calm view'
+              : 'No matching positions'}
+          </h2>
+          <p className="mt-1 max-w-md text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            {portfolioHoldings.length === 0
+              ? 'Add ongoing stocks, ETFs, crypto, Pag-IBIG MP2, time deposits, or real estate with "Already owned" on so your bank balances stay untouched.'
+              : 'Try a different search keyword or clear your asset class filter.'}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenAddPosition('etfs')}
+              className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4" />
+              Add Position
+            </button>
+            {portfolioHoldings.length === 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenAddPosition('crypto')}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                >
+                  + Crypto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAddPosition('govt_savings')}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                >
+                  + Pag-IBIG MP2
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div className="space-y-4">
+          {groupedSections.map((section) => {
+            const sharePct =
+              summary.totalValue > 0 ? (section.totalBase / summary.totalValue) * 100 : 0;
+            return (
+              <section
+                key={section.id}
+                data-portfolio-group={section.id}
+                className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden"
+              >
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {'platform' in section && section.platform ? (
+                      <PlatformLogo institution={section.platform} size="xs" />
+                    ) : 'assetClass' in section && section.assetClass ? (
+                      <span
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+                          ASSET_CLASS_META[section.assetClass].softBg
+                        } ${ASSET_CLASS_META[section.assetClass].softText}`}
+                      >
+                        <AssetClassIcon assetClass={section.assetClass} className="h-3.5 w-3.5" />
+                      </span>
+                    ) : null}
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                        {section.title}
+                      </h2>
+                      <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                        {section.subtitle} · {formatPercent(sharePct)} of portfolio
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    {fmt(section.totalBase)}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                  {section.items.map((item) => {
+                    const h = item.holding;
+                    const meta = ASSET_CLASS_META[h.assetClass] ?? ASSET_CLASS_META.other;
+                    const isPositive = item.pnlBase >= 0;
+                    const isForeign = item.nativeCurrency !== currency;
+
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        data-holding-row={h.symbol || h.name}
+                        onClick={() => openDetails(item)}
+                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]/70 transition"
+                      >
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <PlatformLogo
+                            institution={h.institution}
+                            assetClass={h.assetClass}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {h.symbol && (
+                                <span className="hidden sm:inline-flex shrink-0 rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tight text-brand-ink">
+                                  {h.symbol}
+                                </span>
+                              )}
+                              <p
+                                dir="auto"
+                                title={h.name}
+                                className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                              >
+                                {h.name}
+                              </p>
+                            </div>
+                            <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                              {h.symbol && (
+                                <span className="sm:hidden shrink-0 rounded bg-[#EFEBFD] dark:bg-[#241B47] px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-brand-ink">
+                                  {h.symbol}
+                                </span>
+                              )}
+                              <span className="truncate">
+                                {h.institution ? `${h.institution} · ` : `${meta.shortLabel} · `}
+                                {item.usesUnits && !privacyMode
+                                  ? `${h.quantity.toLocaleString('en-US', {
+                                      maximumFractionDigits: 6,
+                                    })} units${
+                                      item.avgBuyNative !== null
+                                        ? ` · Avg ${formatCurrency(
+                                            item.avgBuyNative,
+                                            item.nativeCurrency
+                                          )}`
+                                        : ''
+                                    }`
+                                  : h.apr > 0
+                                    ? `${h.apr.toFixed(2)}% Est. APY`
+                                    : meta.shortLabel}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right tabular-nums shrink-0">
+                          <p className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                            {fmt(item.marketValueBase)}
+                          </p>
+                          <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                            {isForeign && !privacyMode && (
+                              <span className="hidden sm:inline text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                                {formatCurrency(item.marketValueNative, item.nativeCurrency)}
+                              </span>
+                            )}
+                            {item.pnlPct !== null ? (
+                              <span
+                                className={`text-xs font-semibold ${
+                                  isPositive
+                                    ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                    : 'text-[#C84050] dark:text-[#F87D8A]'
+                                }`}
+                              >
+                                <span className="hidden sm:inline">
+                                  {fmt(item.pnlBase, {signed: true})} ·{' '}
+                                </span>
+                                {formatPercent(item.pnlPct, true)}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[#738291] dark:text-[#8A99A8]">
+                                Cost {fmt(item.costBasisBase)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Position Details Sheet (Desktop Right Drawer / Mobile Swipe-Down BottomSheet) */}
+      <SheetModal
+        open={Boolean(selectedItem)}
+        onClose={() => setSelectedHoldingId(null)}
+        desktopLayout="drawer"
+        title={selectedItem?.holding.name || 'Position Details'}
+        subtitle={
+          selectedItem
+            ? `${
+                ASSET_CLASS_META[selectedItem.holding.assetClass]?.label ?? 'Asset'
+              }${selectedItem.holding.institution ? ` · ${selectedItem.holding.institution}` : ''}`
+            : undefined
+        }
+      >
+        {selectedItem && (
+          <div className="space-y-4">
+            {/* Summary Banner */}
+            <div className="rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#15102A]/[0.06] dark:border-white/[0.06] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <PlatformLogo
+                    institution={selectedItem.holding.institution}
+                    assetClass={selectedItem.holding.assetClass}
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {selectedItem.holding.symbol && (
+                        <span className="rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] px-2 py-0.5 font-mono text-xs font-bold text-brand-ink">
+                          {selectedItem.holding.symbol}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-white dark:bg-[#1C192B] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        {
+                          LIQUIDITY_TIER_META[resolveHoldingLiquidityTier(selectedItem.holding)]
+                            .shortLabel
+                        }
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      {fmt(selectedItem.marketValueBase)}
+                    </p>
+                    {selectedItem.nativeCurrency !== currency && !privacyMode && (
+                      <p className="text-xs tabular-nums text-[#738291] dark:text-[#8A99A8]">
+                        {formatCurrency(selectedItem.marketValueNative, selectedItem.nativeCurrency)}{' '}
+                        ({selectedItem.nativeCurrency})
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs">
+                <div>
+                  <p className="text-[#738291] dark:text-[#8A99A8]">Total Cost Basis</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                    {fmt(selectedItem.costBasisBase)}
+                  </p>
+                  {selectedItem.avgBuyNative !== null && !privacyMode && (
+                    <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#8A99A8]">
+                      Avg {formatCurrency(selectedItem.avgBuyNative, selectedItem.nativeCurrency)} ×{' '}
+                      {selectedItem.holding.quantity.toLocaleString('en-US', {
+                        maximumFractionDigits: 6,
+                      })}
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <p className="text-[#738291] dark:text-[#8A99A8]">Unrealized P&amp;L</p>
+                  <p
+                    className={`mt-0.5 font-semibold tabular-nums ${
+                      selectedItem.pnlBase >= 0
+                        ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                        : 'text-[#C84050] dark:text-[#F87D8A]'
+                    }`}
+                  >
+                    {fmt(selectedItem.pnlBase, {signed: true})}
+                    {selectedItem.pnlPct !== null && !privacyMode
+                      ? ` (${formatPercent(selectedItem.pnlPct, true)})`
+                      : ''}
+                  </p>
+                  {selectedItem.holding.updatedAt && (
+                    <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                      Updated{' '}
+                      {formatAppDate(selectedItem.holding.updatedAt.slice(0, 10), {
+                        format: dateFormat,
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {selectedItem.holding.note && (
+                <p className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  {selectedItem.holding.note}
+                </p>
+              )}
+            </div>
+
+            {/* Fast Inline Update Current Price / Value */}
+            <form
+              onSubmit={handleQuickUpdatePrice}
+              className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] p-3.5 space-y-2.5"
+            >
+              <label
+                htmlFor="detail-quick-price"
+                className="block text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+              >
+                {selectedItem.usesUnits
+                  ? `Update Current Price (${selectedItem.nativeCurrency})`
+                  : `Update Current Value (${selectedItem.nativeCurrency})`}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="detail-quick-price"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  required
+                  value={quickPriceInput}
+                  onChange={(e) => setQuickPriceInput(e.target.value)}
+                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={busyDetailAction !== null}
+                  className="btn-primary min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap disabled:opacity-60"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{busyDetailAction === 'price' ? 'Saving…' : 'Update'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Fast Inline Add / Trim Shares or Value */}
+            <form
+              onSubmit={handleAddOrTrim}
+              className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  {selectedItem.usesUnits ? 'Add / Trim Shares' : 'Add / Withdraw Value'}
+                </span>
+                <div className="inline-flex rounded-xl surface-recessed p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setTradeMode('add')}
+                    className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                      tradeMode === 'add'
+                        ? 'bg-white dark:bg-[#262338] text-[#1F7A5A] dark:text-[#4ADEA8] shadow-xs'
+                        : 'text-[#514E66] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    + Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTradeMode('trim')}
+                    className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                      tradeMode === 'trim'
+                        ? 'bg-white dark:bg-[#262338] text-[#C84050] dark:text-[#F87D8A] shadow-xs'
+                        : 'text-[#514E66] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    − Trim
+                  </button>
+                </div>
+              </div>
+
+              <div className={`grid ${selectedItem.usesUnits ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                <div>
+                  <label className="block text-[11px] text-[#738291] dark:text-[#8A99A8] mb-1">
+                    {selectedItem.usesUnits
+                      ? tradeMode === 'add'
+                        ? 'Shares to add'
+                        : 'Shares to trim'
+                      : tradeMode === 'add'
+                        ? `Amount added (${selectedItem.nativeCurrency})`
+                        : `Amount withdrawn (${selectedItem.nativeCurrency})`}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    required
+                    value={tradeQtyInput}
+                    onChange={(e) => setTradeQtyInput(e.target.value)}
+                    placeholder="0"
+                    className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                  />
+                </div>
+                {selectedItem.usesUnits && (
+                  <div>
+                    <label className="block text-[11px] text-[#738291] dark:text-[#8A99A8] mb-1">
+                      Price ({selectedItem.nativeCurrency})
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={tradePriceInput}
+                      onChange={(e) => setTradePriceInput(e.target.value)}
+                      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={busyDetailAction !== null || !tradeQtyInput}
+                className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#1C192B] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
+              >
+                {busyDetailAction === 'trade'
+                  ? 'Updating…'
+                  : tradeMode === 'add'
+                    ? selectedItem.usesUnits
+                      ? 'Add Shares & Recalculate Avg Cost'
+                      : 'Add Contribution'
+                    : selectedItem.usesUnits
+                      ? 'Trim Shares'
+                      : 'Record Withdrawal'}
+              </button>
+            </form>
+
+            {/* Footer Actions: Edit & Delete */}
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedItem.holding;
+                  setSelectedHoldingId(null);
+                  onEditPosition(target);
+                }}
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+              >
+                <Edit3 className="h-4 w-4 text-brand-ink" />
+                <span>Edit Position</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyDetailAction !== null}
+                onClick={handleDeleteSelected}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </SheetModal>
+    </div>
+  );
+};
+
+export const PORTFOLIO_CLASS_ORDER = PORTFOLIO_ASSET_CLASSES;

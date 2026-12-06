@@ -5,8 +5,22 @@ export const APP_STAGE_LABEL = 'Beta · v0.9';
 export type CurrencyCode = (typeof CURRENCIES)[number]['code'];
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type DateFormatPreference = 'words' | 'dmy' | 'mdy' | 'iso';
+export type InviteExpiryPreset = '24h' | '7d' | '30d' | 'never';
 export type TransactionType = 'income' | 'expense' | 'transfer';
-export type AssetClass = 'stocks' | 'crypto' | 'cash' | 'real_estate' | 'debt';
+export type PortfolioAssetClass =
+  | 'stocks'
+  | 'etfs'
+  | 'crypto'
+  | 'fixed_income'
+  | 'govt_savings'
+  | 'real_estate'
+  | 'vehicles'
+  | 'gold'
+  | 'business'
+  | 'other';
+export type AssetClass = PortfolioAssetClass | 'cash' | 'debt';
+export type HoldingEntryMode = 'units' | 'lump_sum';
 export type SavingsTargetMode = 'fixed' | 'percent';
 export type AccountType = 'bank' | 'ewallet' | 'cash' | 'stored_value' | 'crypto' | 'stocks';
 export type LiquidityTier = 'liquid' | 'marketable' | 'locked';
@@ -150,6 +164,7 @@ export type CategoryIconKey =
 export type NavTab =
   | 'overview'
   | 'portfolio'
+  | 'investments'
   | 'accounts'
   | 'budget'
   | 'goals'
@@ -170,6 +185,7 @@ export interface UserProfile {
   nameConfirmed?: boolean;
   currency: CurrencyCode;
   theme: ThemeMode;
+  dateFormat?: DateFormatPreference;
   onboardingComplete: boolean;
   defaultSavingsTargetMode?: SavingsTargetMode;
   defaultSavingsTargetValue?: number;
@@ -351,9 +367,13 @@ export interface Holding {
   quantity: number;
   unitPrice: number;
   costBasis: number;
+  currency?: CurrencyCode;
+  entryMode?: HoldingEntryMode;
   apr: number;
   institution: string;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -469,6 +489,8 @@ export interface TogetherSpace {
   memberRoles?: Record<string, SpaceRole>;
   primaryCurrency?: CurrencyCode;
   inviteCode: string;
+  inviteExpiresAt?: string | null;
+  inviteRevoked?: boolean;
   status: 'pending' | 'active';
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -1399,8 +1421,8 @@ export const TRACK_MODULES: {
 }[] = [
   {
     key: 'investments',
-    label: 'Investments & Crypto',
-    description: 'Track stocks, ETFs, crypto & marketable holdings inside Net Worth.',
+    label: 'Portfolio',
+    description: 'Track stocks, ETFs, crypto, MP2, bonds, real estate & other holdings with live P&L.',
   },
   {
     key: 'credit_cards',
@@ -1424,62 +1446,164 @@ export const TRACK_MODULES: {
   },
 ];
 
+export const PORTFOLIO_ASSET_CLASSES: PortfolioAssetClass[] = [
+  'stocks',
+  'etfs',
+  'crypto',
+  'fixed_income',
+  'govt_savings',
+  'real_estate',
+  'vehicles',
+  'gold',
+  'business',
+  'other',
+];
+
 export const ASSET_CLASS_META: Record<
   AssetClass,
   {
     label: string;
     shortLabel: string;
+    description: string;
     chartColor: string;
     softBg: string;
     softText: string;
     isLiability: boolean;
     usesUnits: boolean;
+    defaultTier: LiquidityTier;
   }
 > = {
   stocks: {
-    label: 'Stocks & ETFs',
+    label: 'Stocks',
     shortLabel: 'Stocks',
+    description: 'Individual PH & US equities',
     chartColor: '#1F7A5A',
     softBg: 'bg-[#EAF5F0] dark:bg-[#132C23]',
     softText: 'text-[#1F7A5A] dark:text-[#4ADEA8]',
     isLiability: false,
     usesUnits: true,
+    defaultTier: 'marketable',
   },
-  crypto: {
-    label: 'Crypto & Digital',
-    shortLabel: 'Crypto',
-    chartColor: '#5B6CE2',
-    softBg: 'bg-[#EEF0FD] dark:bg-[#1E2342]',
-    softText: 'text-[#4C5BD4] dark:text-[#A5B1FC]',
+  etfs: {
+    label: 'ETFs & Funds',
+    shortLabel: 'ETFs & Funds',
+    description: 'UITFs, Mutual Funds, Index ETFs',
+    chartColor: '#2E7FB5',
+    softBg: 'bg-[#EAF3FA] dark:bg-[#172B3B]',
+    softText: 'text-[#2A6F9E] dark:text-[#7EC4F2]',
     isLiability: false,
     usesUnits: true,
+    defaultTier: 'marketable',
+  },
+  crypto: {
+    label: 'Crypto',
+    shortLabel: 'Crypto',
+    description: 'Bitcoin, altcoins & digital assets',
+    chartColor: '#7A73C4',
+    softBg: 'bg-[#EFEBFD] dark:bg-[#241B47]',
+    softText: 'text-[#5F5296] dark:text-[#C5B9FA]',
+    isLiability: false,
+    usesUnits: true,
+    defaultTier: 'marketable',
+  },
+  fixed_income: {
+    label: 'Fixed Income & Bonds',
+    shortLabel: 'Bonds & TD',
+    description: 'RTBs, T-Bills, Time Deposits',
+    chartColor: '#217A7E',
+    softBg: 'bg-[#E9F5F5] dark:bg-[#152E30]',
+    softText: 'text-[#217A7E] dark:text-[#74CFD3]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
+  },
+  govt_savings: {
+    label: "Gov't Savings",
+    shortLabel: "Gov't Savings",
+    description: 'Pag-IBIG MP2, SSS WISP',
+    chartColor: '#C48228',
+    softBg: 'bg-[#FAF2E5] dark:bg-[#332615]',
+    softText: 'text-[#B87318] dark:text-[#F0B95B]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
+  },
+  real_estate: {
+    label: 'Real Estate',
+    shortLabel: 'Real Estate',
+    description: 'Condo, home, land & rentals',
+    chartColor: '#D96444',
+    softBg: 'bg-[#FDEEE9] dark:bg-[#362018]',
+    softText: 'text-[#C65232] dark:text-[#F49477]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
+  },
+  vehicles: {
+    label: 'Vehicles',
+    shortLabel: 'Vehicles',
+    description: 'Cars, motorcycles & resale value',
+    chartColor: '#5C6B7A',
+    softBg: 'bg-[#EEF1F5] dark:bg-[#222B35]',
+    softText: 'text-[#4B5866] dark:text-[#B1BDCB]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
+  },
+  gold: {
+    label: 'Gold & Commodities',
+    shortLabel: 'Gold & Metals',
+    description: 'Gold bars, jewelry & commodities',
+    chartColor: '#AF7320',
+    softBg: 'bg-[#F8F1E3] dark:bg-[#302514]',
+    softText: 'text-[#9C6316] dark:text-[#E5AE58]',
+    isLiability: false,
+    usesUnits: true,
+    defaultTier: 'marketable',
+  },
+  business: {
+    label: 'Business / Equity',
+    shortLabel: 'Business',
+    description: 'Private business stakes & equity',
+    chartColor: '#8E56AC',
+    softBg: 'bg-[#F5EEF8] dark:bg-[#2E1F36]',
+    softText: 'text-[#81499E] dark:text-[#CFA0E8]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
+  },
+  other: {
+    label: 'Other',
+    shortLabel: 'Other',
+    description: 'Collectibles, watches & custom assets',
+    chartColor: '#69822E',
+    softBg: 'bg-[#EFF3E6] dark:bg-[#232A16]',
+    softText: 'text-[#5A7026] dark:text-[#B5D169]',
+    isLiability: false,
+    usesUnits: false,
+    defaultTier: 'locked',
   },
   cash: {
     label: 'Cash & Savings',
     shortLabel: 'Cash',
+    description: 'Savings & liquid cash reserves',
     chartColor: '#2E8B9E',
     softBg: 'bg-[#E9F5F7] dark:bg-[#162E34]',
     softText: 'text-[#257485] dark:text-[#7FD1E2]',
     isLiability: false,
     usesUnits: false,
-  },
-  real_estate: {
-    label: 'Real Estate & Custom',
-    shortLabel: 'Property',
-    chartColor: '#C58A3A',
-    softBg: 'bg-[#FAF3E6] dark:bg-[#332717]',
-    softText: 'text-[#B87318] dark:text-[#F0B95B]',
-    isLiability: false,
-    usesUnits: false,
+    defaultTier: 'liquid',
   },
   debt: {
     label: 'Debts & Liabilities',
     shortLabel: 'Debts',
+    description: 'Mortgages & tracked liabilities',
     chartColor: '#C84050',
     softBg: 'bg-[#FCEEEF] dark:bg-[#32171D]',
     softText: 'text-[#C84050] dark:text-[#F87D8A]',
     isLiability: true,
     usesUnits: false,
+    defaultTier: 'locked',
   },
 };
 
@@ -1602,9 +1726,16 @@ export const CATEGORY_COLOR_META: Record<
 };
 
 export function getHoldingMarketValue(
-  holding: Pick<Holding, 'assetClass' | 'quantity' | 'unitPrice'>
+  holding: Pick<Holding, 'assetClass' | 'quantity' | 'unitPrice' | 'entryMode'>
 ): number {
-  if (holding.assetClass === 'stocks' || holding.assetClass === 'crypto') {
+  if (holding.entryMode === 'lump_sum') {
+    return holding.unitPrice;
+  }
+  if (holding.entryMode === 'units') {
+    return holding.quantity * holding.unitPrice;
+  }
+  const meta = ASSET_CLASS_META[holding.assetClass];
+  if (meta?.usesUnits) {
     return holding.quantity * holding.unitPrice;
   }
   return holding.unitPrice;

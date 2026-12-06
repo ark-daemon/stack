@@ -18,7 +18,7 @@ import {
   resolveEffectiveHourlyRate,
   resolveHoldingLiquidityTier,
 } from './financeMetrics';
-import type {Account, CurrencyCode, Holding, RecurringItem} from '../types/finance';
+import {getHoldingMarketValue, type Account, type CurrencyCode, type Holding, type RecurringItem} from '../types/finance';
 
 const identityConvert = (amount: number, _from: CurrencyCode) => amount;
 
@@ -135,6 +135,41 @@ test('resolveHoldingLiquidityTier separates liquid, marketable, and locked instr
       liquidityTier: 'liquid',
     }),
     'liquid'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'etfs',
+      name: 'Vanguard S&P 500 ETF',
+      symbol: 'VOO',
+      institution: 'GoTrade',
+    }),
+    'marketable'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'govt_savings',
+      name: 'Pag-IBIG MP2',
+      symbol: 'MP2',
+      institution: 'Pag-IBIG MP2',
+    }),
+    'locked'
+  );
+  assert.equal(
+    resolveHoldingLiquidityTier({
+      assetClass: 'gold',
+      name: '24K Gold Bullion',
+      symbol: 'XAU',
+      institution: '',
+    }),
+    'marketable'
+  );
+  assert.equal(
+    getHoldingMarketValue({assetClass: 'etfs', quantity: 10, unitPrice: 545, entryMode: 'units'}),
+    5450
+  );
+  assert.equal(
+    getHoldingMarketValue({assetClass: 'govt_savings', quantity: 1, unitPrice: 145000, entryMode: 'lump_sum'}),
+    145000
   );
 });
 

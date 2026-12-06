@@ -36,7 +36,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
 
   const countByModule: Record<TrackModuleKey, number> = {
     investments:
-      holdings.filter((h) => h.assetClass === 'stocks' || h.assetClass === 'crypto').length +
+      holdings.filter((h) => h.assetClass !== 'cash' && h.assetClass !== 'debt').length +
       accounts.filter((a) => a.accountType === 'stocks' || a.accountType === 'crypto').length,
     credit_cards: creditCards.length,
     loans: loans.length,
@@ -89,12 +89,12 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        onNavigate(mod.key === 'investments' ? 'portfolio' : mod.key);
+                        onNavigate(mod.key);
                         onClose();
                       }}
                       className="mt-2 text-xs font-medium text-brand-ink hover:underline"
                     >
-                      {mod.key === 'investments' ? 'Open in Net Worth →' : `Open ${mod.label} →`}
+                      {mod.key === 'investments' ? 'Open Portfolio →' : `Open ${mod.label} →`}
                     </button>
                   )}
                 </div>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  formatAppDate,
   formatCalendarCompact,
   formatCurrency,
   formatFxRate,
@@ -85,4 +86,15 @@ test('normalizeHexColor validates 3-char, 6-char, and fallback hex strings', () 
   assert.equal(normalizeHexColor('abc'), DEFAULT_ACCENT_HEX);
   assert.equal(normalizeHexColor('#abc'), '#AABBCC');
   assert.equal(normalizeHexColor('bad'), DEFAULT_ACCENT_HEX);
+});
+
+test('formatAppDate supports words, dmy, mdy, and iso formats cleanly', () => {
+  assert.equal(formatAppDate('2026-12-06', {format: 'words', style: 'full'}), 'Dec 6, 2026');
+  assert.equal(formatAppDate('2026-12-06', {format: 'dmy', style: 'full'}), '06/12/2026');
+  assert.equal(formatAppDate('2026-12-06', {format: 'mdy', style: 'full'}), '12/06/2026');
+  assert.equal(formatAppDate('2026-12-06', {format: 'iso', style: 'full'}), '2026-12-06');
+  assert.equal(formatAppDate('2026-12-06', {format: 'words', style: 'short'}), 'Dec 6');
+  assert.equal(formatAppDate('2026-12-06', {format: 'dmy', style: 'short'}), '06/12/2026');
+  assert.equal(formatAppDate('2026-12-06', {format: 'mdy', style: 'weekday'}), 'Sun, 12/06/2026');
+  assert.equal(formatAppDate('2026-12-06', {format: 'iso', style: 'today'}), 'Sunday · 2026-12-06');
 });

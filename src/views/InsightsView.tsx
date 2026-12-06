@@ -106,6 +106,7 @@ export const InsightsView: React.FC = () => {
     categoryGroups,
     accounts,
     currency,
+    dateFormat,
     theme,
     privacyMode,
     spaceMembers,
@@ -144,7 +145,7 @@ export const InsightsView: React.FC = () => {
         rangeEndISO: end,
         monthKeys: enumerateMonths(start.slice(0, 7), end.slice(0, 7)),
         useDailyBuckets: spanDays <= 45,
-        periodLabel: `${formatShortDate(start)} – ${formatShortDate(end)}`,
+        periodLabel: `${formatShortDate(start, dateFormat)} – ${formatShortDate(end, dateFormat)}`,
       };
     }
     const count = PERIOD_MONTHS[period];
@@ -159,7 +160,7 @@ export const InsightsView: React.FC = () => {
       useDailyBuckets: false,
       periodLabel: period,
     };
-  }, [period, todayISO, customStart, customEnd, currentMonth]);
+  }, [period, todayISO, customStart, customEnd, currentMonth, dateFormat]);
 
   // All tags available in the workspace for the #Tags filter dropdown
   const tagDropdownOptions = useMemo(() => {
@@ -240,12 +241,12 @@ export const InsightsView: React.FC = () => {
       running += byDate.get(d) ?? 0;
       return {
         iso: d,
-        date: formatShortDate(d),
+        date: formatShortDate(d, dateFormat),
         dayTotal: Math.round((byDate.get(d) ?? 0) * 100) / 100,
         total: Math.round(running * 100) / 100,
       };
     });
-  }, [categoryScopedTx, convertToBase, currency]);
+  }, [categoryScopedTx, convertToBase, currency, dateFormat]);
 
   const scopedTotalSpend = useMemo(
     () =>
@@ -319,7 +320,7 @@ export const InsightsView: React.FC = () => {
         const net = income - expenses;
         const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
         return {
-          month: formatShortDate(dayISO),
+          month: formatShortDate(dayISO, dateFormat),
           income: Math.round(income * 100) / 100,
           expenses: Math.round(expenses * 100) / 100,
           net: Math.round(net * 100) / 100,
@@ -347,7 +348,7 @@ export const InsightsView: React.FC = () => {
         savingsRate: Math.round(savingsRate * 10) / 10,
       };
     });
-  }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, convertToBase, currency]);
+  }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, convertToBase, currency, dateFormat]);
 
   const periodNetSummary = useMemo(() => {
     let income = 0;

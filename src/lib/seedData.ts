@@ -110,6 +110,8 @@ export interface SeedHolding {
   quantity: number;
   unitPrice: number;
   costBasis: number;
+  currency?: CurrencyCode;
+  entryMode?: 'units' | 'lump_sum';
   apr: number;
   institution: string;
   note: string;
@@ -441,15 +443,17 @@ export const SAMPLE_GOALS: SeedGoal[] = [
 export const SAMPLE_HOLDINGS: SeedHolding[] = [
   {
     id: 'hld_voo',
-    assetClass: 'stocks',
+    assetClass: 'etfs',
     name: 'Vanguard S&P 500 ETF',
     symbol: 'VOO',
     quantity: 8.5,
-    unitPrice: 32050,
-    costBasis: 235000,
+    unitPrice: 545,
+    costBasis: 4050,
+    currency: 'USD',
+    entryMode: 'units',
     apr: 0,
-    institution: 'IBKR / GoTrade',
-    note: 'Core US index allocation (PHP value)',
+    institution: 'GoTrade',
+    note: 'Core US index ETF allocation',
   },
   {
     id: 'hld_psei',
@@ -459,8 +463,10 @@ export const SAMPLE_HOLDINGS: SeedHolding[] = [
     quantity: 2400,
     unitPrice: 39.2,
     costBasis: 84000,
+    currency: 'PHP',
+    entryMode: 'units',
     apr: 0,
-    institution: 'DragonFi (PSE)',
+    institution: 'DragonFi',
     note: 'Philippine dividend REIT',
   },
   {
@@ -469,22 +475,26 @@ export const SAMPLE_HOLDINGS: SeedHolding[] = [
     name: 'Bitcoin',
     symbol: 'BTC',
     quantity: 0.045,
-    unitPrice: 5320000,
-    costBasis: 168000,
+    unitPrice: 91500,
+    costBasis: 2950,
+    currency: 'USD',
+    entryMode: 'units',
     apr: 0,
-    institution: 'Cold Wallet',
+    institution: 'Binance',
     note: 'Long-term BTC stack',
   },
   {
     id: 'hld_mp2',
-    assetClass: 'cash',
+    assetClass: 'govt_savings',
     name: 'Pag-IBIG MP2 Savings',
     symbol: 'MP2',
     quantity: 1,
     unitPrice: 145000,
-    costBasis: 145000,
+    costBasis: 135000,
+    currency: 'PHP',
+    entryMode: 'lump_sum',
     apr: 7.05,
-    institution: 'Pag-IBIG Fund',
+    institution: 'Pag-IBIG MP2',
     note: 'Tax-free 5-year dividend savings',
   },
 ];

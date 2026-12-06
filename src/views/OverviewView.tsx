@@ -45,6 +45,7 @@ import {triggerHaptic} from '../lib/haptics';
 import {getRoutineTotal} from '../lib/routines';
 import {
   formatCurrency,
+  formatDayHeading,
   formatFullTodayLabel,
   formatMonthLabel,
   formatPercent,
@@ -88,14 +89,15 @@ interface OverviewViewProps {
   onStartTour?: () => void;
 }
 
-function formatDayGroupLabel(isoDate: string, todayISO: string, yesterdayISO: string): string {
+function formatDayGroupLabel(
+  isoDate: string,
+  todayISO: string,
+  yesterdayISO: string,
+  dateFormat: import('../types/finance').DateFormatPreference
+): string {
   if (isoDate === todayISO) return 'TODAY';
   if (isoDate === yesterdayISO) return 'YESTERDAY';
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  return dt
-    .toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})
-    .toUpperCase();
+  return formatDayHeading(isoDate, dateFormat).toUpperCase();
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -124,6 +126,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     forexPositions,
     spaceMembers,
     currency,
+    dateFormat,
     theme,
     privacyMode,
     showSafeToSpend,
@@ -235,7 +238,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       assets += convertToBase(p.balance, parent?.currency ?? currency);
     }
     for (const h of holdings) {
-      const val = getHoldingMarketValue(h);
+      const val = convertToBase(getHoldingMarketValue(h), h.currency ?? currency);
       if (h.assetClass === 'debt') liabilities += val;
       else assets += val;
     }
@@ -370,7 +373,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       const iso = shiftIsoDate(todayISO, -i);
       days.push({
         iso,
-        shortLabel: formatShortDate(iso),
+        shortLabel: formatShortDate(iso, dateFormat),
         amount: Math.round((byDate.get(iso) ?? 0) * 100) / 100,
         isToday: iso === todayISO,
       });
@@ -379,7 +382,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const max14d = Math.max(1, ...days.map((d) => d.amount));
     const avgPerDay = total14d / 14;
     return {days, total14d, max14d, avgPerDay};
-  }, [transactions, todayISO, convertToBase, currency]);
+  }, [transactions, todayISO, convertToBase, currency, dateFormat]);
 
   // Recent Activity: Respects wallet tap-to-filter & groups strictly by calendar day
   const activeFilterAccount = useMemo(
@@ -410,13 +413,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       } else {
         byDate.set(tx.date, {
           date: tx.date,
-          label: formatDayGroupLabel(tx.date, todayISO, yesterdayISO),
+          label: formatDayGroupLabel(tx.date, todayISO, yesterdayISO, dateFormat),
           items: [tx],
         });
       }
     }
     return {totalCount: filtered.length, groups: Array.from(byDate.values())};
-  }, [transactions, filterAccountId, todayISO, yesterdayISO]);
+  }, [transactions, filterAccountId, todayISO, yesterdayISO, dateFormat]);
 
   // Check Balance state helpers
   const selectedCheckInAccount = useMemo(

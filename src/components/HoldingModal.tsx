@@ -1,20 +1,36 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Trash2} from './icons';
+import {Plus, Trash2, TrendingDown, TrendingUp} from './icons';
+import {AccountLogo} from './AccountLogo';
+import {SelectDropdown, type SelectOptionGroup} from './SelectDropdown';
+import {SheetModal} from './SheetModal';
+import {SpaceDropdown} from './SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
+import {useToast} from '../context/ToastContext';
 import {
   LIQUIDITY_TIER_META,
   inferHoldingLiquidityTier,
 } from '../lib/financeMetrics';
-import {formatCurrency} from '../lib/format';
+import {formatCurrency, formatPercent} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
+import {
+  AssetClassIcon,
+  INVESTMENT_PLATFORMS,
+  PlatformLogo,
+  matchInvestmentPlatform,
+  type InvestmentPlatformGroup,
+} from '../lib/investmentPlatforms';
+import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
   ASSET_CLASS_META,
   CURRENCIES,
   LIMITS,
+  PORTFOLIO_ASSET_CLASSES,
   type AssetClass,
+  type CurrencyCode,
   type Holding,
+  type HoldingEntryMode,
   type LiquidityTier,
 } from '../types/finance';
-import {SheetModal} from './SheetModal';
 
 interface HoldingModalProps {
   open: boolean;
@@ -23,8 +39,17 @@ interface HoldingModalProps {
   onClose: () => void;
 }
 
-const CLASS_ORDER: AssetClass[] = ['stocks', 'crypto', 'cash', 'real_estate', 'debt'];
+const PLATFORM_GROUPS: InvestmentPlatformGroup[] = [
+  'PH Brokers & Funds',
+  'Global Brokers',
+  'Crypto & Custody',
+];
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
+
+function formatNumericInput(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return String(Math.round(n * 1_000_000) / 1_000_000);
+}
 
 export const HoldingModal: React.FC<HoldingModalProps> = ({
   open,
@@ -32,30 +57,110 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
   defaultAssetClass = 'stocks',
   onClose,
 }) => {
-  const {currency, investmentsEnabled, saveHolding, deleteHolding} = useFinance();
-  const currencySymbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
+  const {
+    currency: baseCurrency,
+    accounts,
+    activeSpaceId,
+    togetherSpace,
+    convertToBase,
+    saveHolding,
+    deleteHolding,
+  } = useFinance();
+  const {showToast} = useToast();
 
   const [assetClass, setAssetClass] = useState<AssetClass>(defaultAssetClass);
+  const [entryMode, setEntryMode] = useState<HoldingEntryMode>('units');
+  const [holdingCurrency, setHoldingCurrency] = useState<CurrencyCode>(baseCurrency);
   const [liquidityTierOverride, setLiquidityTierOverride] = useState<LiquidityTier | null>(null);
+  const [spaceVal, setSpaceVal] = useState<'mine' | 'together'>('mine');
+
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
+  const [platformSelection, setPlatformSelection] = useState<string>('');
+  const [customInstitution, setCustomInstitution] = useState('');
+
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('');
+  const [avgBuyPrice, setAvgBuyPrice] = useState('');
   const [costBasis, setCostBasis] = useState('');
   const [apr, setApr] = useState('');
-  const [institution, setInstitution] = useState('');
   const [note, setNote] = useState('');
+
+  const [alreadyOwned, setAlreadyOwned] = useState(true);
+  const [deductAccountId, setDeductAccountId] = useState<string>('');
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const meta = ASSET_CLASS_META[assetClass];
+  const meta = ASSET_CLASS_META[assetClass] ?? ASSET_CLASS_META.other;
+  const currencyMeta = CURRENCIES.find((c) => c.code === holdingCurrency);
+  const currencySymbol = currencyMeta?.symbol ?? '$';
 
-  const visibleClassOrder = useMemo(() => {
-    if (investmentsEnabled || assetClass === 'stocks' || assetClass === 'crypto') {
-      return CLASS_ORDER;
+  const visibleClassList = useMemo<AssetClass[]>(() => {
+    if (assetClass === 'debt' || editing?.assetClass === 'debt') {
+      return [...PORTFOLIO_ASSET_CLASSES, 'debt'];
     }
-    return CLASS_ORDER.filter((cls) => cls !== 'stocks' && cls !== 'crypto');
-  }, [investmentsEnabled, assetClass]);
+    if (assetClass === 'cash' || editing?.assetClass === 'cash') {
+      return [...PORTFOLIO_ASSET_CLASSES, 'cash'];
+    }
+    return PORTFOLIO_ASSET_CLASSES;
+  }, [assetClass, editing?.assetClass]);
+
+  const platformGroups = useMemo<SelectOptionGroup[]>(() => {
+    const groups: SelectOptionGroup[] = PLATFORM_GROUPS.map((grp) => ({
+      label: grp,
+      options: INVESTMENT_PLATFORMS.filter((p) => p.group === grp).map((p) => ({
+        value: p.name,
+        label: p.name,
+        shortLabel: p.shortName ?? p.name,
+        keywords: p.keywords.join(' '),
+        icon: <PlatformLogo institution={p.name} size="xs" />,
+      })),
+    }));
+    groups.push({
+      label: 'Other',
+      options: [
+        {
+          value: '__custom__',
+          label: 'Custom broker / platform…',
+          sublabel: 'Type any bank, broker, or wallet name',
+          icon: (
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+              <Plus className="h-3.5 w-3.5" />
+            </span>
+          ),
+        },
+        {
+          value: '',
+          label: 'None / Direct ownership',
+          sublabel: 'Property, vehicles, physical gold, or private equity',
+        },
+      ],
+    });
+    return groups;
+  }, []);
+
+  const walletOptions = useMemo(() => {
+    return accounts.map((acc) => ({
+      value: acc.id,
+      label: acc.name,
+      sublabel: acc.institution || acc.currency,
+      meta: formatCurrency(acc.balance, acc.currency),
+      icon: (
+        <AccountLogo
+          name={acc.name}
+          institution={acc.institution}
+          preset={acc.preset}
+          accountType={acc.accountType}
+          color={acc.color}
+          size="xs"
+        />
+      ),
+    }));
+  }, [accounts]);
+
+  const effectiveInstitution =
+    platformSelection === '__custom__' ? customInstitution.trim() : platformSelection.trim();
 
   const inferredTier = useMemo(
     () =>
@@ -63,9 +168,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         assetClass,
         name,
         symbol,
-        institution,
+        institution: effectiveInstitution,
       }),
-    [assetClass, name, symbol, institution]
+    [assetClass, name, symbol, effectiveInstitution]
   );
   const activeTier = liquidityTierOverride ?? inferredTier;
 
@@ -73,76 +178,195 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     if (!open) return;
     setError('');
     if (editing) {
+      const editMeta = ASSET_CLASS_META[editing.assetClass] ?? ASSET_CLASS_META.other;
+      const mode: HoldingEntryMode =
+        editing.entryMode ?? (editMeta.usesUnits ? 'units' : 'lump_sum');
       setAssetClass(editing.assetClass);
+      setEntryMode(mode);
+      setHoldingCurrency(editing.currency ?? baseCurrency);
       setLiquidityTierOverride(editing.liquidityTier ?? null);
+      setSpaceVal(editing.scope === 'together' ? 'together' : 'mine');
       setName(editing.name);
       setSymbol(editing.symbol);
+      const matched = matchInvestmentPlatform(editing.institution);
+      if (!editing.institution) {
+        setPlatformSelection('');
+        setCustomInstitution('');
+      } else if (matched && matched.name.toLowerCase() === editing.institution.toLowerCase()) {
+        setPlatformSelection(matched.name);
+        setCustomInstitution('');
+      } else {
+        setPlatformSelection('__custom__');
+        setCustomInstitution(editing.institution);
+      }
       setQuantity(String(editing.quantity));
       setUnitPrice(String(editing.unitPrice));
       setCostBasis(editing.costBasis ? String(editing.costBasis) : '');
+      setAvgBuyPrice(
+        mode === 'units' && editing.quantity > 0 && editing.costBasis > 0
+          ? formatNumericInput(editing.costBasis / editing.quantity)
+          : ''
+      );
       setApr(editing.apr ? String(editing.apr) : '');
-      setInstitution(editing.institution);
       setNote(editing.note);
+      setAlreadyOwned(true);
+      setDeductAccountId(accounts[0]?.id ?? '');
     } else {
-      const initialClass =
-        !investmentsEnabled && (defaultAssetClass === 'stocks' || defaultAssetClass === 'crypto')
-          ? 'cash'
-          : defaultAssetClass;
-      setAssetClass(initialClass);
+      const initMeta = ASSET_CLASS_META[defaultAssetClass] ?? ASSET_CLASS_META.stocks;
+      const initMode: HoldingEntryMode = initMeta.usesUnits ? 'units' : 'lump_sum';
+      setAssetClass(defaultAssetClass);
+      setEntryMode(initMode);
+      setHoldingCurrency(baseCurrency);
       setLiquidityTierOverride(null);
+      setSpaceVal('mine');
       setName('');
       setSymbol('');
-      setQuantity(initialClass === 'stocks' || initialClass === 'crypto' ? '' : '1');
+      setPlatformSelection('');
+      setCustomInstitution('');
+      setQuantity(initMode === 'units' ? '' : '1');
       setUnitPrice('');
+      setAvgBuyPrice('');
       setCostBasis('');
       setApr('');
-      setInstitution('');
       setNote('');
+      setAlreadyOwned(true);
+      setDeductAccountId(accounts[0]?.id ?? '');
     }
-  }, [open, editing, defaultAssetClass, investmentsEnabled]);
+  }, [open, editing, defaultAssetClass, baseCurrency, activeSpaceId, accounts]);
+
+  const handleSelectAssetClass = (cls: AssetClass) => {
+    triggerHaptic('selection');
+    setAssetClass(cls);
+    const nextMeta = ASSET_CLASS_META[cls] ?? ASSET_CLASS_META.other;
+    const nextMode: HoldingEntryMode = nextMeta.usesUnits ? 'units' : 'lump_sum';
+    setEntryMode(nextMode);
+    if (nextMode === 'lump_sum') {
+      setQuantity('1');
+    } else if (quantity === '1' && !editing) {
+      setQuantity('');
+    }
+    // Helpful platform auto-hint for Pag-IBIG MP2 when empty
+    if (cls === 'govt_savings' && !platformSelection) {
+      setPlatformSelection('Pag-IBIG MP2');
+    }
+  };
+
+  const handleQuantityChange = (raw: string) => {
+    setQuantity(raw);
+    const q = parseFloat(raw);
+    const avg = parseFloat(avgBuyPrice);
+    const total = parseFloat(costBasis);
+    if (Number.isFinite(q) && q > 0) {
+      if (Number.isFinite(avg) && avg > 0) {
+        setCostBasis(formatNumericInput(q * avg));
+      } else if (Number.isFinite(total) && total > 0) {
+        setAvgBuyPrice(formatNumericInput(total / q));
+      }
+    }
+  };
+
+  const handleAvgBuyChange = (raw: string) => {
+    setAvgBuyPrice(raw);
+    const avg = parseFloat(raw);
+    const q = parseFloat(quantity);
+    if (Number.isFinite(avg) && avg >= 0 && Number.isFinite(q) && q > 0) {
+      setCostBasis(formatNumericInput(q * avg));
+    } else if (!raw.trim()) {
+      setCostBasis('');
+    }
+  };
+
+  const handleCostBasisChange = (raw: string) => {
+    setCostBasis(raw);
+    const total = parseFloat(raw);
+    const q = parseFloat(quantity);
+    if (entryMode === 'units') {
+      if (Number.isFinite(total) && total >= 0 && Number.isFinite(q) && q > 0) {
+        setAvgBuyPrice(formatNumericInput(total / q));
+      } else if (!raw.trim()) {
+        setAvgBuyPrice('');
+      }
+    }
+  };
 
   const parsedQty = parseFloat(quantity) || 0;
   const parsedUnit = parseFloat(unitPrice) || 0;
-  const computedValue = meta.usesUnits ? parsedQty * parsedUnit : parsedUnit;
+  const computedValueNative = entryMode === 'units' ? parsedQty * parsedUnit : parsedUnit;
+  const parsedCostNative = parseFloat(costBasis);
+  const effectiveCostNative =
+    Number.isFinite(parsedCostNative) && parsedCostNative >= 0
+      ? parsedCostNative
+      : computedValueNative;
+  const unrealizedPnlNative =
+    assetClass !== 'debt' && effectiveCostNative > 0
+      ? computedValueNative - effectiveCostNative
+      : null;
+  const unrealizedPnlPct =
+    unrealizedPnlNative !== null && effectiveCostNative > 0
+      ? (unrealizedPnlNative / effectiveCostNative) * 100
+      : null;
+  const computedValueBase = convertToBase(computedValueNative, holdingCurrency);
+  const showCurrencyConversion = holdingCurrency !== baseCurrency && computedValueNative > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Enter an asset or account name.');
+      setError('Enter a holding or asset name.');
       return;
     }
     if (!Number.isFinite(parsedUnit) || parsedUnit < 0) {
-      setError('Enter a valid non-negative value.');
+      setError('Enter a valid non-negative price or value.');
       return;
     }
-    if (meta.usesUnits && (!Number.isFinite(parsedQty) || parsedQty <= 0)) {
+    if (entryMode === 'units' && (!Number.isFinite(parsedQty) || parsedQty <= 0)) {
       setError('Enter a quantity greater than zero.');
+      return;
+    }
+    if (!editing && !alreadyOwned && !deductAccountId) {
+      setError('Choose a wallet to deduct from, or turn "Already owned" on.');
       return;
     }
 
     setSaving(true);
     setError('');
     try {
-      const parsedCost = parseFloat(costBasis);
       const parsedApr = parseFloat(apr);
+      const isShared = spaceVal === 'together' && Boolean(activeSpaceId);
       await saveHolding(
         {
           assetClass,
           liquidityTier: assetClass === 'debt' ? null : liquidityTierOverride,
           name: name.trim(),
           symbol: symbol.trim().toUpperCase(),
-          quantity: meta.usesUnits ? parsedQty : 1,
+          quantity: entryMode === 'units' ? parsedQty : 1,
           unitPrice: parsedUnit,
-          costBasis: Number.isFinite(parsedCost) && parsedCost >= 0 ? parsedCost : computedValue,
+          costBasis:
+            Number.isFinite(parsedCostNative) && parsedCostNative >= 0
+              ? parsedCostNative
+              : computedValueNative,
+          currency: holdingCurrency,
+          entryMode,
           apr: Number.isFinite(parsedApr) && parsedApr >= 0 ? parsedApr : 0,
-          institution: institution.trim(),
+          institution: effectiveInstitution,
           note: note.trim(),
+          scope: isShared ? 'together' : 'mine',
+          ...(isShared ? {spaceId: activeSpaceId} : {}),
+          ...(!editing && !alreadyOwned && deductAccountId ? {deductAccountId} : {}),
         },
         editing?.id
       );
+      triggerHaptic('success');
+      showToast(
+        editing
+          ? `Updated ${name.trim()}`
+          : !alreadyOwned && deductAccountId
+            ? `Added ${name.trim()} and deducted from wallet`
+            : `Added ${name.trim()} to Portfolio`,
+        {tone: 'success'}
+      );
       onClose();
     } catch {
-      setError('Could not save holding. Please try again.');
+      setError('Could not save position. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -153,51 +377,73 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     setSaving(true);
     try {
       await deleteHolding(editing.id);
+      triggerHaptic('warning');
+      showToast(`Removed ${editing.name} from Portfolio`);
       onClose();
     } finally {
       setSaving(false);
     }
   };
 
+  const showYieldField =
+    assetClass === 'fixed_income' ||
+    assetClass === 'govt_savings' ||
+    assetClass === 'cash' ||
+    assetClass === 'debt';
+
   return (
     <SheetModal
       open={open}
       onClose={onClose}
-      title={editing ? 'Edit Holding' : 'Add Portfolio Position'}
-      subtitle="Updates your live net worth and monthly snapshot automatically"
+      title={editing ? 'Edit Position' : 'Add Portfolio Position'}
+      subtitle="Tracks cost basis, live P&L, and Net Worth automatically"
+      maxWidthClass="sm:max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* 10 Real-World Asset Classes */}
         <div>
-          <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-            Asset Class
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Asset Class
+            </label>
+            <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F] truncate">
+              {meta.description}
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5">
-            {visibleClassOrder.map((cls) => {
+            {visibleClassList.map((cls) => {
               const active = assetClass === cls;
+              const clsMeta = ASSET_CLASS_META[cls];
               return (
                 <button
                   key={cls}
                   type="button"
-                  onClick={() => setAssetClass(cls)}
-                  className={`min-h-[40px] rounded-xl px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                  onClick={() => handleSelectAssetClass(cls)}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition whitespace-nowrap ${
                     active
-                      ? 'bg-primary text-primary-foreground'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
                       : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  {ASSET_CLASS_META[cls].shortLabel}
+                  <AssetClassIcon assetClass={cls} className="h-3.5 w-3.5 shrink-0" />
+                  <span>{clsMeta.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
+        {/* Name + Optional Ticker */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              {assetClass === 'debt' ? 'Liability Name' : 'Holding / Account Name'}
+            <label
+              htmlFor="pos-name"
+              className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+            >
+              {assetClass === 'debt' ? 'Liability Name' : 'Holding Name'}
             </label>
             <input
+              id="pos-name"
               type="text"
               maxLength={LIMITS.HOLDING_NAME_MAX}
               required
@@ -205,154 +451,410 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               placeholder={
                 assetClass === 'stocks'
-                  ? 'e.g. Vanguard S&P 500 ETF'
-                  : assetClass === 'crypto'
-                    ? 'e.g. Bitcoin'
-                    : assetClass === 'cash'
-                      ? 'e.g. High-Yield Savings'
-                      : assetClass === 'real_estate'
-                        ? 'e.g. Primary Home or Collectibles'
-                        : 'e.g. Home Mortgage or Auto Loan'
+                  ? 'e.g. Apple Inc. or BDO Unibank'
+                  : assetClass === 'etfs'
+                    ? 'e.g. Vanguard S&P 500 ETF'
+                    : assetClass === 'crypto'
+                      ? 'e.g. Bitcoin or Solana'
+                      : assetClass === 'govt_savings'
+                        ? 'e.g. Pag-IBIG MP2 (2024–2029)'
+                        : assetClass === 'fixed_income'
+                          ? 'e.g. RTB-30 or Maya Time Deposit'
+                          : assetClass === 'real_estate'
+                            ? 'e.g. BGC Condo Unit'
+                            : assetClass === 'vehicles'
+                              ? 'e.g. 2023 Honda Civic'
+                              : assetClass === 'gold'
+                                ? 'e.g. 24K Gold Bullion'
+                                : assetClass === 'business'
+                                  ? 'e.g. Coffee Shop Equity'
+                                  : 'e.g. Asset Name'
               }
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Ticker / Code
+            <label
+              htmlFor="pos-symbol"
+              className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+            >
+              Ticker / Symbol
             </label>
             <input
+              id="pos-symbol"
               type="text"
               maxLength={LIMITS.SYMBOL_MAX}
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              placeholder={assetClass === 'stocks' ? 'VOO' : assetClass === 'crypto' ? 'BTC' : 'Optional'}
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              placeholder={
+                assetClass === 'etfs'
+                  ? 'VOO'
+                  : assetClass === 'stocks'
+                    ? 'AAPL / BDO'
+                    : assetClass === 'crypto'
+                      ? 'BTC / SOL'
+                      : 'Optional'
+              }
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>
 
-        {meta.usesUnits ? (
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Quantity
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="0.00"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Unit Price ({currencySymbol})
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                required
-                value={unitPrice}
-                onChange={(e) => setUnitPrice(e.target.value)}
-                placeholder="0.00"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
-            </div>
-          </div>
-        ) : (
+        {/* Platform / Broker Picker + Currency + Space */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              {assetClass === 'debt'
-                ? `Current Balance Owed (${currency})`
-                : assetClass === 'cash'
-                  ? `Current Balance (${currency})`
-                  : `Estimated Market Value (${currency})`}
+              Platform / Broker
             </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-base text-[#4E5D6C] dark:text-[#9AA8B6]">
-                {currencySymbol}
-              </span>
+            <SelectDropdown
+              ariaLabel="Platform or broker"
+              value={platformSelection}
+              onChange={(next) => setPlatformSelection(next)}
+              groups={platformGroups}
+              placeholder="Choose broker or wallet…"
+              searchable
+              searchPlaceholder="Search GoTrade, Binance, COL, MP2…"
+              menuMinWidth={260}
+              className="min-h-[44px]"
+            />
+            {platformSelection === '__custom__' && (
               <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                required
-                value={unitPrice}
-                onChange={(e) => setUnitPrice(e.target.value)}
-                placeholder="0.00"
-                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-4 text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                type="text"
+                maxLength={LIMITS.INSTITUTION_MAX}
+                value={customInstitution}
+                onChange={(e) => setCustomInstitution(e.target.value)}
+                placeholder="Enter custom broker, bank, or wallet"
+                className="mt-2 w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none transition"
               />
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Position Currency
+            </label>
+            <SelectDropdown
+              ariaLabel="Position currency"
+              value={holdingCurrency}
+              onChange={(val) => setHoldingCurrency(val as CurrencyCode)}
+              options={buildCurrencyOptions(false)}
+              searchable
+              searchPlaceholder="Search PHP, USD, EUR, JPY…"
+              menuMinWidth={240}
+              className="min-h-[44px]"
+            />
+          </div>
+        </div>
+
+        {/* Input Mode Toggle (Units x Price vs Lump Sum Value) */}
+        {assetClass !== 'debt' && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl surface-recessed p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setEntryMode('units');
+                  if (quantity === '1' && !editing) setQuantity('');
+                }}
+                className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
+                  entryMode === 'units'
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                Units × Price
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setEntryMode('lump_sum');
+                  setQuantity('1');
+                }}
+                className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
+                  entryMode === 'lump_sum'
+                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                Lump Sum Value
+              </button>
             </div>
+
+            {togetherSpace && (
+              <SpaceDropdown
+                mode="picker"
+                value={spaceVal}
+                onChange={setSpaceVal}
+                ariaLabel="Position space"
+                className="min-h-[36px] rounded-xl text-xs"
+              />
+            )}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {assetClass === 'cash' || assetClass === 'debt' ? (
-            <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                {assetClass === 'debt' ? 'Interest Rate (APR %)' : 'Yield (APY %)'}
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max="100"
-                value={apr}
-                onChange={(e) => setApr(e.target.value)}
-                placeholder={assetClass === 'debt' ? '5.85' : '4.35'}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+        {/* Pricing & Cost Basis Fields */}
+        {entryMode === 'units' ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="pos-qty"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Quantity / Shares
+                </label>
+                <input
+                  id="pos-qty"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  required
+                  value={quantity}
+                  onChange={(e) => handleQuantityChange(e.target.value)}
+                  placeholder="e.g. 10 or 0.05"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pos-unit-price"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Current Price ({currencySymbol})
+                </label>
+                <input
+                  id="pos-unit-price"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  required
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
-          ) : (
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="pos-avg-buy"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Avg Buy Price ({currencySymbol})
+                </label>
+                <input
+                  id="pos-avg-buy"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  value={avgBuyPrice}
+                  onChange={(e) => handleAvgBuyChange(e.target.value)}
+                  placeholder="Auto-syncs total cost"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pos-cost-basis"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Total Cost Basis ({currencySymbol})
+                </label>
+                <input
+                  id="pos-cost-basis"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  value={costBasis}
+                  onChange={(e) => handleCostBasisChange(e.target.value)}
+                  placeholder="Auto-syncs avg price"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Total Cost Basis ({currencySymbol})
+              <label
+                htmlFor="pos-lump-value"
+                className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+              >
+                {assetClass === 'debt'
+                  ? `Current Balance Owed (${holdingCurrency})`
+                  : `Current Value (${holdingCurrency})`}
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                value={costBasis}
-                onChange={(e) => setCostBasis(e.target.value)}
-                placeholder="Optional (defaults to current)"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  {currencySymbol}
+                </span>
+                <input
+                  id="pos-lump-value"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  required
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+            </div>
+
+            {assetClass !== 'debt' && (
+              <div>
+                <label
+                  htmlFor="pos-lump-cost"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Total Principal / Cost Basis ({holdingCurrency})
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    id="pos-lump-cost"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={costBasis}
+                    onChange={(e) => handleCostBasisChange(e.target.value)}
+                    placeholder="Defaults to current value"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Live Valuation & Unrealized P&L Preview */}
+        <div className="rounded-2xl bg-[#F1F0F6]/85 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+              {assetClass === 'debt' ? 'Net Worth Deduction' : 'Current Position Value'}
+            </span>
+            <div className="text-right tabular-nums">
+              <span
+                className={`font-semibold ${
+                  assetClass === 'debt'
+                    ? 'text-[#C84050] dark:text-[#F87D8A]'
+                    : 'text-[#111820] dark:text-[#F1F5F9]'
+                }`}
+              >
+                {assetClass === 'debt' ? '−' : ''}
+                {formatCurrency(computedValueNative, holdingCurrency)}
+              </span>
+              {showCurrencyConversion && (
+                <span className="ml-1.5 text-xs text-[#738291] dark:text-[#8A99A8]">
+                  (≈ {formatCurrency(computedValueBase, baseCurrency)})
+                </span>
+              )}
+            </div>
+          </div>
+
+          {unrealizedPnlNative !== null && unrealizedPnlPct !== null && (
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#111820]/[0.05] dark:border-white/[0.05]">
+              <span className="text-xs text-[#738291] dark:text-[#8A99A8]">Unrealized P&amp;L</span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                  unrealizedPnlNative >= 0
+                    ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                    : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                }`}
+              >
+                {unrealizedPnlNative >= 0 ? (
+                  <TrendingUp className="h-3.5 w-3.5" />
+                ) : (
+                  <TrendingDown className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {formatCurrency(unrealizedPnlNative, holdingCurrency, {signed: true})} (
+                  {formatPercent(unrealizedPnlPct, true)})
+                </span>
+              </span>
             </div>
           )}
-
-          <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Institution / Custody
-            </label>
-            <input
-              type="text"
-              maxLength={LIMITS.INSTITUTION_MAX}
-              value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
-              placeholder="e.g. Fidelity, Cold Wallet, Chase"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
-          </div>
         </div>
 
+        {/* Already Owned Toggle (New Positions Only) */}
+        {!editing && assetClass !== 'debt' && (
+          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Already owned — don&apos;t deduct from cash wallet
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                  Keep ON when migrating existing holdings. Turn OFF for a fresh purchase.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={alreadyOwned}
+                aria-label="Already owned — do not deduct from cash wallet"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setAlreadyOwned((prev) => !prev);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  alreadyOwned ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                    alreadyOwned ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {!alreadyOwned && (
+              <div className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                <label className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Deduct cost basis from wallet
+                </label>
+                {walletOptions.length > 0 ? (
+                  <SelectDropdown
+                    ariaLabel="Deduct from wallet"
+                    value={deductAccountId}
+                    onChange={setDeductAccountId}
+                    options={walletOptions}
+                    placeholder="Select cash account…"
+                    className="min-h-[42px]"
+                  />
+                ) : (
+                  <p className="text-xs text-[#C84050] dark:text-[#F87D8A]">
+                    No cash wallets added yet. Leave &ldquo;Already owned&rdquo; ON for now.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Liquidity Tier + Optional Yield / Note */}
         {assetClass !== 'debt' && (
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Liquidity Tier
+                Net Worth Liquidity Tier
               </label>
               {liquidityTierOverride !== null ? (
                 <button
@@ -376,7 +878,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     key={tier}
                     type="button"
                     onClick={() => setLiquidityTierOverride(tier === inferredTier ? null : tier)}
-                    className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
+                    className={`min-h-[36px] rounded-xl text-xs font-medium transition ${
                       active
                         ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -390,34 +892,47 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           </div>
         )}
 
-        <div>
-          <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-            Note (optional)
-          </label>
-          <input
-            type="text"
-            maxLength={LIMITS.NOTE_MAX}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Notes or target allocation"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-          />
-        </div>
+        <div className={`grid grid-cols-1 ${showYieldField ? 'sm:grid-cols-3' : ''} gap-3`}>
+          {showYieldField && (
+            <div>
+              <label
+                htmlFor="pos-apr"
+                className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+              >
+                {assetClass === 'debt' ? 'Interest Rate (APR %)' : 'Est. Yield / Dividend (%)'}
+              </label>
+              <input
+                id="pos-apr"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                max="100"
+                value={apr}
+                onChange={(e) => setApr(e.target.value)}
+                placeholder={assetClass === 'govt_savings' ? '7.05' : '5.50'}
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              />
+            </div>
+          )}
 
-        <div className="flex items-center justify-between rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 text-sm">
-          <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
-            {assetClass === 'debt' ? 'Net Worth Deduction' : 'Total Position Value'}
-          </span>
-          <span
-            className={`font-semibold tabular-nums ${
-              assetClass === 'debt'
-                ? 'text-[#C84050] dark:text-[#F87D8A]'
-                : 'text-[#111820] dark:text-[#F1F5F9]'
-            }`}
-          >
-            {assetClass === 'debt' ? '-' : ''}
-            {formatCurrency(computedValue, currency)}
-          </span>
+          <div className={showYieldField ? 'sm:col-span-2' : ''}>
+            <label
+              htmlFor="pos-note"
+              className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+            >
+              Note (optional)
+            </label>
+            <input
+              id="pos-note"
+              type="text"
+              maxLength={LIMITS.NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Maturity date, thesis, or target allocation"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            />
+          </div>
         </div>
 
         {error && (
@@ -432,7 +947,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               type="button"
               disabled={saving}
               onClick={handleDelete}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
             >
               <Trash2 className="h-4 w-4" />
               Delete
@@ -441,12 +956,14 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
+            className="btn-primary flex-1 min-h-[44px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
           >
-            {saving ? 'Saving…' : editing ? 'Save Position' : 'Add to Portfolio'}
+            {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
           </button>
         </div>
       </form>
     </SheetModal>
   );
 };
+
+export const PositionModal = HoldingModal;

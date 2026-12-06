@@ -347,6 +347,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categories,
     categoryGroups,
     currency,
+    dateFormat,
     privacyMode,
     togetherSpace,
     spaceMembers,
@@ -896,7 +897,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (selectedDate) {
       chips.push({
         id: 'date',
-        label: formatDayHeading(selectedDate),
+        label: formatDayHeading(selectedDate, dateFormat),
         onClear: () => setSelectedDate(null),
       });
     }
@@ -972,6 +973,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     memberFilter,
     spaceMembers,
     sortBy,
+    dateFormat,
   ]);
 
   const clearAllFilters = () => {

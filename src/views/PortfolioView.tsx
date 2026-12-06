@@ -4,15 +4,12 @@ import {
   type ChartConfig,
 } from '@/components/evilcharts/charts/echarts-line-chart';
 import {
-  Bitcoin,
-  Building2,
-  CreditCard,
+  ArrowRight,
   Eye,
   EyeOff,
   Landmark,
   Lock,
   Plus,
-  Search,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -48,11 +45,13 @@ import {
   type AssetClass,
   type Holding,
   type LiquidityTier,
+  type NavTab,
   getHoldingMarketValue,
 } from '../types/finance';
 
 interface PortfolioViewProps {
   embedded?: boolean;
+  onNavigate?: (tab: NavTab) => void;
   onOpenAddHolding: (defaultClass?: AssetClass) => void;
   onEditHolding: (holding: Holding) => void;
 }
@@ -77,35 +76,9 @@ const TIMEFRAME_LABELS: Record<TimeframeKey, string> = {
   All: 'all time',
 };
 
-const FILTER_TABS: {key: 'all' | AssetClass; label: string}[] = [
-  {key: 'all', label: 'All'},
-  {key: 'stocks', label: 'Stocks & ETFs'},
-  {key: 'crypto', label: 'Crypto'},
-  {key: 'cash', label: 'Cash'},
-  {key: 'real_estate', label: 'Property & Custom'},
-  {key: 'debt', label: 'Debts'},
-];
-
-const AssetClassIcon: React.FC<{assetClass: AssetClass; className?: string}> = ({
-  assetClass,
-  className = 'h-4 w-4',
-}) => {
-  switch (assetClass) {
-    case 'stocks':
-      return <TrendingUp className={className} weight="duotone" />;
-    case 'crypto':
-      return <Bitcoin className={className} weight="duotone" />;
-    case 'cash':
-      return <Landmark className={className} weight="duotone" />;
-    case 'real_estate':
-      return <Building2 className={className} weight="duotone" />;
-    case 'debt':
-      return <CreditCard className={className} weight="duotone" />;
-  }
-};
-
 export const PortfolioView: React.FC<PortfolioViewProps> = ({
   embedded = false,
+  onNavigate,
   onOpenAddHolding,
   onEditHolding,
 }) => {
@@ -123,6 +96,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     togetherSpace,
     spaceMembers,
     currency,
+    dateFormat,
     theme,
     privacyMode,
     togglePrivacyMode,
@@ -135,8 +109,6 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   const [timeframe, setTimeframe] = useState<TimeframeKey>(() =>
     snapshots.length >= 3 ? '6M' : '1M'
   );
-  const [activeFilter, setActiveFilter] = useState<'all' | AssetClass>('all');
-  const [search, setSearch] = useState('');
 
   const otherMembers = useMemo(
     () => spaceMembers.filter((m) => !m.isMe),
@@ -194,7 +166,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
     if (isPersonalIncluded) {
       for (const h of holdings) {
-        const val = getHoldingMarketValue(h);
+        const nativeCur = h.currency ?? currency;
+        const val = convertToBase(getHoldingMarketValue(h), nativeCur);
         if (h.assetClass === 'debt') {
           liabilityRows.push({
             id: `hold_${h.id}`,
@@ -206,7 +179,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           assetRows.push({
             id: `hold_${h.id}`,
             name: h.name,
-            sub: ASSET_CLASS_META[h.assetClass].shortLabel,
+            sub: h.institution
+              ? `${ASSET_CLASS_META[h.assetClass]?.shortLabel ?? 'Asset'} · ${h.institution}`
+              : ASSET_CLASS_META[h.assetClass]?.shortLabel ?? 'Asset',
             amount: val,
             tier: resolveHoldingLiquidityTier(h),
           });
@@ -332,8 +307,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         const prevRounded = idx > 0 ? Math.round(values[idx - 1] * 100) / 100 : null;
         return {
           monthKey: iso,
-          label: formatShortDate(iso),
-          fullLabel: formatShortDate(iso),
+          label: formatShortDate(iso, dateFormat),
+          fullLabel: formatShortDate(iso, dateFormat),
           netWorth: rounded,
           momDelta:
             prevRounded === null ? null : Math.round((rounded - prevRounded) * 100) / 100,
@@ -429,6 +404,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     user,
     convertToBase,
     currency,
+    dateFormat,
   ]);
 
   const periodStats = useMemo(() => {
@@ -459,54 +435,51 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     };
   }, [chartSeries, breakdown.netWorth]);
 
-  const visibleFilterTabs = useMemo(() => {
-    const allowed = investmentsEnabled
-      ? FILTER_TABS
-      : FILTER_TABS.filter((tab) => tab.key !== 'stocks' && tab.key !== 'crypto');
-    return allowed.filter((tab) => {
-      if (tab.key === 'all') return true;
-      return holdings.some((h) => h.assetClass === tab.key);
-    });
-  }, [investmentsEnabled, holdings]);
-
-  const effectiveFilter = useMemo(() => {
-    if (!investmentsEnabled && (activeFilter === 'stocks' || activeFilter === 'crypto')) {
-      return 'all' as const;
+  // Sleek Portfolio Summary pulled live from Portfolio holdings (no double-counting)
+  const portfolioSummary = useMemo(() => {
+    const assetHoldings = holdings.filter((h) => h.assetClass !== 'debt');
+    const debtHoldings = holdings.filter((h) => h.assetClass === 'debt');
+    let totalValue = 0;
+    let totalCost = 0;
+    const byClass = new Map<AssetClass, number>();
+    for (const h of assetHoldings) {
+      const nativeCur = h.currency ?? currency;
+      const mvNative = getHoldingMarketValue(h);
+      const cbNative = h.costBasis > 0 ? h.costBasis : mvNative;
+      const mvBase = convertToBase(mvNative, nativeCur);
+      const cbBase = convertToBase(cbNative, nativeCur);
+      totalValue += mvBase;
+      totalCost += cbBase;
+      byClass.set(h.assetClass, (byClass.get(h.assetClass) ?? 0) + mvBase);
     }
-    if (visibleFilterTabs.some((t) => t.key === activeFilter)) return activeFilter;
-    return 'all' as const;
-  }, [investmentsEnabled, activeFilter, visibleFilterTabs]);
+    const pnl = totalValue - totalCost;
+    const pnlPct = totalCost > 0.005 ? (pnl / totalCost) * 100 : null;
+    const slices = Array.from(byClass.entries())
+      .map(([assetClass, val]) => ({
+        assetClass,
+        meta: ASSET_CLASS_META[assetClass] ?? ASSET_CLASS_META.other,
+        val,
+        pct: totalValue > 0 ? (val / totalValue) * 100 : 0,
+      }))
+      .sort((a, b) => b.val - a.val);
+    return {
+      count: assetHoldings.length,
+      totalValue,
+      totalCost,
+      pnl,
+      pnlPct,
+      slices,
+      debtHoldings,
+    };
+  }, [holdings, currency, convertToBase]);
 
-  const visibleHoldingsBase = useMemo(
-    () =>
-      investmentsEnabled
-        ? holdings
-        : holdings.filter((h) => h.assetClass !== 'stocks' && h.assetClass !== 'crypto'),
-    [holdings, investmentsEnabled]
-  );
-
-  const filteredHoldings = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return visibleHoldingsBase.filter((h) => {
-      if (effectiveFilter !== 'all' && h.assetClass !== effectiveFilter) return false;
-      if (!q) return true;
-      return (
-        h.name.toLowerCase().includes(q) ||
-        h.symbol.toLowerCase().includes(q) ||
-        h.institution.toLowerCase().includes(q) ||
-        h.note.toLowerCase().includes(q)
-      );
-    });
-  }, [visibleHoldingsBase, effectiveFilter, search]);
-
-  const filteredSubtotal = useMemo(
-    () =>
-      filteredHoldings.reduce((sum, h) => {
-        const val = getHoldingMarketValue(h);
-        return h.assetClass === 'debt' && effectiveFilter === 'all' ? sum - val : sum + val;
-      }, 0),
-    [filteredHoldings, effectiveFilter]
-  );
+  const handleOpenPortfolioPage = async () => {
+    triggerHaptic('selection');
+    if (!investmentsEnabled) {
+      await toggleModule('investments');
+    }
+    onNavigate?.('investments');
+  };
 
   const isDark = theme === 'dark';
   const chartData = useMemo(
@@ -974,243 +947,151 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         </div>
       </section>
 
-      {/* Multi-Asset Holdings Manager (dynamically hides empty investment UI when Investments module is off) */}
-      {!investmentsEnabled && visibleHoldingsBase.length === 0 ? (
-        <section className="surface-card rounded-[28px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Sleek Portfolio Summary Card linking 1-tap to dedicated Portfolio page */}
+      <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div className="flex items-start gap-3.5 min-w-0">
-            <span className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-              <TrendingUp className="h-4.5 w-4.5" />
+            <span className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+              <TrendingUp className="h-5 w-5" weight="duotone" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                Investments &amp; Crypto is turned off
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Portfolio &amp; Investments
+                </h2>
+                <span className="rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  {portfolioSummary.count}{' '}
+                  {portfolioSummary.count === 1 ? 'position' : 'positions'}
+                </span>
+              </div>
               <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Turn it on in Track More to track stocks, ETFs, or crypto inside Net Worth, or log locked assets like MP2 and property.
+                {portfolioSummary.count > 0
+                  ? 'Pulled live into Marketable & Locked tiers above with zero double-counting.'
+                  : 'Track stocks, ETFs, crypto, MP2, bonds, property & other holdings in one dedicated workspace.'}
               </p>
             </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => void toggleModule('investments')}
-              className="btn-primary min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 text-xs font-semibold whitespace-nowrap"
+              onClick={() => void handleOpenPortfolioPage()}
+              className="btn-primary min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold whitespace-nowrap"
             >
-              <TrendingUp className="h-3.5 w-3.5" />
-              Enable Investments
+              <span>Manage Portfolio</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => onOpenAddHolding('cash')}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] whitespace-nowrap transition"
+              onClick={() => onOpenAddHolding('stocks')}
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] whitespace-nowrap transition"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add Locked Asset / Debt
-            </button>
-          </div>
-        </section>
-      ) : (
-      <section className="surface-card rounded-[28px] p-4 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
-          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none pb-1 pr-6 sm:pr-0">
-            {visibleFilterTabs.map((tab) => {
-              const active = effectiveFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    if (effectiveFilter !== tab.key) triggerHaptic('selection');
-                    setActiveFilter(tab.key);
-                  }}
-                  className={`relative min-h-[38px] rounded-2xl px-3.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#111820] dark:bg-[#F1F5F9] text-white dark:text-[#0C0B12]'
-                      : 'bg-[#F1F0F6] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
-                  }`}
-                >
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738291]" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search holdings…"
-                className="w-full sm:w-52 min-h-[44px] sm:min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                onOpenAddHolding(
-                  effectiveFilter === 'all'
-                    ? investmentsEnabled
-                      ? 'stocks'
-                      : 'cash'
-                    : effectiveFilter
-                )
-              }
-              className="btn-primary min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
-            >
-              <Plus className="h-4 w-4" />
               Add Position
             </button>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F] pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
-          <span>
-            {filteredHoldings.length}{' '}
-            {filteredHoldings.length === 1 ? 'position' : 'positions'} · Tap to update
-          </span>
-          <div className="flex items-center gap-3">
-            {!investmentsEnabled && (
+        {portfolioSummary.count > 0 && (
+          <div className="space-y-3 pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-2.5 tabular-nums">
+                <span className="text-xl sm:text-2xl font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  {fmt(portfolioSummary.totalValue)}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    portfolioSummary.pnl >= 0
+                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                  }`}
+                >
+                  {fmt(portfolioSummary.pnl, {signed: true})}
+                  {portfolioSummary.pnlPct !== null && !privacyMode
+                    ? ` (${formatPercent(portfolioSummary.pnlPct, true)})`
+                    : ''}
+                </span>
+              </div>
+              <span className="text-xs tabular-nums text-[#738291] dark:text-[#8A99A8]">
+                Cost basis {fmt(portfolioSummary.totalCost)}
+              </span>
+            </div>
+
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C192B] gap-0.5">
+              {portfolioSummary.slices.map((s) => (
+                <div
+                  key={s.assetClass}
+                  title={`${s.meta.label}: ${fmt(s.val)} (${formatPercent(s.pct)})`}
+                  style={{
+                    width: `${Math.max(s.pct, 2)}%`,
+                    backgroundColor: s.meta.chartColor,
+                  }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+              {portfolioSummary.slices.slice(0, 5).map((s) => (
+                <div key={s.assetClass} className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{backgroundColor: s.meta.chartColor}}
+                  />
+                  <span className="font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    {s.meta.shortLabel}
+                  </span>
+                  <span className="text-[#738291] dark:text-[#8A99A8]">
+                    {Math.round(s.pct)}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {portfolioSummary.debtHoldings.length > 0 && (
+          <div className="pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Tracked Debts &amp; Liabilities
+              </span>
               <button
                 type="button"
-                onClick={() => void toggleModule('investments')}
+                onClick={() => onOpenAddHolding('debt')}
                 className="text-xs font-medium text-brand-ink hover:underline"
               >
-                + Enable Stocks &amp; Crypto
+                + Add Liability
               </button>
-            )}
-            <span className="tabular-nums font-medium text-[#111820] dark:text-[#F1F5F9]">
-              Subtotal:{' '}
-              {effectiveFilter === 'debt' ? `−${fmt(filteredSubtotal)}` : fmt(filteredSubtotal)}
-            </span>
-          </div>
-        </div>
-
-        {filteredHoldings.length > 0 ? (
-          <div className="list-inset -mx-2 sm:-mx-2.5 mt-1">
-            {filteredHoldings.map((h) => {
-              const meta = ASSET_CLASS_META[h.assetClass];
-              const marketVal = getHoldingMarketValue(h);
-              const gain =
-                !meta.isLiability && h.assetClass !== 'cash' && h.costBasis > 0
-                  ? marketVal - h.costBasis
-                  : null;
-              const gainPct =
-                gain !== null && h.costBasis > 0 ? (gain / h.costBasis) * 100 : null;
-
-              const detailParts: string[] = [meta.shortLabel];
-              if (h.symbol) detailParts.push(h.symbol);
-              if (h.institution) detailParts.push(h.institution);
-              if (!meta.isLiability) {
-                detailParts.push(LIQUIDITY_TIER_META[resolveHoldingLiquidityTier(h)].shortLabel);
-              }
-              if (meta.usesUnits && !privacyMode) {
-                detailParts.push(
-                  `${h.quantity.toLocaleString('en-US', {maximumFractionDigits: 6})} × ${formatCurrency(
-                    h.unitPrice,
-                    currency
-                  )}`
-                );
-              }
-
-              return (
+            </div>
+            <div className="divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+              {portfolioSummary.debtHoldings.map((h) => {
+                const val = convertToBase(getHoldingMarketValue(h), h.currency ?? currency);
+                return (
                   <button
                     key={h.id}
                     type="button"
                     onClick={() => onEditHolding(h)}
-                    className="w-full min-h-[64px] py-3.5 px-3 flex items-center justify-between gap-4 text-left rounded-2xl hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                    className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:opacity-80 transition"
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <span
-                        className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${meta.softBg} ${meta.softText}`}
-                      >
-                        <AssetClassIcon assetClass={h.assetClass} className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p
-                          dir="auto"
-                          title={h.name}
-                          className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
-                        >
-                          {h.name}
-                        </p>
-                        <p
-                          title={detailParts.join(' · ')}
-                          className="mt-0.5 text-xs text-[#738291] dark:text-[#6E7E8F] truncate"
-                        >
-                          {detailParts.join(' · ')}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-right tabular-nums shrink-0">
-                      <p
-                        className={`text-sm sm:text-base font-semibold ${
-                          meta.isLiability
-                            ? 'text-[#C84050] dark:text-[#F87D8A]'
-                            : 'text-[#111820] dark:text-[#F1F5F9]'
-                        }`}
-                      >
-                        {meta.isLiability ? '−' : ''}
-                        {fmt(marketVal)}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] truncate">
+                        {h.name}
                       </p>
-                      {gain !== null && gainPct !== null ? (
-                        <p
-                          className={`text-xs ${
-                            gain >= 0
-                              ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'text-[#C84050] dark:text-[#F87D8A]'
-                          }`}
-                        >
-                          {fmt(gain, {signed: true})} · {formatPercent(gainPct, true)}
-                        </p>
-                      ) : h.apr > 0 ? (
-                        <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                          {h.apr.toFixed(2)}% {meta.isLiability ? 'APR' : 'APY'}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                          {meta.isLiability ? 'Liability' : 'Tracked'}
-                        </p>
-                      )}
+                      <p className="text-xs text-[#738291] dark:text-[#8A99A8] truncate">
+                        {h.institution || 'Liability'}
+                      </p>
                     </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                      −{fmt(val)}
+                    </span>
                   </button>
                 );
               })}
             </div>
-          ) : (
-            <div className="mt-4 rounded-2xl surface-recessed py-10 px-6 text-center flex flex-col items-center">
-              <span className="icon-squircle flex h-11 w-11 items-center justify-center rounded-2xl bg-white dark:bg-[#14121F] text-[#738291] dark:text-[#8A99A8]">
-                <TrendingUp className="h-5 w-5" />
-              </span>
-              <p className="mt-3 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                No holdings in this view
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Track stocks, ETFs, crypto, MP2 savings, property, and debts here.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenAddHolding(
-                    effectiveFilter === 'all'
-                      ? investmentsEnabled
-                        ? 'stocks'
-                        : 'cash'
-                      : effectiveFilter
-                  )
-                }
-                className="btn-primary mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-5 text-sm font-semibold"
-              >
-                <Plus className="h-4 w-4" />
-                Add Position
-              </button>
-            </div>
-          )}
+          </div>
+        )}
       </section>
-      )}
     </div>
   );
 };

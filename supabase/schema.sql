@@ -106,10 +106,15 @@ create table if not exists public.spaces (
   member_roles jsonb not null default '{}'::jsonb,
   primary_currency text not null default 'PHP',
   invite_code text not null,
+  invite_expires_at timestamptz,
+  invite_revoked boolean not null default false,
   status text not null default 'active' check (status in ('pending', 'active')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.spaces add column if not exists invite_expires_at timestamptz;
+alter table public.spaces add column if not exists invite_revoked boolean not null default false;
 
 create index if not exists idx_spaces_member_ids
   on public.spaces using gin (member_ids);
@@ -423,8 +428,20 @@ begin
     return jsonb_build_object('ok', false, 'error', 'You can join up to 10 shared spaces.');
   end if;
 
+  if v_space.invite_revoked
+    or coalesce(trim(v_space.invite_code), '') = ''
+    or (v_space.invite_expires_at is not null and v_space.invite_expires_at <= now()) then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'This invite link has expired or was revoked. Ask the space owner for a new one.'
+    );
+  end if;
+
   if upper(v_space.invite_code) <> v_clean_code then
-    return jsonb_build_object('ok', false, 'error', 'Invite code does not match. Please double-check it.');
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'This invite link has expired or was revoked. Ask the space owner for a new one.'
+    );
   end if;
 
   perform set_config('stakd.joining_space', '1', true);
@@ -461,6 +478,129 @@ $$;
 
 revoke all on function public.join_together_space(text, text, text) from public;
 grant execute on function public.join_together_space(text, text, text) to authenticated;
+
+-- 5b. Manage Space Invite RPC (owner regenerate with expiry or revoke) --------
+create or replace function public.manage_space_invite(
+  p_space_id text,
+  p_action text,
+  p_new_code text default null,
+  p_expires_at timestamptz default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_space public.spaces%rowtype;
+  v_clean_code text := upper(trim(coalesce(p_new_code, '')));
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'Please sign in first.');
+  end if;
+
+  select * into v_space
+  from public.spaces
+  where id = trim(coalesce(p_space_id, ''))
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Shared space not found.');
+  end if;
+
+  if v_space.created_by <> v_uid
+    and coalesce(v_space.member_roles->>v_uid::text, '') <> 'owner' then
+    return jsonb_build_object('ok', false, 'error', 'Only the space owner can manage invite links.');
+  end if;
+
+  perform set_config('stakd.joining_space', '1', true);
+
+  if p_action = 'revoke' then
+    update public.spaces
+    set
+      invite_code = '',
+      invite_expires_at = null,
+      invite_revoked = true,
+      updated_at = now()
+    where id = v_space.id;
+
+    return jsonb_build_object(
+      'ok', true,
+      'inviteCode', '',
+      'inviteExpiresAt', null,
+      'inviteRevoked', true
+    );
+  elsif p_action = 'regenerate' then
+    if length(v_clean_code) < 6 or length(v_clean_code) > 12 then
+      v_clean_code := upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+    end if;
+
+    update public.spaces
+    set
+      invite_code = v_clean_code,
+      invite_expires_at = p_expires_at,
+      invite_revoked = false,
+      updated_at = now()
+    where id = v_space.id;
+
+    return jsonb_build_object(
+      'ok', true,
+      'inviteCode', v_clean_code,
+      'inviteExpiresAt', p_expires_at,
+      'inviteRevoked', false
+    );
+  end if;
+
+  return jsonb_build_object('ok', false, 'error', 'Unknown invite action.');
+end;
+$$;
+
+revoke all on function public.manage_space_invite(text, text, text, timestamptz) from public;
+grant execute on function public.manage_space_invite(text, text, text, timestamptz) to authenticated;
+
+-- 5c. Delete Account RPC (Danger Zone permanent cleanup) ----------------------
+create or replace function public.delete_my_account()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'Authentication required.');
+  end if;
+
+  perform set_config('stakd.joining_space', '1', true);
+
+  -- Remove user from multi-member spaces (preserving other members' space)
+  update public.spaces
+  set
+    member_ids = array_remove(member_ids, v_uid),
+    member_names = coalesce(member_names, '{}'::jsonb) - v_uid::text,
+    member_roles = coalesce(member_roles, '{}'::jsonb) - v_uid::text,
+    updated_at = now()
+  where v_uid = any(member_ids)
+    and created_by <> v_uid;
+
+  -- Delete spaces created by this user (cascades space_records)
+  delete from public.spaces where created_by = v_uid;
+
+  -- Delete all user-owned records and profile
+  delete from public.user_records where owner_id = v_uid;
+  delete from public.user_profiles where uid = v_uid;
+
+  -- Permanently delete the auth user (cascades any remaining linked rows)
+  delete from auth.users where id = v_uid;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public;
+grant execute on function public.delete_my_account() to authenticated;
 
 -- 6. Supabase Realtime Publication --------------------------------------------
 do $$

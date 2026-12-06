@@ -5,6 +5,7 @@ import {
   type BudgetCategory,
   type CreditCard,
   type CurrencyCode,
+  type DateFormatPreference,
   type ForexPosition,
   type Goal,
   type Holding,
@@ -18,6 +19,118 @@ import {
   type Transaction,
   getHoldingMarketValue,
 } from '../types/finance';
+
+export const LOCAL_DATE_FORMAT_KEY = 'stakd_date_format_v1';
+
+export const DATE_FORMAT_OPTIONS: {
+  key: DateFormatPreference;
+  label: string;
+  description: string;
+}[] = [
+  {key: 'words', label: 'Words', description: 'e.g. Dec 6, 2026'},
+  {key: 'dmy', label: 'International (DD/MM/YYYY)', description: 'e.g. 06/12/2026'},
+  {key: 'mdy', label: 'US (MM/DD/YYYY)', description: 'e.g. 12/06/2026'},
+  {key: 'iso', label: 'ISO (YYYY-MM-DD)', description: 'e.g. 2026-12-06'},
+];
+
+function readStoredDateFormat(): DateFormatPreference {
+  if (typeof window === 'undefined') return 'words';
+  try {
+    const raw = window.localStorage.getItem(LOCAL_DATE_FORMAT_KEY);
+    if (raw === 'words' || raw === 'dmy' || raw === 'mdy' || raw === 'iso') return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return 'words';
+}
+
+let activeDateFormat: DateFormatPreference = readStoredDateFormat();
+
+export function getActiveDateFormat(): DateFormatPreference {
+  return activeDateFormat;
+}
+
+export function setActiveDateFormat(next: DateFormatPreference): void {
+  activeDateFormat = next;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(LOCAL_DATE_FORMAT_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }
+}
+
+export function formatAppDate(
+  isoDate: string,
+  opts?: {
+    format?: DateFormatPreference;
+    style?: 'full' | 'short' | 'weekday' | 'today';
+  }
+): string {
+  const clean = (isoDate || '').slice(0, 10);
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+
+  const fmt = opts?.format ?? activeDateFormat;
+  const style = opts?.style ?? 'full';
+  const date = new Date(y, m - 1, d);
+  const dd = String(d).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  const yyyy = String(y);
+
+  if (style === 'today') {
+    if (fmt === 'words') {
+      return new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }).format(date);
+    }
+    const weekday = new Intl.DateTimeFormat('en-US', {weekday: 'long'}).format(date);
+    const numeric =
+      fmt === 'dmy' ? `${dd}/${mm}/${yyyy}` : fmt === 'mdy' ? `${mm}/${dd}/${yyyy}` : `${yyyy}-${mm}-${dd}`;
+    return `${weekday} · ${numeric}`;
+  }
+
+  if (style === 'weekday') {
+    if (fmt === 'words') {
+      return new Intl.DateTimeFormat('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      }).format(date);
+    }
+    const weekday = new Intl.DateTimeFormat('en-US', {weekday: 'short'}).format(date);
+    const numeric =
+      fmt === 'dmy' ? `${dd}/${mm}/${yyyy}` : fmt === 'mdy' ? `${mm}/${dd}/${yyyy}` : `${yyyy}-${mm}-${dd}`;
+    return `${weekday}, ${numeric}`;
+  }
+
+  if (style === 'short') {
+    if (fmt === 'words') {
+      return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+      }).format(date);
+    }
+    if (fmt === 'dmy') return `${dd}/${mm}/${yyyy}`;
+    if (fmt === 'mdy') return `${mm}/${dd}/${yyyy}`;
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  // style === 'full'
+  if (fmt === 'words') {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(date);
+  }
+  if (fmt === 'dmy') return `${dd}/${mm}/${yyyy}`;
+  if (fmt === 'mdy') return `${mm}/${dd}/${yyyy}`;
+  return `${yyyy}-${mm}-${dd}`;
+}
 
 export function formatCurrency(
   value: number,
@@ -189,28 +302,15 @@ export function formatMonthLabel(monthKey: string, short = false): string {
   }).format(date);
 }
 
-export function formatShortDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) return isoDate;
-  const date = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+export function formatShortDate(isoDate: string, format?: DateFormatPreference): string {
+  return formatAppDate(isoDate, {format, style: 'short'});
 }
 
-export function formatLongDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) return isoDate;
-  const date = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+export function formatLongDate(isoDate: string, format?: DateFormatPreference): string {
+  return formatAppDate(isoDate, {format, style: 'full'});
 }
 
-export function formatRelativeDate(isoDate: string): string {
+export function formatRelativeDate(isoDate: string, format?: DateFormatPreference): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   if (!y || !m || !d) return isoDate;
   const target = new Date(y, m - 1, d);
@@ -222,26 +322,15 @@ export function formatRelativeDate(isoDate: string): string {
   if (diffDays === 1) return 'Tomorrow';
   if (diffDays < 0 && diffDays >= -30) return `${Math.abs(diffDays)}d ago`;
   if (diffDays > 0 && diffDays <= 30) return `In ${diffDays}d`;
-  return formatShortDate(isoDate);
+  return formatAppDate(isoDate, {format, style: 'short'});
 }
 
-export function formatDayHeading(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) return isoDate;
-  const date = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+export function formatDayHeading(isoDate: string, format?: DateFormatPreference): string {
+  return formatAppDate(isoDate, {format, style: 'weekday'});
 }
 
-export function formatFullTodayLabel(): string {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date());
+export function formatFullTodayLabel(format?: DateFormatPreference): string {
+  return formatAppDate(getTodayISO(), {format, style: 'today'});
 }
 
 export function advanceDateByCadence(isoDate: string, cadence: RecurringCadence): string {
@@ -397,10 +486,13 @@ function triggerDownload(filename: string, content: string, mime: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Delay revocation so iOS Safari / standalone PWA finishes consuming the blob URL
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 function escapeCsvCell(val: string | number): string {
@@ -418,7 +510,8 @@ function serializeCsvRows(rows: (string | number)[][]): string {
 
 function buildTransactionsCsvRows(
   transactions: Transaction[],
-  currency: CurrencyCode
+  currency: CurrencyCode,
+  dateFormat?: DateFormatPreference
 ): (string | number)[][] {
   const header = [
     'Date',
@@ -438,7 +531,7 @@ function buildTransactionsCsvRows(
     'Note',
   ];
   const rows = transactions.map((t) => [
-    t.date,
+    formatAppDate(t.date, {format: dateFormat, style: 'full'}),
     t.time || '',
     t.scope === 'together' ? 'Shared Space' : 'Mine',
     t.isReconciliation ? 'adjustment' : t.type,
@@ -492,7 +585,7 @@ function buildPortfolioCsvRows(
     getHoldingMarketValue(h),
     h.costBasis,
     h.apr,
-    currency,
+    h.currency || currency,
     h.note,
   ]);
   return [header, ...rows];
@@ -563,12 +656,13 @@ export function exportCombinedDataCsv(
 export async function exportTransactionsCsvAsync(
   transactions: Transaction[],
   currency: CurrencyCode,
-  onProgress?: (progress: CsvExportProgress) => void
+  onProgress?: (progress: CsvExportProgress) => void,
+  dateFormat?: DateFormatPreference
 ): Promise<void> {
   onProgress?.({percent: 15, stage: 'Preparing transactions…'});
   await waitTick(110);
 
-  const txRows = buildTransactionsCsvRows(transactions, currency);
+  const txRows = buildTransactionsCsvRows(transactions, currency, dateFormat);
   const lines = await serializeCsvRowsChunked(
     txRows,
     onProgress,
@@ -616,14 +710,15 @@ export async function exportCombinedDataCsvAsync(
   transactions: Transaction[],
   holdings: Holding[],
   currency: CurrencyCode,
-  onProgress?: (progress: CsvExportProgress) => void
+  onProgress?: (progress: CsvExportProgress) => void,
+  dateFormat?: DateFormatPreference
 ): Promise<void> {
   onProgress?.({percent: 12, stage: 'Preparing workspace data…'});
   await waitTick(110);
 
   const txRows: (string | number)[][] = [
     ['TRANSACTIONS'],
-    ...buildTransactionsCsvRows(transactions, currency),
+    ...buildTransactionsCsvRows(transactions, currency, dateFormat),
   ];
   const txLines = await serializeCsvRowsChunked(
     txRows,

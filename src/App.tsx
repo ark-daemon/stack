@@ -26,6 +26,7 @@ import {
   Sun,
   Tag,
   Target,
+  TrendingUp,
   User,
   Users,
   Wallet,
@@ -123,6 +124,9 @@ const InsightsView = lazy(() =>
 const InsuranceView = lazy(() =>
   import('./views/InsuranceView').then((m) => ({default: m.InsuranceView}))
 );
+const InvestmentsView = lazy(() =>
+  import('./views/InvestmentsView').then((m) => ({default: m.InvestmentsView}))
+);
 const LoansView = lazy(() =>
   import('./views/LoansView').then((m) => ({default: m.LoansView}))
 );
@@ -154,12 +158,11 @@ const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({op
   return <Suspense fallback={null}>{children}</Suspense>;
 };
 
-type SidebarModuleKey = Exclude<TrackModuleKey, 'investments'>;
-
 const MODULE_NAV_META: Record<
-  SidebarModuleKey,
+  TrackModuleKey,
   {label: string; icon: AppIcon}
 > = {
+  investments: {label: 'Portfolio', icon: TrendingUp},
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
   loans: {label: 'Loans & OLA', icon: Landmark},
   insurance: {label: 'Insurance', icon: ShieldCheck},
@@ -169,6 +172,7 @@ const MODULE_NAV_META: Record<
 const PAGE_TITLES: Record<NavTab, string> = {
   overview: 'Home',
   portfolio: 'Wallets',
+  investments: 'Portfolio',
   accounts: 'Wallets',
   budget: 'Monthly Budget',
   goals: 'Goals',
@@ -185,6 +189,7 @@ const PAGE_TITLES: Record<NavTab, string> = {
 };
 
 const SECONDARY_MOBILE_TABS = new Set<NavTab>([
+  'investments',
   'budget',
   'goals',
   'receivables',
@@ -210,6 +215,7 @@ const PLAN_AND_TOOLS_ITEMS: {key: NavTab; label: string; icon: AppIcon}[] = [
 const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'overview',
   'portfolio',
+  'investments',
   'accounts',
   'budget',
   'goals',
@@ -540,9 +546,7 @@ const StakdShell: React.FC = () => {
   const [previousTab, setPreviousTab] = useState<NavTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
   const [ledgerInitialSearch, setLedgerInitialSearch] = useState<string | null>(null);
-  const sidebarModules = activeModules.filter(
-    (modKey): modKey is SidebarModuleKey => modKey !== 'investments'
-  );
+  const sidebarModules = activeModules;
 
   // Modals & sheets
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
@@ -999,6 +1003,7 @@ const StakdShell: React.FC = () => {
   const isWalletsTabActive = activeTab === 'accounts' || activeTab === 'portfolio';
   const isMobileMoreTabActive = SECONDARY_MOBILE_TABS.has(activeTab);
   const isDesktopMoreTabActive =
+    activeTab === 'investments' ||
     activeTab === 'budget' ||
     activeTab === 'goals' ||
     activeTab === 'receivables' ||
@@ -1370,6 +1375,12 @@ const StakdShell: React.FC = () => {
                     onEditHolding={openEditHolding}
                   />
                 )}
+                {activeTab === 'investments' && (
+                  <InvestmentsView
+                    onOpenAddPosition={openNewHolding}
+                    onEditPosition={openEditHolding}
+                  />
+                )}
                 {activeTab === 'budget' && (
                   <BudgetView
                     selectedMonth={selectedMonth}
@@ -1699,7 +1710,7 @@ const StakdShell: React.FC = () => {
                 className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-sm font-medium text-brand-ink transition"
               >
                 <Plus className="h-4 w-4" />
-                <span>Add Cards, Loans, Insurance or Forex</span>
+                <span>Add Portfolio, Cards, Loans, Insurance or Forex</span>
               </button>
             )}
           </div>
