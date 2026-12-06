@@ -36,9 +36,12 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     scrollbar-gutter: stable;
     overflow-x: clip;
     overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
     color-scheme: light;
     touch-action: manipulation;
   }
@@ -50,6 +53,7 @@
   body {
     overflow-x: clip;
     overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
     line-height: 1.5;
     letter-spacing: 0em;
   }
@@ -63,33 +67,48 @@
   a,
   input,
   select,
-  textarea {
+  textarea,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  .tappable {
     touch-action: manipulation;
   }
 
   button,
-  [role="button"] {
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [data-sheet-handle],
+  .tab,
+  .chip,
+  .drag-handle {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
-  /* Snappy pointer-down response on interactive controls (zero sluggish lag) */
-  button:not(:disabled):not(.no-press) {
+  /* Snappy pointer-down press feedback on interactive controls (100-140ms, crisp tactile response) */
+  button:not(:disabled):not(.no-press),
+  [role="button"]:not([aria-disabled="true"]):not(.no-press) {
     transition-property: transform, background-color, border-color, color, opacity;
-    transition-duration: 75ms;
+    transition-duration: 120ms;
     transition-timing-function: var(--ease-out);
   }
 
-  button:not(:disabled):not(.no-press):active {
-    transform: scale(0.985);
-    transition-duration: 45ms;
+  button:not(:disabled):not(.no-press):active,
+  [role="button"]:not([aria-disabled="true"]):not(.no-press):active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
     transition-timing-function: var(--ease-out);
   }
 
   /* Keep full-width ledger/list rows calm on tap (iOS highlight without shrinking width) */
   .list-inset > button:not(:disabled):active,
-  .list-inset-compact > button:not(:disabled):active {
+  .list-inset-compact > button:not(:disabled):active,
+  [data-holding-row]:active {
     transform: none !important;
   }
 
@@ -288,7 +307,7 @@ html.dark {
     transform 130ms var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .surface-interactive:hover {
     border-color: rgba(122, 115, 196, 0.28);
     box-shadow:
@@ -656,21 +675,33 @@ html.dark {
 /* Keep Sonner toasts clear of top header controls and floating mobile dock on phones and tablets */
 @media (max-width: 1023px) {
   [data-sonner-toaster][data-y-position="top"] {
-    top: calc(3.75rem + env(safe-area-inset-top)) !important;
+    top: calc(3.75rem + env(safe-area-inset-top, 0px)) !important;
   }
 
   [data-sonner-toaster][data-y-position="bottom"] {
-    bottom: calc(6.25rem + env(safe-area-inset-bottom)) !important;
+    bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 
-/* Prevent iOS Safari auto-zoom when focusing form inputs on mobile screens (keep compact toolbar selects crisp) */
-@media (max-width: 639px) {
+/* Prevent iOS Safari auto-zoom on touch/coarse-pointer devices (including landscape phones & tablets) */
+@media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  select:not(.compact-select),
+  select,
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* Scroll containment inside sheet & modal scroll regions */
+[data-sheet-body] {
+  overscroll-behavior-y: contain;
+}
+
+/* Horizontal mobile strips (1-Tap Routines, filter pills, Quick Starters): allow natural scroll without overscroll chaining */
+.mobile-h-scroll {
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Sleek thin scrollbars on desktop */
@@ -773,11 +804,16 @@ html.dark {
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.px-safe {
+  padding-left: max(0.875rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.875rem, env(safe-area-inset-right, 0px));
 }
 
 .no-scrollbar {
@@ -795,7 +831,8 @@ html.dark {
     transform: none !important;
   }
 
-  button:not(:disabled):not(.no-press):active {
+  button:not(:disabled):not(.no-press):active,
+  [role="button"]:not([aria-disabled="true"]):not(.no-press):active {
     transform: none !important;
   }
 

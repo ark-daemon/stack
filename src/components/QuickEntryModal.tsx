@@ -1206,6 +1206,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     ref={inputRef}
                     type="text"
                     inputMode="text"
+                    enterKeyHint="done"
                     value={rawInput}
                     onChange={(e) => setRawInput(e.target.value)}
                     placeholder={placeholderText}
@@ -1294,7 +1295,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
 
                 {/* Live Merchant History Suggestions */}
                 {merchantSuggestions.length > 0 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
                     {merchantSuggestions.map((s) => (
                       <button
                         key={s.merchant.toLowerCase()}
@@ -1341,7 +1342,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
 
               {/* Slim Uniform Horizontal Strip: 1-Tap Routines + Frequent/Starter Chips */}
               {!hasContent && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-0.5 px-0.5">
+                <div className="mobile-h-scroll snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-0.5 px-0.5">
                   {effectiveType === 'expense' &&
                     savedRoutines.map((routine) => {
                       const total = getRoutineTotal(routine);
@@ -2142,7 +2143,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
           </div>
 
           {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
-          <div className="shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] space-y-2">
+          <div className="shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"

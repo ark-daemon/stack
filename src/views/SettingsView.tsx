@@ -1355,6 +1355,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <input
                   type="text"
                   maxLength={500}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
                   value={joinInput}
                   onChange={(e) => setJoinInput(e.target.value)}
                   placeholder="Paste invite link or Space ID"
@@ -1364,6 +1368,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <input
                     type="text"
                     maxLength={12}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                     placeholder="Code (if manual)"
@@ -2568,6 +2576,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   id="delete-account-confirm-input"
                   type="text"
                   autoComplete="off"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
                   placeholder="Type DELETE"

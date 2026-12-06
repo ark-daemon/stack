@@ -28,7 +28,7 @@ export default defineConfig(() => {
           short_name: 'stakd',
           description:
             'Soft modern PWA for PHP & 17-currency live FX, accounts & savings pockets, monthly budgets, multi-asset portfolio, Track More modules, and Together couple sharing.',
-          theme_color: '#F7F7FA',
+          theme_color: '#FFFFFF',
           background_color: '#F7F7FA',
           display: 'standalone',
           orientation: 'portrait-primary',

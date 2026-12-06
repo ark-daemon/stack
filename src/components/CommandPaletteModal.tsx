@@ -470,6 +470,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           <input
             ref={inputRef}
             type="text"
+            enterKeyHint="search"
+            autoCorrect="off"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
             placeholder="Jump to view, space, or transaction…"
@@ -485,7 +487,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-2 sm:max-h-[60vh]">
+        <div data-sheet-body className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:pb-2 sm:max-h-[60dvh]">
           {items.length === 0 ? (
             <div className="py-10 text-center text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
               No matches for “{queryText}”

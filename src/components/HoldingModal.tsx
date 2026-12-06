@@ -484,6 +484,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             <input
               id="pos-symbol"
               type="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
               maxLength={LIMITS.SYMBOL_MAX}
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}

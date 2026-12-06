@@ -1289,13 +1289,35 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement('meta');
+    const activeHeaderColor = effectiveTheme === 'dark' ? '#12101D' : '#FFFFFF';
+    const themeMetas = Array.from(
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    );
+    if (themeMetas.length === 0) {
+      const meta = document.createElement('meta');
       meta.name = 'theme-color';
+      meta.content = activeHeaderColor;
       document.head.appendChild(meta);
+    } else if (themePreference === 'system') {
+      // Restore OS-aware scheme colors when following system preference
+      for (const meta of themeMetas) {
+        if (meta.media.includes('dark')) meta.content = '#12101D';
+        else if (meta.media.includes('light')) meta.content = '#FFFFFF';
+        else meta.content = activeHeaderColor;
+      }
+    } else {
+      // Explicit Light/Dark override: sync all theme-color tags so media-scoped tags never fight it
+      for (const meta of themeMetas) {
+        meta.content = activeHeaderColor;
+      }
     }
-    meta.content = effectiveTheme === 'dark' ? '#0C0B12' : '#F7F7FA';
+
+    const appleStatusMeta = document.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-status-bar-style"]'
+    );
+    if (appleStatusMeta) {
+      appleStatusMeta.content = effectiveTheme === 'dark' ? 'black-translucent' : 'default';
+    }
   }, [effectiveTheme, themePreference, breakUiMode]);
 
   useEffect(() => {

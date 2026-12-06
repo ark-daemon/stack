@@ -495,6 +495,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
             <input
               type="text"
+              enterKeyHint="search"
+              autoCorrect="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by ticker, name, or broker…"
@@ -973,6 +975,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   id="detail-quick-price"
                   type="number"
                   inputMode="decimal"
+                  enterKeyHint="done"
                   step="any"
                   min="0"
                   required
@@ -1040,6 +1043,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   <input
                     type="number"
                     inputMode="decimal"
+                    enterKeyHint="done"
                     step="any"
                     min="0"
                     required
@@ -1057,6 +1061,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     <input
                       type="number"
                       inputMode="decimal"
+                      enterKeyHint="done"
                       step="any"
                       min="0"
                       value={tradePriceInput}

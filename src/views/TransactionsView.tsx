@@ -1636,6 +1636,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <input
               ref={searchInputRef}
               type="text"
+              enterKeyHint="search"
+              autoCorrect="off"
               dir="auto"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

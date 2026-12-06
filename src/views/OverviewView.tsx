@@ -1264,7 +1264,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {routines.length > 0 ? (
-          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <div className="mobile-h-scroll snap-x snap-proximity flex gap-2 overflow-x-auto pb-1 no-scrollbar">
             {routines.map((routine) => {
               const total = getRoutineTotal(routine);
               return (
@@ -1272,7 +1272,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={routine.id}
                   type="button"
                   onClick={() => handleRunRoutine(routine)}
-                  className="shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] pl-2.5 pr-3 py-2"
+                  className="snap-start shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] pl-2.5 pr-3 py-2"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-accent text-brand-ink">
                     <CategoryIcon icon={routine.icon} className="h-3.5 w-3.5" />
@@ -1719,7 +1719,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {selectedCheckInAccount && (
           <form onSubmit={handleSaveCheckIn} className="space-y-4">
             {personalAccounts.length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {personalAccounts.map((acc) => {
                   const isSelected = acc.id === selectedCheckInAccount.id;
                   return (

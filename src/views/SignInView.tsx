@@ -178,7 +178,7 @@ export const SignInView: React.FC = () => {
       </a>
 
       {/* Sticky Header */}
-      <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-black/[0.045]">
+      <header className="sticky top-0 z-40 w-full pt-safe bg-white/90 backdrop-blur-md border-b border-black/[0.045]">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <a
             href="#top"
@@ -585,7 +585,7 @@ export const SignInView: React.FC = () => {
       </main>
 
       {/* Clean Minimal Footer (only real links, zero fake emails or boilerplate tabs) */}
-      <footer className="border-t border-black/[0.06] bg-white">
+      <footer className="border-t border-black/[0.06] bg-white pb-safe">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 py-7 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">

@@ -121,14 +121,14 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           ref={scrollBodyRef}
           data-sheet-body
           className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
-            footer ? '' : 'pb-[calc(28px+env(safe-area-inset-bottom))]'
+            footer ? '' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
           }`}
         >
           {children}
         </div>
 
         {footer && (
-          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#14121F]/92 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#14121F]/92 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
             {footer}
           </div>
         )}

@@ -361,6 +361,8 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                 <input
                   ref={searchInputRef}
                   type="text"
+                  enterKeyHint="search"
+                  autoCorrect="off"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}

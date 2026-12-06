@@ -1020,7 +1020,7 @@ const StakdShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] text-[#111820] dark:text-[#F1F5F9]">
+    <div className="min-h-[100dvh] bg-[#F7F7FA] dark:bg-[#0C0B12] text-[#111820] dark:text-[#F1F5F9]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
@@ -1028,7 +1028,7 @@ const StakdShell: React.FC = () => {
         Skip to main content
       </a>
 
-      <div ref={registerAppCanvas} className="app-canvas min-h-[100svh]">
+      <div ref={registerAppCanvas} className="app-canvas min-h-[100dvh]">
       {/* Desktop Frosted-Glass Pocket Deck Top Bar (Replaces 14-item sidebar) */}
       <header
         data-scrolled={isScrolled ? 'true' : 'false'}
@@ -1192,7 +1192,7 @@ const StakdShell: React.FC = () => {
         data-scrolled={isScrolled ? 'true' : 'false'}
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
-        <div className="h-[52px] px-3.5 flex items-center justify-between gap-2">
+        <div className="h-[52px] px-safe flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {showMobileBackHeader ? (
               <button
@@ -1279,7 +1279,7 @@ const StakdShell: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom))] lg:py-7 focus:outline-none"
+          className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:py-7 focus:outline-none"
         >
           {/* Pending Shared Space Invite Banner */}
           <AnimatePresence initial={false}>
@@ -1438,11 +1438,11 @@ const StakdShell: React.FC = () => {
       {/* Mobile Floating Oblong Split Dock: 4-Tab Frosted Capsule + Detached Circular Quick-Add */}
       <div
         aria-hidden="true"
-        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(5.75rem+env(safe-area-inset-bottom))] glass-dock-scrim"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(5.75rem+env(safe-area-inset-bottom,0px))] glass-dock-scrim"
       />
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-2"
       >
         <div className="mx-auto flex max-w-md items-center gap-2.5">
           {/* Floating Frosted Capsule (Home · Wallets · Activity · More) */}
@@ -1574,7 +1574,7 @@ const StakdShell: React.FC = () => {
                   ]}
                 />
               ) : (
-                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="mobile-h-scroll flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -1952,7 +1952,7 @@ const StakdShell: React.FC = () => {
               exit={{opacity: 0, y: -10, scale: 0.95}}
               transition={FLUID_SPRINGS.disclosure}
               style={{transformOrigin: 'top center'}}
-              className="fixed top-3 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >
               <Compass className="h-4 w-4 text-brand-ink shrink-0" />
               <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">

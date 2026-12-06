@@ -203,6 +203,9 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
               required
               maxLength={160}
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="next"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={submitting}
