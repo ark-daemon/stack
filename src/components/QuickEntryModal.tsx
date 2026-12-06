@@ -27,6 +27,7 @@ import {CategoryIcon, StakdMark} from './CategoryIcon';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {MobileCalcKeypad} from './MobileCalcKeypad';
+import {TimePicker} from './TimePicker';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
@@ -86,6 +87,7 @@ interface QuickEntryModalProps {
 interface QuickChip {
   text: string;
   label: string;
+  toLabel?: string;
   hint: string;
 }
 
@@ -103,9 +105,9 @@ const STARTER_CHIPS: Record<TransactionType, QuickChip[]> = {
     {text: '+3.5k side hustle', label: '+3.5k side hustle', hint: 'Income'},
   ],
   transfer: [
-    {text: '3k transfer bpi to gotyme', label: '3k BPI → GoTyme', hint: 'Transfer'},
-    {text: '5k transfer gotyme to cash', label: '5k GoTyme → Cash', hint: 'ATM'},
-    {text: '2k transfer bpi to gcash', label: '2k BPI → GCash', hint: 'Top up'},
+    {text: '3k transfer bpi to gotyme', label: '3k BPI', toLabel: 'GoTyme', hint: 'Transfer'},
+    {text: '5k transfer gotyme to cash', label: '5k GoTyme', toLabel: 'Cash', hint: 'ATM'},
+    {text: '2k transfer bpi to gcash', label: '2k BPI', toLabel: 'GCash', hint: 'Top up'},
   ],
 };
 
@@ -600,6 +602,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         latestDate: string;
         text: string;
         label: string;
+        toLabel?: string;
         hint: string;
       }
     >();
@@ -612,13 +615,15 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         const prev = stats.get(key);
         const amtToken = Number.isInteger(tx.amount) ? String(tx.amount) : tx.amount.toFixed(2);
         const text = `${amtToken} transfer from ${tx.accountName} to ${tx.toAccountName}`;
-        const label = `${formatCurrency(tx.amount, tx.currency ?? currency, {compact: true})} ${tx.accountName} → ${tx.toAccountName}`;
+        const label = `${formatCurrency(tx.amount, tx.currency ?? currency, {compact: true})} ${tx.accountName}`;
+        const toLabel = tx.toAccountName;
         if (!prev || tx.date > prev.latestDate) {
           stats.set(key, {
             count: (prev?.count ?? 0) + 1,
             latestDate: tx.date,
             text,
             label,
+            toLabel,
             hint: 'Recent',
           });
         } else {
@@ -651,7 +656,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     const sorted = Array.from(stats.values())
       .sort((a, b) => b.count - a.count || b.latestDate.localeCompare(a.latestDate))
       .slice(0, 5)
-      .map((item) => ({text: item.text, label: item.label, hint: item.hint}));
+      .map((item) => ({text: item.text, label: item.label, toLabel: item.toLabel, hint: item.hint}));
 
     return sorted.length > 0 ? sorted : STARTER_CHIPS[effectiveType];
   }, [transactions, effectiveType, currency]);
@@ -1255,10 +1260,16 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
                       {formatCurrency(parsed.amount, effectiveCurrency)}
                     </span>
-                    <span className="truncate text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                      {effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
-                        ? `${effectiveFromAccount.name} → ${effectiveToAccount.name}`
-                        : parsed.merchant}
+                    <span className="inline-flex items-center gap-1 truncate text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      {effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount ? (
+                        <>
+                          <span className="truncate">{effectiveFromAccount.name}</span>
+                          <ArrowRight className="h-3 w-3 shrink-0 opacity-70" />
+                          <span className="truncate">{effectiveToAccount.name}</span>
+                        </>
+                      ) : (
+                        parsed.merchant
+                      )}
                     </span>
                   </div>
                 ) : (
@@ -1479,8 +1490,14 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       }}
                       className="inline-flex min-h-[34px] max-w-[200px] sm:max-w-[240px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-1 text-xs hover:border-brand-ink/50 hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B]/60 active:scale-[0.98] transition text-left whitespace-nowrap"
                     >
-                      <span className="tabular-nums font-medium truncate text-[#111820] dark:text-[#F1F5F9]">
-                        {chip.label}
+                      <span className="inline-flex items-center gap-1 tabular-nums font-medium truncate text-[#111820] dark:text-[#F1F5F9]">
+                        <span className="truncate">{chip.label}</span>
+                        {chip.toLabel && (
+                          <>
+                            <ArrowRight className="h-3 w-3 shrink-0 text-[#738291] dark:text-[#8A99A8]" />
+                            <span className="truncate">{chip.toLabel}</span>
+                          </>
+                        )}
                       </span>
                     </button>
                   ))}
@@ -1585,6 +1602,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       </span>
                       <input
                         type="number"
+                        inputMode="decimal"
                         step="any"
                         min="0"
                         value={receivedAmountOverride}
@@ -1834,16 +1852,14 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 }}
               />
 
-              <label className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
-                <input
-                  type="time"
-                  aria-label="Transaction time"
-                  value={timeInput}
-                  onChange={(e) => setTimeInput(e.target.value)}
-                  className="focus-ring-none bg-transparent text-[11px] font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none w-auto min-w-[66px] [&::-webkit-calendar-picker-indicator]:hidden"
-                />
-              </label>
+              <TimePicker
+                variant="pill"
+                value={timeInput}
+                onChange={setTimeInput}
+                onOpenChange={(isOpen) => {
+                  if (isOpen) setActivePopover(null);
+                }}
+              />
 
               {effectiveType === 'expense' && (
                 <button
@@ -2395,6 +2411,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           {recurringEndCond === 'payments' && (
                             <input
                               type="number"
+                              inputMode="numeric"
                               min="1"
                               max="999"
                               value={recurringMaxPayments}
@@ -2406,6 +2423,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                           {recurringEndCond === 'total' && (
                             <input
                               type="number"
+                              inputMode="decimal"
                               min="1"
                               step="any"
                               value={recurringMaxTotal}
@@ -2510,9 +2528,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     onClose();
                     onOpenManualForm();
                   }}
-                  className="sm:hidden text-xs font-medium text-brand-ink hover:opacity-80 transition whitespace-nowrap"
+                  className="sm:hidden inline-flex items-center gap-1 text-xs font-medium text-brand-ink hover:opacity-80 transition whitespace-nowrap"
                 >
-                  Full form →
+                  <span>Full form</span>
+                  <ArrowRight className="h-3 w-3" />
                 </button>
               )}
 

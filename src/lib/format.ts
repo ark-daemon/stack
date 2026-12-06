@@ -22,14 +22,14 @@ import {
 export function formatCurrency(
   value: number,
   currency: CurrencyCode = 'PHP',
-  opts?: {compact?: boolean; signed?: boolean; masked?: boolean}
+  opts?: {compact?: boolean; signed?: boolean; masked?: boolean; whole?: boolean}
 ): string {
   if (opts?.masked) {
-    return '•••••';
+    return '••••';
   }
   const safeVal = Number.isFinite(value) ? value : 0;
   const meta = CURRENCIES.find((c) => c.code === currency);
-  const zeroDec = Boolean(meta && 'zeroDecimal' in meta && meta.zeroDecimal);
+  const zeroDec = Boolean((meta && 'zeroDecimal' in meta && meta.zeroDecimal) || opts?.whole);
   const maxDecimals = zeroDec ? 0 : opts?.compact ? 1 : 2;
   const minDecimals = zeroDec ? 0 : opts?.compact ? 0 : 2;
 
@@ -335,11 +335,15 @@ export function formatFxRate(rate: number): string {
   return rate.toFixed(decimals).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-export function getGreeting(now = new Date()): string {
+export function getGreeting(now = new Date(), opts?: {isPayday?: boolean}): string {
+  if (opts?.isPayday) return 'Payday mode';
   const hour = now.getHours();
-  if (hour < 12) return 'Good morning';
+  const day = now.getDate();
+  if (hour < 5) return 'Late night';
+  if (hour < 12) return day % 2 === 0 ? 'Good morning' : 'Morning';
   if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 22) return 'Good evening';
+  return 'Late night';
 }
 
 const AVATAR_PALETTE = [

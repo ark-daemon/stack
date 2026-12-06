@@ -501,10 +501,10 @@ export const InsightsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header + Global Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Header + Global Controls (filters stacked cleanly left-aligned under title/subtitle) */}
+      <div className="space-y-3">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
             Insights
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -973,7 +973,7 @@ export const InsightsView: React.FC = () => {
                 strokeVariant="dashed"
                 strokeWidth={1}
               />
-              <EChartsAreaChart.Area dataKey="net" variant="gradient" strokeWidth={2.5}>
+              <EChartsAreaChart.Area dataKey="net" variant="gradient" strokeVariant="solid" strokeWidth={2.5}>
                 <EChartsAreaChart.ActiveDot variant="border" />
               </EChartsAreaChart.Area>
             </EChartsAreaChart>

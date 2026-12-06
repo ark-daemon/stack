@@ -551,7 +551,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           )}
         </div>
 
-        <div className="hidden sm:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
+        <div className="hidden lg:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
           <span>↑↓ Navigate · Enter to select · N New Entry · H Privacy</span>
           <span className="tabular-nums">ESC</span>
         </div>

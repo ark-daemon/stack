@@ -63,7 +63,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
       <motion.div
         ref={panelRef}
         style={panelStyle}
-        className={`w-full ${maxWidthClass} max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
+        className={`w-full ${maxWidthClass} max-h-[85dvh] sm:max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}
@@ -108,7 +108,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         <div
           ref={scrollBodyRef}
           className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
-            footer ? '' : 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'
+            footer ? '' : 'pb-[calc(28px+env(safe-area-inset-bottom))]'
           }`}
         >
           {children}

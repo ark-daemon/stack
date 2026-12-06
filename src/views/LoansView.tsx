@@ -746,6 +746,7 @@ export const LoansView: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 max="600"
                 value={remainingMonths}
@@ -759,6 +760,7 @@ export const LoansView: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
                 max="100"

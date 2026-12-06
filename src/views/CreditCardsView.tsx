@@ -531,6 +531,7 @@ export const CreditCardsView: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="1"
                 max="31"
                 value={statementDay}
@@ -544,6 +545,7 @@ export const CreditCardsView: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="1"
                 max="31"
                 value={dueDay}

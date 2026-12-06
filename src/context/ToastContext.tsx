@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {CheckCircle2, Info, RotateCcw, X} from '../components/icons';
 import {Toaster, toast as sonnerToast} from 'sonner';
 import {triggerHaptic} from '../lib/haptics';
@@ -48,40 +48,61 @@ const StakdToastCard: React.FC<StakdToastCardProps> = ({
   };
 
   return (
-    <div className="pointer-events-auto glass-toast select-none inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.09] dark:border-white/[0.11] text-[#111820] dark:text-[#F1F5F9] pl-3.5 pr-2 py-2 max-w-[min(calc(100vw-2rem),28rem)]">
-      {tone === 'danger' ? (
-        <Info className="h-4 w-4 shrink-0 text-[#C84050] dark:text-[#F87D8A]" />
-      ) : (
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]" />
-      )}
+    <div className="pointer-events-auto glass-toast select-none flex w-[min(calc(100vw-2rem),356px)] sm:w-[356px] items-center justify-between gap-2.5 rounded-2xl border border-[#15102A]/[0.09] dark:border-white/[0.11] text-[#111820] dark:text-[#F1F5F9] pl-3.5 pr-2 py-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {tone === 'danger' ? (
+          <Info className="h-4 w-4 shrink-0 text-[#C84050] dark:text-[#F87D8A]" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]" />
+        )}
 
-      <span className="text-xs sm:text-sm font-medium truncate">{message}</span>
+        <span className="text-xs sm:text-[13px] font-medium truncate">{message}</span>
+      </div>
 
-      {actionLabel && onAction && (
+      <div className="flex shrink-0 items-center gap-1">
+        {actionLabel && onAction && (
+          <button
+            type="button"
+            disabled={actionBusy}
+            onClick={handleAction}
+            className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-xl bg-primary hover:bg-primary-hover px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            <RotateCcw className="h-3 w-3" />
+            {actionBusy ? 'Undoing…' : actionLabel}
+          </button>
+        )}
+
         <button
           type="button"
-          disabled={actionBusy}
-          onClick={handleAction}
-          className="ml-1 inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-xl bg-[#E6E6FA] hover:bg-[#D8D8FC] dark:bg-[#26233D] dark:hover:bg-[#312D4E] px-2.5 text-xs font-semibold text-brand-ink dark:text-[#D4D4FC] disabled:opacity-50 transition"
+          onClick={() => sonnerToast.dismiss(toastId)}
+          aria-label="Dismiss notification"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:text-[#111820] hover:bg-[#F1F0F6] dark:text-white/60 dark:hover:text-white dark:hover:bg-white/10"
         >
-          <RotateCcw className="h-3 w-3" />
-          {actionBusy ? 'Undoing…' : actionLabel}
+          <X className="h-3.5 w-3.5" />
         </button>
-      )}
-
-      <button
-        type="button"
-        onClick={() => sonnerToast.dismiss(toastId)}
-        aria-label="Dismiss notification"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:text-[#111820] hover:bg-[#F1F0F6] dark:text-white/60 dark:hover:text-white dark:hover:bg-white/10 transition"
-      >
-        <X className="h-4 w-4" />
-      </button>
+      </div>
     </div>
   );
 };
 
+function useIsDesktopViewport(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isDesktop;
+}
+
 export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const isDesktop = useIsDesktopViewport();
+
   const dismissToast = useCallback(() => {
     sonnerToast.dismiss();
   }, []);
@@ -92,7 +113,7 @@ export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children})
     if (tone === 'success') triggerHaptic('success');
     else if (tone === 'danger') triggerHaptic('warning');
 
-    const duration = options?.durationMs ?? (options?.onAction ? 5200 : 3200);
+    const duration = options?.durationMs ?? (options?.onAction ? 4800 : 3200);
 
     sonnerToast.custom(
       (toastId) => (
@@ -112,16 +133,17 @@ export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children})
     <ToastContext.Provider value={{showToast, dismissToast}}>
       {children}
       <Toaster
-        position="top-right"
+        position={isDesktop ? 'bottom-right' : 'top-center'}
+        expand={false}
         visibleToasts={3}
-        gap={10}
-        offset={{top: 16, right: 16}}
-        mobileOffset={{top: 14, left: 16, right: 16}}
+        gap={8}
+        offset={{bottom: 20, right: 20}}
+        mobileOffset={{top: 64, left: 16, right: 16}}
         style={{zIndex: 60}}
         toastOptions={{
           unstyled: true,
           classNames: {
-            toast: 'flex justify-center w-full pointer-events-none',
+            toast: 'flex justify-center lg:justify-end w-full pointer-events-none',
           },
         }}
       />

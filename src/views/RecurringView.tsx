@@ -4,15 +4,19 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Layers,
   List,
   PauseCircle,
+  Play,
   Plus,
   Repeat,
 } from '../components/icons';
+import {CategoryIcon} from '../components/CategoryIcon';
 import {RecurringModal} from '../components/RecurringModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {getRoutineTotal} from '../lib/routines';
 import {
   formatCurrency,
   formatMonthLabel,
@@ -32,18 +36,25 @@ import {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export const RecurringView: React.FC = () => {
+interface RecurringViewProps {
+  onOpenManageRoutines?: () => void;
+}
+
+export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutines}) => {
   const {
+    profile,
     recurringItems,
     currency,
     privacyMode,
     togetherSpace,
     convertToBase,
     markRecurringPaid,
+    logRoutinePreset,
     deleteTransaction,
   } = useFinance();
   const {showToast} = useToast();
 
+  const [sectionTab, setSectionTab] = useState<'bills' | 'routines'>('bills');
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey());
@@ -51,6 +62,7 @@ export const RecurringView: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringItem | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const routines = profile?.routines ?? [];
 
   const todayISO = getTodayISO();
 
@@ -254,88 +266,227 @@ export const RecurringView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
-            Recurring
-          </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Bills, subscriptions, and scheduled income with one-tap payment logging
-          </p>
+      {/* Header with standardized left-aligned filter pills directly under title & subtitle */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              Bills &amp; Routines
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Scheduled bills, subscriptions, and 1-tap daily routines
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {sectionTab === 'routines' && onOpenManageRoutines ? (
+              <button
+                type="button"
+                onClick={onOpenManageRoutines}
+                className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                Manage Routines
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setModalOpen(true);
+                }}
+                className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                Add Recurring
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-          <div className="surface-card grid grid-cols-2 sm:inline-flex rounded-2xl p-1">
+        {/* Compact left-aligned filter pills directly below title & subtitle */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Bills and routines view"
+            className="inline-flex rounded-2xl surface-recessed p-1 gap-1"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={sectionTab === 'bills'}
               onClick={() => {
-                if (viewMode !== 'list') triggerHaptic('selection');
-                setViewMode('list');
+                if (sectionTab !== 'bills') triggerHaptic('selection');
+                setSectionTab('bills');
               }}
-              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
-                viewMode === 'list'
-                  ? 'bg-primary text-primary-foreground'
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                sectionTab === 'bills'
+                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                <List className="h-3.5 w-3.5" />
-                List
-              </span>
+              <Repeat className="h-3.5 w-3.5" />
+              <span>Recurring Bills</span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={sectionTab === 'routines'}
               onClick={() => {
-                if (viewMode !== 'calendar') triggerHaptic('selection');
-                setViewMode('calendar');
+                if (sectionTab !== 'routines') triggerHaptic('selection');
+                setSectionTab('routines');
               }}
-              className={`relative inline-flex min-h-[38px] items-center justify-center rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
-                viewMode === 'calendar'
-                  ? 'bg-primary text-primary-foreground'
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                sectionTab === 'routines'
+                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
-              <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                <CalendarIcon className="h-3.5 w-3.5" />
-                Calendar
-              </span>
+              <Layers className="h-3.5 w-3.5" />
+              <span>1-Tap Routines ({routines.length})</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 min-w-0">
-            {togetherSpace && (
-              <SelectDropdown
-                variant="toolbar"
-                ariaLabel="Filter recurring items by scope"
-                value={scopeFilter}
-                onChange={(val) => setScopeFilter(val as ScopeFilter)}
-                active={scopeFilter !== 'all'}
-                align="right"
-                menuMinWidth={175}
-                options={[
-                  {value: 'all', label: 'Combined'},
-                  {value: 'mine', label: 'Mine'},
-                  {value: 'together', label: togetherSpace.name},
-                ]}
-                className="min-h-[44px] flex-1 min-w-0 sm:flex-none rounded-2xl text-xs"
-              />
-            )}
+          {sectionTab === 'bills' && (
+            <>
+              <div className="inline-flex rounded-2xl surface-recessed p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewMode !== 'list') triggerHaptic('selection');
+                    setViewMode('list');
+                  }}
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
+                    viewMode === 'list'
+                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  <span>List</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewMode !== 'calendar') triggerHaptic('selection');
+                    setViewMode('calendar');
+                  }}
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
+                    viewMode === 'calendar'
+                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  }`}
+                >
+                  <CalendarIcon className="h-3.5 w-3.5" />
+                  <span>Calendar</span>
+                </button>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setModalOpen(true);
-              }}
-              className="btn-primary inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              Add Recurring
-            </button>
-          </div>
+              {togetherSpace && (
+                <SelectDropdown
+                  variant="toolbar"
+                  ariaLabel="Filter recurring items by scope"
+                  value={scopeFilter}
+                  onChange={(val) => setScopeFilter(val as ScopeFilter)}
+                  active={scopeFilter !== 'all'}
+                  align="left"
+                  menuMinWidth={175}
+                  options={[
+                    {value: 'all', label: 'Combined'},
+                    {value: 'mine', label: 'Personal'},
+                    {value: 'together', label: togetherSpace.name},
+                  ]}
+                  className="min-h-[38px] rounded-2xl text-xs"
+                />
+              )}
+            </>
+          )}
         </div>
       </div>
+
+      {sectionTab === 'routines' ? (
+        <section className="surface-card rounded-[28px] p-5 sm:p-6 space-y-4">
+          {routines.length === 0 ? (
+            <div className="py-10 text-center space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-brand-ink">
+                <Layers className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  No 1-tap routines yet
+                </p>
+                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] max-w-sm mx-auto">
+                  Bundle everyday trips like Workday Commute or Morning Coffee so they log in one tap from Home.
+                </p>
+              </div>
+              {onOpenManageRoutines && (
+                <button
+                  type="button"
+                  onClick={onOpenManageRoutines}
+                  className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl px-4 text-xs font-semibold"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create Routine
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {routines.map((routine) => {
+                const total = getRoutineTotal(routine);
+                return (
+                  <div
+                    key={routine.id}
+                    className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-4 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-brand-ink">
+                        <CategoryIcon icon={routine.icon} className="h-4.5 w-4.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate text-[#111820] dark:text-[#F1F5F9]">
+                          {routine.name}
+                        </p>
+                        <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                          {routine.legs.length} {routine.legs.length === 1 ? 'item' : 'items'} ·{' '}
+                          {formatCurrency(total, currency, {masked: privacyMode})}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('impact');
+                        void logRoutinePreset(routine).then(({count, createdTransactions}) => {
+                          if (count <= 0) return;
+                          showToast(`Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`, {
+                            tone: 'success',
+                            durationMs: 4800,
+                            actionLabel: createdTransactions?.length ? 'Undo' : undefined,
+                            onAction: createdTransactions?.length
+                              ? async () => {
+                                  for (const tx of createdTransactions) {
+                                    await deleteTransaction(tx);
+                                  }
+                                  showToast(`Removed ${routine.name}`);
+                                }
+                              : undefined,
+                          });
+                        });
+                      }}
+                      className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shrink-0"
+                    >
+                      <Play className="h-3 w-3" weight="fill" />
+                      <span>Log</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
@@ -645,6 +796,8 @@ export const RecurringView: React.FC = () => {
             })()}
           </section>
         </div>
+      )}
+        </>
       )}
 
       <RecurringModal

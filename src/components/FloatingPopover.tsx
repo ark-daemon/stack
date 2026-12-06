@@ -160,7 +160,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
                   y: activeCoords.fromY * 0.7,
                 }
           }
-          transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
+          transition={{duration: 0.09, ease: MOTION_EASINGS.easeOut}}
           style={{
             position: 'fixed',
             top: activeCoords.top,

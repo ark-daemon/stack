@@ -270,7 +270,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
     });
 
     try {
-      await onSubmit({
+      void onSubmit({
         displayName: resolvedDisplayName,
         currency,
         paydaySchedule,
@@ -312,11 +312,13 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
           initial={{opacity: 0}}
           animate={{opacity: 1}}
           exit={{opacity: 0}}
-          transition={{duration: 0.16}}
+          transition={{duration: 0.13}}
           role="dialog"
           aria-modal="true"
           aria-labelledby="welcome-wizard-heading"
-          className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4"
+          className={`fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4 ${
+            open ? '' : 'pointer-events-none'
+          }`}
         >
           <motion.div
             key="welcome-name-card"

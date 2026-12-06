@@ -4,32 +4,27 @@ import {
   type ChartConfig,
 } from '@/components/evilcharts/charts/echarts-area-chart';
 import {
-  ArrowLeftRight,
   ArrowRight,
+  ArrowUpRight,
   Banknote,
-  CheckCircle2,
+  Calendar,
+  Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Compass,
   Copy,
-  Eye,
-  EyeOff,
+  FileText,
   Gift,
-  Percent,
+  Play,
   Plus,
-  Receipt,
-  Repeat,
   Scale,
+  SlidersHorizontal,
   Sparkles,
   TrendingDown,
-  TrendingUp,
-  Coins,
-  Zap,
+  Wallet,
+  X,
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
-import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -39,26 +34,28 @@ import {
   computeAccountReconciliation,
   computeCashbackSummary,
   computeSafeToSpend,
-  formatPaydayScheduleLabel,
   isAccountLowBalance,
   isExcludedFromCashflow,
+  resolveAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {isPaydayWindow} from '../lib/paydaySplit';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
+import {getRoutineTotal} from '../lib/routines';
 import {
   formatCurrency,
   formatFullTodayLabel,
   formatMonthLabel,
   formatPercent,
-  formatRelativeDate,
   formatShortDate,
+  formatTimeLabel,
   getAvatarColorClass,
   getCurrentMonthKey,
   getCurrentTimeHHMM,
   getGreeting,
   getInitials,
   getTodayISO,
+  shiftIsoDate,
   shiftMonthKey,
 } from '../lib/format';
 import {
@@ -66,6 +63,7 @@ import {
   type Account,
   type CurrencyCode,
   type NavTab,
+  type RoutinePreset,
   type Transaction,
   type TransactionType,
   getHoldingMarketValue,
@@ -85,18 +83,27 @@ interface OverviewViewProps {
   onEditTransaction: (tx: Transaction) => void;
   onOpenAddHolding: () => void;
   onOpenPaydaySplit?: () => void;
+  onOpenManageRoutines?: () => void;
   onStartTour?: () => void;
+}
+
+function formatDayGroupLabel(isoDate: string, todayISO: string, yesterdayISO: string): string {
+  if (isoDate === todayISO) return 'TODAY';
+  if (isoDate === yesterdayISO) return 'YESTERDAY';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  return dt
+    .toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})
+    .toUpperCase();
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
   selectedMonth,
-  onChangeMonth,
   onNavigate,
   onOpenAddTransaction,
-  onOpenManualWithType,
-  onOpenTransfer,
   onEditTransaction,
   onOpenPaydaySplit,
+  onOpenManageRoutines,
   onStartTour,
 }) => {
   const {
@@ -114,17 +121,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     loans,
     receivables,
     forexPositions,
-    togetherSpace,
     spaceMembers,
     currency,
     theme,
     privacyMode,
+    showSafeToSpend,
     paydaySchedule,
-    togglePrivacyMode,
     convertToBase,
     markRecurringPaid,
     saveTransaction,
     deleteTransaction,
+    logRoutinePreset,
     reconcileAccountBalance,
     seedSampleData,
     updatePreferences,
@@ -132,16 +139,285 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const {showToast} = useToast();
   const prefersReducedMotion = useReducedMotion();
 
+  const [heroMode, setHeroMode] = useState<'cash' | 'networth'>('cash');
+  const [walletsOpen, setWalletsOpen] = useState(false);
+  const [filterAccountId, setFilterAccountId] = useState<string | null>(null);
+  const [safeMathOpen, setSafeMathOpen] = useState(false);
+  const [homeOptionsOpen, setHomeOptionsOpen] = useState(false);
+  const [selectedPulseIdx, setSelectedPulseIdx] = useState<number | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
   const [duplicatingTxId, setDuplicatingTxId] = useState<string | null>(null);
-  const [safeToSpendOpen, setSafeToSpendOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInAccountId, setCheckInAccountId] = useState('');
   const [checkInActualInput, setCheckInActualInput] = useState('');
   const [checkInNote, setCheckInNote] = useState('');
   const [savingCheckIn, setSavingCheckIn] = useState(false);
 
+  const todayISO = getTodayISO();
+  const yesterdayISO = useMemo(() => shiftIsoDate(todayISO, -1), [todayISO]);
+  const isDark = theme === 'dark';
+
+  const firstName = useMemo(() => {
+    if (profile?.nameConfirmed === false) return 'there';
+    const raw = profile?.displayName || '';
+    return raw.trim().split(/\s+/)[0] || 'there';
+  }, [profile?.displayName, profile?.nameConfirmed]);
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const accountPocketsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of pockets) {
+      map.set(p.accountId, (map.get(p.accountId) ?? 0) + p.balance);
+    }
+    return map;
+  }, [pockets]);
+
+  const liquidWallets = useMemo(() => {
+    return accounts
+      .filter((a) => resolveAccountLiquidityTier(a) === 'liquid')
+      .map((acc) => {
+        const extraPockets = acc.scope !== 'together' ? accountPocketsMap.get(acc.id) ?? 0 : 0;
+        const totalInNative = acc.balance + extraPockets;
+        const totalInBase = convertToBase(totalInNative, acc.currency);
+        return {
+          account: acc,
+          totalInNative,
+          totalInBase,
+          isLow: (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc),
+        };
+      })
+      .sort((a, b) => b.totalInBase - a.totalInBase);
+  }, [accounts, accountPocketsMap, convertToBase, user]);
+
+  const pinnedWallets = useMemo(() => liquidWallets.slice(0, 6), [liquidWallets]);
+
+  const hasLowStoredValue = useMemo(
+    () =>
+      accounts.some(
+        (acc) =>
+          acc.accountType === 'stored_value' &&
+          (!user || acc.ownerId === user.uid) &&
+          isAccountLowBalance(acc)
+      ),
+    [accounts, user]
+  );
+
+  const lowBalanceAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (acc) => (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc)
+      ),
+    [accounts, user]
+  );
+
+  const readyCashTotal = useMemo(
+    () => liquidWallets.reduce((sum, item) => sum + item.totalInBase, 0),
+    [liquidWallets]
+  );
+
+  // Combined Net Worth
+  const netWorth = useMemo(() => {
+    let assets = 0;
+    let liabilities = 0;
+    for (const acc of accounts) {
+      const val = convertToBase(acc.balance, acc.currency);
+      if (val >= 0) assets += val;
+      else liabilities += Math.abs(val);
+    }
+    for (const p of pockets) {
+      const parent = personalAccounts.find((a) => a.id === p.accountId);
+      assets += convertToBase(p.balance, parent?.currency ?? currency);
+    }
+    for (const h of holdings) {
+      const val = getHoldingMarketValue(h);
+      if (h.assetClass === 'debt') liabilities += val;
+      else assets += val;
+    }
+    for (const fx of forexPositions) {
+      assets += convertToBase(fx.amount, fx.foreignCurrency);
+    }
+    for (const cc of creditCards) {
+      liabilities += convertToBase(cc.statementBalance, cc.currency);
+    }
+    for (const ln of loans) {
+      liabilities += convertToBase(ln.remainingBalance, ln.currency);
+    }
+    return assets - liabilities;
+  }, [
+    accounts,
+    pockets,
+    personalAccounts,
+    currency,
+    holdings,
+    forexPositions,
+    creditCards,
+    loans,
+    convertToBase,
+  ]);
+
+  // 6-Month Solid Net Worth Trend
+  const trendData = useMemo(() => {
+    const currentMonth = getCurrentMonthKey();
+    const monthKeys: string[] = [];
+    for (let i = 5; i >= 0; i--) {
+      monthKeys.push(shiftMonthKey(currentMonth, -i));
+    }
+    const snapshotMap = new Map<string, number>();
+    for (const snap of snapshots) {
+      snapshotMap.set(snap.monthKey, snap.netWorth);
+    }
+    const monthlyCashflow = new Map<string, number>();
+    for (const tx of transactions) {
+      if (isExcludedFromCashflow(tx)) continue;
+      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const signed = tx.type === 'income' ? amt : -amt;
+      monthlyCashflow.set(tx.monthKey, (monthlyCashflow.get(tx.monthKey) ?? 0) + signed);
+    }
+    const values = new Array<number>(monthKeys.length).fill(netWorth);
+    values[monthKeys.length - 1] = netWorth;
+    for (let i = monthKeys.length - 2; i >= 0; i--) {
+      const mk = monthKeys[i];
+      if (snapshotMap.has(mk)) {
+        values[i] = snapshotMap.get(mk)!;
+      } else {
+        const nextMk = monthKeys[i + 1];
+        values[i] = values[i + 1] - (monthlyCashflow.get(nextMk) ?? 0);
+      }
+    }
+    return monthKeys.map((mk, idx) => ({
+      month: formatMonthLabel(mk, true),
+      netWorth: Math.round(values[idx] * 100) / 100,
+    }));
+  }, [snapshots, transactions, netWorth, convertToBase, currency]);
+
+  const netWorthDelta = useMemo(() => {
+    if (trendData.length < 2) return null;
+    const first = trendData[0].netWorth;
+    const last = trendData[trendData.length - 1].netWorth;
+    const diff = last - first;
+    if (Math.abs(diff) < 0.01 && snapshots.length < 2) return null;
+    const pct = Math.abs(first) > 0.01 ? (diff / Math.abs(first)) * 100 : 0;
+    return {diff, pct};
+  }, [trendData, snapshots.length]);
+
+  const safeToSpend = useMemo(
+    () =>
+      computeSafeToSpend({
+        accounts,
+        holdings,
+        recurringItems,
+        todayISO,
+        schedule: paydaySchedule,
+        convertToBase,
+        baseCurrency: currency,
+      }),
+    [accounts, holdings, recurringItems, todayISO, paydaySchedule, convertToBase, currency]
+  );
+
+  const showPaydayNudge = useMemo(
+    () =>
+      Boolean(onOpenPaydaySplit) &&
+      isPaydayWindow(todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate),
+    [onOpenPaydaySplit, todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate]
+  );
+
+  const dueSoonBills = useMemo(() => {
+    const cutoffISO = shiftIsoDate(todayISO, 5);
+    return recurringItems
+      .filter((item) => item.status === 'active' && item.nextDueDate <= cutoffISO)
+      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  }, [recurringItems, todayISO]);
+
+  const openReceivablesSummary = useMemo(() => {
+    const open = receivables.filter((r) => r.status === 'open');
+    const total = open.reduce((sum, r) => sum + convertToBase(r.amount, r.currency), 0);
+    return {count: open.length, total: Math.round(total * 100) / 100};
+  }, [receivables, convertToBase]);
+
+  // Month Cashflow + 14-Day Spending Pulse
+  const monthSummary = useMemo(() => {
+    let income = 0;
+    let expenses = 0;
+    for (const t of transactions) {
+      if (t.monthKey !== selectedMonth || isExcludedFromCashflow(t)) continue;
+      const amt = convertToBase(t.amount, t.currency ?? currency);
+      if (t.type === 'income') income += amt;
+      else if (t.type === 'expense') expenses += amt;
+    }
+    const net = income - expenses;
+    const savingsRate = income > 0 ? (net / income) * 100 : 0;
+    const cashback = computeCashbackSummary(transactions, convertToBase, currency, selectedMonth);
+    return {income, expenses, net, savingsRate, cashback};
+  }, [transactions, selectedMonth, convertToBase, currency]);
+
+  const dailySpend14d = useMemo(() => {
+    const byDate = new Map<string, number>();
+    const startISO = shiftIsoDate(todayISO, -13);
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || isExcludedFromCashflow(tx)) continue;
+      if (tx.date < startISO || tx.date > todayISO) continue;
+      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + amt);
+    }
+    const days: {iso: string; shortLabel: string; amount: number; isToday: boolean}[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const iso = shiftIsoDate(todayISO, -i);
+      days.push({
+        iso,
+        shortLabel: formatShortDate(iso),
+        amount: Math.round((byDate.get(iso) ?? 0) * 100) / 100,
+        isToday: iso === todayISO,
+      });
+    }
+    const total14d = days.reduce((sum, d) => sum + d.amount, 0);
+    const max14d = Math.max(1, ...days.map((d) => d.amount));
+    const avgPerDay = total14d / 14;
+    return {days, total14d, max14d, avgPerDay};
+  }, [transactions, todayISO, convertToBase, currency]);
+
+  // Recent Activity: Respects wallet tap-to-filter & groups strictly by calendar day
+  const activeFilterAccount = useMemo(
+    () => (filterAccountId ? accounts.find((a) => a.id === filterAccountId) ?? null : null),
+    [accounts, filterAccountId]
+  );
+
+  const groupedRecentActivity = useMemo(() => {
+    const filtered = (
+      filterAccountId
+        ? transactions.filter(
+            (tx) => tx.accountId === filterAccountId || tx.toAccountId === filterAccountId
+          )
+        : transactions
+    )
+      .slice()
+      .sort((a, b) => {
+        const d = b.date.localeCompare(a.date);
+        if (d !== 0) return d;
+        return (b.time || '').localeCompare(a.time || '');
+      });
+    const slice = filtered.slice(0, 8);
+    const byDate = new Map<string, {date: string; label: string; items: Transaction[]}>();
+    for (const tx of slice) {
+      const existing = byDate.get(tx.date);
+      if (existing) {
+        existing.items.push(tx);
+      } else {
+        byDate.set(tx.date, {
+          date: tx.date,
+          label: formatDayGroupLabel(tx.date, todayISO, yesterdayISO),
+          items: [tx],
+        });
+      }
+    }
+    return {totalCount: filtered.length, groups: Array.from(byDate.values())};
+  }, [transactions, filterAccountId, todayISO, yesterdayISO]);
+
+  // Check Balance state helpers
   const selectedCheckInAccount = useMemo(
     () => personalAccounts.find((a) => a.id === checkInAccountId) ?? personalAccounts[0] ?? null,
     [personalAccounts, checkInAccountId]
@@ -149,10 +425,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const checkInPocketsTotal = useMemo(() => {
     if (!selectedCheckInAccount || selectedCheckInAccount.scope === 'together') return 0;
-    return pockets
-      .filter((p) => p.accountId === selectedCheckInAccount.id)
-      .reduce((sum, p) => sum + p.balance, 0);
-  }, [selectedCheckInAccount, pockets]);
+    return accountPocketsMap.get(selectedCheckInAccount.id) ?? 0;
+  }, [selectedCheckInAccount, accountPocketsMap]);
 
   const parsedCheckInActual = parseFloat(checkInActualInput);
   const checkInPreview = useMemo(() => {
@@ -166,12 +440,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const selectCheckInAccount = (account: Account) => {
     triggerHaptic('selection');
-    const accPockets =
-      account.scope !== 'together'
-        ? pockets
-            .filter((p) => p.accountId === account.id)
-            .reduce((sum, p) => sum + p.balance, 0)
-        : 0;
+    const accPockets = account.scope !== 'together' ? accountPocketsMap.get(account.id) ?? 0 : 0;
     const recorded = Math.round((account.balance + accPockets) * 100) / 100;
     setCheckInAccountId(account.id);
     setCheckInActualInput(String(recorded));
@@ -179,14 +448,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const openCheckInModal = (account?: Account) => {
     const target = account ?? personalAccounts[0];
-    if (!target) return;
+    if (!target) {
+      onNavigate('accounts');
+      return;
+    }
     triggerHaptic('selection');
-    const accPockets =
-      target.scope !== 'together'
-        ? pockets
-            .filter((p) => p.accountId === target.id)
-            .reduce((sum, p) => sum + p.balance, 0)
-        : 0;
+    const accPockets = target.scope !== 'together' ? accountPocketsMap.get(target.id) ?? 0 : 0;
     const recorded = Math.round((target.balance + accPockets) * 100) / 100;
     setCheckInAccountId(target.id);
     setCheckInActualInput(String(recorded));
@@ -235,7 +502,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         categoryName: tx.categoryName,
         merchant: tx.merchant,
         note: tx.note,
-        date: getTodayISO(),
+        date: todayISO,
         time: getCurrentTimeHHMM(),
         accountId: tx.accountId,
         accountName: tx.accountName,
@@ -255,6 +522,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       triggerHaptic('success');
       showToast(`Logged ${tx.merchant} again for today.`, {
         tone: 'success',
+        durationMs: 4800,
         actionLabel: created ? 'Undo' : undefined,
         onAction: created
           ? async () => {
@@ -268,190 +536,49 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
   };
 
-  const isEmptyWorkspace =
-    accounts.length === 0 &&
-    holdings.length === 0 &&
-    categories.length === 0 &&
-    transactions.length === 0;
-  const showOnboardingCard = isEmptyWorkspace && profile && !profile.onboardingComplete;
-
-  const firstName = useMemo(() => {
-    if (profile?.nameConfirmed === false) return 'there';
-    const raw = profile?.displayName || '';
-    return raw.trim().split(/\s+/)[0] || 'there';
-  }, [profile?.displayName, profile?.nameConfirmed]);
-
-  const categoryMap = useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories]
-  );
-
-  // Combined Net Worth
-  const {netWorth} = useMemo(() => {
-    let assets = 0;
-    let liabilities = 0;
-
-    for (const acc of accounts) {
-      const val = convertToBase(acc.balance, acc.currency);
-      if (val >= 0) assets += val;
-      else liabilities += Math.abs(val);
-    }
-    for (const p of pockets) {
-      const parent = personalAccounts.find((a) => a.id === p.accountId);
-      assets += convertToBase(p.balance, parent?.currency ?? currency);
-    }
-    for (const h of holdings) {
-      const val = getHoldingMarketValue(h);
-      if (h.assetClass === 'debt') liabilities += val;
-      else assets += val;
-    }
-    for (const fx of forexPositions) {
-      assets += convertToBase(fx.amount, fx.foreignCurrency);
-    }
-    for (const cc of creditCards) {
-      liabilities += convertToBase(cc.statementBalance, cc.currency);
-    }
-    for (const ln of loans) {
-      liabilities += convertToBase(ln.remainingBalance, ln.currency);
-    }
-    return {netWorth: assets - liabilities};
-  }, [
-    accounts,
-    pockets,
-    personalAccounts,
-    currency,
-    holdings,
-    forexPositions,
-    creditCards,
-    loans,
-    convertToBase,
-  ]);
-
-  // 6-month continuous cashflow-backed Net Worth sparkline (synced with PortfolioView)
-  const trendData = useMemo(() => {
-    const currentMonth = getCurrentMonthKey();
-    const monthKeys: string[] = [];
-    for (let i = 5; i >= 0; i--) {
-      monthKeys.push(shiftMonthKey(currentMonth, -i));
-    }
-
-    const snapshotMap = new Map<string, number>();
-    for (const snap of snapshots) {
-      snapshotMap.set(snap.monthKey, snap.netWorth);
-    }
-
-    const monthlyCashflow = new Map<string, number>();
-    for (const tx of transactions) {
-      if (isExcludedFromCashflow(tx)) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
-      const signed = tx.type === 'income' ? amt : -amt;
-      monthlyCashflow.set(tx.monthKey, (monthlyCashflow.get(tx.monthKey) ?? 0) + signed);
-    }
-
-    const values = new Array<number>(monthKeys.length).fill(netWorth);
-    values[monthKeys.length - 1] = netWorth;
-    for (let i = monthKeys.length - 2; i >= 0; i--) {
-      const mk = monthKeys[i];
-      if (snapshotMap.has(mk)) {
-        values[i] = snapshotMap.get(mk)!;
-      } else {
-        const nextMk = monthKeys[i + 1];
-        values[i] = values[i + 1] - (monthlyCashflow.get(nextMk) ?? 0);
-      }
-    }
-
-    return monthKeys.map((mk, idx) => ({
-      month: formatMonthLabel(mk, true),
-      netWorth: Math.round(values[idx] * 100) / 100,
-    }));
-  }, [snapshots, transactions, netWorth, convertToBase, currency]);
-
-  const netWorthDelta = useMemo(() => {
-    if (trendData.length < 2) return null;
-    const first = trendData[0].netWorth;
-    const last = trendData[trendData.length - 1].netWorth;
-    const diff = last - first;
-    if (Math.abs(diff) < 0.01 && snapshots.length < 2) return null;
-    const pct = Math.abs(first) > 0.01 ? (diff / Math.abs(first)) * 100 : 0;
-    return {diff, pct};
-  }, [trendData, snapshots.length]);
-
-  // This Month summary (transfers and reconciliation adjustments excluded)
-  const monthSummary = useMemo(() => {
-    let income = 0;
-    let expenses = 0;
-    for (const t of transactions) {
-      if (t.monthKey !== selectedMonth || isExcludedFromCashflow(t)) continue;
-      const amt = convertToBase(t.amount, t.currency ?? currency);
-      if (t.type === 'income') income += amt;
-      else if (t.type === 'expense') expenses += amt;
-    }
-    const net = income - expenses;
-    const savingsRate = income > 0 ? (net / income) * 100 : 0;
-    const cashback = computeCashbackSummary(transactions, convertToBase, currency, selectedMonth);
-    return {income, expenses, net, savingsRate, cashback};
-  }, [transactions, selectedMonth, convertToBase, currency]);
-
-  const openReceivablesSummary = useMemo(() => {
-    const open = receivables.filter((r) => r.status === 'open');
-    const total = open.reduce((sum, r) => sum + convertToBase(r.amount, r.currency), 0);
-    return {count: open.length, total: Math.round(total * 100) / 100};
-  }, [receivables, convertToBase]);
-
-  const recentTransactions = useMemo(() => transactions.slice(0, 7), [transactions]);
-
-  const currentMonthKey = getCurrentMonthKey();
-  const todayISO = getTodayISO();
-
-  const safeToSpend = useMemo(
-    () =>
-      computeSafeToSpend({
-        accounts,
-        holdings,
-        recurringItems,
-        todayISO,
-        schedule: paydaySchedule,
-        convertToBase,
-        baseCurrency: currency,
-      }),
-    [accounts, holdings, recurringItems, todayISO, paydaySchedule, convertToBase, currency]
-  );
-
-  const showPaydayNudge = useMemo(
-    () =>
-      Boolean(onOpenPaydaySplit) &&
-      isPaydayWindow(todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate),
-    [onOpenPaydaySplit, todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate]
-  );
-
-  const dueSoonBills = useMemo(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + 3);
-    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
-      cutoff.getDate()
-    ).padStart(2, '0')}`;
-    return recurringItems
-      .filter((item) => item.status === 'active' && item.nextDueDate <= cutoffISO)
-      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
-  }, [recurringItems]);
-
-  const lowBalanceAccounts = useMemo(
-    () =>
-      accounts.filter(
-        (acc) => (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc)
-      ),
-    [accounts, user]
-  );
-
-  const handleMarkNextBillPaid = async () => {
-    const firstBill = dueSoonBills[0];
-    if (!firstBill || payingBillId) return;
-    setPayingBillId(firstBill.id);
-    try {
-      await markRecurringPaid(firstBill);
+  const handleRunRoutine = (routine: RoutinePreset) => {
+    triggerHaptic('impact');
+    const total = getRoutineTotal(routine);
+    void logRoutinePreset(routine).then(({count, createdTransactions}) => {
+      if (count <= 0) return;
       showToast(
-        `${firstBill.type === 'income' ? 'Logged' : 'Marked paid'}: ${firstBill.title}`,
-        {tone: 'success'}
+        `Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`,
+        {
+          tone: 'success',
+          durationMs: 4800,
+          actionLabel: createdTransactions?.length ? 'Undo' : undefined,
+          onAction: createdTransactions?.length
+            ? async () => {
+                for (const created of createdTransactions) {
+                  await deleteTransaction(created);
+                }
+                showToast(`Undid ${routine.name}`, {tone: 'default'});
+              }
+            : undefined,
+        }
+      );
+    });
+  };
+
+  const handleMarkBillPaid = async (bill: (typeof dueSoonBills)[number]) => {
+    if (payingBillId) return;
+    setPayingBillId(bill.id);
+    try {
+      const loggedTx = await markRecurringPaid(bill);
+      triggerHaptic('success');
+      showToast(
+        `${bill.type === 'income' ? 'Logged' : 'Marked paid'}: ${bill.title}`,
+        {
+          tone: 'success',
+          durationMs: 4800,
+          actionLabel: loggedTx ? 'Undo' : undefined,
+          onAction: loggedTx
+            ? async () => {
+                await deleteTransaction(loggedTx);
+                showToast(`Undid ${bill.title}`);
+              }
+            : undefined,
+        }
       );
     } finally {
       setPayingBillId(null);
@@ -462,7 +589,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     setSeeding(true);
     try {
       await seedSampleData();
-      showToast('PH sample data loaded. Launch Interactive Tour anytime.', {tone: 'success'});
+      showToast('PH sample data loaded.', {tone: 'success'});
     } finally {
       setSeeding(false);
     }
@@ -472,31 +599,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     await updatePreferences({onboardingComplete: true});
   };
 
+  const isEmptyWorkspace =
+    accounts.length === 0 &&
+    holdings.length === 0 &&
+    categories.length === 0 &&
+    transactions.length === 0;
+  const showOnboardingCard = isEmptyWorkspace && profile && !profile.onboardingComplete;
+
   const isPositiveNetWorthTrend = !netWorthDelta || netWorthDelta.diff >= 0;
-  const isDark = theme === 'dark';
   const sparklineConfig = useMemo<ChartConfig>(
     () => ({
       netWorth: {
         label: 'Net Worth',
         colors: isPositiveNetWorthTrend
-          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
+          ? {light: ['#5F5296'], dark: ['#C6C6FA']}
           : {light: ['#C84050'], dark: ['#F87D8A']},
       },
     }),
-    [isPositiveNetWorthTrend],
+    [isPositiveNetWorthTrend]
   );
   const sparklineChartOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 4, right: 4, top: 8, bottom: 4},
+      grid: {left: 2, right: 2, top: 6, bottom: 2},
       yAxis: {type: 'value', show: false, scale: true},
       tooltip: buildAxisTooltipOption({
         isDark,
         colorMap: {
           netWorth: isPositiveNetWorthTrend
             ? isDark
-              ? '#4ADEA8'
-              : '#1F7A5A'
+              ? '#C6C6FA'
+              : '#5F5296'
             : isDark
               ? '#F87D8A'
               : '#C84050',
@@ -504,42 +637,218 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
       }),
     }),
-    [isDark, isPositiveNetWorthTrend, currency, privacyMode],
+    [isDark, isPositiveNetWorthTrend, currency, privacyMode]
   );
-  const showMemberAvatar = spaceMembers.length > 1;
-  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean}) =>
+
+  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean; whole?: boolean}) =>
     formatCurrency(val, currency, {...opts, masked: privacyMode});
 
+  const routines = profile?.routines ?? [];
+  const isShortfall = safeToSpend.safeToSpend < 0;
+  const shortfallProgressPct =
+    safeToSpend.billsTotal > 0
+      ? Math.max(
+          4,
+          Math.min(
+            100,
+            Math.round((Math.max(0, safeToSpend.liquidTotal) / safeToSpend.billsTotal) * 100)
+          )
+        )
+      : 0;
+  const showMemberAvatar = spaceMembers.length > 1;
+  const greetingText = getGreeting(new Date(), {isPayday: showPaydayNudge});
+
+  // Conditional mobile "Next Up" strip — ONLY shown when something needs attention
+  const mobileNextUp = useMemo(() => {
+    if (dueSoonBills.length > 0) {
+      return {kind: 'bill' as const, bill: dueSoonBills[0]};
+    }
+    if (showPaydayNudge && onOpenPaydaySplit) {
+      return {kind: 'payday' as const};
+    }
+    if (openReceivablesSummary.count > 0) {
+      return {kind: 'owed' as const};
+    }
+    if (lowBalanceAccounts.length > 0) {
+      return {kind: 'low' as const, account: lowBalanceAccounts[0]};
+    }
+    return null;
+  }, [dueSoonBills, showPaydayNudge, onOpenPaydaySplit, openReceivablesSummary.count, lowBalanceAccounts]);
+
+  const activePulseDay =
+    selectedPulseIdx !== null ? dailySpend14d.days[selectedPulseIdx] ?? null : null;
+
+  const renderSpendingPulseCard = (compactMobile = false) => (
+    <section
+      className={`surface-card ${
+        compactMobile ? 'rounded-[22px] p-4' : 'rounded-[28px] p-5 sm:p-6'
+      } flex flex-col justify-between h-full`}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#514E66] dark:text-[#C4C0DB]">
+            14-Day Spending Pulse
+          </span>
+          {activePulseDay ? (
+            <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
+              {activePulseDay.shortLabel}: {fmt(activePulseDay.amount)}
+            </span>
+          ) : (
+            <span className="rounded-full bg-[#E9F8F1] dark:bg-[#143025] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+              {monthSummary.income > 0
+                ? `${Math.max(0, Math.round(monthSummary.savingsRate))}% kept`
+                : formatMonthLabel(selectedMonth, true)}
+            </span>
+          )}
+        </div>
+        <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#141224] dark:text-[#F4F3FB]">
+          {fmt(monthSummary.expenses)}
+          <span className="ml-1.5 font-sans text-xs font-medium text-[#76728C] dark:text-[#8E89A8]">
+            spent in {formatMonthLabel(selectedMonth)}
+          </span>
+        </p>
+      </div>
+
+      <div
+        className={`mt-4 flex items-end justify-between gap-1.5 ${
+          compactMobile ? 'h-20' : 'h-28'
+        }`}
+        onMouseLeave={() => setSelectedPulseIdx(null)}
+      >
+        {dailySpend14d.days.map((day, idx) => {
+          const pct =
+            day.amount <= 0
+              ? 10
+              : Math.max(16, Math.round((day.amount / dailySpend14d.max14d) * 100));
+          const active = selectedPulseIdx === idx || (selectedPulseIdx === null && day.isToday);
+          return (
+            <button
+              key={day.iso}
+              type="button"
+              onMouseEnter={() => setSelectedPulseIdx(idx)}
+              onClick={() => {
+                triggerHaptic('selection');
+                setSelectedPulseIdx((prev) => (prev === idx ? null : idx));
+              }}
+              aria-label={`${day.shortLabel}: ${fmt(day.amount)}`}
+              title={`${day.shortLabel}: ${fmt(day.amount)}`}
+              className="no-press group flex-1 h-full flex flex-col items-center justify-end focus:outline-none"
+            >
+              <span
+                className={`w-full rounded-t-lg rounded-b-sm transition-all duration-150 ${
+                  active
+                    ? 'bg-brand-ink'
+                    : day.amount > 0
+                      ? 'bg-primary/75 dark:bg-[#2E2752] group-hover:bg-primary'
+                      : 'bg-[#ECEBF5] dark:bg-[#1E1B2F]'
+                }`}
+                style={{height: `${pct}%`}}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-[#76728C] dark:text-[#8E89A8] pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+        <span className="tabular-nums">
+          In{' '}
+          <strong className="text-[#187954] dark:text-[#6EE7B7]">
+            +{fmt(monthSummary.income, {compact: true})}
+          </strong>
+        </span>
+        {monthSummary.cashback.total > 0 ? (
+          <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+            <Gift className="h-3.5 w-3.5" />+{fmt(monthSummary.cashback.total)} cashback
+          </span>
+        ) : (
+          <span className="font-semibold tabular-nums text-[#514E66] dark:text-[#B8B3D2]">
+            Avg {fmt(dailySpend14d.avgPerDay, {whole: true})}/day
+          </span>
+        )}
+      </div>
+    </section>
+  );
+
   return (
-    <div className="space-y-3.5 sm:space-y-6 pb-4 sm:pb-6">
-      {/* Compact Mobile / Airy Desktop Greeting Header */}
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-4 sm:space-y-6 pb-4">
+      {/* Dynamic Context Greeting + Date + Quick Home Settings Toggle */}
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
-            {getGreeting()}, {firstName}
+          <h1 className="font-display text-xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            {greetingText}, {firstName}
           </h1>
-          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#738291] dark:text-[#6E7E8F]">
+          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#738291] dark:text-[#8A99A8]">
             {formatFullTodayLabel()}
-            {togetherSpace ? ` · Active space: ${togetherSpace.name}` : ''}
           </p>
         </div>
 
-        <button
-          type="button"
-          data-tour="privacy-toggle"
-          onClick={() => {
-            triggerHaptic('selection');
-            void togglePrivacyMode();
-          }}
-          aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-          title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-          className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl surface-card text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white transition"
-        >
-          {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              setHomeOptionsOpen((v) => !v);
+            }}
+            aria-expanded={homeOptionsOpen}
+            aria-label="Home display options"
+            title="Home display options"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[#514E66] dark:text-[#A39EB8] hover:bg-white dark:hover:bg-[#1A172B] border border-transparent hover:border-[#15102A]/[0.08] dark:hover:border-white/[0.08] transition"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Customize</span>
+          </button>
+
+          {homeOptionsOpen && (
+            <div className="absolute right-0 mt-1.5 z-30 w-64 rounded-2xl border border-[#15102A]/[0.1] dark:border-white/[0.12] bg-white dark:bg-[#171526] p-3.5 shadow-xl space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  Home Display
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHomeOptionsOpen(false)}
+                  aria-label="Close Home display options"
+                  className="rounded-lg p-1 text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-white/10"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showSafeToSpend}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void updatePreferences({showSafeToSpend: !showSafeToSpend});
+                }}
+                className="w-full flex items-center justify-between gap-3 rounded-xl bg-[#F7F7FA] dark:bg-[#0F0D18] px-3 py-2.5 text-left"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    Safe to Spend
+                  </p>
+                  <p className="text-[10px] text-[#738291] dark:text-[#8A99A8]">
+                    {showSafeToSpend ? 'Shown in hero card' : 'Hidden on Home'}
+                  </p>
+                </div>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    showSafeToSpend ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                      showSafeToSpend ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Onboarding card for fresh workspaces */}
+      {/* Onboarding card for fresh empty workspaces */}
       <AnimatePresence initial={false}>
         {showOnboardingCard && (
           <motion.div
@@ -547,33 +856,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
             animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
             exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
-            transition={{
-              duration: prefersReducedMotion ? 0.16 : 0.22,
-              ease: MOTION_EASINGS.easeOut,
-            }}
+            transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
             className="overflow-hidden"
           >
-            <section className="surface-hero rounded-[28px] p-6 sm:p-7">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <section className="surface-card rounded-[28px] p-5 sm:p-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="max-w-xl">
                   <div className="inline-flex items-center gap-2 text-xs font-semibold text-brand-ink">
                     <Sparkles className="h-4 w-4" />
                     <span>Welcome to stakd</span>
                   </div>
-                  <h2 className="mt-1.5 text-xl font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                  <h2 className="mt-1 text-lg sm:text-xl font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     Set up your personal wealth workspace
                   </h2>
-                  <p className="mt-1.5 text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                    Load sample Philippine accounts (GoTyme, SeaBank, GCash, Maya, Cash), recurring bills,
-                    goals, and categories to explore immediately, or start fresh.
+                  <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Load sample Philippine accounts, bills, and categories to explore immediately, or start fresh.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     disabled={seeding}
                     onClick={handleLoadSample}
-                    className="btn-primary min-h-[44px] rounded-2xl px-5 py-2.5 text-sm font-semibold disabled:opacity-60 transition whitespace-nowrap"
+                    className="btn-primary min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-semibold disabled:opacity-60 whitespace-nowrap"
                   >
                     {seeding ? 'Loading Sample…' : 'Load PH Sample Data'}
                   </button>
@@ -582,17 +887,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       type="button"
                       disabled={seeding}
                       onClick={onStartTour}
-                      className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl border border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
+                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-2xl bg-accent px-4 text-xs sm:text-sm font-semibold text-brand-ink whitespace-nowrap"
                     >
                       <Compass className="h-4 w-4" />
-                      <span>Start Interactive Tour</span>
+                      <span>Start Tour</span>
                     </button>
                   )}
                   <button
                     type="button"
                     disabled={seeding}
                     onClick={handleStartFresh}
-                    className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white/70 dark:bg-[#0F0D18] px-5 py-2.5 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
+                    className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
                   >
                     Start Fresh
                   </button>
@@ -603,892 +908,791 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Safe-to-Spend Top Card with Tap-to-Expand Math */}
-      <section className="surface-card rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              setSafeToSpendOpen((v) => !v);
-            }}
-            aria-expanded={safeToSpendOpen}
-            className="min-w-0 flex-1 text-left"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
-                Safe to Spend
-              </span>
-              <span className="rounded-full bg-[#E6E6FA]/80 dark:bg-[#21203B] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-brand-ink">
-                Until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d
-              </span>
-              {safeToSpend.safeToSpend < 0 && (
-                <span className="rounded-full bg-[#FCEEEF] dark:bg-[#32171D] px-2 py-0.5 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
-                  Shortfall
-                </span>
+      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Desktop) + 14-Day Spending Pulse (40% Desktop) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* SINGLE SOFT LILAC HERO CARD */}
+        <div
+          className="lg:col-span-7 rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 border border-brand-ink/[0.14] dark:border-white/[0.1] bg-gradient-to-br from-[#F3F2FF] via-[#EAE9FF] to-[#D9D9FF] dark:from-[#1D1933] dark:via-[#171429] dark:to-[#131120] text-[#1E1F30] dark:text-[#F4F3FB] shadow-[0_12px_30px_-20px_rgba(95,82,150,0.28)] dark:shadow-none flex flex-col justify-between"
+        >
+          <div>
+            {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
+            <div className="flex items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Hero balance view"
+                className="inline-flex rounded-full bg-white/80 dark:bg-white/[0.08] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-white/[0.08]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={heroMode === 'cash'}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setHeroMode('cash');
+                  }}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    heroMode === 'cash'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-[#5A5775] dark:text-white/75'
+                  }`}
+                >
+                  Ready Cash
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={heroMode === 'networth'}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setHeroMode('networth');
+                  }}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    heroMode === 'networth'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-[#5A5775] dark:text-white/75'
+                  }`}
+                >
+                  Net Worth
+                </button>
+              </div>
+
+              {netWorthDelta && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('portfolio')}
+                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 dark:bg-white/[0.09] px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
+                    netWorthDelta.diff >= 0
+                      ? 'text-[#187954] dark:text-[#6EE7B7]'
+                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                  }`}
+                >
+                  {netWorthDelta.diff >= 0 ? (
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  ) : (
+                    <TrendingDown className="h-3.5 w-3.5" />
+                  )}
+                  <span>{formatPercent(netWorthDelta.pct, true)}</span>
+                </button>
               )}
             </div>
 
-            <p
-              className={`mt-1.5 text-[clamp(1.65rem,7vw,2.25rem)] sm:text-[34px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums break-words ${
-                safeToSpend.safeToSpend < 0
-                  ? 'text-[#C84050] dark:text-[#F87D8A]'
-                  : 'text-[#111820] dark:text-[#F1F5F9]'
-              }`}
-            >
-              <AnimatedCurrency value={safeToSpend.safeToSpend} currency={currency} masked={privacyMode} />
-            </p>
+            {/* Main Balance */}
+            <div className="mt-3.5 sm:mt-4">
+              <p className="text-[11px] sm:text-xs font-medium text-[#54526E] dark:text-white/65">
+                {heroMode === 'cash'
+                  ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
+                  : 'Cash + investments minus liabilities'}
+              </p>
+              <p className="mt-0.5 font-display text-3xl sm:text-[42px] font-bold tabular-nums tracking-tight leading-tight text-[#141224] dark:text-white">
+                {fmt(heroMode === 'cash' ? readyCashTotal : netWorth)}
+              </p>
+            </div>
 
-            <p className="mt-1 text-xs tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Cash &amp; banks {fmt(safeToSpend.liquidTotal)} − {safeToSpend.upcomingBills.length} scheduled{' '}
-              {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} {fmt(safeToSpend.billsTotal)}
-            </p>
-          </button>
-
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
-            {personalAccounts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => openCheckInModal()}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink transition whitespace-nowrap"
-              >
-                <Scale className="h-3.5 w-3.5 text-brand-ink" />
-                <span>Check balance</span>
-              </button>
+            {/* Solid Net Worth mini chart when switched to Net Worth mode */}
+            {heroMode === 'networth' && (
+              <div className="mt-3 rounded-2xl bg-white/78 dark:bg-white/[0.06] border border-brand-ink/[0.1] dark:border-white/[0.08] p-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#514E66] dark:text-white/75">
+                    6-Month Net Worth
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('portfolio')}
+                    className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
+                  >
+                    <span>Full breakdown</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+                <div className="h-20 w-full">
+                  <EChartsAreaChart
+                    data={trendData}
+                    config={sparklineConfig}
+                    xDataKey="month"
+                    curveType="monotone"
+                    className="h-full w-full"
+                    chartOptions={sparklineChartOptions}
+                  >
+                    <EChartsAreaChart.XAxis dataKey="month" hideDots />
+                    <EChartsAreaChart.Area
+                      dataKey="netWorth"
+                      variant="gradient"
+                      strokeVariant="solid"
+                      strokeWidth={2.4}
+                    >
+                      <EChartsAreaChart.ActiveDot variant="border" />
+                    </EChartsAreaChart.Area>
+                    <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+                  </EChartsAreaChart>
+                </div>
+              </div>
             )}
 
-            {onOpenPaydaySplit && (
+            {/* Inner Safe to Spend Strip (Positive, Shortfall/Negative, or cleanly omitted when OFF) */}
+            {showSafeToSpend && (
+              <div
+                className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
+                  isShortfall
+                    ? 'bg-[#FFF0F2] dark:bg-[#321720] border-[#E04F5F]/30 text-[#9B2233] dark:text-[#FDA4AF]'
+                    : 'bg-white/82 dark:bg-white/[0.08] border-brand-ink/[0.12] dark:border-white/[0.1]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Sparkles
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isShortfall ? 'text-[#C84050] dark:text-[#FDA4AF]' : 'text-brand-ink'
+                      }`}
+                    />
+                    <span className="font-medium opacity-85">
+                      {isShortfall ? 'Shortfall' : 'Safe to Spend'}
+                    </span>
+                    <strong className="tabular-nums font-bold text-[#141224] dark:text-white">
+                      {fmt(safeToSpend.safeToSpend)}
+                    </strong>
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setSafeMathOpen((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink hover:underline shrink-0"
+                  >
+                    <span>
+                      until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d left
+                    </span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${safeMathOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                </div>
+
+                {isShortfall && (
+                  <div className="mt-2 space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F8D4DA] dark:bg-[#4B1D29]">
+                      <div
+                        className="h-full rounded-full bg-[#C84050] dark:bg-[#F87D8A]"
+                        style={{width: `${shortfallProgressPct}%`}}
+                      />
+                    </div>
+                    <p className="text-[11px] opacity-85">
+                      Bills before payday exceed liquid cash by {fmt(Math.abs(safeToSpend.safeToSpend))}.
+                    </p>
+                  </div>
+                )}
+
+                {safeMathOpen && (
+                  <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#514E66] dark:text-[#C4C0DB] tabular-nums">
+                    <span>Ready cash {fmt(safeToSpend.liquidTotal)}</span>
+                    <span>
+                      − {safeToSpend.upcomingBills.length}{' '}
+                      {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
+                      {fmt(safeToSpend.billsTotal)})
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Hero Footer: Collapsible `X Wallets` Accordion + Check balance + Split Payday */}
+          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-white/[0.1]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
+                aria-expanded={walletsOpen}
                 onClick={() => {
                   triggerHaptic('selection');
-                  onOpenPaydaySplit();
+                  setWalletsOpen((v) => !v);
                 }}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D4D2F0] dark:border-[#34315A] bg-[#E6E6FA]/60 dark:bg-[#21203B] px-3 text-xs font-semibold text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#2B284C] transition whitespace-nowrap"
+                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 dark:bg-white/[0.1] px-3 text-xs font-semibold text-[#34364A] dark:text-white hover:bg-white dark:hover:bg-white/[0.15] transition"
               >
-                <Coins className="h-3.5 w-3.5" />
-                <span>Split Payday</span>
+                <Wallet className="h-3.5 w-3.5 text-brand-ink" />
+                <span>
+                  {liquidWallets.length} {liquidWallets.length === 1 ? 'Wallet' : 'Wallets'}
+                </span>
+                {hasLowStoredValue && !walletsOpen && (
+                  <span
+                    title="A stored-value card is below its low-balance alert"
+                    className="h-2 w-2 rounded-full bg-[#D97706]"
+                    aria-label="Low stored-value balance alert"
+                  />
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${walletsOpen ? 'rotate-180' : ''}`}
+                />
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setSafeToSpendOpen((v) => !v);
-              }}
-              aria-expanded={safeToSpendOpen}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-brand-ink whitespace-nowrap"
-            >
-              <span className="btn-label-stack">
-                <span data-hidden={safeToSpendOpen ? 'true' : undefined}>See math</span>
-                <span data-hidden={!safeToSpendOpen ? 'true' : undefined}>Hide math</span>
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                  safeToSpendOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-
-        {showPaydayNudge && onOpenPaydaySplit && (
-          <div className="mt-3 rounded-2xl border border-[#D4D2F0]/80 dark:border-[#34315A] bg-[#F4F3FC] dark:bg-[#191730] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 text-xs text-[#111820] dark:text-[#F1F5F9]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
-              <span className="truncate font-medium">
-                Payday window: split your cutoff in 30 seconds.
-              </span>
+              <div className="flex items-center gap-1.5">
+                {onOpenPaydaySplit && (
+                  <button
+                    type="button"
+                    onClick={onOpenPaydaySplit}
+                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-white/[0.09] px-3 text-xs font-semibold text-[#34364A] dark:text-white transition"
+                  >
+                    Split Payday
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openCheckInModal()}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-white/[0.12] px-3 text-xs font-semibold text-brand-ink transition"
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                  <span>Check balance</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                onOpenPaydaySplit();
-              }}
-              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg bg-[#FFFFFF] dark:bg-[#252242] px-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 transition whitespace-nowrap"
-            >
-              Split now
-            </button>
-          </div>
-        )}
 
-        <AnimatePresence initial={false}>
-          {safeToSpendOpen && (
-            <motion.div
-              key="safe-to-spend-breakdown"
-              initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
-              animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, height: 'auto'}}
-              exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
-              transition={{
-                duration: prefersReducedMotion ? 0.14 : 0.22,
-                ease: MOTION_EASINGS.easeOut,
-              }}
-              className="overflow-hidden"
-            >
-              <div className="pt-4 mt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Cash & Banks Sources */}
-                  <div className="rounded-2xl surface-recessed p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                        Cash &amp; Banks
-                      </span>
-                      <span className="text-xs font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                        +{fmt(safeToSpend.liquidTotal)}
-                      </span>
-                    </div>
-                    {safeToSpend.liquidSources.length === 0 ? (
-                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                        Add a bank, e-wallet, or cash account to see spendable money.
+            {/* Expandable 2-Column Pinned Liquid Wallets Accordion (Exact Whole Pesos + Tap-to-Filter) */}
+            <AnimatePresence initial={false}>
+              {walletsOpen && (
+                <motion.div
+                  key="hero-wallets-accordion"
+                  initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
+                  animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, height: 'auto'}}
+                  exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
+                  transition={{duration: 0.15, ease: MOTION_EASINGS.easeOut}}
+                  className="overflow-hidden"
+                >
+                  <div className="pt-3 space-y-2.5">
+                    {pinnedWallets.length === 0 ? (
+                      <p className="text-xs text-[#54526E] dark:text-white/70">
+                        No liquid wallets yet. Add your first bank or e-wallet in Wallets.
                       </p>
                     ) : (
-                      <div className="space-y-1">
-                        {safeToSpend.liquidSources.map((src) => {
-                          const matchingAccount = src.id.startsWith('acc_')
-                            ? personalAccounts.find((a) => `acc_${a.id}` === src.id)
-                            : undefined;
-                          if (matchingAccount) {
-                            return (
-                              <button
-                                key={src.id}
-                                type="button"
-                                onClick={() => openCheckInModal(matchingAccount)}
-                                className="flex w-full items-center justify-between gap-3 rounded-lg px-1.5 py-1 text-left text-xs hover:bg-white/75 dark:hover:bg-[#1C192B] transition"
-                              >
-                                <span className="truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
-                                  {src.name}
-                                </span>
-                                <span className="inline-flex shrink-0 items-center gap-2">
-                                  <span className="font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                                    {fmt(src.amountBase)}
-                                  </span>
-                                  <span className="rounded-md bg-[#E6E6FA]/80 dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
-                                    Update
-                                  </span>
-                                </span>
-                              </button>
-                            );
-                          }
+                      <div className="grid grid-cols-2 gap-2">
+                        {pinnedWallets.map(({account, totalInNative, isLow}) => {
+                          const selected = filterAccountId === account.id;
                           return (
-                            <div
-                              key={src.id}
-                              className="flex items-center justify-between gap-3 px-1.5 py-1 text-xs"
+                            <button
+                              key={account.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => {
+                                triggerHaptic('selection');
+                                setFilterAccountId(selected ? null : account.id);
+                              }}
+                              className={`flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
+                                selected
+                                  ? 'bg-white dark:bg-[#2A234D] ring-2 ring-brand-ink'
+                                  : 'bg-white/85 dark:bg-[#19152B] hover:bg-white dark:hover:bg-[#221D3A]'
+                              }`}
                             >
-                              <span className="truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
-                                {src.name}
+                              <div className="flex items-center gap-2 min-w-0">
+                                <AccountLogo
+                                  preset={account.preset}
+                                  name={account.name}
+                                  institution={account.institution}
+                                  accountType={account.accountType}
+                                  color={account.color}
+                                  size="xs"
+                                />
+                                <span className="text-[11px] sm:text-xs font-semibold truncate text-[#141224] dark:text-white">
+                                  {account.name}
+                                </span>
+                                {isLow && (
+                                  <span
+                                    title="Low balance alert"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
+                                  />
+                                )}
+                              </div>
+                              <span className="text-[11px] sm:text-xs font-bold tabular-nums shrink-0 text-[#141224] dark:text-white">
+                                {formatCurrency(totalInNative, account.currency, {
+                                  masked: privacyMode,
+                                  whole: true,
+                                })}
                               </span>
-                              <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                                {fmt(src.amountBase)}
-                              </span>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
                     )}
-                  </div>
 
-                  {/* Scheduled Bills due on or before next payday */}
-                  <div className="rounded-2xl surface-recessed p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                        Bills due by {formatShortDate(safeToSpend.nextPaydayISO)}
-                      </span>
-                      <span className="text-xs font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                        −{fmt(safeToSpend.billsTotal)}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      {onOpenPaydaySplit ? (
+                        <button
+                          type="button"
+                          onClick={onOpenPaydaySplit}
+                          className="sm:hidden inline-flex min-h-[34px] items-center justify-center rounded-xl bg-white/85 dark:bg-white/[0.1] px-3 text-xs font-semibold text-[#34364A] dark:text-white"
+                        >
+                          Split Payday
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('accounts')}
+                        className="ml-auto inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-brand-ink hover:underline"
+                      >
+                        <span>All wallets</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    {safeToSpend.upcomingBills.length === 0 ? (
-                      <p className="text-xs text-[#738291] dark:text-[#6E7E8F]">
-                        No unpaid bills scheduled before your next payday.
-                      </p>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {safeToSpend.upcomingBills.map((bill) => (
-                          <div
-                            key={bill.id}
-                            className="flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
-                                {bill.title}
-                              </span>
-                              {bill.isOverdue ? (
-                                <span className="shrink-0 rounded-md bg-[#FCEEEF] dark:bg-[#32171D] px-1.5 py-0.5 text-[10px] font-medium text-[#C84050] dark:text-[#F87D8A]">
-                                  Overdue
-                                </span>
-                              ) : (
-                                <span className="shrink-0 text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                                  · {formatShortDate(bill.dueDate)}
-                                </span>
-                              )}
-                            </div>
-                            <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                              −{fmt(bill.amountBase)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
-                </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
-                  <span>Payday schedule: {formatPaydayScheduleLabel(paydaySchedule)}</span>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('settings')}
-                      className="font-medium text-brand-ink hover:underline"
-                    >
-                      Edit payday →
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('recurring')}
-                      className="font-medium text-brand-ink hover:underline"
-                    >
-                      Manage bills →
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
+        <div className="hidden lg:block lg:col-span-5">{renderSpendingPulseCard(false)}</div>
       </section>
 
-      {/* 2-Card Hero Row: Spotlight Net Worth · 6M  +  This Month */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-stretch">
-        {/* Left: Spotlight Hero Net Worth Sparkline */}
-        <section className="lg:col-span-6 surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
-                  Net Worth · 6M
-                </span>
+      {/* MOBILE ABOVE-THE-FOLD: 1-Tap Routines Strip */}
+      <section className="lg:hidden space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
+            1-Tap Routines
+          </span>
+          <button
+            type="button"
+            onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
+            className="text-xs font-semibold text-brand-ink"
+          >
+            {routines.length > 0 ? 'Manage' : 'Set up'}
+          </button>
+        </div>
+
+        {routines.length > 0 ? (
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {routines.map((routine) => {
+              const total = getRoutineTotal(routine);
+              return (
                 <button
+                  key={routine.id}
                   type="button"
-                  data-tour="mobile-privacy-toggle"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    void togglePrivacyMode();
-                  }}
-                  aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-                  className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+                  onClick={() => handleRunRoutine(routine)}
+                  className="shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] pl-2.5 pr-3 py-2"
                 >
-                  {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                    <CategoryIcon icon={routine.icon} className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="text-left">
+                    <p className="text-xs font-semibold leading-tight text-[#141224] dark:text-[#F4F3FB]">
+                      {routine.name}
+                    </p>
+                    <p className="text-[10px] text-[#76728C] dark:text-[#9A95B5] tabular-nums">
+                      {fmt(total, {whole: true})}
+                    </p>
+                  </div>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Play className="h-2.5 w-2.5" weight="fill" />
+                  </span>
                 </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
+            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-white/80 dark:bg-[#14121F] px-3.5 py-2.5 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Plus className="h-3.5 w-3.5 text-brand-ink" />
+              <span>Create a 1-tap routine (e.g. Commute or Coffee)</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-brand-ink" />
+          </button>
+        )}
+      </section>
+
+      {/* CONDITIONAL MOBILE "NEXT UP" STRIP — Hidden completely on quiet days */}
+      {mobileNextUp && (
+        <section className="lg:hidden">
+          {mobileNextUp.kind === 'bill' && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.14] bg-accent/65 dark:bg-[#1D1933] px-3.5 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+                <span className="font-semibold truncate text-[#141224] dark:text-white">
+                  Next bill: {mobileNextUp.bill.title}
+                </span>
+                <span className="text-[11px] text-[#514E66] dark:text-[#B8B3D2] shrink-0 tabular-nums">
+                  · {formatShortDate(mobileNextUp.bill.nextDueDate)}
+                </span>
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate('portfolio')}
-                className="inline-flex min-h-[30px] sm:min-h-[36px] items-center gap-1 rounded-xl px-1.5 text-xs font-medium text-brand-ink hover:underline transition whitespace-nowrap"
+                disabled={payingBillId === mobileNextUp.bill.id}
+                onClick={() => void handleMarkBillPaid(mobileNextUp.bill)}
+                className="btn-primary rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums shrink-0"
               >
-                View net worth
-                <ArrowRight className="h-3.5 w-3.5" />
+                {payingBillId === mobileNextUp.bill.id
+                  ? '...'
+                  : formatCurrency(mobileNextUp.bill.amount, mobileNextUp.bill.currency, {
+                      masked: privacyMode,
+                      whole: true,
+                    })}
               </button>
             </div>
+          )}
 
-            <p className="mt-1 sm:mt-1.5 text-[clamp(1.45rem,6.2vw,2.25rem)] sm:text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
-              <AnimatedCurrency value={netWorth} currency={currency} masked={privacyMode} />
-            </p>
-
-            {/* Next Upcoming Bill & Income Mini Glance */}
-            {(() => {
-              const activeRec = recurringItems
-                .filter((r) => r.status === 'active')
-                .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
-              const nextExp = activeRec.find((r) => r.type === 'expense');
-              const nextInc = activeRec.find((r) => r.type === 'income');
-              if (!nextExp && !nextInc) return null;
-              return (
-                <div className="mt-2.5 grid grid-cols-2 gap-2 pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.07]">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('recurring')}
-                    className="text-left min-w-0"
-                  >
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
-                      Next Bill
-                    </span>
-                    <span className="block truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                      {nextExp
-                        ? `${nextExp.title} · ${formatShortDate(nextExp.nextDueDate)}`
-                        : 'None'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('recurring')}
-                    className="text-left min-w-0"
-                  >
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
-                      Next Income
-                    </span>
-                    <span className="block truncate text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]">
-                      {nextInc
-                        ? `${nextInc.title} · ${formatShortDate(nextInc.nextDueDate)}`
-                        : 'None'}
-                    </span>
-                  </button>
-                </div>
-              );
-            })()}
-
-            {netWorthDelta && !privacyMode && (
-              <p
-                className={`mt-1.5 sm:mt-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
-                  netWorthDelta.diff >= 0
-                    ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                    : 'text-[#C84050] dark:text-[#F87D8A]'
-                }`}
-              >
-                {netWorthDelta.diff >= 0 ? (
-                  <TrendingUp className="h-3.5 w-3.5" />
-                ) : (
-                  <TrendingDown className="h-3.5 w-3.5" />
-                )}
-                <span>{fmt(netWorthDelta.diff, {signed: true})}</span>
-                <span className="opacity-85">({formatPercent(netWorthDelta.pct, true)})</span>
-              </p>
-            )}
-
-            {openReceivablesSummary.count > 0 && (
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('receivables')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E9F7F1] dark:bg-[#132E24] px-2.5 py-1 text-[11px] font-semibold text-[#1F7A5A] dark:text-[#4ADEA8] hover:opacity-90 transition"
-                >
-                  <Banknote className="h-3.5 w-3.5 shrink-0" />
-                  <span className="tabular-nums">
-                    Owed to you: {fmt(openReceivablesSummary.total)} ({openReceivablesSummary.count})
-                  </span>
-                  <ArrowRight className="h-3 w-3 shrink-0" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-3 h-16 sm:mt-5 sm:h-24 w-full">
-            <EChartsAreaChart
-              data={trendData}
-              config={sparklineConfig}
-              xDataKey="month"
-              curveType="monotone"
-              animation={!prefersReducedMotion}
-              className="h-full w-full"
-              chartOptions={sparklineChartOptions}
+          {mobileNextUp.kind === 'payday' && onOpenPaydaySplit && (
+            <button
+              type="button"
+              onClick={onOpenPaydaySplit}
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.16] bg-accent/70 dark:bg-[#1D1933] px-3.5 py-2.5 text-xs font-semibold text-brand-ink"
             >
-              <EChartsAreaChart.Area dataKey="netWorth" variant="gradient" strokeWidth={2.4}>
-                <EChartsAreaChart.ActiveDot variant="border" />
-              </EChartsAreaChart.Area>
-              <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
-            </EChartsAreaChart>
-          </div>
-        </section>
+              <span className="inline-flex items-center gap-2">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Payday arrived · Split your sweldo in 30s</span>
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
 
-        {/* Right: This Month 4-Row Summary */}
-        <section className="lg:col-span-6 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
-            <div className="flex items-center gap-0.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
-                aria-label="Previous month"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <div className="min-w-[82px] text-center overflow-hidden">
-                <span className="inline-block px-1 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap">
-                  {formatMonthLabel(selectedMonth, true)}
+          {mobileNextUp.kind === 'owed' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('receivables')}
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-[#1F7A5A]/20 bg-[#EEF9F3] dark:bg-[#132920] px-3.5 py-2 text-xs font-semibold text-[#187954] dark:text-[#6EE7B7]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Banknote className="h-3.5 w-3.5" />
+                <span>
+                  Owed to you: {fmt(openReceivablesSummary.total)} ({openReceivablesSummary.count})
                 </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
-                aria-label="Next month"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              {selectedMonth !== currentMonthKey && (
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {mobileNextUp.kind === 'low' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('accounts')}
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300"
+            >
+              <span className="truncate">
+                Low balance: {mobileNextUp.account.name} (
+                {formatCurrency(mobileNextUp.account.balance, mobileNextUp.account.currency, {
+                  masked: privacyMode,
+                  whole: true,
+                })}
+                )
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* MAIN ROW: RECENT ACTIVITY (60% Desktop / Direct on Mobile) + ROUTINES & BILLS (40% Desktop) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Recent Activity Card (Grouped strictly by Calendar Day) */}
+        <div className="lg:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-sm sm:text-base font-bold text-[#141224] dark:text-[#F4F3FB]">
+                Recent Activity
+              </h2>
+              {activeFilterAccount && (
                 <button
                   type="button"
-                  onClick={() => onChangeMonth(currentMonthKey)}
-                  className="ml-1 min-h-[32px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-2.5 text-[11px] font-medium text-brand-ink hover:opacity-90 transition"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setFilterAccountId(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90"
                 >
-                  Today
+                  <span>{activeFilterAccount.name}</span>
+                  <span>Clear</span>
+                  <X className="h-3 w-3" />
                 </button>
               )}
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('insights')}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-1.5 text-xs font-medium text-brand-ink hover:underline transition whitespace-nowrap shrink-0"
+              onClick={() => onNavigate('transactions')}
+              className="text-xs font-semibold text-brand-ink hover:underline"
             >
-              Insights
-              <ArrowRight className="h-3.5 w-3.5" />
+              See all
             </button>
           </div>
 
-          <div className="space-y-0.5 sm:space-y-1.5">
-            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-1.5 sm:py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
-              <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]">
-                  <TrendingUp className="h-4 w-4" weight="duotone" />
-                </span>
-                <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Income</span>
-              </div>
-              <span className="shrink-0 text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                <AnimatedCurrency value={monthSummary.income} currency={currency} masked={privacyMode} />
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
-              <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEEEF] dark:bg-[#341A20] text-[#C84050] dark:text-[#F87D8A]">
-                  <TrendingDown className="h-4 w-4" weight="duotone" />
-                </span>
-                <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Expenses</span>
-              </div>
-              <span className="shrink-0 text-sm sm:text-base font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                <AnimatedCurrency value={monthSummary.expenses} currency={currency} masked={privacyMode} />
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
-              <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                  <ArrowLeftRight className="h-4 w-4" weight="duotone" />
-                </span>
-                <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Net cash flow</span>
-              </div>
-              <span
-                className={`shrink-0 text-sm sm:text-base font-semibold tabular-nums ${
-                  monthSummary.net >= 0
-                    ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                    : 'text-[#C84050] dark:text-[#F87D8A]'
-                }`}
-              >
-                <AnimatedCurrency
-                  value={monthSummary.net}
-                  currency={currency}
-                  signed
-                  masked={privacyMode}
-                />
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
-              <div className="flex items-center gap-3">
-                <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-                  <Percent className="h-3.5 w-3.5" weight="duotone" />
-                </span>
-                <span className="text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">Savings rate</span>
-              </div>
-              <span className="shrink-0 text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                <AnimatedPercent
-                  value={monthSummary.income > 0 ? monthSummary.savingsRate : 0}
-                  masked={privacyMode}
-                />
-              </span>
-            </div>
-
-            {monthSummary.cashback.total > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F7FA]/80 dark:hover:bg-[#1C192B]/60 transition">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]">
-                    <Gift className="h-4 w-4" weight="duotone" />
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-tight">
-                      Cashback earned
-                    </span>
-                    <span className="block text-[11px] text-[#738291] dark:text-[#7D8C9C]">
-                      {monthSummary.cashback.count}{' '}
-                      {monthSummary.cashback.count === 1 ? 'rebate' : 'rebates'} this month
-                    </span>
-                  </div>
-                </div>
-                <span className="shrink-0 text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                  <AnimatedCurrency
-                    value={monthSummary.cashback.total}
-                    currency={currency}
-                    signed
-                    masked={privacyMode}
-                  />
-                </span>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Mobile 1-Tap Quick Actions (complements center + Quick Entry FAB) */}
-      <div className="grid grid-cols-3 gap-2.5 sm:hidden">
-        <button
-          type="button"
-          onClick={() =>
-            onOpenManualWithType ? onOpenManualWithType('expense') : onOpenAddTransaction()
-          }
-          className="surface-card min-h-[48px] flex items-center justify-center gap-1.5 rounded-2xl px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] transition"
-        >
-          <TrendingDown className="h-3.5 w-3.5 shrink-0 text-[#C84050] dark:text-[#F87D8A]" />
-          <span>Expense</span>
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onOpenManualWithType ? onOpenManualWithType('income') : onOpenAddTransaction()
-          }
-          className="surface-card min-h-[48px] flex items-center justify-center gap-1.5 rounded-2xl px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] transition"
-        >
-          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]" />
-          <span>Income</span>
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onOpenManualWithType ? onOpenManualWithType('transfer') : onOpenAddTransaction()
-          }
-          className="surface-card min-h-[48px] flex items-center justify-center gap-1.5 rounded-2xl px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] transition"
-        >
-          <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-[#2563A8] dark:text-[#75B4F8]" />
-          <span>Transfer</span>
-        </button>
-      </div>
-
-      {/* Desktop Sleek Quick Entry Trigger Bar */}
-      <button
-        type="button"
-        onClick={onOpenAddTransaction}
-        className="surface-card surface-interactive hidden sm:flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left group"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <span className="truncate text-sm text-[#738291] dark:text-[#8A99A8] group-hover:text-[#111820] dark:group-hover:text-[#F1F5F9] transition">
-            New Entry: try &ldquo;245 coffee gotyme&rdquo;, &ldquo;145+85 lunch&rdquo;, or &ldquo;3k transfer bpi to gotyme&rdquo;
-          </span>
-        </div>
-        <kbd className="desktop-kbd-only shrink-0 items-center rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-          N
-        </kbd>
-      </button>
-
-      {/* Compact Low-Balance Reminder Nudge (only shown when ≥1 owned card/wallet hits threshold) */}
-      {lowBalanceAccounts.length > 0 && (() => {
-        const firstLow = lowBalanceAccounts[0];
-        return (
-          <div className="surface-card surface-interactive rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
-                <Zap className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
-                  {firstLow.name} is low (
-                  <span className="tabular-nums">
-                    {formatCurrency(firstLow.balance, firstLow.currency, {masked: privacyMode})}
-                  </span>{' '}
-                  left)
-                </p>
-                <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
-                  Alert set at{' '}
-                  {formatCurrency(firstLow.lowBalanceThreshold ?? 0, firstLow.currency, {
-                    masked: privacyMode,
-                  })}
-                  {lowBalanceAccounts.length > 1
-                    ? ` · +${lowBalanceAccounts.length - 1} more low`
-                    : ''}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              {onOpenTransfer && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenTransfer({
-                      toAccountId: firstLow.id,
-                      currency: firstLow.currency,
-                    })
-                  }
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-brand-ink/25 bg-[#E6E6FA]/75 dark:bg-[#21203B] px-3 text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition whitespace-nowrap"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span>Top up</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onNavigate('accounts')}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition whitespace-nowrap"
-              >
-                Wallets →
-              </button>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Compact Due-Soon Recurring Nudge (only shown when ≥1 bill is due within 3 days or overdue) */}
-      {dueSoonBills.length > 0 && (() => {
-        const nextBill = dueSoonBills[0];
-        const isOverdue = nextBill.nextDueDate < todayISO;
-        return (
-          <div className="surface-card surface-interactive rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  isOverdue
-                    ? 'bg-[#FCEEEF] dark:bg-[#341A20] text-[#C84050] dark:text-[#F87D8A]'
-                    : 'bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]'
-                }`}
-              >
-                <Repeat className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-1.5 min-w-0">
-                  <p
-                    dir="auto"
-                    title={nextBill.title}
-                    className="truncate text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                  >
-                    {nextBill.title}
-                  </p>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    · {formatCurrency(nextBill.amount, nextBill.currency, {masked: privacyMode})}
-                  </span>
-                </div>
-                <p className="text-xs text-[#738291] dark:text-[#6E7E8F] truncate">
-                  <span className={isOverdue ? 'font-medium text-[#C84050] dark:text-[#F87D8A]' : ''}>
-                    {isOverdue ? 'Overdue' : `Due ${formatShortDate(nextBill.nextDueDate)}`}
-                  </span>
-                  {dueSoonBills.length > 1
-                    ? ` · +${dueSoonBills.length - 1} more due soon`
-                    : ` · ${formatRelativeDate(nextBill.nextDueDate)}`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={payingBillId === nextBill.id}
-                onClick={handleMarkNextBillPaid}
-                className="flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4C4E63] dark:text-[#DDDCEB] hover:bg-[#E7E5F2] dark:hover:bg-[#262338] disabled:opacity-50 transition whitespace-nowrap"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {payingBillId === nextBill.id
-                  ? 'Logging…'
-                  : nextBill.type === 'income'
-                    ? 'Log Received'
-                    : 'Mark Paid'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('recurring')}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-brand-ink hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
-              >
-                All
-                <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Recent Transactions (Inset Hairline List) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Recent Transactions
-          </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-1.5 text-xs font-medium text-brand-ink hover:underline transition"
-          >
-            View all
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="surface-card rounded-[28px] overflow-hidden">
-          {recentTransactions.length === 0 ? (
-            <div className="py-12 px-6 text-center flex flex-col items-center">
-              <span className="icon-squircle flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F1F0F6] dark:bg-[#0F0D18] text-[#738291] dark:text-[#8A99A8]">
-                <Receipt className="h-5 w-5" />
-              </span>
-              <p className="mt-3.5 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                No transactions logged yet
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-[#738291] dark:text-[#6E7E8F] leading-relaxed">
-                <span className="desktop-inline-only">
-                  Record your first expense, paycheck, or transfer, or press{' '}
-                  <kbd className="font-mono">N</kbd> anytime.
-                </span>
-                <span className="touch-inline-only">
-                  Tap + below to log your first expense, paycheck, or transfer.
-                </span>
+          {groupedRecentActivity.groups.length === 0 ? (
+            <div className="py-8 text-center space-y-2">
+              <p className="text-sm font-medium text-[#514E66] dark:text-[#A39EB8]">
+                {activeFilterAccount
+                  ? `No recent entries for ${activeFilterAccount.name}.`
+                  : 'No transactions logged yet.'}
               </p>
               <button
                 type="button"
                 onClick={onOpenAddTransaction}
-                className="btn-primary mt-4 inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs font-semibold"
+                className="btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Log Transaction
+                <Plus className="h-3.5 w-3.5" weight="bold" />
+                <span>Log first entry</span>
               </button>
             </div>
           ) : (
-            <div className="list-inset">
-              {recentTransactions.map((tx) => {
-                const cat = categoryMap.get(tx.categoryId);
-                const tone = cat ? CATEGORY_COLOR_META[cat.color] : CATEGORY_COLOR_META.slate;
-                const txCurr = tx.currency ?? currency;
-                const isTransfer = tx.type === 'transfer';
-                const isReconciliation = Boolean(tx.isReconciliation);
-                const isIncome = tx.type === 'income';
-                const txFee =
-                  tx.type === 'expense'
-                    ? tx.fee && tx.fee > 0
-                      ? tx.fee
-                      : 0
-                    : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
-                      ? tx.transferFee
-                      : 0;
-                const actorName =
-                  tx.loggedByName || (user && tx.ownerId === user.uid ? firstName : 'Member');
+            <div className="space-y-4">
+              {groupedRecentActivity.groups.map((group) => (
+                <div key={group.date} className="space-y-1">
+                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#76728C] dark:text-[#8E89A8]">
+                    {group.label}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((tx) => {
+                      const cat = categoryMap.get(tx.categoryId);
+                      const colorMeta = CATEGORY_COLOR_META[cat?.color ?? 'slate'];
+                      const isIncome = tx.type === 'income';
+                      const isTransfer = tx.type === 'transfer';
+                      const isReconciliation = Boolean(tx.isReconciliation);
+                      const txCurr = tx.currency ?? currency;
+                      const timeStr = formatTimeLabel(tx.time, tx.createdAt);
+                      const actorName = tx.loggedByName || 'You';
 
-                const rowMeta = isTransfer
-                  ? `${tx.accountName || 'Account'} → ${tx.toAccountName || 'Account'}`
-                  : [
-                      tx.categoryName,
-                      tx.accountName,
-                      tx.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
-
-                return (
-                  <div
-                    key={`${tx.scope ?? 'mine'}_${tx.id}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onEditTransaction(tx)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEditTransaction(tx);
-                      }
-                    }}
-                    className="flex w-full min-h-[64px] cursor-pointer items-start justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <div
-                        className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                          isReconciliation
-                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                            : isTransfer
-                              ? 'bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]'
-                              : isIncome
-                                ? 'bg-[#E9F5F0] dark:bg-[#142D25] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                                : `${tone.bg} ${tone.text}`
-                        }`}
-                      >
-                        {isReconciliation ? (
-                          <Scale className="h-4.5 w-4.5" weight="duotone" />
-                        ) : isTransfer ? (
-                          <ArrowLeftRight className="h-4.5 w-4.5" weight="duotone" />
-                        ) : (
-                          <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4.5 w-4.5" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p
-                            dir="auto"
-                            title={tx.merchant}
-                            className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-                          >
-                            {tx.merchant}
-                          </p>
-                          {isReconciliation && (
-                            <span className="shrink-0 rounded-md bg-[#E6E6FA] dark:bg-[#21203B] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
-                              Adjustment
-                            </span>
-                          )}
-                        </div>
-                        <p
-                          title={rowMeta}
-                          className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                      return (
+                        <div
+                          key={tx.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => onEditTransaction(tx)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onEditTransaction(tx);
+                            }
+                          }}
+                          className="group flex items-center justify-between gap-2.5 rounded-2xl px-2.5 py-2.5 hover:bg-[#F7F6FC] dark:hover:bg-[#1B182C] transition cursor-pointer"
                         >
-                          {rowMeta}
-                        </p>
-                      </div>
-                    </div>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
+                            >
+                              <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs sm:text-sm font-semibold truncate text-[#141224] dark:text-[#F4F3FB]">
+                                  {tx.merchant}
+                                </p>
+                                {tx.note && (
+                                  <span title={tx.note} className="text-[#76728C] shrink-0">
+                                    <FileText className="h-3.5 w-3.5" />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#76728C] dark:text-[#8E89A8]">
+                                <span className="truncate">
+                                  {tx.accountName || tx.categoryName || 'Uncategorized'}
+                                </span>
+                                {timeStr && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="tabular-nums shrink-0">{timeStr}</span>
+                                  </>
+                                )}
+                                {tx.tags && tx.tags.length > 0 && (
+                                  <span className="rounded bg-accent/80 px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
+                                    #{tx.tags[0]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
 
-                    <div className="shrink-0 text-right">
-                      <p
-                        className={`text-sm font-semibold tabular-nums ${
-                          isReconciliation
-                            ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                            : isIncome
-                              ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : isTransfer
-                                ? 'text-[#111820] dark:text-[#F1F5F9]'
-                                : 'text-[#C84050] dark:text-[#F87D8A]'
-                        }`}
-                      >
-                        {isIncome ? '+' : isTransfer ? '' : '−'}
-                        {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
-                      </p>
-                      {txFee > 0 && (
-                        <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                          + {formatCurrency(txFee, txCurr, {masked: privacyMode})} fee
-                        </p>
-                      )}
-                      <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-                        {showMemberAvatar && (
-                          <span
-                            title={actorName}
-                            className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
-                          >
-                            {getInitials(actorName)}
-                          </span>
-                        )}
-                        <span>{formatRelativeDate(tx.date)}</span>
-                        {!isReconciliation && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleLogAgain(e, tx)}
-                            disabled={duplicatingTxId === tx.id}
-                            aria-label={`Log ${tx.merchant} again`}
-                            title="Log again for today"
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-transparent text-[#738291] dark:text-[#8A99A8] hover:border-[#E2E0EC] dark:hover:border-[#262338] hover:bg-white dark:hover:bg-[#14121F] hover:text-brand-ink transition"
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-right">
+                              <p
+                                className={`text-xs sm:text-sm font-bold tabular-nums ${
+                                  isReconciliation
+                                    ? 'text-[#514E66] dark:text-[#A39EB8]'
+                                    : isIncome
+                                      ? 'text-[#187954] dark:text-[#6EE7B7]'
+                                      : isTransfer
+                                        ? 'text-[#141224] dark:text-[#F4F3FB]'
+                                        : 'text-[#141224] dark:text-[#F4F3FB]'
+                                }`}
+                              >
+                                {isIncome ? '+' : isTransfer ? '' : '−'}
+                                {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                              </p>
+                              {typeof tx.cashback === 'number' && tx.cashback > 0 && (
+                                <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+                                  <Gift className="h-2.5 w-2.5" />+
+                                  {formatCurrency(tx.cashback, txCurr, {masked: privacyMode})}
+                                </p>
+                              )}
+                            </div>
+
+                            {showMemberAvatar && (
+                              <span
+                                title={actorName}
+                                className={`hidden sm:inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
+                              >
+                                {getInitials(actorName)}
+                              </span>
+                            )}
+
+                            {!isReconciliation && (
+                              <button
+                                type="button"
+                                onClick={(e) => void handleLogAgain(e, tx)}
+                                disabled={duplicatingTxId === tx.id}
+                                aria-label={`Log ${tx.merchant} again`}
+                                title="Log again for today"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] hover:bg-white dark:hover:bg-[#14121F] hover:text-brand-ink transition"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
         </div>
+
+        {/* DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
+        <div className="hidden lg:block lg:col-span-5 space-y-4">
+          {/* 1-Tap Routines */}
+          <section className="surface-card rounded-[28px] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold text-[#141224] dark:text-[#F4F3FB]">
+                1-Tap Routines
+              </h2>
+              <button
+                type="button"
+                onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
+                className="text-xs font-semibold text-brand-ink hover:underline"
+              >
+                Manage
+              </button>
+            </div>
+
+            {routines.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
+                className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-3 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2] hover:border-brand-ink/55 transition"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-brand-ink" />
+                  <span>Add a 1-tap routine (Commute, Coffee, Gym)</span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-brand-ink" />
+              </button>
+            ) : (
+              <div className="space-y-2">
+                {routines.slice(0, 4).map((routine) => {
+                  const total = getRoutineTotal(routine);
+                  return (
+                    <button
+                      key={routine.id}
+                      type="button"
+                      onClick={() => handleRunRoutine(routine)}
+                      className="w-full flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] hover:bg-accent/70 dark:hover:bg-[#231E3E] px-3.5 py-2.5 text-left transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                          <CategoryIcon icon={routine.icon} className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold truncate text-[#141224] dark:text-white">
+                            {routine.name}
+                          </p>
+                          <p className="text-[11px] text-[#76728C] dark:text-[#9A95B5] tabular-nums truncate">
+                            {routine.legs.length} {routine.legs.length === 1 ? 'item' : 'items'} ·{' '}
+                            {fmt(total)}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Play className="h-3 w-3" weight="fill" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Upcoming Bills + Owed to You */}
+          <section className="surface-card rounded-[28px] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-bold text-[#141224] dark:text-[#F4F3FB]">
+                Upcoming Bills
+              </h2>
+              {openReceivablesSummary.count > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('receivables')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7] hover:underline"
+                >
+                  <Banknote className="h-3.5 w-3.5" />
+                  <span>Owed: {fmt(openReceivablesSummary.total)}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('recurring')}
+                  className="text-xs font-semibold text-brand-ink hover:underline"
+                >
+                  Schedule
+                </button>
+              )}
+            </div>
+
+            {dueSoonBills.length === 0 ? (
+              <p className="text-xs text-[#76728C] dark:text-[#8E89A8] py-1">
+                No bills due in the next 5 days.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {dueSoonBills.slice(0, 3).map((bill) => (
+                  <div
+                    key={bill.id}
+                    className="flex items-center justify-between gap-2 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate text-[#141224] dark:text-white">
+                        {bill.title}
+                      </p>
+                      <p className="text-[11px] text-[#76728C] dark:text-[#9A95B5]">
+                        Due {formatShortDate(bill.nextDueDate)}
+                        {bill.accountName ? ` · ${bill.accountName}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={payingBillId === bill.id}
+                      onClick={() => void handleMarkBillPaid(bill)}
+                      className="btn-primary rounded-full px-3 py-1 text-[11px] font-semibold tabular-nums shrink-0"
+                    >
+                      {payingBillId === bill.id ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        formatCurrency(bill.amount, bill.currency, {
+                          masked: privacyMode,
+                          whole: true,
+                        })
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </section>
 
+      {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
+      <div className="lg:hidden">{renderSpendingPulseCard(true)}</div>
+
+      {/* Check Balance Modal */}
       <SheetModal
         open={checkInOpen && Boolean(selectedCheckInAccount)}
         onClose={() => setCheckInOpen(false)}
@@ -1509,7 +1713,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       onClick={() => selectCheckInAccount(acc)}
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                         isSelected
-                          ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
+                          ? 'border-brand-ink bg-accent text-brand-ink'
                           : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
@@ -1529,34 +1733,32 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
 
             <div className="rounded-2xl surface-recessed p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AccountLogo
-                    preset={selectedCheckInAccount.preset}
-                    name={selectedCheckInAccount.name}
-                    institution={selectedCheckInAccount.institution}
-                    accountType={selectedCheckInAccount.accountType}
-                    color={selectedCheckInAccount.color}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                      {selectedCheckInAccount.name}
-                    </p>
-                    <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
-                      {checkInPocketsTotal > 0
-                        ? `Total in Stakd: ${formatCurrency(
-                            selectedCheckInAccount.balance + checkInPocketsTotal,
-                            selectedCheckInAccount.currency,
-                            {masked: privacyMode}
-                          )} (incl. pockets)`
-                        : `In Stakd: ${formatCurrency(
-                            selectedCheckInAccount.balance,
-                            selectedCheckInAccount.currency,
-                            {masked: privacyMode}
-                          )}`}
-                    </p>
-                  </div>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AccountLogo
+                  preset={selectedCheckInAccount.preset}
+                  name={selectedCheckInAccount.name}
+                  institution={selectedCheckInAccount.institution}
+                  accountType={selectedCheckInAccount.accountType}
+                  color={selectedCheckInAccount.color}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                    {selectedCheckInAccount.name}
+                  </p>
+                  <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
+                    {checkInPocketsTotal > 0
+                      ? `Total in Stakd: ${formatCurrency(
+                          selectedCheckInAccount.balance + checkInPocketsTotal,
+                          selectedCheckInAccount.currency,
+                          {masked: privacyMode}
+                        )} (incl. pockets)`
+                      : `In Stakd: ${formatCurrency(
+                          selectedCheckInAccount.balance,
+                          selectedCheckInAccount.currency,
+                          {masked: privacyMode}
+                        )}`}
+                  </p>
                 </div>
               </div>
 
@@ -1617,7 +1819,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCheckInOpen(false)}
-                className="btn-secondary min-h-[42px] rounded-2xl px-4 text-sm font-medium"
+                className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
               >
                 Cancel
               </button>
@@ -1626,7 +1828,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 disabled={savingCheckIn || !Number.isFinite(parsedCheckInActual)}
                 className="btn-primary min-h-[42px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-50"
               >
-                {savingCheckIn ? 'Saving...' : 'Save Balance'}
+                {savingCheckIn ? 'Saving…' : 'Save Balance'}
               </button>
             </div>
           </form>

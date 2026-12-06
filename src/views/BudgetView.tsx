@@ -11,7 +11,6 @@ import {
   Target,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {QuickEntryBar} from '../components/QuickEntryBar';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {useFinance} from '../context/FinanceContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
@@ -213,7 +212,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="hidden lg:block">
-        <QuickEntryBar defaultScope={scope === 'together' ? 'together' : 'mine'} />
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          Budget
+        </h1>
+        <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+          Monthly allowances, category pace, and savings target
+        </p>
       </div>
 
       {/* Month Bar & Quick Actions */}

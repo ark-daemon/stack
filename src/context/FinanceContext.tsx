@@ -49,6 +49,12 @@ import {
 } from '../lib/format';
 import {convertAmount, useLiveFxRates, type FxRatesMap} from '../lib/fx';
 import {
+  applyAccentColorToRoot,
+  getInitialAccentColor,
+  LOCAL_ACCENT_KEY,
+  normalizeHexColor,
+} from '../lib/accentTheme';
+import {
   DEFAULT_PAYDAY_SCHEDULE,
   DEFAULT_WORK_HOURS_PER_MONTH,
   computeAccountReconciliation,
@@ -417,6 +423,8 @@ interface FinanceContextValue {
   theme: 'light' | 'dark';
   themePreference: ThemeMode;
   privacyMode: boolean;
+  showSafeToSpend: boolean;
+  accentColor: string;
   enabledModules: TrackModuleKey[];
   disabledModules: TrackModuleKey[];
   activeModules: TrackModuleKey[];
@@ -440,6 +448,8 @@ interface FinanceContextValue {
     theme?: ThemeMode;
     onboardingComplete?: boolean;
     privacyMode?: boolean;
+    showSafeToSpend?: boolean;
+    accentColor?: string;
     enabledModules?: TrackModuleKey[];
     disabledModules?: TrackModuleKey[];
     paydaySchedule?: PaydaySchedule;
@@ -545,7 +555,7 @@ interface FinanceContextValue {
   logRoutinePreset: (
     routine: RoutinePreset,
     options?: {date?: string; scope?: 'mine' | 'together'}
-  ) => Promise<{count: number; total: number}>;
+  ) => Promise<{count: number; total: number; createdTransactions?: Transaction[]}>;
   savePaydaySplitPlan: (plan: PaydaySplitPlan) => Promise<void>;
   executePaydaySplit: (input: ExecutePaydaySplitInput) => Promise<ExecutePaydaySplitResult>;
   clearAllData: () => Promise<void>;
@@ -568,9 +578,26 @@ function getSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+const LOCAL_SAFE_TO_SPEND_KEY = 'stakd_show_safe_to_spend';
+const LOCAL_ACTIVE_SPACE_KEY = 'stakd_active_space_id';
+
 function getInitialPrivacy(): boolean {
   if (typeof window === 'undefined') return false;
   return window.localStorage.getItem(LOCAL_PRIVACY_KEY) === 'true';
+}
+
+function getInitialShowSafeToSpend(): boolean {
+  if (typeof window === 'undefined') return true;
+  return window.localStorage.getItem(LOCAL_SAFE_TO_SPEND_KEY) !== 'false';
+}
+
+function getInitialActiveSpaceId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(LOCAL_ACTIVE_SPACE_KEY) || '';
+  } catch {
+    return '';
+  }
 }
 
 function readPendingInviteFromUrl(): PendingInvite | null {
@@ -893,17 +920,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [insurancePolicies, setInsurancePolicies] = useState<InsurancePolicy[]>([]);
   const [forexPositions, setForexPositions] = useState<ForexPosition[]>([]);
   const [spaces, setSpaces] = useState<TogetherSpace[]>([]);
-  const [localActiveSpaceId, setLocalActiveSpaceId] = useState<string>('');
+  const [localActiveSpaceId, setLocalActiveSpaceId] = useState<string>(getInitialActiveSpaceId);
   const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(readPendingInviteFromUrl);
 
   const [localTheme, setLocalTheme] = useState<ThemeMode>(getInitialTheme);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
+  const [localShowSafeToSpend, setLocalShowSafeToSpend] = useState<boolean>(
+    getInitialShowSafeToSpend
+  );
+  const [localAccentColor, setLocalAccentColor] = useState<string>(getInitialAccentColor);
   const [breakUiMode, setBreakUiMode] = useState<BreakUiMode | null>(() =>
     ALLOW_DEMO_FIXTURE ? readBreakUiModeFromUrl() : null
   );
   const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
-  const [devPrivacy, setDevPrivacy] = useState<boolean>(false);
+  const [devPrivacy, setDevPrivacy] = useState<boolean>(getInitialPrivacy);
+  const [devShowSafeToSpend, setDevShowSafeToSpend] = useState<boolean>(getInitialShowSafeToSpend);
+  const [devAccentColor, setDevAccentColor] = useState<string>(getInitialAccentColor);
   const [devActiveSpaceId, setDevActiveSpaceId] = useState<string>('');
   const [devEnabledModulesOverride, setDevEnabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
   const [devDisabledModulesOverride, setDevDisabledModulesOverride] = useState<TrackModuleKey[] | null>(null);
@@ -964,6 +997,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       : themePreference;
   const currency: CurrencyCode = profile?.currency ?? 'PHP';
   const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
+  const showSafeToSpend: boolean = profile?.showSafeToSpend ?? localShowSafeToSpend;
+  const accentColor: string = normalizeHexColor(profile?.accentColor ?? localAccentColor);
+  const effectiveAccentColor: string =
+    ALLOW_DEMO_FIXTURE && breakUiMode ? normalizeHexColor(devAccentColor) : accentColor;
   const enabledModules: TrackModuleKey[] = useMemo(
     () => profile?.enabledModules ?? [],
     [profile?.enabledModules]
@@ -1128,8 +1165,32 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [effectiveTheme, themePreference, breakUiMode]);
 
   useEffect(() => {
-    window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(privacyMode));
-  }, [privacyMode]);
+    const effectivePriv = ALLOW_DEMO_FIXTURE && breakUiMode ? devPrivacy : privacyMode;
+    try {
+      window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(effectivePriv));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [privacyMode, devPrivacy, breakUiMode]);
+
+  useEffect(() => {
+    const effectiveSafe =
+      ALLOW_DEMO_FIXTURE && breakUiMode ? devShowSafeToSpend : showSafeToSpend;
+    try {
+      window.localStorage.setItem(LOCAL_SAFE_TO_SPEND_KEY, String(effectiveSafe));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [showSafeToSpend, devShowSafeToSpend, breakUiMode]);
+
+  useEffect(() => {
+    applyAccentColorToRoot(effectiveAccentColor, effectiveTheme === 'dark');
+    try {
+      window.localStorage.setItem(LOCAL_ACCENT_KEY, effectiveAccentColor);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [effectiveAccentColor, effectiveTheme]);
 
   // Listen to Supabase Auth state
   useEffect(() => {
@@ -1728,6 +1789,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       theme?: ThemeMode;
       onboardingComplete?: boolean;
       privacyMode?: boolean;
+      showSafeToSpend?: boolean;
+      accentColor?: string;
       enabledModules?: TrackModuleKey[];
       disabledModules?: TrackModuleKey[];
       paydaySchedule?: PaydaySchedule;
@@ -1743,6 +1806,69 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     }) => {
       if (patch.theme) setLocalTheme(patch.theme);
       if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
+      if (patch.showSafeToSpend !== undefined) setLocalShowSafeToSpend(patch.showSafeToSpend);
+      if (patch.accentColor !== undefined) {
+        setLocalAccentColor(normalizeHexColor(patch.accentColor));
+      }
+      // Optimistically update local profile immediately so toggles never block on network latency
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(patch.displayName !== undefined
+                ? {
+                    displayName:
+                      clampString(patch.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member',
+                  }
+                : {}),
+              ...(patch.nameConfirmed !== undefined
+                ? {nameConfirmed: Boolean(patch.nameConfirmed)}
+                : {}),
+              ...(patch.currency !== undefined ? {currency: patch.currency} : {}),
+              ...(patch.theme !== undefined ? {theme: patch.theme} : {}),
+              ...(patch.onboardingComplete !== undefined
+                ? {onboardingComplete: Boolean(patch.onboardingComplete)}
+                : {}),
+              ...(patch.privacyMode !== undefined
+                ? {privacyMode: Boolean(patch.privacyMode)}
+                : {}),
+              ...(patch.showSafeToSpend !== undefined
+                ? {showSafeToSpend: Boolean(patch.showSafeToSpend)}
+                : {}),
+              ...(patch.accentColor !== undefined
+                ? {accentColor: normalizeHexColor(patch.accentColor)}
+                : {}),
+              ...(patch.enabledModules !== undefined
+                ? {enabledModules: Array.from(new Set(patch.enabledModules))}
+                : {}),
+              ...(patch.disabledModules !== undefined
+                ? {disabledModules: Array.from(new Set(patch.disabledModules))}
+                : {}),
+              ...(patch.paydaySchedule !== undefined
+                ? {paydaySchedule: patch.paydaySchedule}
+                : {}),
+              ...(patch.commuteStyle !== undefined ? {commuteStyle: patch.commuteStyle} : {}),
+              ...(patch.pinnedCategoryIds !== undefined
+                ? {pinnedCategoryIds: patch.pinnedCategoryIds.slice(0, 12)}
+                : {}),
+              ...(patch.routines !== undefined ? {routines: patch.routines.slice(0, MAX_ROUTINES)} : {}),
+              ...(patch.showHoursOfWork !== undefined
+                ? {showHoursOfWork: Boolean(patch.showHoursOfWork)}
+                : {}),
+              ...(patch.paydaySplitPlan !== undefined
+                ? {paydaySplitPlan: normalizePaydaySplitPlan(patch.paydaySplitPlan)}
+                : {}),
+              ...(patch.notificationPrefs !== undefined
+                ? {
+                    notificationPrefs: {
+                      ...(prev.notificationPrefs ?? {}),
+                      ...patch.notificationPrefs,
+                    },
+                  }
+                : {}),
+            }
+          : prev
+      );
       if (!user) return;
       const path = `users/${user.uid}`;
       try {
@@ -1761,6 +1887,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         if (patch.privacyMode !== undefined) {
           payload.privacyMode = Boolean(patch.privacyMode);
+        }
+        if (patch.showSafeToSpend !== undefined) {
+          payload.showSafeToSpend = Boolean(patch.showSafeToSpend);
+        }
+        if (patch.accentColor !== undefined) {
+          payload.accentColor = normalizeHexColor(patch.accentColor);
         }
         if (patch.enabledModules !== undefined) {
           payload.enabledModules = Array.from(new Set(patch.enabledModules));
@@ -4701,16 +4833,28 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const setActiveSpace = useCallback(
     async (nextSpaceId: string) => {
       setLocalActiveSpaceId(nextSpaceId);
-      if (!user) return;
       try {
-        await updateDoc(doc(db, 'users', user.uid), {
-          activeSpaceId: nextSpaceId,
-          ...(nextSpaceId !== 'mine' ? {togetherSpaceId: nextSpaceId} : {}),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
+        window.localStorage.setItem(LOCAL_ACTIVE_SPACE_KEY, nextSpaceId);
+      } catch {
+        // ignore storage restrictions
       }
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeSpaceId: nextSpaceId,
+              ...(nextSpaceId !== 'mine' ? {togetherSpaceId: nextSpaceId} : {}),
+            }
+          : prev
+      );
+      if (!user) return;
+      void updateDoc(doc(db, 'users', user.uid), {
+        activeSpaceId: nextSpaceId,
+        ...(nextSpaceId !== 'mine' ? {togetherSpaceId: nextSpaceId} : {}),
+        updatedAt: serverTimestamp(),
+      }).catch((error) => {
+        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
+      });
     },
     [user]
   );
@@ -5230,8 +5374,36 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       ];
       const disabledMods = allModuleKeys.filter((m) => !enabledMods.includes(m));
 
+      const cleanDisplayName =
+        clampString(input.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member';
+      const nowIso = new Date().toISOString();
+
+      // Optimistically apply onboarding setup immediately so the tap path never blocks on network writes.
+      setProfile((prev) => ({
+        ...(prev ?? {
+          uid,
+          displayName: cleanDisplayName,
+          currency: input.currency,
+          theme: localTheme,
+          onboardingComplete: Boolean(input.onboardingComplete),
+        }),
+        displayName: cleanDisplayName,
+        nameConfirmed: true,
+        currency: input.currency,
+        paydaySchedule: input.paydaySchedule,
+        enabledModules: enabledMods,
+        disabledModules: disabledMods,
+        ...(input.commuteStyle ? {commuteStyle: input.commuteStyle} : {}),
+        ...(pinnedCategoryIds ? {pinnedCategoryIds} : {}),
+        onboardingComplete: Boolean(input.onboardingComplete),
+      }));
+
+      const seededGroupsToAppend: CategoryGroup[] = [];
+      const seededCategoriesToAppend: BudgetCategory[] = [];
+      const seededAccountsToAppend: Account[] = [];
+
       batch.update(doc(db, 'users', uid), {
-        displayName: clampString(input.displayName, LIMITS.DISPLAY_NAME_MAX) || 'stakd Member',
+        displayName: cleanDisplayName,
         nameConfirmed: true,
         currency: input.currency,
         paydaySchedule: input.paydaySchedule,
@@ -5260,6 +5432,17 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             continue;
           }
           targetGroupIdMap.set(grp.id, grp.id);
+          seededGroupsToAppend.push({
+            id: grp.id,
+            ownerId: uid,
+            name: grp.name,
+            groupType: grp.groupType,
+            color: grp.color,
+            icon: grp.icon,
+            sortOrder: grp.sortOrder,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
           batch.set(doc(db, 'users', uid, 'categoryGroups', grp.id), {
             ownerId: uid,
             name: grp.name,
@@ -5277,13 +5460,26 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           if (existingCatIds.has(cat.id) || existingCatNames.has(cat.name.trim().toLowerCase())) {
             continue;
           }
+          const resolvedGroupId = targetGroupIdMap.get(cat.groupId) ?? cat.groupId;
+          seededCategoriesToAppend.push({
+            id: cat.id,
+            ownerId: uid,
+            name: cat.name,
+            monthlyLimit: cat.monthlyLimit,
+            color: cat.color,
+            icon: cat.icon,
+            groupId: resolvedGroupId,
+            categoryType: cat.categoryType,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
           batch.set(doc(db, 'users', uid, 'budgetCategories', cat.id), {
             ownerId: uid,
             name: cat.name,
             monthlyLimit: cat.monthlyLimit,
             color: cat.color,
             icon: cat.icon,
-            groupId: targetGroupIdMap.get(cat.groupId) ?? cat.groupId,
+            groupId: resolvedGroupId,
             categoryType: cat.categoryType,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -5300,21 +5496,37 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (!cleanName || existingAccountNames.has(cleanName.toLowerCase())) continue;
         existingAccountNames.add(cleanName.toLowerCase());
         const accId = makeSafeDocId('acc');
+        const safeBal = clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+        const safeLow =
+          acc.lowBalanceThreshold === undefined
+            ? undefined
+            : acc.lowBalanceThreshold === null
+              ? null
+              : clampNumber(acc.lowBalanceThreshold, 0, LIMITS.AMOUNT_MAX);
+        seededAccountsToAppend.push({
+          id: accId,
+          ownerId: uid,
+          name: cleanName,
+          preset: acc.preset || 'custom',
+          accountType: acc.accountType,
+          currency: input.currency,
+          balance: safeBal,
+          ...(safeLow !== undefined ? {lowBalanceThreshold: safeLow} : {}),
+          institution: clampString(acc.institution || '', LIMITS.INSTITUTION_MAX),
+          color: acc.color,
+          note: clampString(acc.note || '', LIMITS.NOTE_MAX),
+          scope: 'mine',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
         batch.set(doc(db, 'users', uid, 'accounts', accId), {
           ownerId: uid,
           name: cleanName,
           preset: acc.preset || 'custom',
           accountType: acc.accountType,
           currency: input.currency,
-          balance: clampNumber(acc.balance || 0, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX),
-          ...(acc.lowBalanceThreshold !== undefined
-            ? {
-                lowBalanceThreshold:
-                  acc.lowBalanceThreshold === null
-                    ? null
-                    : clampNumber(acc.lowBalanceThreshold, 0, LIMITS.AMOUNT_MAX),
-              }
-            : {}),
+          balance: safeBal,
+          ...(safeLow !== undefined ? {lowBalanceThreshold: safeLow} : {}),
           institution: clampString(acc.institution || '', LIMITS.INSTITUTION_MAX),
           color: acc.color,
           note: clampString(acc.note || '', LIMITS.NOTE_MAX),
@@ -5324,12 +5536,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         writeOps += 1;
       }
 
+      if (seededGroupsToAppend.length > 0) {
+        setCategoryGroups((prev) => [...prev, ...seededGroupsToAppend]);
+      }
+      if (seededCategoriesToAppend.length > 0) {
+        setCategories((prev) => [...prev, ...seededCategoriesToAppend]);
+      }
+      if (seededAccountsToAppend.length > 0) {
+        setPersonalAccounts((prev) => [...prev, ...seededAccountsToAppend]);
+      }
+
       if (writeOps > 0) {
-        try {
-          await batch.commit();
-        } catch (error) {
-          handleCloudError(error, OperationType.WRITE, `users/${uid}/onboarding_setup`);
-        }
+        // Defer Supabase seeding off the UI tap path so onboarding closes instantaneously
+        void Promise.resolve().then(() =>
+          batch.commit().catch((error) => {
+            handleCloudError(error, OperationType.WRITE, `users/${uid}/onboarding_setup`);
+          })
+        );
       }
     },
     [user, categoryGroups, categories, personalAccounts]
@@ -5392,8 +5615,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     async (
       routine: RoutinePreset,
       options?: {date?: string; scope?: 'mine' | 'together'}
-    ): Promise<{count: number; total: number}> => {
-      if (!user) return {count: 0, total: 0};
+    ): Promise<{count: number; total: number; createdTransactions?: Transaction[]}> => {
+      if (!user) return {count: 0, total: 0, createdTransactions: []};
       const targetScope: 'mine' | 'together' =
         options?.scope === 'together' && togetherSpace ? 'together' : 'mine';
       const safeDate =
@@ -5413,11 +5636,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         memberIds: togetherSpace?.memberIds,
         loggedByName,
       });
-      if (drafts.length === 0) return {count: 0, total: 0};
+      if (drafts.length === 0) return {count: 0, total: 0, createdTransactions: []};
 
       const isShared = targetScope === 'together' && Boolean(togetherSpace);
       const batch = writeBatch(db);
       const deductionByAccountId = new Map<string, number>();
+      const createdTransactions: Transaction[] = [];
+      const nowTime = getCurrentTimeHHMM();
+      const nowIso = new Date().toISOString();
 
       for (const draft of drafts) {
         const docId = makeSafeDocId('tx');
@@ -5429,24 +5655,51 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           currency: draft.currency,
           tags: safeTags,
           loggedByName,
+          time: nowTime,
         };
         if (draft.accountId) optionalFields.accountId = draft.accountId;
         if (draft.accountName) optionalFields.accountName = draft.accountName;
 
+        const cleanMerchant = clampString(draft.merchant, LIMITS.MERCHANT_MAX) || 'Expense';
+        const cleanNote = clampString(draft.note, LIMITS.NOTE_MAX);
         const baseDoc = {
           ownerId: user.uid,
-          type: 'expense',
+          type: 'expense' as const,
           amount: draft.amount,
           categoryId: draft.categoryId,
           categoryName: draft.categoryName,
-          merchant: clampString(draft.merchant, LIMITS.MERCHANT_MAX) || 'Expense',
-          note: clampString(draft.note, LIMITS.NOTE_MAX),
+          merchant: cleanMerchant,
+          note: cleanNote,
           date: draft.date,
           monthKey: draft.date.slice(0, 7),
           ...optionalFields,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
+        createdTransactions.push({
+          id: docId,
+          ownerId: user.uid,
+          type: 'expense',
+          amount: draft.amount,
+          categoryId: draft.categoryId,
+          categoryName: draft.categoryName,
+          merchant: cleanMerchant,
+          note: cleanNote,
+          date: draft.date,
+          time: nowTime,
+          monthKey: draft.date.slice(0, 7),
+          accountId: draft.accountId,
+          accountName: draft.accountName,
+          currency: draft.currency,
+          tags: safeTags,
+          loggedByName,
+          scope: targetScope,
+          ...(isShared && togetherSpace
+            ? {spaceId: togetherSpace.id, memberIds: togetherSpace.memberIds}
+            : {}),
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
         if (isShared && togetherSpace) {
           batch.set(txRef, {...baseDoc, memberIds: togetherSpace.memberIds});
         } else {
@@ -5488,13 +5741,32 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         });
       }
 
-      try {
-        await batch.commit();
-      } catch (error) {
-        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/routine_log`);
+      // Optimistic local update so 1-tap routine logs feel instant
+      if (isShared) {
+        setSharedTransactions((prev) => [...createdTransactions, ...prev]);
+      } else {
+        setPersonalTransactions((prev) => [...createdTransactions, ...prev]);
+      }
+      if (deductionByAccountId.size > 0) {
+        setPersonalAccounts((prev) =>
+          prev.map((acc) => {
+            const d = deductionByAccountId.get(acc.id);
+            return d ? {...acc, balance: Math.round((acc.balance - d) * 100) / 100} : acc;
+          })
+        );
+        setSharedAccounts((prev) =>
+          prev.map((acc) => {
+            const d = deductionByAccountId.get(acc.id);
+            return d ? {...acc, balance: Math.round((acc.balance - d) * 100) / 100} : acc;
+          })
+        );
       }
 
-      return {count: drafts.length, total};
+      void batch.commit().catch((error) => {
+        handleCloudError(error, OperationType.WRITE, `users/${user.uid}/routine_log`);
+      });
+
+      return {count: drafts.length, total, createdTransactions};
     },
     [user, profile?.displayName, togetherSpace, categories, accounts, currency, fxRates]
   );
@@ -5677,6 +5949,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       theme,
       themePreference,
       privacyMode,
+      showSafeToSpend,
+      accentColor,
       enabledModules,
       disabledModules,
       activeModules,
@@ -5790,6 +6064,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       theme,
       themePreference,
       privacyMode,
+      showSafeToSpend,
+      accentColor,
       enabledModules,
       disabledModules,
       activeModules,
@@ -5897,13 +6173,21 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const computedPartner =
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
-    const effectiveAccounts = devAccountsOverride ?? devFixture.accounts;
+    const effectiveAccounts = chosenSpace
+      ? devAccountsOverride ?? devFixture.accounts
+      : (devAccountsOverride ?? devFixture.accounts).filter((a) => a.scope !== 'together');
     const effectivePockets = devPocketsOverride ?? devFixture.pockets;
-    const effectiveGoals = devGoalsOverride ?? devFixture.goals;
+    const effectiveGoals = chosenSpace
+      ? devGoalsOverride ?? devFixture.goals
+      : (devGoalsOverride ?? devFixture.goals).filter((g) => g.scope !== 'together');
     const effectiveCategoryGroups = devCategoryGroupsOverride ?? devFixture.categoryGroups;
     const effectiveCategories = devCategoriesOverride ?? devFixture.categories;
-    const effectiveTransactions = devTransactionsOverride ?? devFixture.transactions;
-    const effectiveRecurringItems = devRecurringOverride ?? devFixture.recurringItems;
+    const effectiveTransactions = chosenSpace
+      ? devTransactionsOverride ?? devFixture.transactions
+      : (devTransactionsOverride ?? devFixture.transactions).filter((t) => t.scope !== 'together');
+    const effectiveRecurringItems = chosenSpace
+      ? devRecurringOverride ?? devFixture.recurringItems
+      : (devRecurringOverride ?? devFixture.recurringItems).filter((r) => r.scope !== 'together');
     const effectiveLoans = devLoansOverride ?? devFixture.loans;
     const effectiveReceivables = devReceivablesOverride ?? devFixture.receivables ?? [];
     const effectiveEnabledMods = devEnabledModulesOverride ?? devFixture.enabledModules;
@@ -5934,6 +6218,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         ...devProfilePatchOverride,
         theme: devTheme,
         privacyMode: devPrivacy,
+        showSafeToSpend: devShowSafeToSpend,
+        accentColor: normalizeHexColor(devAccentColor),
         enabledModules: effectiveEnabledMods,
         disabledModules: effectiveDisabledMods,
         paydaySchedule: effectivePayday,
@@ -5970,6 +6256,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       theme: effectiveTheme,
       themePreference: effectiveThemePreference,
       privacyMode: devPrivacy,
+      showSafeToSpend: devShowSafeToSpend,
+      accentColor: normalizeHexColor(devAccentColor),
       enabledModules: effectiveEnabledMods,
       disabledModules: effectiveDisabledMods,
       activeModules: effectiveActiveMods,
@@ -6004,6 +6292,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       updatePreferences: async (patch) => {
         if (patch.theme) setDevTheme(patch.theme);
         if (typeof patch.privacyMode === 'boolean') setDevPrivacy(patch.privacyMode);
+        if (typeof patch.showSafeToSpend === 'boolean') {
+          setDevShowSafeToSpend(patch.showSafeToSpend);
+        }
+        if (typeof patch.accentColor === 'string') {
+          setDevAccentColor(normalizeHexColor(patch.accentColor));
+        }
         if (patch.enabledModules) setDevEnabledModulesOverride(patch.enabledModules);
         if (patch.disabledModules) setDevDisabledModulesOverride(patch.disabledModules);
         if (patch.paydaySchedule) setDevPaydayScheduleOverride(patch.paydaySchedule);
@@ -6715,7 +7009,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             })
           );
         }
-        return {count: drafts.length, total};
+        return {count: drafts.length, total, createdTransactions: newTransactions};
       },
       savePaydaySplitPlan: async (plan) => {
         setDevProfilePatchOverride((prev) => ({
@@ -6925,6 +7219,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devFixture,
     devTheme,
     devPrivacy,
+    devShowSafeToSpend,
+    devAccentColor,
     devActiveSpaceId,
     devEnabledModulesOverride,
     devDisabledModulesOverride,

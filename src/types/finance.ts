@@ -173,6 +173,8 @@ export interface UserProfile {
   defaultSavingsTargetMode?: SavingsTargetMode;
   defaultSavingsTargetValue?: number;
   privacyMode?: boolean;
+  showSafeToSpend?: boolean;
+  accentColor?: string;
   enabledModules?: TrackModuleKey[];
   disabledModules?: TrackModuleKey[];
   paydaySchedule?: PaydaySchedule;

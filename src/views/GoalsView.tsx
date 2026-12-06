@@ -171,46 +171,51 @@ export const GoalsView: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-        <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
-            Goals
-          </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Track personal and shared savings targets and see if you are on pace
-          </p>
-        </div>
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div>
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+              Goals
+            </h1>
+            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Track personal and shared savings targets and see if you are on pace
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2 min-w-0">
-          {togetherSpace && (
-            <SelectDropdown
-              variant="toolbar"
-              ariaLabel="Filter goals by scope"
-              value={scopeFilter}
-              onChange={(val) => setScopeFilter(val as ScopeFilter)}
-              active={scopeFilter !== 'all'}
-              align="right"
-              menuMinWidth={175}
-              options={[
-                {value: 'all', label: 'Combined'},
-                {value: 'mine', label: 'Mine'},
-                {value: 'together', label: togetherSpace.name},
-              ]}
-              className="min-h-[44px] flex-1 min-w-0 sm:flex-none rounded-2xl text-xs"
-            />
-          )}
           <button
             type="button"
             onClick={() => {
               setEditing(null);
               setModalOpen(true);
             }}
-            className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition"
+            className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition self-start sm:self-auto"
           >
             <Plus className="h-4 w-4 shrink-0" />
             New Goal
           </button>
         </div>
+
+        {togetherSpace && (
+          <div className="inline-flex rounded-2xl surface-recessed p-1 max-w-full overflow-x-auto no-scrollbar">
+            {(['all', 'mine', 'together'] as ScopeFilter[]).map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => {
+                  if (scopeFilter !== opt) triggerHaptic('selection');
+                  setScopeFilter(opt);
+                }}
+                className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors ${
+                  scopeFilter === opt
+                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                {opt === 'all' ? 'Combined' : opt === 'mine' ? 'Mine' : togetherSpace.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Summary Strip */}

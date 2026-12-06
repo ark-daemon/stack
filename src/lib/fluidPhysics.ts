@@ -112,18 +112,18 @@ export class VelocityTracker {
  * - Momentum / flick: slight underdamped bounce ONLY when preceded by gesture momentum
  */
 export const FLUID_SPRINGS = {
-  /** Critically damped default for sheets, modals, and trigger-origin pop-ins */
-  sheetEnter: {type: 'spring' as const, bounce: 0, visualDuration: 0.34},
+  /** Snappy critically damped default for sheets, modals, and trigger-origin pop-ins */
+  sheetEnter: {type: 'spring' as const, bounce: 0, visualDuration: 0.19},
   /** Brisk critically damped symmetric exit */
-  sheetExit: {type: 'spring' as const, bounce: 0, visualDuration: 0.22},
+  sheetExit: {type: 'spring' as const, bounce: 0, visualDuration: 0.13},
   /** Slight bounce reserved exclusively for momentum-driven drag/flick release */
-  momentumBounce: {type: 'spring' as const, bounce: 0.16, visualDuration: 0.34},
+  momentumBounce: {type: 'spring' as const, bounce: 0.12, visualDuration: 0.2},
   /** Critically damped snap for gentle (low-velocity) release */
-  gentleSettle: {type: 'spring' as const, bounce: 0, visualDuration: 0.32},
+  gentleSettle: {type: 'spring' as const, bounce: 0, visualDuration: 0.18},
   /** Crisp critically damped spring for inline disclosures & trays */
-  disclosure: {type: 'spring' as const, bounce: 0, visualDuration: 0.26},
-  /** Smooth critically damped glide for segmented/nav active indicators */
-  indicator: {type: 'spring' as const, bounce: 0, visualDuration: 0.3},
+  disclosure: {type: 'spring' as const, bounce: 0, visualDuration: 0.14},
+  /** Snappy glide for segmented/nav active indicators */
+  indicator: {type: 'spring' as const, bounce: 0, visualDuration: 0.15},
 };
 
 /**

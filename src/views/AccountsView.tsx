@@ -37,6 +37,7 @@ import {
 } from '../types/finance';
 
 interface AccountsViewProps {
+  embedded?: boolean;
   onOpenTransfer?: (preset?: {
     toAccountId?: string;
     amount?: number;
@@ -45,7 +46,11 @@ interface AccountsViewProps {
   onNavigate?: (tab: NavTab) => void;
 }
 
-export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNavigate}) => {
+export const AccountsView: React.FC<AccountsViewProps> = ({
+  embedded = false,
+  onOpenTransfer,
+  onNavigate,
+}) => {
   const {
     user,
     accounts,
@@ -291,10 +296,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   </h3>
                   {togetherSpace && acc.scope !== 'together' && (
                     <span
-                      title={`Hidden from ${togetherSpace.name}`}
-                      className="shrink-0 text-[#738291] dark:text-[#6E7E8F]"
+                      title={`Private — hidden from ${togetherSpace.name}`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1E1B2E] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
-                      <EyeOff className="h-3.5 w-3.5" />
+                      <Lock className="h-2.5 w-2.5" />
+                      <span>Private</span>
                     </span>
                   )}
                 </div>
@@ -617,10 +623,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   </h3>
                   {togetherSpace && (
                     <span
-                      title={`Hidden from ${togetherSpace.name}`}
-                      className="shrink-0 text-[#738291] dark:text-[#6E7E8F]"
+                      title={`Private — hidden from ${togetherSpace.name}`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1E1B2E] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
-                      <EyeOff className="h-3.5 w-3.5" />
+                      <Lock className="h-2.5 w-2.5" />
+                      <span>Private</span>
                     </span>
                   )}
                 </div>
@@ -804,17 +811,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-6 sm:pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-        <div className="hidden lg:block">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
-            Accounts
-          </h1>
-          <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Banks, e-wallets, credit cards, shared accounts, and savings pockets
-          </p>
-        </div>
+      <div className="space-y-3">
+        {!embedded && (
+          <div className="hidden lg:block">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+              Accounts
+            </h1>
+            <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              Banks, e-wallets, credit cards, shared accounts, and savings pockets
+            </p>
+          </div>
+        )}
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 w-full">
           {togetherSpace && (
             <div className="surface-card inline-flex rounded-2xl p-1 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none max-w-full">
               <button
@@ -950,9 +959,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({onOpenTransfer, onNav
                   void togglePrivacyMode();
                 }}
                 aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#6B6E82] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
               >
-                {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>

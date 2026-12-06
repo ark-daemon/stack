@@ -1259,31 +1259,56 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      {/* Header: List/Cards on left + compact Search, Calendar, Filters icon pills on mobile */}
-      <div className="flex items-center justify-between gap-2 sm:gap-3">
-        <div className="hidden lg:block min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
-            Transactions
-          </h1>
-          <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            All income, expenses, transfers, and your daily calendar
-          </p>
+      {/* Header: Title + subtitle on top, compact left-aligned List/Cards toggle + actions below */}
+      <div className="space-y-3">
+        <div className="hidden lg:flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+              Activity
+            </h1>
+            <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              All income, expenses, transfers, and your daily calendar
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenCsvImport && (
+              <button
+                type="button"
+                onClick={onOpenCsvImport}
+                aria-label="Import CSV"
+                title="Import CSV"
+                className="surface-card inline-flex min-h-[40px] px-3.5 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Import CSV</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenQuickEntry}
+              className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              New Transaction
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto shrink-0">
+        <div className="flex items-center justify-between lg:justify-start gap-2 w-full">
           {/* List vs Cards view toggle */}
           <div
             role="group"
             aria-label="Transactions view mode"
-            className="surface-card inline-flex shrink-0 rounded-2xl p-1"
+            className="surface-recessed inline-flex shrink-0 rounded-2xl p-1"
           >
             <button
               type="button"
               onClick={() => handleSetTxViewMode('list')}
               aria-pressed={txViewMode === 'list'}
-              className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition ${
                 txViewMode === 'list'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -1294,9 +1319,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={() => handleSetTxViewMode('cards')}
               aria-pressed={txViewMode === 'cards'}
-              className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition ${
                 txViewMode === 'cards'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -1371,28 +1396,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Desktop actions */}
-          {onOpenCsvImport && (
-            <button
-              type="button"
-              onClick={onOpenCsvImport}
-              aria-label="Import CSV"
-              title="Import CSV"
-              className="hidden lg:inline-flex surface-card min-h-[42px] px-3.5 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition whitespace-nowrap shrink-0"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Import CSV</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenQuickEntry}
-            className="btn-primary hidden lg:inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            New Transaction
-          </button>
         </div>
       </div>
 
@@ -1958,7 +1961,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             const renderTransactionRow = (
               tx: Transaction,
               showExplicitDate: boolean,
-              timelinePos?: {isFirst: boolean; isLast: boolean}
+              timelinePos?: {isFirst: boolean; isLast: boolean; sameTimeAsPrev?: boolean}
             ) => {
               const cat = categoryMap.get(tx.categoryId);
               const fromAcc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
@@ -2013,13 +2016,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               if (txViewMode === 'cards') {
                 const rowKey = `${tx.scope ?? 'mine'}_${tx.id}`;
                 const menuOpen = openCardMenuId === rowKey;
-                const timeAboveCard = txTimeLabel
+                const rawTimeAboveCard = txTimeLabel
                   ? showExplicitDate
                     ? `${formatShortDate(tx.date)} · ${txTimeLabel}`
                     : txTimeLabel
                   : showExplicitDate
                     ? formatShortDate(tx.date)
                     : '';
+                const timeAboveCard = timelinePos?.sameTimeAsPrev ? '' : rawTimeAboveCard;
                 const showCategoryLine =
                   !isTransfer &&
                   displayCategoryName &&
@@ -2430,12 +2434,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <>
                   {txViewMode === 'cards' ? (
                     <div>
-                      {paginatedTransactions.map((tx, idx) =>
-                        renderTransactionRow(tx, true, {
+                      {paginatedTransactions.map((tx, idx) => {
+                        const prev = idx > 0 ? paginatedTransactions[idx - 1] : null;
+                        const curTime = formatTimeLabel(tx.time, tx.createdAt);
+                        const prevTime = prev ? formatTimeLabel(prev.time, prev.createdAt) : '';
+                        const sameTimeAsPrev = Boolean(
+                          prev && prev.date === tx.date && curTime && curTime === prevTime
+                        );
+                        return renderTransactionRow(tx, true, {
                           isFirst: idx === 0,
                           isLast: idx === paginatedTransactions.length - 1,
-                        })
-                      )}
+                          sameTimeAsPrev,
+                        });
+                      })}
                     </div>
                   ) : (
                     <div className="surface-card rounded-2xl sm:rounded-[28px] overflow-hidden">
@@ -2544,12 +2555,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         {dayHeaderBar}
                         {!isCollapsed && (
                           <div className="pl-0.5">
-                            {group.items.map((tx, idx) =>
-                              renderTransactionRow(tx, false, {
+                            {group.items.map((tx, idx) => {
+                              const prev = idx > 0 ? group.items[idx - 1] : null;
+                              const curTime = formatTimeLabel(tx.time, tx.createdAt);
+                              const prevTime = prev ? formatTimeLabel(prev.time, prev.createdAt) : '';
+                              const sameTimeAsPrev = Boolean(curTime && curTime === prevTime);
+                              return renderTransactionRow(tx, false, {
                                 isFirst: idx === 0,
                                 isLast: idx === group.items.length - 1,
-                              })
-                            )}
+                                sameTimeAsPrev,
+                              });
+                            })}
                           </div>
                         )}
                       </div>

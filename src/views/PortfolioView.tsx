@@ -50,6 +50,7 @@ import {
 } from '../types/finance';
 
 interface PortfolioViewProps {
+  embedded?: boolean;
   onOpenAddHolding: (defaultClass?: AssetClass) => void;
   onEditHolding: (holding: Holding) => void;
 }
@@ -102,6 +103,7 @@ const AssetClassIcon: React.FC<{assetClass: AssetClass; className?: string}> = (
 };
 
 export const PortfolioView: React.FC<PortfolioViewProps> = ({
+  embedded = false,
   onOpenAddHolding,
   onEditHolding,
 }) => {
@@ -574,20 +576,18 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-6 pb-6 sm:pb-8">
       {/* Top Bar: Label + Per-Member Tabs */}
-      {(togetherSpace || true) && (
-        <div
-          className={`flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            togetherSpace ? 'flex' : 'hidden lg:flex'
-          }`}
-        >
-          <div className="hidden lg:block">
-            <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
-              Net Worth
-            </p>
-            <h1 className="mt-0.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
-              Net Worth &amp; Portfolio
-            </h1>
-          </div>
+      {(!embedded || togetherSpace) && (
+        <div className="space-y-3">
+          {!embedded && (
+            <div className="hidden lg:block">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+                Net Worth &amp; Portfolio
+              </h1>
+              <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Total assets, investments, and net worth growth over time
+              </p>
+            </div>
+          )}
 
           {togetherSpace && (
             <div className="inline-flex rounded-2xl surface-card p-1 overflow-x-auto no-scrollbar scroll-fade-right sm:scroll-fade-none max-w-full">
@@ -669,9 +669,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 }}
                 aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
                 title={privacyMode ? 'Show balances' : 'Hide balances'}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink transition"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#6B6E82] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
               >
-                {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             <p className="mt-1 text-[clamp(1.65rem,7.2vw,2.75rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words">
@@ -742,7 +742,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               strokeVariant="dashed"
               strokeWidth={1.25}
             />
-            <EChartsLineChart.Line dataKey="netWorth" strokeWidth={2.75}>
+            <EChartsLineChart.Line dataKey="netWorth" strokeVariant="solid" strokeWidth={2.75}>
               {chartData.length <= 16 ? (
                 <EChartsLineChart.Dot variant="colored-border" />
               ) : null}

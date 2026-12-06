@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   formatCalendarCompact,
+  formatCurrency,
   formatFxRate,
   formatPossessiveName,
   formatTimeLabel,
+  getGreeting,
   getInitials,
   shiftIsoDate,
 } from './format';
+import {DEFAULT_ACCENT_HEX, normalizeHexColor} from './accentTheme';
 
 test('getInitials handles accents, suffixes, emojis, CJK, RTL, and whitespace safely', () => {
   assert.equal(getInitials('Aleksandra Wiśniewska-Kowalczyk'), 'AW');
@@ -61,4 +64,25 @@ test('formatTimeLabel and shiftIsoDate format 12h clock times and shift ISO days
   assert.equal(formatTimeLabel(''), '');
   assert.equal(shiftIsoDate('2026-12-01', -1), '2026-11-30');
   assert.equal(shiftIsoDate('2026-12-31', 1), '2027-01-01');
+});
+
+test('formatCurrency supports whole pesos and masked dots cleanly', () => {
+  assert.equal(formatCurrency(12540.6, 'PHP', {whole: true}), '₱12,541');
+  assert.equal(formatCurrency(420, 'PHP', {masked: true}), '••••');
+});
+
+test('getGreeting rotates naturally across time of day and payday mode', () => {
+  assert.equal(getGreeting(new Date(2026, 11, 6, 7, 0)), 'Good morning');
+  assert.equal(getGreeting(new Date(2026, 11, 7, 10, 0)), 'Morning');
+  assert.equal(getGreeting(new Date(2026, 11, 6, 14, 0)), 'Good afternoon');
+  assert.equal(getGreeting(new Date(2026, 11, 6, 19, 0)), 'Good evening');
+  assert.equal(getGreeting(new Date(2026, 11, 6, 23, 0)), 'Late night');
+  assert.equal(getGreeting(new Date(2026, 11, 6, 14, 0), {isPayday: true}), 'Payday mode');
+});
+
+test('normalizeHexColor validates 3-char, 6-char, and fallback hex strings', () => {
+  assert.equal(normalizeHexColor('#c8f0e2'), '#C8F0E2');
+  assert.equal(normalizeHexColor('abc'), DEFAULT_ACCENT_HEX);
+  assert.equal(normalizeHexColor('#abc'), '#AABBCC');
+  assert.equal(normalizeHexColor('bad'), DEFAULT_ACCENT_HEX);
 });

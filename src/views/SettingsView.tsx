@@ -49,6 +49,11 @@ import {PWAInstallButton} from '../components/PWAInstallButton';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+import {
+  ACCENT_PRESETS,
+  DEFAULT_ACCENT_HEX,
+  normalizeHexColor,
+} from '../lib/accentTheme';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
@@ -216,6 +221,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     theme,
     themePreference,
     privacyMode,
+    showSafeToSpend,
+    accentColor,
     paydaySchedule,
     activeModules,
     togglePrivacyMode,
@@ -234,7 +241,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
   const [openPersonalSection, setOpenPersonalSection] = useState<PersonalSectionKey | null>(null);
+  const [customHexInput, setCustomHexInput] = useState<string>(accentColor);
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
+
+  useEffect(() => {
+    setCustomHexInput(accentColor);
+  }, [accentColor]);
   const [pushBusy, setPushBusy] = useState(false);
 
   useEffect(() => {
@@ -850,13 +862,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    void setActiveSpace('mine');
+                    showToast('Switched to Personal (Just Me)');
+                  }}
+                  className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
+                    !togetherSpace
+                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
+                      : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      Personal (Just Me)
+                    </p>
+                    <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      Personal accounts, budgets &amp; ledger only
+                    </p>
+                  </div>
+                  {!togetherSpace && (
+                    <span className="shrink-0 text-xs font-semibold text-brand-ink">Active</span>
+                  )}
+                </button>
+
                 {spaces.map((sp) => {
-                  const active = sp.id === activeSpaceId;
+                  const active = Boolean(togetherSpace && sp.id === activeSpaceId);
                   return (
                     <button
                       key={sp.id}
                       type="button"
-                      onClick={() => void setActiveSpace(sp.id)}
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        void setActiveSpace(sp.id);
+                        showToast(`Switched to ${sp.name}`);
+                      }}
                       className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                         active
                           ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
@@ -1236,6 +1278,95 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
+            {/* Accent Color Swatches + Custom Color Picker / Hex Input */}
+            <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    Accent Color
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Pick a preset tone or choose your own custom hex color
+                  </p>
+                </div>
+                {accentColor !== DEFAULT_ACCENT_HEX && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      void updatePreferences({accentColor: DEFAULT_ACCENT_HEX});
+                    }}
+                    className="text-xs font-medium text-brand-ink hover:underline"
+                  >
+                    Reset to Soft Lilac
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {ACCENT_PRESETS.map((preset) => {
+                  const selected = accentColor.toUpperCase() === preset.hex.toUpperCase();
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.label}
+                      aria-label={`Accent ${preset.label}`}
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        void updatePreferences({accentColor: preset.hex});
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
+                        selected
+                          ? 'border-brand-ink bg-accent text-brand-ink'
+                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/40'
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
+                        style={{backgroundColor: preset.hex}}
+                      />
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
+
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-2 pr-2.5 py-1">
+                  <label className="relative inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full overflow-hidden border border-black/15">
+                    <input
+                      type="color"
+                      aria-label="Custom accent color picker"
+                      value={normalizeHexColor(accentColor)}
+                      onChange={(e) => {
+                        const next = normalizeHexColor(e.target.value);
+                        setCustomHexInput(next);
+                        void updatePreferences({accentColor: next});
+                      }}
+                      className="absolute inset-0 h-8 w-8 -translate-x-1 -translate-y-1 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                  </label>
+                  <span className="text-[11px] font-medium text-[#738291] dark:text-[#8E9EAE]">
+                    Custom
+                  </span>
+                  <input
+                    type="text"
+                    aria-label="Custom accent hex"
+                    maxLength={7}
+                    value={customHexInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCustomHexInput(val);
+                      if (/^#?[0-9a-fA-F]{6}$/.test(val.trim())) {
+                        void updatePreferences({accentColor: normalizeHexColor(val)});
+                      }
+                    }}
+                    placeholder="#D6D6FF"
+                    className="w-[70px] bg-transparent font-mono text-[11px] font-semibold uppercase text-[#111820] dark:text-[#F1F5F9] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
@@ -1478,6 +1609,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             open={openPersonalSection === 'workflow'}
             onToggle={togglePersonalSection}
           >
+            {/* Show Safe to Spend on Home Toggle */}
+            <div className="pb-4 border-b border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Show Safe to Spend on Home
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  Display your payday-adjusted spendable balance inside the Home hero card
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showSafeToSpend}
+                aria-label="Show Safe to Spend on Home"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void updatePreferences({showSafeToSpend: !showSafeToSpend});
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  showSafeToSpend ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                    showSafeToSpend ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
             {(() => {
               const {nextPaydayISO} = computeNextPaydayDate(getTodayISO(), paydaySchedule);
               const paydayDayOptions = Array.from({length: 31}, (_, idx) => {
@@ -2151,7 +2313,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Quick Reference: Shortcuts (desktop pointer devices) & Natural-Language Syntax */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-            <section className="hidden md:block surface-card rounded-[28px] p-5 space-y-3.5">
+            <section className="hidden lg:block surface-card rounded-[28px] p-5 space-y-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="icon-squircle flex h-8 w-8 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
                   <Keyboard className="h-4 w-4" />
