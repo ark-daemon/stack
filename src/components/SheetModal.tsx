@@ -62,6 +62,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
     >
       <motion.div
         ref={panelRef}
+        data-sheet-panel
         style={panelStyle}
         className={`w-full ${maxWidthClass} max-h-[85dvh] sm:max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
@@ -69,6 +70,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}
         <div
           {...dragHandlers}
+          data-sheet-handle
           className={`shrink-0 select-none touch-none bg-white/90 dark:bg-[#14121F]/90 backdrop-blur-md ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
@@ -107,6 +109,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
         <div
           ref={scrollBodyRef}
+          data-sheet-body
           className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
             footer ? '' : 'pb-[calc(28px+env(safe-area-inset-bottom))]'
           }`}

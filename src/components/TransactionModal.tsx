@@ -51,7 +51,6 @@ import {
 } from '../lib/selectOptions';
 import {CategoryIcon} from './CategoryIcon';
 import {DatePicker} from './DatePicker';
-import {TimePicker} from './TimePicker';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 
@@ -1639,14 +1638,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              <label
+                htmlFor="tx-native-time"
+                className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+              >
                 Time
               </label>
-              <TimePicker
-                variant="field"
+              <input
+                id="tx-native-time"
+                type="time"
                 disabled={isReadOnlyMemberTx}
                 value={time}
-                onChange={setTime}
+                onChange={(e) => setTime(e.target.value)}
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
 

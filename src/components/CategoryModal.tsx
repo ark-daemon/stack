@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Search, Trash2} from './icons';
+import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {
   CATEGORY_COLOR_META,
@@ -9,7 +9,7 @@ import {
   type CategoryColor,
   type CategoryIconKey,
 } from '../types/finance';
-import {CATEGORY_ICON_OPTIONS, CategoryIcon} from './CategoryIcon';
+import {IconPicker} from './IconPicker';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 
@@ -39,23 +39,12 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   const [groupId, setGroupId] = useState('');
   const [color, setColor] = useState<CategoryColor>('sage');
   const [icon, setIcon] = useState<CategoryIconKey>('layers');
-  const [iconSearch, setIconSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  const filteredIcons = useMemo(() => {
-    const q = iconSearch.trim().toLowerCase();
-    return q
-      ? CATEGORY_ICON_OPTIONS.filter(
-          (o) => o.label.toLowerCase().includes(q) || o.key.toLowerCase().includes(q)
-        )
-      : CATEGORY_ICON_OPTIONS;
-  }, [iconSearch]);
 
   useEffect(() => {
     if (!open) return;
     setError('');
-    setIconSearch('');
     if (editing) {
       setName(editing.name);
       setMonthlyLimit(String(editing.monthlyLimit));
@@ -236,45 +225,12 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Icon ({CATEGORY_ICON_OPTIONS.length})
-            </label>
-            <div className="relative w-40">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
-              <input
-                type="text"
-                value={iconSearch}
-                onChange={(e) => setIconSearch(e.target.value)}
-                placeholder="Search icons…"
-                aria-label="Search icons"
-                className="w-full min-h-[32px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-8 pr-2.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
-            {filteredIcons.map((opt) => {
-              const active = icon === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setIcon(opt.key)}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  className={`flex min-h-[40px] items-center justify-center rounded-xl border transition ${
-                    active
-                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
-                  }`}
-                >
-                  <CategoryIcon icon={opt.key} className="h-4 w-4" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <IconPicker
+          value={icon}
+          onChange={setIcon}
+          color={color}
+          label="Icon or Emoji"
+        />
 
         {error && (
           <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">

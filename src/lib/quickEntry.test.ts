@@ -5,6 +5,7 @@ import {
   getMerchantSuggestions,
   hasMathOperator,
   parseQuickEntry,
+  suggestCategory,
 } from './quickEntry';
 import {STARTER_CATEGORIES} from './seedData';
 import type {Account, BudgetCategory, Transaction} from '../types/finance';
@@ -289,4 +290,88 @@ test('getMerchantSuggestions excludes transfers/reconciliations/exact matches an
 
   assert.deepEqual(getMerchantSuggestions(txs, 'transfer', 'pick'), []);
   assert.deepEqual(getMerchantSuggestions(txs, 'expense', 'p'), []);
+});
+
+test('parseQuickEntry detects spoken currency words and strips tokens cleanly', () => {
+  const baht = parseQuickEntry('baht 105 snacks', SAMPLE_ACCOUNTS, SAMPLE_CATEGORIES, 'PHP');
+  assert.equal(baht.valid, true);
+  assert.equal(baht.currency, 'THB');
+  assert.equal(baht.currencyMatched, true);
+  assert.equal(baht.amount, 105);
+  assert.equal(baht.merchant, 'Snacks');
+
+  const yen = parseQuickEntry('1800 yen ramen', SAMPLE_ACCOUNTS, SAMPLE_CATEGORIES, 'PHP');
+  assert.equal(yen.currency, 'JPY');
+  assert.equal(yen.currencyMatched, true);
+  assert.equal(yen.amount, 1800);
+  assert.equal(yen.merchant, 'Ramen');
+
+  const won = parseQuickEntry('won 15000 samgyup', SAMPLE_ACCOUNTS, SAMPLE_CATEGORIES, 'PHP');
+  assert.equal(won.currency, 'KRW');
+  assert.equal(won.currencyMatched, true);
+  assert.equal(won.amount, 15000);
+  assert.equal(won.merchant, 'Samgyup');
+
+  const jollibee = parseQuickEntry(
+    '145+85 jollibee',
+    SAMPLE_ACCOUNTS,
+    SAMPLE_CATEGORIES,
+    'PHP'
+  );
+  assert.equal(jollibee.valid, true);
+  assert.equal(jollibee.amount, 230);
+  assert.equal(jollibee.amountExpression, '145+85');
+  assert.equal(jollibee.matchedCategory?.id, 'cat_food');
+  assert.equal(jollibee.categoryAutoMatched, true);
+});
+
+test('suggestCategory prioritizes user history before built-in PH dictionary', () => {
+  const starterCats: BudgetCategory[] = STARTER_CATEGORIES.map((c) => ({...c, ownerId: 'u1'}));
+  const history: Pick<
+    Transaction,
+    'type' | 'merchant' | 'note' | 'categoryId' | 'date' | 'isReconciliation'
+  >[] = [
+    {
+      type: 'expense',
+      merchant: 'Kanto Brew',
+      note: 'Matcha refill',
+      categoryId: starterCats.find((c) => c.name === 'Coffee')?.id ?? 'cat_coffee',
+      date: '2026-12-05',
+    },
+  ];
+
+  // Priority 1: personal history match beats generic keyword
+  const fromHistory = suggestCategory('245 kanto brew', history, starterCats, 'expense');
+  assert.equal(fromHistory?.source, 'history');
+  assert.equal(fromHistory?.category.name, 'Coffee');
+
+  // Priority 2: built-in PH dictionary matches Pickup Coffee, Jollibee, Meralco, Shopee, Mercury Drug
+  assert.equal(
+    suggestCategory('245 pickup coffee', [], starterCats, 'expense')?.category.name,
+    'Coffee'
+  );
+  assert.equal(
+    suggestCategory('145+85 jollibee', [], starterCats, 'expense')?.category.name,
+    'Dining'
+  );
+  assert.equal(
+    suggestCategory('meralco 4500', [], starterCats, 'expense')?.category.name,
+    'Electric'
+  );
+  assert.equal(
+    suggestCategory('shopee 699', [], starterCats, 'expense')?.category.name,
+    'Online'
+  );
+  assert.equal(
+    suggestCategory('mercury drug 320', [], starterCats, 'expense')?.category.name,
+    'Meds'
+  );
+  assert.equal(
+    suggestCategory('baht 105 snacks', [], starterCats, 'expense')?.category.name,
+    'Snacks'
+  );
+  assert.equal(
+    suggestCategory('chatgpt 1100', [], starterCats, 'expense')?.category.name,
+    'Cloud & AI'
+  );
 });

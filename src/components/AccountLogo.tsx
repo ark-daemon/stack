@@ -1,5 +1,6 @@
 import React, {useId, useState} from 'react';
 import {Banknote, Coins, CreditCard, Landmark, Smartphone, TrendingUp, Wallet} from './icons';
+import {getInitials} from '../lib/format';
 import {
   CATEGORY_COLOR_META,
   type AccountType,
@@ -1135,6 +1136,24 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
   }
 
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.teal;
+  const fallbackLabel = (institution || name || '').trim();
+  const showMonogram = Boolean(
+    fallbackLabel &&
+      accountType !== 'cash' &&
+      !/^(cash|wallet|checking|savings|bank|credit card)$/i.test(fallbackLabel)
+  );
+  if (showMonogram) {
+    const monoTextClass =
+      size === 'xs' ? 'text-[9px]' : size === 'sm' ? 'text-[11px]' : 'text-xs';
+    return (
+      <span
+        className={`icon-squircle inline-flex shrink-0 items-center justify-center font-bold uppercase tracking-tight select-none ring-1 ring-inset ring-[#15102A]/[0.06] dark:ring-white/[0.1] ${dims.box} ${monoTextClass} ${colorMeta.bg} ${colorMeta.text} ${className}`}
+      >
+        {getInitials(fallbackLabel)}
+      </span>
+    );
+  }
+
   const FallbackIcon =
     isCreditCard || accountType === 'stored_value'
       ? CreditCard

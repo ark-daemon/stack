@@ -8,7 +8,7 @@ import {
   type CategoryGroup,
   type CategoryIconKey,
 } from '../types/finance';
-import {CATEGORY_ICON_OPTIONS, CategoryIcon} from './CategoryIcon';
+import {IconPicker} from './IconPicker';
 import {SheetModal} from './SheetModal';
 
 interface CategoryGroupModalProps {
@@ -154,32 +154,12 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
-            Icon
-          </label>
-          <div className="grid grid-cols-6 gap-2">
-            {CATEGORY_ICON_OPTIONS.map((opt) => {
-              const active = icon === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setIcon(opt.key)}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  className={`flex min-h-[42px] items-center justify-center rounded-2xl border transition ${
-                    active
-                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
-                  }`}
-                >
-                  <CategoryIcon icon={opt.key} className="h-4 w-4" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <IconPicker
+          value={icon}
+          onChange={setIcon}
+          color={color}
+          label="Icon or Emoji"
+        />
 
         {error && (
           <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">

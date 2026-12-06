@@ -144,7 +144,8 @@ export type CategoryIconKey =
   | 'shield'
   | 'ticket'
   | 'camera'
-  | 'wallet';
+  | 'wallet'
+  | (string & {});
 
 export type NavTab =
   | 'overview'

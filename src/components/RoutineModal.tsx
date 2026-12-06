@@ -10,6 +10,7 @@ import {
   Trash2,
 } from './icons';
 import {CategoryIcon} from './CategoryIcon';
+import {IconPicker} from './IconPicker';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -403,6 +404,13 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
+
+            <IconPicker
+              value={icon}
+              onChange={setIcon}
+              color={color}
+              label="Routine Icon or Emoji"
+            />
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">

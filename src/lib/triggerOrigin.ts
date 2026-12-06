@@ -528,7 +528,7 @@ export function useFluidSheet({
         backdropProgress.set(progress);
 
         // Causal haptic tick at dismiss threshold crossing
-        const threshold = Math.min(130, ds.panelHeight * 0.28);
+        const threshold = Math.min(90, ds.panelHeight * 0.22);
         const nowCrossed = rawY >= threshold;
         if (nowCrossed !== ds.crossedDismiss) {
           ds.crossedDismiss = nowCrossed;
@@ -564,12 +564,12 @@ export function useFluidSheet({
 
       // Apple's momentum projection: decide target from where the flick is GOING
       const projectedY = currentY + project(vy, 0.995);
-      const dismissDistance = Math.min(115, ds.panelHeight * 0.24);
-      const dismissProjected = Math.min(145, ds.panelHeight * 0.3);
+      const dismissDistance = Math.min(90, ds.panelHeight * 0.22);
+      const dismissProjected = Math.min(125, ds.panelHeight * 0.28);
       const shouldDismiss =
         currentY > 12 &&
         vy > -220 &&
-        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 420);
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 380);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;
@@ -692,7 +692,7 @@ export function useFluidSheet({
       scale.set(1 - Math.min(0.035, rawY / 3200));
       backdropProgress.set(clamp(1 - rawY / Math.max(260, panelHeight * 0.85), 0, 1));
 
-      const threshold = Math.min(115, panelHeight * 0.24);
+      const threshold = Math.min(90, panelHeight * 0.22);
       const nowCrossed = rawY >= threshold;
       if (nowCrossed !== crossedDismiss) {
         crossedDismiss = nowCrossed;
@@ -712,12 +712,12 @@ export function useFluidSheet({
       const {vy} = tracker.getVelocity(performance.now());
       const currentY = y.get();
       const projectedY = currentY + project(vy, 0.995);
-      const dismissDistance = Math.min(115, panelHeight * 0.24);
-      const dismissProjected = Math.min(145, panelHeight * 0.3);
+      const dismissDistance = Math.min(90, panelHeight * 0.22);
+      const dismissProjected = Math.min(125, panelHeight * 0.28);
       const shouldDismiss =
         currentY > 12 &&
         vy > -220 &&
-        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 420);
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 380);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;

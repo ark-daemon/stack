@@ -20,11 +20,20 @@ export interface QuickEntryAccountOption {
   preset: string;
   accountType: AccountType;
   currency: CurrencyCode;
+  balance?: number;
   color: CategoryColor;
   scope?: 'mine' | 'together';
   isCreditCard?: boolean;
   statementBalance?: number;
   creditLimit?: number;
+}
+
+export type CategoryMatchSource = 'history' | 'direct' | 'keyword' | 'fallback';
+
+export interface CategorySuggestionResult {
+  category: BudgetCategory;
+  source: CategoryMatchSource;
+  matchedTerm?: string;
 }
 
 export interface ParsedQuickEntry {
@@ -33,6 +42,7 @@ export interface ParsedQuickEntry {
   amount: number;
   amountExpression?: string;
   currency: CurrencyCode;
+  currencyMatched?: boolean;
   currencyAmbiguous?: boolean;
   merchant: string;
   date: string;
@@ -40,6 +50,8 @@ export interface ParsedQuickEntry {
   matchedAccount?: QuickEntryAccountOption;
   matchedToAccount?: QuickEntryAccountOption;
   matchedCategory?: BudgetCategory;
+  categoryAutoMatched?: boolean;
+  categoryMatchSource?: CategoryMatchSource;
   inferredCategoryLabel: string;
 }
 
@@ -231,6 +243,15 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
     keywords: [
       'starbucks',
       'sbux',
+      'sb',
+      'pickup coffee',
+      'pickup',
+      'zus',
+      'dunkin',
+      'tim hortons',
+      "bo's",
+      'bos coffee',
+      'highlands',
       'coffee',
       'latte',
       'matcha',
@@ -238,9 +259,8 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
       'milk tea',
       'milktea',
       'boba',
-      'zus',
-      'pickup coffee',
-      'highlands',
+      'coco',
+      'gong cha',
     ],
     categoryHints: ['coffee', 'snack', 'dining', 'food'],
     label: 'Coffee',
@@ -254,49 +274,68 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
     keywords: [
       'grocery',
       'groceries',
+      'sm supermarket',
       'sm groceries',
       'south groceries',
+      'savemore',
+      'puregold',
+      'robinsons',
+      's&r',
       'snr',
       'landers',
-      'puregold',
-      'sm supermarket',
-      'robinsons',
+      'palengke',
+      '7-eleven',
+      '711',
+      'lawson',
+      'uncle john',
+      'alfamart',
     ],
     categoryHints: ['grocer', 'food'],
     label: 'Groceries',
   },
   {
+    keywords: ['snacks', 'snack', 'merienda', 'kwek'],
+    categoryHints: ['snack', 'coffee', 'dining', 'food'],
+    label: 'Snacks',
+  },
+  {
     keywords: [
+      'jollibee',
       'mcdo',
       'mcdonalds',
-      'jollibee',
+      "mcdonald's",
+      'kfc',
       'chowking',
       'mang inasal',
-      'kfc',
+      'greenwich',
+      'bonchon',
+      'frankies',
+      'kanto',
       'samgyup',
       'pho',
       'ramen',
       'lunch',
       'dinner',
       'breakfast',
-      'kwek',
-      'snack',
     ],
-    categoryHints: ['dining', 'snack', 'food', 'eat', 'restaurant'],
+    categoryHints: ['dining', 'food', 'eat', 'restaurant', 'snack'],
     label: 'Dining',
   },
   {
     keywords: [
-      'jeep',
-      'jeepney',
-      'trike',
-      'tricycle',
+      'beep',
       'mrt',
       'lrt',
       'pnr',
-      'bus',
       'carousel',
-      'beep',
+      'edsa',
+      'jeepney',
+      'jeep',
+      'tricycle',
+      'trike',
+      'bus',
+      'uv',
+      'fx',
       'filipay',
       'commute',
     ],
@@ -304,82 +343,104 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
     label: 'Commute',
   },
   {
-    keywords: ['angkas', 'moveit', 'move it', 'joyride', 'grab', 'indrive', 'taxi'],
+    keywords: ['angkas', 'moveit', 'move it', 'joyride', 'grabcar', 'grab', 'indrive', 'taxi'],
     categoryHints: ['rides', 'ride', 'transport', 'commute'],
     label: 'Rides',
   },
   {
-    keywords: ['gas', 'fuel', 'diesel', 'petron', 'shell', 'caltex', 'unioil', 'seaoil', 'cleanfuel'],
+    keywords: ['petron', 'shell', 'caltex', 'unioil', 'seaoil', 'cleanfuel', 'gas', 'fuel', 'diesel'],
     categoryHints: ['fuel', 'transport', 'car'],
     label: 'Fuel',
   },
   {
-    keywords: ['toll', 'rfid', 'easytrip', 'autosweep', 'slex', 'nlex', 'skyway', 'parking'],
+    keywords: ['carwash', 'vulcanizing'],
+    categoryHints: ['car care', 'car', 'transport', 'upkeep'],
+    label: 'Car Care',
+  },
+  {
+    keywords: ['easytrip', 'autosweep', 'rfid', 'toll', 'slex', 'nlex', 'skyway', 'parking'],
     categoryHints: ['tolls', 'park', 'transport', 'car'],
     label: 'Tolls & Park',
   },
   {
-    keywords: [
-      'meralco',
-      'maynilad',
-      'manila water',
-      'pldt',
-      'converge',
-      'globe',
-      'smart',
-      'dito',
-      'rent',
-      'condo',
-      'assoc',
-      'dues',
-      'electric',
-      'water',
-      'internet',
-      'wifi',
-    ],
-    categoryHints: ['rent', 'electric', 'water', 'internet', 'mobile', 'housing', 'utilit', 'bill', 'home'],
-    label: 'Bills & Home',
+    keywords: ['meralco', 'electric', 'electricity'],
+    categoryHints: ['electric', 'utilit', 'bill', 'home'],
+    label: 'Electric',
   },
   {
-    keywords: ['shopee', 'lazada', 'tiktok', 'amazon', 'shein', 'zalora', 'uniqlo', 'nike', 'zara'],
-    categoryHints: ['online', 'clothes', 'shop', 'lifestyle'],
+    keywords: ['maynilad', 'manila water', 'water'],
+    categoryHints: ['water', 'utilit', 'bill', 'home'],
+    label: 'Water',
+  },
+  {
+    keywords: ['pldt', 'converge', 'internet', 'wifi', 'fiber'],
+    categoryHints: ['internet', 'wifi', 'utilit', 'bill', 'home'],
+    label: 'Internet',
+  },
+  {
+    keywords: ['globe', 'smart', 'dito', 'gomo', 'load', 'promo'],
+    categoryHints: ['mobile', 'telco', 'load', 'bill', 'utilit'],
+    label: 'Mobile',
+  },
+  {
+    keywords: ['rent', 'condo', 'assoc dues', 'assoc', 'dues'],
+    categoryHints: ['rent', 'housing', 'condo', 'home', 'bill'],
+    label: 'Rent',
+  },
+  {
+    keywords: ['chatgpt', 'openai', 'claude', 'cursor', 'vercel', 'supabase', 'canva', 'adobe', 'icloud', 'gemini'],
+    categoryHints: ['cloud', 'apps', 'sub', 'digital', 'stream'],
+    label: 'Cloud & AI',
+  },
+  {
+    keywords: ['steam', 'psn', 'valorant'],
+    categoryHints: ['games', 'game', 'apps', 'digital', 'leisure'],
+    label: 'Games',
+  },
+  {
+    keywords: ['spotify', 'netflix', 'youtube', 'disney', 'apple', 'cinema', 'movie', 'date', 'flowers'],
+    categoryHints: ['streaming', 'apps', 'events', 'hangouts', 'dates', 'sub', 'leisure', 'shop'],
+    label: 'Streaming',
+  },
+  {
+    keywords: ['uniqlo', 'zara', 'h&m', 'shein', 'zalora', 'nike'],
+    categoryHints: ['clothes', 'apparel', 'shop', 'online', 'lifestyle'],
+    label: 'Clothes',
+  },
+  {
+    keywords: ['shopee', 'lazada', 'tiktok shop', 'tiktok', 'amazon'],
+    categoryHints: ['online', 'shop', 'lifestyle'],
     label: 'Online',
   },
   {
-    keywords: [
-      'spotify',
-      'netflix',
-      'youtube',
-      'icloud',
-      'chatgpt',
-      'claude',
-      'gemini',
-      'canva',
-      'cinema',
-      'movie',
-      'steam',
-      'date',
-      'flowers',
-    ],
-    categoryHints: ['streaming', 'cloud', 'apps', 'dates', 'events', 'games', 'shop', 'stream', 'sub', 'leisure'],
-    label: 'Digital & Fun',
+    keywords: ['mercury drug', 'mercury', 'watsons', 'southstar', 'tgp', 'rose pharmacy', 'pharmacy', 'medicine', 'vitamins'],
+    categoryHints: ['med', 'pharmacy', 'health', 'wellness'],
+    label: 'Meds',
   },
   {
-    keywords: [
-      'mercury',
-      'watsons',
-      'pharmacy',
-      'medicine',
-      'gym',
-      'anytime',
-      'dentist',
-      'clinic',
-      'hospital',
-      'doctor',
-      'vitamins',
-    ],
-    categoryHints: ['health', 'wellness', 'fitness', 'med'],
-    label: 'Health & Wellness',
+    keywords: ['hospital', 'clinic', 'dentist', 'doctor'],
+    categoryHints: ['doctor', 'medical', 'health', 'wellness'],
+    label: 'Doctor',
+  },
+  {
+    keywords: ['gym', 'anytime fitness', 'anytime'],
+    categoryHints: ['fitness', 'gym', 'health', 'wellness'],
+    label: 'Fitness',
+  },
+  {
+    keywords: ['haircut', 'barber', 'salon'],
+    categoryHints: ['self-care', 'care', 'personal', 'groom', 'lifestyle', 'health'],
+    label: 'Self-Care',
+  },
+  {
+    keywords: ['laundry'],
+    categoryHints: ['upkeep', 'home', 'self-care', 'personal', 'bill'],
+    label: 'Upkeep',
+  },
+  {
+    keywords: ['vet', 'pet'],
+    categoryHints: ['pet', 'health', 'personal', 'lifestyle'],
+    label: 'Pets',
   },
   {
     keywords: ['cebu pacific', 'cebupac', 'pal', 'airasia', 'hotel', 'airbnb', 'flight', 'klook'],
@@ -387,6 +448,163 @@ const MERCHANT_CATEGORY_HINTS: {keywords: string[]; categoryHints: string[]; lab
     label: 'Travel & Trips',
   },
 ];
+
+function keywordMatchesHaystack(haystack: string, keyword: string): boolean {
+  if (keyword.includes(' ') || keyword.includes('&') || keyword.includes('-') || keyword.includes("'")) {
+    return haystack.includes(keyword);
+  }
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+}
+
+/**
+ * Local, synchronous auto-category engine for Quick Entry:
+ * Priority 1: User's own recent transaction history (learns personal merchants & notes).
+ * Priority 2: Direct category name match, then built-in Everyday & PH keyword dictionary.
+ */
+export function suggestCategory(
+  text: string,
+  recentTransactions: Pick<
+    Transaction,
+    'type' | 'merchant' | 'note' | 'categoryId' | 'date' | 'isReconciliation'
+  >[],
+  categories: BudgetCategory[],
+  txType: TransactionType = 'expense'
+): CategorySuggestionResult | null {
+  if (txType === 'transfer') return null;
+  const clean = text.trim().toLowerCase();
+  if (clean.length < 2) return null;
+
+  const pool =
+    txType === 'income'
+      ? categories.filter((c) => c.categoryType === 'income')
+      : categories.filter((c) => c.categoryType !== 'income');
+  if (pool.length === 0) return null;
+
+  const poolById = new Map(pool.map((c) => [c.id, c]));
+
+  // Strip numbers, currency symbols/words, and stop words to get clean searchable merchant text
+  const cleanedText = clean
+    .replace(/#[a-z0-9_-]+/gi, ' ')
+    .replace(/[₱$€£¥₩฿₫₹]/g, ' ')
+    .replace(/\b\d+(?:[.,]\d+)?[km]?\b/gi, ' ')
+    .replace(/\b(php|usd|thb|baht|jpy|yen|sgd|krw|won|eur|gbp|hkd|twd|aud|cad|pesos?|dollars?|euros?|pounds?)\b/gi, ' ')
+    .replace(/\b(at|on|via|using|from|to|for|today|yesterday)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleanedText.length < 2) return null;
+
+  const tokens = cleanedText.split(/[^a-z0-9&'-]+/).filter((t) => t.length >= 2);
+
+  // Priority 1: Strong User History match (exact or full-merchant phrase match)
+  const strongHistoryScores = new Map<string, {score: number; latestDate: string; term: string}>();
+  const weakHistoryScores = new Map<string, {score: number; latestDate: string; term: string}>();
+  for (const tx of recentTransactions) {
+    if (tx.isReconciliation || tx.type !== txType) continue;
+    if (!tx.categoryId || !poolById.has(tx.categoryId)) continue;
+    const pastMerchant = (tx.merchant || '').trim().toLowerCase();
+    const pastNote = (tx.note || '').trim().toLowerCase();
+    if (!pastMerchant && !pastNote) continue;
+
+    if (
+      pastMerchant.length >= 3 &&
+      (cleanedText.includes(pastMerchant) || pastMerchant.includes(cleanedText))
+    ) {
+      const weight = pastMerchant === cleanedText ? 6 : 4;
+      const prev = strongHistoryScores.get(tx.categoryId);
+      strongHistoryScores.set(tx.categoryId, {
+        score: (prev?.score ?? 0) + weight,
+        latestDate: !prev || tx.date > prev.latestDate ? tx.date : prev.latestDate,
+        term: prev && prev.score >= weight ? prev.term : pastMerchant,
+      });
+      continue;
+    }
+
+    let weakWeight = 0;
+    let weakTerm = '';
+    if (pastMerchant.length >= 3) {
+      const strongToken = tokens.find(
+        (tok) => tok.length >= 4 && keywordMatchesHaystack(pastMerchant, tok)
+      );
+      if (strongToken) {
+        weakWeight = 2;
+        weakTerm = strongToken;
+      }
+    }
+    if (weakWeight === 0 && pastNote.length >= 3) {
+      const noteToken = tokens.find(
+        (tok) => tok.length >= 4 && keywordMatchesHaystack(pastNote, tok)
+      );
+      if (noteToken) {
+        weakWeight = 1;
+        weakTerm = noteToken;
+      }
+    }
+    if (weakWeight > 0) {
+      const prev = weakHistoryScores.get(tx.categoryId);
+      weakHistoryScores.set(tx.categoryId, {
+        score: (prev?.score ?? 0) + weakWeight,
+        latestDate: !prev || tx.date > prev.latestDate ? tx.date : prev.latestDate,
+        term: prev && prev.score >= weakWeight ? prev.term : weakTerm,
+      });
+    }
+  }
+
+  const pickBestScore = (
+    scores: Map<string, {score: number; latestDate: string; term: string}>
+  ): CategorySuggestionResult | null => {
+    if (scores.size === 0) return null;
+    let bestId: string | null = null;
+    let bestScore = -1;
+    let bestDate = '';
+    let bestTerm = '';
+    for (const [catId, info] of scores.entries()) {
+      if (info.score > bestScore || (info.score === bestScore && info.latestDate > bestDate)) {
+        bestId = catId;
+        bestScore = info.score;
+        bestDate = info.latestDate;
+        bestTerm = info.term;
+      }
+    }
+    if (!bestId) return null;
+    const cat = poolById.get(bestId);
+    return cat ? {category: cat, source: 'history', matchedTerm: bestTerm} : null;
+  };
+
+  const strongHistoryHit = pickBestScore(strongHistoryScores);
+  if (strongHistoryHit) return strongHistoryHit;
+
+  // Priority 2A: Direct match against user's category names
+  const longTokens = tokens.filter((t) => t.length >= 3);
+  if (longTokens.length > 0) {
+    const directCat = pool.find((c) => {
+      const catWords = c.name.toLowerCase().split(/[^a-z0-9]+/);
+      return longTokens.some((tok) =>
+        catWords.some((w) => w.startsWith(tok) || (tok.startsWith(w) && w.length >= 3))
+      );
+    });
+    if (directCat) {
+      return {category: directCat, source: 'direct', matchedTerm: directCat.name};
+    }
+  }
+
+  // Priority 2B: Built-in Everyday & PH Keyword Dictionary
+  for (const rule of MERCHANT_CATEGORY_HINTS) {
+    const matchedKw = rule.keywords.find((kw) => keywordMatchesHaystack(cleanedText, kw));
+    if (matchedKw) {
+      for (const hint of rule.categoryHints) {
+        const foundCat = pool.find((c) => c.name.toLowerCase().includes(hint));
+        if (foundCat) {
+          return {category: foundCat, source: 'keyword', matchedTerm: matchedKw};
+        }
+      }
+    }
+  }
+
+  // Priority 2C: Weaker single-token history fallback
+  return pickBestScore(weakHistoryScores);
+}
 
 const WEEKDAYS: Record<string, number> = {
   sunday: 0,
@@ -461,6 +679,7 @@ export function buildAccountOptions(
     preset: acc.preset,
     accountType: acc.accountType,
     currency: acc.currency,
+    balance: acc.balance,
     color: acc.color,
     scope: acc.scope,
     isCreditCard: false,
@@ -531,7 +750,11 @@ export function parseQuickEntry(
   accounts: Account[],
   categories: BudgetCategory[],
   defaultCurrency: CurrencyCode,
-  creditCards: CreditCard[] = []
+  creditCards: CreditCard[] = [],
+  recentTransactions: Pick<
+    Transaction,
+    'type' | 'merchant' | 'note' | 'categoryId' | 'date' | 'isReconciliation'
+  >[] = []
 ): ParsedQuickEntry {
   const allAccountOptions = buildAccountOptions(accounts, creditCards);
   const trimmed = rawInput.trim();
@@ -615,13 +838,14 @@ export function parseQuickEntry(
   let currencyAmbiguous = false;
 
   const prefixedPatterns: {regex: RegExp; code: CurrencyCode}[] = [
+    {regex: /US\$\s*/i, code: 'USD'},
     {regex: /S\$\s*/i, code: 'SGD'},
     {regex: /HK\$\s*/i, code: 'HKD'},
     {regex: /NT\$\s*/i, code: 'TWD'},
     {regex: /NZ\$\s*/i, code: 'NZD'},
     {regex: /MX\$\s*/i, code: 'MXN'},
     {regex: /A\$\s*/i, code: 'AUD'},
-    {regex: /CA\$\s*/i, code: 'CAD'},
+    {regex: /CA?\$\s*/i, code: 'CAD'},
     {regex: /R\$\s*/i, code: 'BRL'},
     {regex: /\bRM\s*(?=\d)/i, code: 'MYR'},
     {regex: /₱\s*/, code: 'PHP'},
@@ -637,6 +861,17 @@ export function parseQuickEntry(
     {regex: /₦\s*/, code: 'NGN'},
     {regex: /₴\s*/, code: 'UAH'},
     {regex: /₽\s*/, code: 'RUB'},
+  ];
+
+  // Spoken / common currency words (e.g. "baht 105 snacks", "1800 yen ramen", "15000 won kbbq")
+  const SPOKEN_CURRENCY_ALIASES: {regex: RegExp; code: CurrencyCode; requireAdjacentNumber?: boolean}[] = [
+    {regex: /\bbaht\b/i, code: 'THB'},
+    {regex: /\byen\b/i, code: 'JPY'},
+    {regex: /\bpesos?\b/i, code: 'PHP'},
+    {regex: /\bdollars?\b/i, code: 'USD'},
+    {regex: /\beuros?\b/i, code: 'EUR'},
+    {regex: /\bpounds?\b/i, code: 'GBP'},
+    {regex: /\bwon\b/i, code: 'KRW', requireAdjacentNumber: true},
   ];
 
   // ISO codes that collide with common English words require adjacency to a number (e.g. "500 TRY" or "TRY 500")
@@ -688,9 +923,38 @@ export function parseQuickEntry(
       }
     }
 
+    if (!matchedCurrency) {
+      for (const alias of SPOKEN_CURRENCY_ALIASES) {
+        if (alias.requireAdjacentNumber) {
+          const word = alias.regex.source;
+          const afterRe = new RegExp(`(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)\\s+(?:${word})`, 'i');
+          const beforeRe = new RegExp(`(?:${word})\\s+(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)`, 'i');
+          const afterM = working.match(afterRe);
+          const beforeM = !afterM ? working.match(beforeRe) : null;
+          if (afterM) {
+            currency = alias.code;
+            working = working.replace(afterM[0], afterM[1]);
+            matchedCurrency = true;
+            break;
+          } else if (beforeM) {
+            currency = alias.code;
+            working = working.replace(beforeM[0], beforeM[1]);
+            matchedCurrency = true;
+            break;
+          }
+        } else if (alias.regex.test(working)) {
+          currency = alias.code;
+          working = working.replace(alias.regex, ' ');
+          matchedCurrency = true;
+          break;
+        }
+      }
+    }
+
     if (!matchedCurrency && /\$/.test(working)) {
       currency = 'USD';
       currencyAmbiguous = true;
+      matchedCurrency = true;
       working = working.replace(/\$/g, ' ');
     }
   }
@@ -798,8 +1062,10 @@ export function parseQuickEntry(
         : 'Quick Expense';
   }
 
-  // 8. Infer category from merchant/tags
+  // 8. Infer category via Priority 1 (user history) -> Priority 2 (direct / everyday + PH keywords) -> fallback
   let matchedCategory: BudgetCategory | undefined;
+  let categoryAutoMatched = false;
+  let categoryMatchSource: CategoryMatchSource | undefined;
   let inferredCategoryLabel =
     type === 'transfer'
       ? 'Transfer'
@@ -807,52 +1073,36 @@ export function parseQuickEntry(
         ? 'Salary'
         : categories[0]?.name ?? 'General';
 
-  if (type === 'expense') {
-    const expenseCategories = categories.filter((c) => c.categoryType !== 'income');
-    const searchHaystack = `${merchant} ${tags.join(' ')}`.toLowerCase();
-    const merchantTokens = searchHaystack
-      .split(/[^a-z0-9]+/)
-      .filter((tok) => tok.length >= 3);
+  if (type === 'expense' || type === 'income') {
+    const typeCategories =
+      type === 'income'
+        ? categories.filter((c) => c.categoryType === 'income')
+        : categories.filter((c) => c.categoryType !== 'income');
+    const searchHaystack = `${merchant} ${tags.join(' ')}`.trim();
 
-    // 1. Prefer direct token match against the user's own expense category names first
-    if (merchantTokens.length > 0) {
-      matchedCategory = expenseCategories.find((c) => {
-        const catWords = c.name.toLowerCase().split(/[^a-z0-9]+/);
-        return merchantTokens.some((tok) => catWords.some((w) => w.startsWith(tok) || tok.startsWith(w) && w.length >= 3));
-      });
-      if (matchedCategory) {
-        inferredCategoryLabel = matchedCategory.name;
-      }
-    }
-
-    // 2. Fall back to generic merchant/keyword hints (respecting hint priority order)
-    if (!matchedCategory) {
+    const suggestion = suggestCategory(searchHaystack, recentTransactions, categories, type);
+    if (suggestion) {
+      matchedCategory = suggestion.category;
+      inferredCategoryLabel = suggestion.category.name;
+      categoryAutoMatched = true;
+      categoryMatchSource = suggestion.source;
+    } else if (type === 'expense') {
+      const lowerHaystack = searchHaystack.toLowerCase();
       for (const rule of MERCHANT_CATEGORY_HINTS) {
-        if (rule.keywords.some((kw) => searchHaystack.includes(kw))) {
+        if (rule.keywords.some((kw) => keywordMatchesHaystack(lowerHaystack, kw))) {
           inferredCategoryLabel = rule.label;
-          for (const hint of rule.categoryHints) {
-            const foundCat = expenseCategories.find((c) =>
-              c.name.toLowerCase().includes(hint)
-            );
-            if (foundCat) {
-              matchedCategory = foundCat;
-              inferredCategoryLabel = foundCat.name;
-              break;
-            }
-          }
           break;
         }
       }
-    }
-
-    // 3. Final fallback to first expense category (never pick an income category)
-    if (!matchedCategory) {
-      matchedCategory = expenseCategories.find((c) => searchHaystack.includes(c.name.toLowerCase()));
-      if (matchedCategory) inferredCategoryLabel = matchedCategory.name;
-      else if (expenseCategories[0]) {
-        matchedCategory = expenseCategories[0];
-        inferredCategoryLabel = expenseCategories[0].name;
+      if (typeCategories[0]) {
+        matchedCategory = typeCategories[0];
+        if (!inferredCategoryLabel) inferredCategoryLabel = typeCategories[0].name;
+        categoryMatchSource = 'fallback';
       }
+    } else if (type === 'income' && typeCategories[0]) {
+      matchedCategory = typeCategories[0];
+      inferredCategoryLabel = typeCategories[0].name;
+      categoryMatchSource = 'fallback';
     }
   }
 
@@ -862,6 +1112,7 @@ export function parseQuickEntry(
     amount,
     amountExpression,
     currency,
+    currencyMatched: matchedCurrency,
     currencyAmbiguous,
     merchant,
     date,
@@ -869,6 +1120,8 @@ export function parseQuickEntry(
     matchedAccount,
     matchedToAccount,
     matchedCategory,
+    categoryAutoMatched,
+    categoryMatchSource,
     inferredCategoryLabel,
   };
 }

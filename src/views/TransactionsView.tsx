@@ -23,6 +23,7 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {DatePicker} from '../components/DatePicker';
+import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {TransactionModal} from '../components/TransactionModal';
@@ -2102,25 +2103,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         className="relative surface-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:border-brand-ink/35 active:scale-[0.995] transition"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div
-                            className={`icon-squircle h-9 w-9 rounded-xl flex shrink-0 items-center justify-center ${
-                              isReconciliation
-                                ? 'bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
-                                : isTransfer
-                                  ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-                                  : isIncome
-                                    ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                                    : `${tone.bg} ${tone.text}`
-                            }`}
-                          >
-                            {isReconciliation ? (
-                              <Scale className="h-4 w-4" weight="duotone" />
-                            ) : isTransfer ? (
-                              <ArrowLeftRight className="h-4 w-4" weight="duotone" />
-                            ) : (
-                              <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
-                            )}
-                          </div>
+                          {!isReconciliation && !isTransfer && resolveMerchantBrand(tx.merchant) ? (
+                            <MerchantLogo name={tx.merchant} color={cat?.color ?? 'slate'} size="sm" />
+                          ) : (
+                            <div
+                              className={`icon-squircle h-9 w-9 rounded-xl flex shrink-0 items-center justify-center ${
+                                isReconciliation
+                                  ? 'bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
+                                  : isTransfer
+                                    ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+                                    : isIncome
+                                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                      : `${tone.bg} ${tone.text}`
+                              }`}
+                            >
+                              {isReconciliation ? (
+                                <Scale className="h-4 w-4" weight="duotone" />
+                              ) : isTransfer ? (
+                                <ArrowLeftRight className="h-4 w-4" weight="duotone" />
+                              ) : (
+                                <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
+                              )}
+                            </div>
+                          )}
                           <div className="min-w-0 flex-1">
                             <p
                               dir="auto"
@@ -2264,25 +2269,34 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   className="flex w-full min-h-[48px] items-center justify-between gap-2.5 bg-white dark:bg-[#14121F] px-3.5 sm:px-4 py-2 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`icon-squircle h-8 w-8 rounded-xl flex shrink-0 items-center justify-center ${
-                        isReconciliation
-                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                          : isTransfer
-                            ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-                            : isIncome
-                              ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : `${tone.bg} ${tone.text}`
-                      }`}
-                    >
-                      {isReconciliation ? (
-                        <Scale className="h-3.5 w-3.5" weight="duotone" />
-                      ) : isTransfer ? (
-                        <ArrowLeftRight className="h-3.5 w-3.5" weight="duotone" />
-                      ) : (
-                        <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-3.5 w-3.5" />
-                      )}
-                    </div>
+                    {!isReconciliation && !isTransfer && resolveMerchantBrand(tx.merchant) ? (
+                      <MerchantLogo
+                        name={tx.merchant}
+                        color={cat?.color ?? 'slate'}
+                        size="xs"
+                        className="h-8 w-8 rounded-xl"
+                      />
+                    ) : (
+                      <div
+                        className={`icon-squircle h-8 w-8 rounded-xl flex shrink-0 items-center justify-center ${
+                          isReconciliation
+                            ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                            : isTransfer
+                              ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+                              : isIncome
+                                ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                : `${tone.bg} ${tone.text}`
+                        }`}
+                      >
+                        {isReconciliation ? (
+                          <Scale className="h-3.5 w-3.5" weight="duotone" />
+                        ) : isTransfer ? (
+                          <ArrowLeftRight className="h-3.5 w-3.5" weight="duotone" />
+                        ) : (
+                          <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                    )}
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">

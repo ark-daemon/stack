@@ -12,6 +12,7 @@ import {
   Repeat,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
+import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
 import {RecurringModal} from '../components/RecurringModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -201,23 +202,27 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           }}
           className="flex flex-1 items-start gap-3.5 min-w-0 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
         >
-          <div
-            className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-              item.status === 'paused'
-                ? 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#738291] dark:text-[#6E7E8F]'
-                : overdue
-                  ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
-                  : isIncome
-                    ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                    : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-            }`}
-          >
-            {item.status === 'paused' ? (
-              <PauseCircle className="h-4.5 w-4.5" />
-            ) : (
-              <Repeat className="h-4.5 w-4.5" />
-            )}
-          </div>
+          {item.status !== 'paused' && resolveMerchantBrand(item.title) ? (
+            <MerchantLogo name={item.title} color="indigo" size="md" className="mt-0.5" />
+          ) : (
+            <div
+              className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                item.status === 'paused'
+                  ? 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#738291] dark:text-[#6E7E8F]'
+                  : overdue
+                    ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+                    : isIncome
+                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
+              }`}
+            >
+              {item.status === 'paused' ? (
+                <PauseCircle className="h-4.5 w-4.5" />
+              ) : (
+                <Repeat className="h-4.5 w-4.5" />
+              )}
+            </div>
+          )}
 
           <div className="min-w-0 flex-1">
             <p

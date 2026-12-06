@@ -26,6 +26,7 @@ import {
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
+import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
@@ -1465,11 +1466,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           className="group flex items-center justify-between gap-2.5 rounded-2xl px-2.5 py-2.5 hover:bg-[#F7F6FC] dark:hover:bg-[#1B182C] transition cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
-                            >
-                              <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
-                            </span>
+                            {!isTransfer && !isReconciliation && resolveMerchantBrand(tx.merchant) ? (
+                              <MerchantLogo name={tx.merchant} color={cat?.color ?? 'slate'} size="sm" />
+                            ) : (
+                              <span
+                                className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
+                              >
+                                <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
+                              </span>
+                            )}
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <p className="text-xs sm:text-sm font-semibold truncate text-[#141224] dark:text-[#F4F3FB]">
@@ -1655,16 +1660,24 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {dueSoonBills.slice(0, 3).map((bill) => (
                   <div
                     key={bill.id}
-                    className="flex items-center justify-between gap-2 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] px-3 py-2.5 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="font-semibold truncate text-[#141224] dark:text-white">
-                        {bill.title}
-                      </p>
-                      <p className="text-[11px] text-[#76728C] dark:text-[#9A95B5]">
-                        Due {formatShortDate(bill.nextDueDate)}
-                        {bill.accountName ? ` · ${bill.accountName}` : ''}
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <MerchantLogo
+                        name={bill.title}
+                        color="indigo"
+                        size="xs"
+                        showMonogramFallback
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate text-[#141224] dark:text-white">
+                          {bill.title}
+                        </p>
+                        <p className="text-[11px] text-[#76728C] dark:text-[#9A95B5]">
+                          Due {formatShortDate(bill.nextDueDate)}
+                          {bill.accountName ? ` · ${bill.accountName}` : ''}
+                        </p>
+                      </div>
                     </div>
                     <button
                       type="button"
