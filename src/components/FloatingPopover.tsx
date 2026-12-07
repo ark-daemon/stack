@@ -105,7 +105,11 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     };
 
     let rafId = 0;
-    const handleReposition = () => {
+    const handleReposition = (e?: Event) => {
+      // Ignore internal scroll inside the popover's own scrollable list
+      if (e && e.type === 'scroll' && e.target instanceof Node && popoverRef.current?.contains(e.target)) {
+        return;
+      }
       if (rafId !== 0) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;

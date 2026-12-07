@@ -42,78 +42,8 @@ interface NotificationsSheetProps {
   onNavigate: (tab: NavTab) => void;
 }
 
-export function useNotificationAlertCount(): number {
-  const {
-    profile,
-    recurringItems,
-    loans,
-    creditCards,
-    accounts,
-    categories,
-    transactions,
-    currency,
-    convertToBase,
-    autoDeductedNotices,
-  } = useFinance();
-
-  return useMemo(() => {
-    const prefs = profile?.notificationPrefs;
-    const today = getTodayISO();
-    const soon = shiftIsoDate(today, 3);
-    const monthKey = getCurrentMonthKey();
-    let count = autoDeductedNotices.length;
-
-    if (prefs?.billsDue !== false) {
-      count += recurringItems.filter(
-        (r) => r.status === 'active' && r.nextDueDate <= soon
-      ).length;
-    }
-
-    if (prefs?.loansDue !== false) {
-      count += loans.filter(
-        (l) => l.remainingBalance > 0 && getNextLoanDueDate(l, today) <= soon
-      ).length;
-      const todayDay = new Date().getDate();
-      count += creditCards.filter((c) => {
-        if (c.statementBalance <= 0) return false;
-        const diff = c.dueDay - todayDay;
-        return diff >= 0 && diff <= 3;
-      }).length;
-    }
-
-    if (prefs?.lowBalance !== false) {
-      count += accounts.filter((a) => isAccountLowBalance(a)).length;
-    }
-
-    if (prefs?.budgetAlerts !== false) {
-      const spentMap = new Map<string, number>();
-      for (const tx of transactions) {
-        if (tx.monthKey !== monthKey || tx.type !== 'expense' || isExcludedFromCashflow(tx)) continue;
-        spentMap.set(
-          tx.categoryId,
-          (spentMap.get(tx.categoryId) ?? 0) + convertToBase(tx.amount, tx.currency ?? currency)
-        );
-      }
-      count += categories.filter((c) => {
-        if (c.categoryType === 'income' || !c.monthlyLimit || c.monthlyLimit <= 0) return false;
-        return (spentMap.get(c.id) ?? 0) >= c.monthlyLimit * 0.9;
-      }).length;
-    }
-
-    return count;
-  }, [
-    profile?.notificationPrefs,
-    recurringItems,
-    loans,
-    creditCards,
-    accounts,
-    categories,
-    transactions,
-    currency,
-    convertToBase,
-    autoDeductedNotices.length,
-  ]);
-}
+import {useNotificationAlertCount} from '../lib/notificationAlerts';
+export {useNotificationAlertCount};
 
 export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
   open,

@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -32,19 +32,26 @@ import {
   Wallet,
   type AppIcon,
 } from './components/icons';
-import {StakdMark} from './components/CategoryIcon';
+import {StakdMark} from './components/StakdMark';
 import {DesktopSidebar} from './components/DesktopSidebar';
 import {ErrorBoundary} from './components/ErrorBoundary';
-import {NotificationsSheet, useNotificationAlertCount} from './components/NotificationsSheet';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
 import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/react';
-import {FinanceProvider, useFinance} from './context/FinanceContext';
+import {
+  FinanceProvider,
+  useFinanceActions,
+  useFinanceAuth,
+  useFinanceLedger,
+  useFinanceUI,
+  usePrivacyMode,
+} from './context/FinanceContext';
 import {ToastProvider, useToast} from './context/ToastContext';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {formatCurrency, getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
+import {useNotificationAlertCount} from './lib/notificationAlerts';
 import {sendLocalSystemNotification} from './lib/pushNotifications';
 import {
   getInteractiveTourStorageKey,
@@ -62,7 +69,13 @@ import {
   type Transaction,
   type TransactionType,
 } from './types/finance';
-import {SignInView} from './views/SignInView';
+
+const SignInView = lazy(() =>
+  import('./views/SignInView').then((m) => ({default: m.SignInView}))
+);
+const NotificationsSheet = lazy(() =>
+  import('./components/NotificationsSheet').then((m) => ({default: m.NotificationsSheet}))
+);
 
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({default: m.AccountModal}))
@@ -145,9 +158,6 @@ const SettingsView = lazy(() =>
 );
 const TransactionsView = lazy(() =>
   import('./views/TransactionsView').then((m) => ({default: m.TransactionsView}))
-);
-const StakdDesignLab = lazy(() =>
-  import('./design-lab/StakdDesignLab').then((m) => ({default: m.StakdDesignLab}))
 );
 
 const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({open, children}) => {
@@ -512,22 +522,151 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
   );
 };
 
+const TAB_PREFETCHERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
+  overview: () => import('./views/OverviewView'),
+  accounts: () => import('./components/WalletsHubView'),
+  portfolio: () => import('./components/WalletsHubView'),
+  investments: () => import('./views/InvestmentsView'),
+  transactions: () => import('./views/TransactionsView'),
+  recurring: () => import('./views/RecurringView'),
+  budget: () => import('./views/BudgetView'),
+  goals: () => import('./views/GoalsView'),
+  receivables: () => import('./views/ReceivablesView'),
+  insights: () => import('./views/InsightsView'),
+  categories: () => import('./views/CategoriesView'),
+  credit_cards: () => import('./views/CreditCardsView'),
+  loans: () => import('./views/LoansView'),
+  insurance: () => import('./views/InsuranceView'),
+  forex: () => import('./views/ForexView'),
+  settings: () => import('./views/SettingsView'),
+};
+
+const prefetchedTabs = new Set<NavTab>();
+function prefetchTabChunk(tab: NavTab) {
+  if (prefetchedTabs.has(tab)) return;
+  const loader = TAB_PREFETCHERS[tab];
+  if (!loader) return;
+  prefetchedTabs.add(tab);
+  void loader();
+}
+
+const MobilePrivacyButton: React.FC = React.memo(() => {
+  const {privacyMode, togglePrivacyMode} = usePrivacyMode();
+  return (
+    <button
+      type="button"
+      data-tour="mobile-privacy-toggle"
+      onClick={() => {
+        triggerHaptic('selection');
+        void togglePrivacyMode();
+      }}
+      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+      className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+    >
+      {privacyMode ? (
+        <EyeOff className="h-[18px] w-[18px]" />
+      ) : (
+        <Eye className="h-[18px] w-[18px]" />
+      )}
+    </button>
+  );
+});
+
+const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) => {
+  const notificationAlertCount = useNotificationAlertCount();
+  return (
+    <button
+      type="button"
+      data-tour="mobile-notifications-bell"
+      onClick={() => {
+        triggerHaptic('selection');
+        onOpen();
+      }}
+      aria-label="Open notifications"
+      className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+    >
+      <Bell className="h-[18px] w-[18px]" />
+      {notificationAlertCount > 0 && (
+        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F7F7FA] dark:ring-[#0C0B12]">
+          {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+        </span>
+      )}
+    </button>
+  );
+});
+
+const MobileMoreDueDot: React.FC = React.memo(() => {
+  const {recurringItems} = useFinanceLedger();
+  const hasDueSoon = useMemo(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + 3);
+    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
+      cutoff.getDate()
+    ).padStart(2, '0')}`;
+    return recurringItems.some(
+      (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
+    );
+  }, [recurringItems]);
+  if (!hasDueSoon) return null;
+  return (
+    <span
+      className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#1C1438]"
+      aria-hidden="true"
+    />
+  );
+});
+
+const MobileMoreToolBadge: React.FC<{tab: NavTab}> = React.memo(({tab}) => {
+  const {recurringItems, receivables} = useFinanceLedger();
+  const count = useMemo(() => {
+    if (tab === 'recurring') {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() + 3);
+      const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
+        cutoff.getDate()
+      ).padStart(2, '0')}`;
+      return recurringItems.filter(
+        (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
+      ).length;
+    }
+    if (tab === 'receivables') {
+      return receivables.filter((r) => r.status === 'open').length;
+    }
+    return 0;
+  }, [tab, recurringItems, receivables]);
+  if (count <= 0) return null;
+  if (tab === 'recurring') {
+    return (
+      <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+        {count}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+      {count}
+    </span>
+  );
+});
+
 const StakdShell: React.FC = () => {
   const {
     user,
     authLoading,
     dataLoading,
     profile,
-    theme,
-    privacyMode,
-    activeModules,
     spaces,
+    pendingInvite,
+    autoDeductedNotices,
+  } = useFinanceAuth();
+  const {
+    theme,
     activeSpaceId,
     togetherSpace,
-    recurringItems,
-    receivables,
-    pendingInvite,
+    activeModules,
     usdToPhp,
+  } = useFinanceUI();
+  const {
     toggleTheme,
     togglePrivacyMode,
     setActiveSpace,
@@ -536,12 +675,10 @@ const StakdShell: React.FC = () => {
     completeOnboardingSetup,
     updatePreferences,
     deleteTransaction,
-    autoDeductedNotices,
     dismissAutoDeductedNotice,
-  } = useFinance();
+  } = useFinanceActions();
   const {showToast} = useToast();
   const prefersReduced = useReducedMotion();
-  const notificationAlertCount = useNotificationAlertCount();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [previousTab, setPreviousTab] = useState<NavTab>('overview');
@@ -588,18 +725,11 @@ const StakdShell: React.FC = () => {
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
   const toastedAutoDeductIdsRef = useRef<Set<string>>(new Set());
 
-  // Warm lazy chunks during idle time so switching tabs & opening Quick Entry feels instant
+  // Warm only QuickEntryModal during idle time; other tabs prefetch on pointer intent
   useEffect(() => {
     if (!user) return;
     const warm = () => {
       void import('./components/QuickEntryModal');
-      void import('./views/AccountsView');
-      void import('./views/TransactionsView');
-      void import('./views/PortfolioView');
-      void import('./views/RecurringView');
-      void import('./views/BudgetView');
-      void import('./views/CategoriesView');
-      void import('./views/SettingsView');
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
@@ -609,7 +739,7 @@ const StakdShell: React.FC = () => {
       const id = w.requestIdleCallback(warm, {timeout: 1800});
       return () => w.cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(warm, 600);
+    const timer = window.setTimeout(warm, 800);
     return () => window.clearTimeout(timer);
   }, [user]);
 
@@ -643,13 +773,21 @@ const StakdShell: React.FC = () => {
   ]);
   const [joiningInvite, setJoiningInvite] = useState(false);
   const [inviteError, setInviteError] = useState('');
-  const [isScrolled, setIsScrolled] = useState(false);
+  const mobileHeaderRef = useRef<HTMLElement | null>(null);
+  const tabScrollMapRef = useRef<Map<NavTab, number>>(new Map());
+  const activeTabRef = useRef<NavTab>(activeTab);
+  activeTabRef.current = activeTab;
 
-  // Scroll-edge awareness for translucent floating top chrome (no harsh static divider at top)
+  // Scroll-edge awareness via direct DOM attribute mutation (0 React re-renders on scroll)
   useEffect(() => {
+    let lastScrolled: boolean | null = null;
     const onScroll = () => {
       const scrolled = window.scrollY > 8;
-      setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
+      if (scrolled === lastScrolled) return;
+      lastScrolled = scrolled;
+      if (mobileHeaderRef.current) {
+        mobileHeaderRef.current.dataset.scrolled = scrolled ? 'true' : 'false';
+      }
     };
     onScroll();
     window.addEventListener('scroll', onScroll, {passive: true});
@@ -723,44 +861,47 @@ const StakdShell: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [pausedTour, quickEntryOpen, txModalOpen, accountModalOpen, trackMoreOpen, paletteOpen]);
 
-  const navigateTo = (tab: NavTab) => {
+  const navigateTo = useCallback((tab: NavTab) => {
     triggerHaptic('selection');
-    if (tab === activeTab) {
+    const current = activeTabRef.current;
+    if (tab === current) {
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
     }
-    if (!SECONDARY_MOBILE_TABS.has(activeTab)) {
-      setPreviousTab(activeTab);
+    tabScrollMapRef.current.set(current, window.scrollY);
+    if (!SECONDARY_MOBILE_TABS.has(current)) {
+      setPreviousTab(current);
     }
     setActiveTab(tab);
-    window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
-  };
+    const savedY = tabScrollMapRef.current.get(tab) ?? 0;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({top: savedY, behavior: 'instant' as ScrollBehavior});
+    });
+  }, []);
 
-  const dueSoonRecurringCount = useMemo(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + 3);
-    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
-      cutoff.getDate()
-    ).padStart(2, '0')}`;
-    return recurringItems.filter(
-      (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
-    ).length;
-  }, [recurringItems]);
-
-  const openReceivablesCount = useMemo(
-    () => receivables.filter((r) => r.status === 'open').length,
-    [receivables]
-  );
-
-  const handleTogglePrivacy = () => {
+  const handleTogglePrivacy = useCallback(() => {
     triggerHaptic('selection');
     void togglePrivacyMode();
-  };
+  }, [togglePrivacyMode]);
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = useCallback(() => {
     triggerHaptic('selection');
     void toggleTheme();
-  };
+  }, [toggleTheme]);
+
+  const anyModalOpenRef = useRef(false);
+  anyModalOpenRef.current =
+    paletteOpen ||
+    quickEntryOpen ||
+    txModalOpen ||
+    catModalOpen ||
+    holdingModalOpen ||
+    accountModalOpen ||
+    csvImportOpen ||
+    trackMoreOpen ||
+    tourOpen ||
+    setupWizardOpen ||
+    notificationsOpen;
 
   // Global Cmd+K / Ctrl+K, N (Quick Entry), and H (Privacy Mode) shortcuts
   useEffect(() => {
@@ -772,22 +913,7 @@ const StakdShell: React.FC = () => {
         return;
       }
 
-      if (
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !paletteOpen &&
-        !quickEntryOpen &&
-        !txModalOpen &&
-        !catModalOpen &&
-        !holdingModalOpen &&
-        !accountModalOpen &&
-        !csvImportOpen &&
-        !trackMoreOpen &&
-        !tourOpen &&
-        !setupWizardOpen &&
-        !notificationsOpen
-      ) {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !anyModalOpenRef.current) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         const isEditable =
@@ -810,46 +936,23 @@ const StakdShell: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    paletteOpen,
-    quickEntryOpen,
-    txModalOpen,
-    catModalOpen,
-    holdingModalOpen,
-    accountModalOpen,
-    trackMoreOpen,
-    tourOpen,
-    setupWizardOpen,
-    notificationsOpen,
-    togglePrivacyMode,
-  ]);
+  }, [togglePrivacyMode]);
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <StakdMark className="h-11 w-11" />
-          <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Loading stakd…
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const handleOpenSpaceSwitcher = useCallback(() => setSpaceSwitcherOpen(true), []);
+  const handleOpenNotifications = useCallback(() => setNotificationsOpen(true), []);
+  const handleOpenTrackMoreModal = useCallback(() => setTrackMoreOpen(true), []);
+  const handleOpenCsvImport = useCallback(() => setCsvImportOpen(true), []);
+  const handleOpenSetupWizard = useCallback(() => setSetupWizardOpen(true), []);
+  const handleOpenPaydaySplit = useCallback(() => setPaydaySplitOpen(true), []);
+  const handleOpenManageRoutines = useCallback(() => {
+    setReopenQuickEntryAfterRoutine(false);
+    setRoutineModalOpen(true);
+  }, []);
 
-  if (!user) {
-    return <SignInView />;
-  }
+  const tourStateRef = useRef({tourOpen, tourStepIdx});
+  tourStateRef.current = {tourOpen, tourStepIdx};
 
-  const startTour = (stepId?: string) => {
-    triggerHaptic('selection');
-    setPausedTour(null);
-    const idx = stepId ? LIVE_TOUR_STEPS.findIndex((s) => s.id === stepId) : 0;
-    setTourStepIdx(idx >= 0 ? idx : 0);
-    setTourOpen(true);
-  };
-
-  const handlePauseForTourAction = (type: TourActionType, currentIdx: number) => {
+  const handlePauseForTourAction = useCallback((type: TourActionType, currentIdx: number) => {
     setCompletedTourActions((prev) => (prev.includes(type) ? prev : [...prev, type]));
     const resumeIdx = Math.min(currentIdx + 1, LIVE_TOUR_STEPS.length - 1);
     setPausedTour({action: type, resumeStepIdx: resumeIdx});
@@ -868,7 +971,121 @@ const StakdShell: React.FC = () => {
       setPaletteInstant(false);
       setPaletteOpen(true);
     }
-  };
+  }, []);
+
+  const openQuickEntry = useCallback(() => {
+    if (tourStateRef.current.tourOpen) {
+      handlePauseForTourAction('quick-entry', tourStateRef.current.tourStepIdx);
+      return;
+    }
+    triggerHaptic('impact');
+    setQuickEntryInstant(false);
+    setQuickEntryOpen(true);
+  }, [handlePauseForTourAction]);
+
+  const startTour = useCallback((stepId?: string) => {
+    triggerHaptic('selection');
+    setPausedTour(null);
+    const idx = stepId ? LIVE_TOUR_STEPS.findIndex((s) => s.id === stepId) : 0;
+    setTourStepIdx(idx >= 0 ? idx : 0);
+    setTourOpen(true);
+  }, []);
+
+  const openManualTransaction = useCallback(() => {
+    setEditingTx(null);
+    setDefaultTxType('expense');
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  }, []);
+
+  const openManualWithType = useCallback((type: TransactionType) => {
+    setEditingTx(null);
+    setDefaultTxType(type);
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  }, []);
+
+  const openTransferModal = useCallback(
+    (preset?: {toAccountId?: string; amount?: number; currency?: CurrencyCode}) => {
+      setEditingTx(null);
+      setDefaultTxType('transfer');
+      setDefaultTxToAccountId(preset?.toAccountId);
+      setDefaultTxAmount(preset?.amount);
+      setDefaultTxCurrency(preset?.currency);
+      setTxModalOpen(true);
+    },
+    []
+  );
+
+  const openEditTransaction = useCallback((tx: Transaction) => {
+    setEditingTx(tx);
+    setDefaultTxToAccountId(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setTxModalOpen(true);
+  }, []);
+
+  const handleFilterByMerchant = useCallback(
+    (merchantName: string) => {
+      setTxModalOpen(false);
+      setLedgerInitialSearch(merchantName);
+      navigateTo('transactions');
+    },
+    [navigateTo]
+  );
+
+  const openNewCategory = useCallback(() => {
+    setEditingCat(null);
+    setCatModalOpen(true);
+  }, []);
+
+  const openEditCategory = useCallback((cat: BudgetCategory) => {
+    setEditingCat(cat);
+    setCatModalOpen(true);
+  }, []);
+
+  const openNewHolding = useCallback((cls: AssetClass = 'stocks') => {
+    setEditingHolding(null);
+    setDefaultHoldingClass(cls);
+    setHoldingModalOpen(true);
+  }, []);
+
+  const openEditHolding = useCallback((holding: Holding) => {
+    setEditingHolding(holding);
+    setDefaultHoldingClass(holding.assetClass);
+    setHoldingModalOpen(true);
+  }, []);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <StakdMark className="h-11 w-11" />
+          <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+            Loading stakd…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
+            <StakdMark className="h-11 w-11" />
+          </div>
+        }
+      >
+        <SignInView />
+      </Suspense>
+    );
+  }
 
   const handleInlineTourAction = (type: TourActionType) => {
     setCompletedTourActions((prev) => (prev.includes(type) ? prev : [...prev, type]));
@@ -877,24 +1094,6 @@ const StakdShell: React.FC = () => {
     } else if (type === 'toggle-theme') {
       handleToggleTheme();
     }
-  };
-
-  const openQuickEntry = () => {
-    if (tourOpen) {
-      handlePauseForTourAction('quick-entry', tourStepIdx);
-      return;
-    }
-    triggerHaptic('impact');
-    setQuickEntryInstant(false);
-    setQuickEntryOpen(true);
-  };
-
-  const openTrackMore = () => {
-    if (tourOpen) {
-      handlePauseForTourAction('track-more', tourStepIdx);
-      return;
-    }
-    setTrackMoreOpen(true);
   };
 
   const resumeTourNow = () => {
@@ -918,73 +1117,6 @@ const StakdShell: React.FC = () => {
     if (profile && !profile.onboardingComplete) {
       void updatePreferences({onboardingComplete: true});
     }
-  };
-
-  const openManualTransaction = () => {
-    setEditingTx(null);
-    setDefaultTxType('expense');
-    setDefaultTxToAccountId(undefined);
-    setDefaultTxAmount(undefined);
-    setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
-  };
-
-  const openManualWithType = (type: TransactionType) => {
-    setEditingTx(null);
-    setDefaultTxType(type);
-    setDefaultTxToAccountId(undefined);
-    setDefaultTxAmount(undefined);
-    setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
-  };
-
-  const openTransferModal = (preset?: {
-    toAccountId?: string;
-    amount?: number;
-    currency?: CurrencyCode;
-  }) => {
-    setEditingTx(null);
-    setDefaultTxType('transfer');
-    setDefaultTxToAccountId(preset?.toAccountId);
-    setDefaultTxAmount(preset?.amount);
-    setDefaultTxCurrency(preset?.currency);
-    setTxModalOpen(true);
-  };
-
-  const openEditTransaction = (tx: Transaction) => {
-    setEditingTx(tx);
-    setDefaultTxToAccountId(undefined);
-    setDefaultTxAmount(undefined);
-    setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
-  };
-
-  const handleFilterByMerchant = (merchantName: string) => {
-    setTxModalOpen(false);
-    setLedgerInitialSearch(merchantName);
-    navigateTo('transactions');
-  };
-
-  const openNewCategory = () => {
-    setEditingCat(null);
-    setCatModalOpen(true);
-  };
-
-  const openEditCategory = (cat: BudgetCategory) => {
-    setEditingCat(cat);
-    setCatModalOpen(true);
-  };
-
-  const openNewHolding = (cls: AssetClass = 'stocks') => {
-    setEditingHolding(null);
-    setDefaultHoldingClass(cls);
-    setHoldingModalOpen(true);
-  };
-
-  const openEditHolding = (holding: Holding) => {
-    setEditingHolding(holding);
-    setDefaultHoldingClass(holding.assetClass);
-    setHoldingModalOpen(true);
   };
 
   const handleAcceptInvite = async () => {
@@ -1023,25 +1155,22 @@ const StakdShell: React.FC = () => {
         activeTab={activeTab}
         isWalletsTabActive={isWalletsTabActive}
         togetherSpace={togetherSpace}
-        privacyMode={privacyMode}
         theme={theme}
-        notificationAlertCount={notificationAlertCount}
-        dueSoonRecurringCount={dueSoonRecurringCount}
-        openReceivablesCount={openReceivablesCount}
         activeModules={sidebarModules}
         onNavigate={navigateTo}
+        onPrefetchTab={prefetchTabChunk}
         onOpenQuickEntry={openQuickEntry}
-        onOpenSpaceSwitcher={() => setSpaceSwitcherOpen(true)}
-        onTogglePrivacy={handleTogglePrivacy}
-        onOpenNotifications={() => setNotificationsOpen(true)}
+        onOpenSpaceSwitcher={handleOpenSpaceSwitcher}
+        onOpenNotifications={handleOpenNotifications}
         onToggleTheme={handleToggleTheme}
-        onOpenTrackMore={() => setTrackMoreOpen(true)}
+        onOpenTrackMore={handleOpenTrackMoreModal}
       />
 
       <div ref={registerAppCanvas} className="app-canvas min-h-[100dvh] lg:pl-[240px]">
       {/* Mobile Compact Sticky Top Bar (< 1024px): Mascot + Space Switcher (or Back) on Left; Plain Privacy Eye + Bell on Right */}
       <header
-        data-scrolled={isScrolled ? 'true' : 'false'}
+        ref={mobileHeaderRef}
+        data-scrolled="false"
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
         <div className="h-[52px] px-safe flex items-center justify-between gap-2">
@@ -1092,36 +1221,8 @@ const StakdShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              data-tour="mobile-privacy-toggle"
-              onClick={handleTogglePrivacy}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
-            >
-              {privacyMode ? (
-                <EyeOff className="h-[18px] w-[18px]" />
-              ) : (
-                <Eye className="h-[18px] w-[18px]" />
-              )}
-            </button>
-            <button
-              type="button"
-              data-tour="mobile-notifications-bell"
-              onClick={() => {
-                triggerHaptic('selection');
-                setNotificationsOpen(true);
-              }}
-              aria-label="Open notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
-            >
-              <Bell className="h-[18px] w-[18px]" />
-              {notificationAlertCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F7F7FA] dark:ring-[#0C0B12]">
-                  {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-                </span>
-              )}
-            </button>
+            <MobilePrivacyButton />
+            <MobileBellButton onOpen={handleOpenNotifications} />
           </div>
         </div>
       </header>
@@ -1140,7 +1241,7 @@ const StakdShell: React.FC = () => {
                 key="pending-invite-banner"
                 initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
                 animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
-                exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0}}
+                exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
                 transition={{
                   duration: prefersReduced ? 0.16 : 0.22,
                   ease: MOTION_EASINGS.easeOut,
@@ -1198,7 +1299,7 @@ const StakdShell: React.FC = () => {
             <WorkspaceSkeleton tab={activeTab} />
           ) : (
             <Suspense fallback={<WorkspaceSkeleton tab={activeTab} />}>
-              <div key={activeTab}>
+              <div key={isWalletsTabActive ? 'wallets' : activeTab}>
                 {activeTab === 'overview' && (
                   <OverviewView
                     selectedMonth={selectedMonth}
@@ -1208,19 +1309,16 @@ const StakdShell: React.FC = () => {
                     onOpenManualWithType={openManualWithType}
                     onOpenTransfer={openTransferModal}
                     onEditTransaction={openEditTransaction}
-                    onOpenAddHolding={() => openNewHolding('stocks')}
-                    onOpenPaydaySplit={() => setPaydaySplitOpen(true)}
-                    onOpenManageRoutines={() => {
-                      setReopenQuickEntryAfterRoutine(false);
-                      setRoutineModalOpen(true);
-                    }}
-                    onStartTour={() => startTour()}
+                    onOpenAddHolding={openNewHolding}
+                    onOpenPaydaySplit={handleOpenPaydaySplit}
+                    onOpenManageRoutines={handleOpenManageRoutines}
+                    onStartTour={startTour}
                   />
                 )}
                 {(activeTab === 'accounts' || activeTab === 'portfolio') && (
                   <WalletsHubView
                     subTab={activeTab === 'portfolio' ? 'portfolio' : 'accounts'}
-                    onChangeSubTab={(next) => navigateTo(next)}
+                    onChangeSubTab={navigateTo}
                     onOpenTransfer={openTransferModal}
                     onNavigate={navigateTo}
                     onOpenAddHolding={openNewHolding}
@@ -1248,17 +1346,14 @@ const StakdShell: React.FC = () => {
                 {activeTab === 'transactions' && (
                   <TransactionsView
                     onOpenQuickEntry={openQuickEntry}
-                    onOpenCsvImport={() => setCsvImportOpen(true)}
+                    onOpenCsvImport={handleOpenCsvImport}
                     initialSearchQuery={ledgerInitialSearch ?? undefined}
                     onConsumedInitialSearch={() => setLedgerInitialSearch(null)}
                   />
                 )}
                 {activeTab === 'recurring' && (
                   <RecurringView
-                    onOpenManageRoutines={() => {
-                      setReopenQuickEntryAfterRoutine(false);
-                      setRoutineModalOpen(true);
-                    }}
+                    onOpenManageRoutines={handleOpenManageRoutines}
                   />
                 )}
                 {activeTab === 'insights' && <InsightsView />}
@@ -1269,14 +1364,11 @@ const StakdShell: React.FC = () => {
                 {activeTab === 'forex' && <ForexView />}
                 {activeTab === 'settings' && (
                   <SettingsView
-                    onOpenTrackMore={() => setTrackMoreOpen(true)}
-                    onOpenCsvImport={() => setCsvImportOpen(true)}
-                    onOpenSetupWizard={() => setSetupWizardOpen(true)}
-                    onOpenManageRoutines={() => {
-                      setReopenQuickEntryAfterRoutine(false);
-                      setRoutineModalOpen(true);
-                    }}
-                    onOpenPaydaySplit={() => setPaydaySplitOpen(true)}
+                    onOpenTrackMore={handleOpenTrackMoreModal}
+                    onOpenCsvImport={handleOpenCsvImport}
+                    onOpenSetupWizard={handleOpenSetupWizard}
+                    onOpenManageRoutines={handleOpenManageRoutines}
+                    onOpenPaydaySplit={handleOpenPaydaySplit}
                     onStartTour={startTour}
                   />
                 )}
@@ -1315,6 +1407,7 @@ const StakdShell: React.FC = () => {
                   key={item.key}
                   type="button"
                   data-tour={`mobile-nav-${item.key}`}
+                  onPointerDown={() => prefetchTabChunk(item.key)}
                   onClick={() => navigateTo(item.key)}
                   aria-current={item.active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
@@ -1354,12 +1447,7 @@ const StakdShell: React.FC = () => {
                   className="h-[18px] w-[18px]"
                   weight={isMobileMoreTabActive ? 'fill' : 'regular'}
                 />
-                {dueSoonRecurringCount > 0 && (
-                  <span
-                    className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#1C1438]"
-                    aria-hidden="true"
-                  />
-                )}
+                <MobileMoreDueDot />
               </span>
               <span className="relative z-10 text-[10px] font-semibold tracking-[0.01em] leading-none">
                 More
@@ -1389,6 +1477,7 @@ const StakdShell: React.FC = () => {
         subtitle={`${APP_STAGE_LABEL} · USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ' · Personal'}`}
         maxWidthClass="sm:max-w-xl"
       >
+        {mobileMoreOpen && (
         <div className="space-y-4">
           {/* Active Shared Space Switcher (Always includes Personal (Just Me) first!) */}
           {spaces.length > 0 && (
@@ -1475,12 +1564,11 @@ const StakdShell: React.FC = () => {
               {PLAN_AND_TOOLS_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.key;
-                const showDueBadge = item.key === 'recurring' && dueSoonRecurringCount > 0;
-                const showOwedBadge = item.key === 'receivables' && openReceivablesCount > 0;
                 return (
                   <button
                     key={item.key}
                     type="button"
+                    onPointerDown={() => prefetchTabChunk(item.key)}
                     onClick={() => {
                       navigateTo(item.key);
                       setMobileMoreOpen(false);
@@ -1495,15 +1583,8 @@ const StakdShell: React.FC = () => {
                       <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
                       <span className="truncate">{item.label}</span>
                     </span>
-                    {showDueBadge && (
-                      <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                        {dueSoonRecurringCount}
-                      </span>
-                    )}
-                    {showOwedBadge && (
-                      <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                        {openReceivablesCount}
-                      </span>
+                    {(item.key === 'recurring' || item.key === 'receivables') && (
+                      <MobileMoreToolBadge tab={item.key} />
                     )}
                   </button>
                 );
@@ -1596,6 +1677,7 @@ const StakdShell: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
       </SheetModal>
 
       {/* Quick Space Switcher Sheet (Always includes Personal (Just Me) first!) */}
@@ -1605,6 +1687,7 @@ const StakdShell: React.FC = () => {
         title="Switch Space"
         subtitle="Jump between your personal finances and any shared space"
       >
+        {spaceSwitcherOpen && (
         <div className="space-y-2.5">
           <button
             type="button"
@@ -1672,6 +1755,7 @@ const StakdShell: React.FC = () => {
               {spaces.length > 0 ? 'Manage spaces & invites' : 'Create or join a shared space'}
             </button>
           </div>
+        )}
         </SheetModal>
 
         {/* Modals / Mobile Bottom Sheets */}
@@ -1868,37 +1952,25 @@ const StakdShell: React.FC = () => {
           />
         </LazyModalGate>
 
-        <NotificationsSheet
-          open={notificationsOpen}
-          onClose={() => setNotificationsOpen(false)}
-          onNavigate={navigateTo}
-        />
+        <LazyModalGate open={notificationsOpen}>
+          <NotificationsSheet
+            open={notificationsOpen}
+            onClose={() => setNotificationsOpen(false)}
+            onNavigate={navigateTo}
+          />
+        </LazyModalGate>
 
         <OfflineIndicator />
       </div>
     );
 };
 
+const ICON_CONTEXT_VALUE = {weight: 'regular' as const};
+
 export default function App() {
-  const isDesignLab =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('design_lab') === 'true';
-
-  if (isDesignLab) {
-    return (
-      <MotionConfig reducedMotion="user">
-        <IconContext.Provider value={{weight: 'regular'}}>
-          <Suspense fallback={null}>
-            <StakdDesignLab />
-          </Suspense>
-        </IconContext.Provider>
-      </MotionConfig>
-    );
-  }
-
   return (
     <MotionConfig reducedMotion="user">
-      <IconContext.Provider value={{weight: 'regular'}}>
+      <IconContext.Provider value={ICON_CONTEXT_VALUE}>
         <ErrorBoundary>
           <FinanceProvider>
             <ToastProvider>

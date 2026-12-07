@@ -1,8 +1,20 @@
-import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {BreakUiToggle} from '../components/BreakUiToggle';
+import React, {
+  Suspense,
+  createContext,
+  lazy,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 const ALLOW_DEMO_FIXTURE =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_FIXTURE === '1';
+const LazyBreakUiToggle = import.meta.env.DEV
+  ? lazy(() => import('../components/BreakUiToggle').then((m) => ({default: m.BreakUiToggle})))
+  : null;
 import {
   buildBreakUiFixture,
   readBreakUiModeFromUrl,
@@ -27,6 +39,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  hydrateStoreFromLocalCache,
+  hydrateUserWorkspace,
   joinTogetherSpaceRpc,
   manageSpaceInviteRpc,
   onSnapshot,
@@ -586,7 +600,166 @@ interface FinanceContextValue {
   clearAllData: () => Promise<void>;
 }
 
+export interface PrivacyContextValue {
+  privacyMode: boolean;
+  togglePrivacyMode: () => Promise<void>;
+}
+
+export type FinanceUIContextValue = Pick<
+  FinanceContextValue,
+  | 'currency'
+  | 'dateFormat'
+  | 'theme'
+  | 'themePreference'
+  | 'showSafeToSpend'
+  | 'accentColor'
+  | 'activeSpaceId'
+  | 'togetherSpace'
+  | 'spaceMembers'
+  | 'partnerName'
+  | 'enabledModules'
+  | 'disabledModules'
+  | 'activeModules'
+  | 'investmentsEnabled'
+  | 'paydaySchedule'
+  | 'fxRates'
+  | 'usdToPhp'
+  | 'fxIsLive'
+  | 'convertToBase'
+>;
+
+export type FinanceAuthContextValue = Pick<
+  FinanceContextValue,
+  | 'user'
+  | 'authLoading'
+  | 'dataLoading'
+  | 'profile'
+  | 'spaces'
+  | 'pendingInvite'
+  | 'authError'
+  | 'autoDeductedNotices'
+>;
+
+export type FinanceLedgerContextValue = Pick<
+  FinanceContextValue,
+  | 'accounts'
+  | 'personalAccounts'
+  | 'sharedAccounts'
+  | 'pockets'
+  | 'categoryGroups'
+  | 'categories'
+  | 'transactions'
+  | 'personalTransactions'
+  | 'sharedTransactions'
+  | 'recurringItems'
+  | 'personalRecurringItems'
+  | 'sharedRecurringItems'
+  | 'goals'
+  | 'personalGoals'
+  | 'sharedGoals'
+  | 'holdings'
+  | 'snapshots'
+  | 'savingsTargets'
+  | 'creditCards'
+  | 'loans'
+  | 'receivables'
+  | 'insurancePolicies'
+  | 'forexPositions'
+>;
+
+export type FinanceActionsContextValue = Omit<
+  FinanceContextValue,
+  | keyof FinanceAuthContextValue
+  | keyof FinanceUIContextValue
+  | keyof FinanceLedgerContextValue
+  | 'privacyMode'
+>;
+
 const FinanceContext = createContext<FinanceContextValue | null>(null);
+const PrivacyContext = createContext<PrivacyContextValue | null>(null);
+const FinanceUIContext = createContext<FinanceUIContextValue | null>(null);
+const FinanceAuthContext = createContext<FinanceAuthContextValue | null>(null);
+const FinanceLedgerContext = createContext<FinanceLedgerContextValue | null>(null);
+const FinanceActionsContext = createContext<FinanceActionsContextValue | null>(null);
+
+const FINANCE_ACTION_KEYS: (keyof FinanceActionsContextValue)[] = [
+  'dismissPendingInvite',
+  'signInWithGoogle',
+  'signInWithGoogleToken',
+  'signInWithMagicLink',
+  'signOutUser',
+  'toggleTheme',
+  'togglePrivacyMode',
+  'toggleModule',
+  'updatePreferences',
+  'saveDefaultSavingsTarget',
+  'saveMonthSavingsTarget',
+  'clearMonthSavingsTarget',
+  'saveCategoryGroup',
+  'deleteCategoryGroup',
+  'reorderCategoryGroups',
+  'saveCategory',
+  'deleteCategory',
+  'reorderCategories',
+  'saveTransaction',
+  'importTransactionsBatch',
+  'deleteTransaction',
+  'saveRecurringItem',
+  'deleteRecurringItem',
+  'markRecurringPaid',
+  'dismissAutoDeductedNotice',
+  'saveGoal',
+  'deleteGoal',
+  'contributeToGoal',
+  'saveAccount',
+  'reconcileAccountBalance',
+  'deleteAccount',
+  'savePocket',
+  'transferPocketFunds',
+  'closePocketAndRefund',
+  'saveHolding',
+  'deleteHolding',
+  'saveCreditCard',
+  'deleteCreditCard',
+  'logCardCharge',
+  'payCardStatement',
+  'saveLoan',
+  'deleteLoan',
+  'logLoanPayment',
+  'saveReceivable',
+  'deleteReceivable',
+  'settleReceivable',
+  'reopenReceivable',
+  'saveInsurancePolicy',
+  'deleteInsurancePolicy',
+  'logInsurancePremium',
+  'saveForexPosition',
+  'deleteForexPosition',
+  'setActiveSpace',
+  'createTogetherSpace',
+  'joinTogetherSpace',
+  'regenerateSpaceInvite',
+  'revokeSpaceInvite',
+  'renameTogetherSpace',
+  'leaveTogetherSpace',
+  'deleteMyAccount',
+  'seedSampleData',
+  'seedStarterCategories',
+  'completeOnboardingSetup',
+  'saveRoutinePreset',
+  'deleteRoutinePreset',
+  'reorderRoutines',
+  'logRoutinePreset',
+  'savePaydaySplitPlan',
+  'executePaydaySplit',
+  'clearAllData',
+];
+
+function stripVolatileProfileFields(p: UserProfile | null): string {
+  if (!p) return '';
+  const {updatedAt: _u, privacyMode: _p, ...rest} = p;
+  return JSON.stringify(rest);
+}
 
 const LOCAL_THEME_KEY = 'stakd_theme_pref';
 const LOCAL_PRIVACY_KEY = 'stakd_privacy_pref';
@@ -1053,6 +1226,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [localDateFormat, setLocalDateFormat] = useState<DateFormatPreference>(getActiveDateFormat);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [localPrivacy, setLocalPrivacy] = useState<boolean>(getInitialPrivacy);
+  const syncedPrivacyFromProfileRef = useRef(false);
   const [localShowSafeToSpend, setLocalShowSafeToSpend] = useState<boolean>(
     getInitialShowSafeToSpend
   );
@@ -1131,7 +1305,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const dateFormat: DateFormatPreference = profile?.dateFormat ?? localDateFormat;
   const effectiveDateFormat: DateFormatPreference =
     ALLOW_DEMO_FIXTURE && breakUiMode ? devDateFormat : dateFormat;
-  const privacyMode: boolean = profile?.privacyMode ?? localPrivacy;
+  const privacyMode: boolean = localPrivacy;
   const showSafeToSpend: boolean = profile?.showSafeToSpend ?? localShowSafeToSpend;
   const accentColor: string = normalizeHexColor(profile?.accentColor ?? localAccentColor);
   const effectiveAccentColor: string =
@@ -1210,6 +1384,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [togetherSpace, user]);
 
   const accounts = useMemo<Account[]>(() => {
+    if (sharedAccounts.length === 0) return personalAccounts;
     const mine = personalAccounts.map((a) => ({...a, scope: 'mine' as const}));
     const together = sharedAccounts.map((a) => ({
       ...a,
@@ -1220,6 +1395,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [personalAccounts, sharedAccounts, activeSpaceId]);
 
   const transactions = useMemo<Transaction[]>(() => {
+    if (sharedTransactions.length === 0) return personalTransactions;
     const mine = personalTransactions.map((t) => ({...t, scope: 'mine' as const}));
     const together = sharedTransactions.map((t) => ({
       ...t,
@@ -1230,6 +1406,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [personalTransactions, sharedTransactions, activeSpaceId]);
 
   const recurringItems = useMemo<RecurringItem[]>(() => {
+    if (sharedRecurringItems.length === 0) return personalRecurringItems;
     const mine = personalRecurringItems.map((r) => ({...r, scope: 'mine' as const}));
     const together = sharedRecurringItems.map((r) => ({
       ...r,
@@ -1240,6 +1417,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [personalRecurringItems, sharedRecurringItems, activeSpaceId]);
 
   const goals = useMemo<Goal[]>(() => {
+    if (sharedGoals.length === 0) return personalGoals;
     const mine = personalGoals.map((g) => ({...g, scope: 'mine' as const}));
     const together = sharedGoals.map((g) => ({
       ...g,
@@ -1430,14 +1608,27 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return;
       }
       lastHandledUid = nextUser.uid;
+      syncedPrivacyFromProfileRef.current = false;
       setAuthError(null);
-      setDataLoading(true);
+
+      // Local-first instant hydration: paint immediately from persistent SWR cache when available
+      const hadLocalCache = hydrateStoreFromLocalCache(nextUser.uid);
+      if (hadLocalCache) {
+        setDataLoading(false);
+        if (active) setProfileReady(true);
+      } else {
+        setDataLoading(true);
+      }
+
       const userPath = `users/${nextUser.uid}`;
       const userRef = doc(db, 'users', nextUser.uid);
 
       try {
-        const snap = await getDoc(userRef);
-        if (!snap.exists()) {
+        const hydratedProfile = await hydrateUserWorkspace(
+          nextUser.uid,
+          getInitialActiveSpaceId()
+        );
+        if (!hydratedProfile) {
           await setDoc(userRef, {
             uid: nextUser.uid,
             displayName: '',
@@ -1517,7 +1708,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
     const markLoaded = (key: keyof typeof loadedFlags) => {
       loadedFlags = {...loadedFlags, [key]: true};
-      if (Object.values(loadedFlags).every(Boolean)) {
+      // Gate first paint on core Overview slices only so unused Track More modules never block interactivity
+      if (
+        loadedFlags.profile &&
+        loadedFlags.accounts &&
+        loadedFlags.categories &&
+        loadedFlags.transactions &&
+        loadedFlags.recurringItems
+      ) {
         setDataLoading(false);
       }
     };
@@ -1528,7 +1726,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onSnapshot(
         doc(db, 'users', uid),
         (snap) => {
-          if (snap.exists()) setProfile(snap.data() as unknown as UserProfile);
+          if (snap.exists()) {
+            const incoming = snap.data() as unknown as UserProfile;
+            if (!syncedPrivacyFromProfileRef.current && typeof incoming.privacyMode === 'boolean') {
+              syncedPrivacyFromProfileRef.current = true;
+              setLocalPrivacy(incoming.privacyMode);
+            }
+            setProfile((prev) =>
+              stripVolatileProfileFields(prev) === stripVolatileProfileFields(incoming)
+                ? prev
+                : incoming
+            );
+          }
           markLoaded('profile');
         },
         (err) => handleCloudError(err, OperationType.GET, `users/${uid}`)
@@ -2202,10 +2411,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [theme, updatePreferences]);
 
   const togglePrivacyMode = useCallback(async () => {
-    const next = !privacyMode;
+    const next = !localPrivacy;
     setLocalPrivacy(next);
-    await updatePreferences({privacyMode: next});
-  }, [privacyMode, updatePreferences]);
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        privacyMode: next,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
+    }
+  }, [localPrivacy, user]);
 
   const toggleModule = useCallback(
     async (moduleKey: TrackModuleKey) => {
@@ -2265,23 +2482,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const ref = doc(db, 'users', user.uid, 'savingsTargets', safeMonthKey);
 
       try {
-        const existingSnap = await getDoc(ref);
-        if (existingSnap.exists()) {
-          await updateDoc(ref, {
-            mode,
-            value: safeValue,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(ref, {
-            ownerId: user.uid,
-            monthKey: safeMonthKey,
-            mode,
-            value: safeValue,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
+        await setDoc(ref, {
+          ownerId: user.uid,
+          monthKey: safeMonthKey,
+          mode,
+          value: safeValue,
+          updatedAt: serverTimestamp(),
+        });
       } catch (error) {
         handleCloudError(error, OperationType.WRITE, path);
       }
@@ -2343,7 +2550,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const snapRef = doc(db, 'users', user.uid, 'snapshots', monthKey);
 
       try {
-        const existingSnap = await getDoc(snapRef);
         const safeAssets = clampNumber(Math.round(totalAssets * 100) / 100, 0, LIMITS.QUANTITY_MAX);
         const safeLiab = clampNumber(
           Math.round(totalLiabilities * 100) / 100,
@@ -2355,25 +2561,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           -LIMITS.QUANTITY_MAX,
           LIMITS.QUANTITY_MAX
         );
-
-        if (existingSnap.exists()) {
-          await updateDoc(snapRef, {
-            totalAssets: safeAssets,
-            totalLiabilities: safeLiab,
-            netWorth: safeNW,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(snapRef, {
-            ownerId: user.uid,
-            monthKey,
-            totalAssets: safeAssets,
-            totalLiabilities: safeLiab,
-            netWorth: safeNW,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
+        await setDoc(snapRef, {
+          ownerId: user.uid,
+          monthKey,
+          totalAssets: safeAssets,
+          totalLiabilities: safeLiab,
+          netWorth: safeNW,
+          updatedAt: serverTimestamp(),
+        });
       } catch (error) {
         handleCloudError(error, OperationType.WRITE, snapPath);
       }
@@ -6413,10 +6608,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     ];
     try {
       const batch = writeBatch(db);
-      for (const colName of subcollections) {
-        const snap = await getDocs(
-          query(collection(db, `users/${uid}/${colName}`), where('ownerId', '==', uid))
-        );
+      const snaps = await Promise.all(
+        subcollections.map((colName) =>
+          getDocs(query(collection(db, `users/${uid}/${colName}`), where('ownerId', '==', uid)))
+        )
+      );
+      for (const snap of snaps) {
         snap.docs.forEach((d) => batch.delete(d.ref));
       }
       batch.update(doc(db, 'users', uid), {
@@ -6815,7 +7012,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         ...devProfilePatchOverride,
         theme: devTheme,
         dateFormat: devDateFormat,
-        privacyMode: devPrivacy,
         showSafeToSpend: devShowSafeToSpend,
         accentColor: normalizeHexColor(devAccentColor),
         enabledModules: effectiveEnabledMods,
@@ -6854,7 +7050,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       dateFormat: devDateFormat,
       theme: effectiveTheme,
       themePreference: effectiveThemePreference,
-      privacyMode: devPrivacy,
+      privacyMode: false,
       showSafeToSpend: devShowSafeToSpend,
       accentColor: normalizeHexColor(devAccentColor),
       enabledModules: effectiveEnabledMods,
@@ -8013,7 +8209,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devFixture,
     devTheme,
     devDateFormat,
-    devPrivacy,
     devShowSafeToSpend,
     devAccentColor,
     devActiveSpaceId,
@@ -8038,18 +8233,215 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     dismissPendingInvite,
   ]);
 
+  // Permanently stable action dispatchers (zero re-render churn on ledger/UI updates)
+  const liveActionsRef = useRef<FinanceContextValue>(effectiveValue);
+  liveActionsRef.current = effectiveValue;
+
+  const stableActions = useMemo<FinanceActionsContextValue>(() => {
+    const out = {} as Record<string, (...args: unknown[]) => unknown>;
+    for (const key of FINANCE_ACTION_KEYS) {
+      out[key as string] = (...args: unknown[]) => {
+        const fn = liveActionsRef.current[key] as (...a: unknown[]) => unknown;
+        return fn(...args);
+      };
+    }
+    return out as unknown as FinanceActionsContextValue;
+  }, []);
+
+  const resolvedPrivacyMode =
+    ALLOW_DEMO_FIXTURE && devFixture ? devPrivacy : privacyMode;
+
+  const privacyValue = useMemo<PrivacyContextValue>(
+    () => ({
+      privacyMode: resolvedPrivacyMode,
+      togglePrivacyMode: stableActions.togglePrivacyMode,
+    }),
+    [resolvedPrivacyMode, stableActions]
+  );
+
+  const combinedFinanceValue = useMemo<FinanceContextValue>(
+    () =>
+      effectiveValue.privacyMode === resolvedPrivacyMode
+        ? effectiveValue
+        : {...effectiveValue, privacyMode: resolvedPrivacyMode},
+    [effectiveValue, resolvedPrivacyMode]
+  );
+
+  const uiValue = useMemo<FinanceUIContextValue>(
+    () => ({
+      currency: effectiveValue.currency,
+      dateFormat: effectiveValue.dateFormat,
+      theme: effectiveValue.theme,
+      themePreference: effectiveValue.themePreference,
+      showSafeToSpend: effectiveValue.showSafeToSpend,
+      accentColor: effectiveValue.accentColor,
+      activeSpaceId: effectiveValue.activeSpaceId,
+      togetherSpace: effectiveValue.togetherSpace,
+      spaceMembers: effectiveValue.spaceMembers,
+      partnerName: effectiveValue.partnerName,
+      enabledModules: effectiveValue.enabledModules,
+      disabledModules: effectiveValue.disabledModules,
+      activeModules: effectiveValue.activeModules,
+      investmentsEnabled: effectiveValue.investmentsEnabled,
+      paydaySchedule: effectiveValue.paydaySchedule,
+      fxRates: effectiveValue.fxRates,
+      usdToPhp: effectiveValue.usdToPhp,
+      fxIsLive: effectiveValue.fxIsLive,
+      convertToBase: effectiveValue.convertToBase,
+    }),
+    [
+      effectiveValue.currency,
+      effectiveValue.dateFormat,
+      effectiveValue.theme,
+      effectiveValue.themePreference,
+      effectiveValue.showSafeToSpend,
+      effectiveValue.accentColor,
+      effectiveValue.activeSpaceId,
+      effectiveValue.togetherSpace,
+      effectiveValue.spaceMembers,
+      effectiveValue.partnerName,
+      effectiveValue.enabledModules,
+      effectiveValue.disabledModules,
+      effectiveValue.activeModules,
+      effectiveValue.investmentsEnabled,
+      effectiveValue.paydaySchedule,
+      effectiveValue.fxRates,
+      effectiveValue.usdToPhp,
+      effectiveValue.fxIsLive,
+      effectiveValue.convertToBase,
+    ]
+  );
+
+  const authValue = useMemo<FinanceAuthContextValue>(
+    () => ({
+      user: effectiveValue.user,
+      authLoading: effectiveValue.authLoading,
+      dataLoading: effectiveValue.dataLoading,
+      profile: effectiveValue.profile,
+      spaces: effectiveValue.spaces,
+      pendingInvite: effectiveValue.pendingInvite,
+      authError: effectiveValue.authError,
+      autoDeductedNotices: effectiveValue.autoDeductedNotices,
+    }),
+    [
+      effectiveValue.user,
+      effectiveValue.authLoading,
+      effectiveValue.dataLoading,
+      effectiveValue.profile,
+      effectiveValue.spaces,
+      effectiveValue.pendingInvite,
+      effectiveValue.authError,
+      effectiveValue.autoDeductedNotices,
+    ]
+  );
+
+  const ledgerValue = useMemo<FinanceLedgerContextValue>(
+    () => ({
+      accounts: effectiveValue.accounts,
+      personalAccounts: effectiveValue.personalAccounts,
+      sharedAccounts: effectiveValue.sharedAccounts,
+      pockets: effectiveValue.pockets,
+      categoryGroups: effectiveValue.categoryGroups,
+      categories: effectiveValue.categories,
+      transactions: effectiveValue.transactions,
+      personalTransactions: effectiveValue.personalTransactions,
+      sharedTransactions: effectiveValue.sharedTransactions,
+      recurringItems: effectiveValue.recurringItems,
+      personalRecurringItems: effectiveValue.personalRecurringItems,
+      sharedRecurringItems: effectiveValue.sharedRecurringItems,
+      goals: effectiveValue.goals,
+      personalGoals: effectiveValue.personalGoals,
+      sharedGoals: effectiveValue.sharedGoals,
+      holdings: effectiveValue.holdings,
+      snapshots: effectiveValue.snapshots,
+      savingsTargets: effectiveValue.savingsTargets,
+      creditCards: effectiveValue.creditCards,
+      loans: effectiveValue.loans,
+      receivables: effectiveValue.receivables,
+      insurancePolicies: effectiveValue.insurancePolicies,
+      forexPositions: effectiveValue.forexPositions,
+    }),
+    [
+      effectiveValue.accounts,
+      effectiveValue.personalAccounts,
+      effectiveValue.sharedAccounts,
+      effectiveValue.pockets,
+      effectiveValue.categoryGroups,
+      effectiveValue.categories,
+      effectiveValue.transactions,
+      effectiveValue.personalTransactions,
+      effectiveValue.sharedTransactions,
+      effectiveValue.recurringItems,
+      effectiveValue.personalRecurringItems,
+      effectiveValue.sharedRecurringItems,
+      effectiveValue.goals,
+      effectiveValue.personalGoals,
+      effectiveValue.sharedGoals,
+      effectiveValue.holdings,
+      effectiveValue.snapshots,
+      effectiveValue.savingsTargets,
+      effectiveValue.creditCards,
+      effectiveValue.loans,
+      effectiveValue.receivables,
+      effectiveValue.insurancePolicies,
+      effectiveValue.forexPositions,
+    ]
+  );
+
   return (
-    <FinanceContext.Provider value={effectiveValue}>
-      {children}
-      {import.meta.env.DEV && (
-        <BreakUiToggle mode={breakUiMode} onChange={handleChangeBreakUiMode} />
-      )}
-    </FinanceContext.Provider>
+    <FinanceActionsContext.Provider value={stableActions}>
+      <FinanceAuthContext.Provider value={authValue}>
+        <FinanceUIContext.Provider value={uiValue}>
+          <FinanceLedgerContext.Provider value={ledgerValue}>
+            <PrivacyContext.Provider value={privacyValue}>
+              <FinanceContext.Provider value={combinedFinanceValue}>
+                {children}
+                {LazyBreakUiToggle && (
+                  <Suspense fallback={null}>
+                    <LazyBreakUiToggle mode={breakUiMode} onChange={handleChangeBreakUiMode} />
+                  </Suspense>
+                )}
+              </FinanceContext.Provider>
+            </PrivacyContext.Provider>
+          </FinanceLedgerContext.Provider>
+        </FinanceUIContext.Provider>
+      </FinanceAuthContext.Provider>
+    </FinanceActionsContext.Provider>
   );
 };
 
 export function useFinance(): FinanceContextValue {
   const ctx = useContext(FinanceContext);
   if (!ctx) throw new Error('useFinance must be used inside FinanceProvider');
+  return ctx;
+}
+
+export function usePrivacyMode(): PrivacyContextValue {
+  const ctx = useContext(PrivacyContext);
+  if (!ctx) throw new Error('usePrivacyMode must be used inside FinanceProvider');
+  return ctx;
+}
+
+export function useFinanceUI(): FinanceUIContextValue {
+  const ctx = useContext(FinanceUIContext);
+  if (!ctx) throw new Error('useFinanceUI must be used inside FinanceProvider');
+  return ctx;
+}
+
+export function useFinanceAuth(): FinanceAuthContextValue {
+  const ctx = useContext(FinanceAuthContext);
+  if (!ctx) throw new Error('useFinanceAuth must be used inside FinanceProvider');
+  return ctx;
+}
+
+export function useFinanceLedger(): FinanceLedgerContextValue {
+  const ctx = useContext(FinanceLedgerContext);
+  if (!ctx) throw new Error('useFinanceLedger must be used inside FinanceProvider');
+  return ctx;
+}
+
+export function useFinanceActions(): FinanceActionsContextValue {
+  const ctx = useContext(FinanceActionsContext);
+  if (!ctx) throw new Error('useFinanceActions must be used inside FinanceProvider');
   return ctx;
 }

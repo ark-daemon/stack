@@ -8,12 +8,11 @@ import {
   ArrowLeft as PhArrowLeft,
   ArrowRight as PhArrowRight,
   ArrowsClockwise,
+  ArrowsDownUp,
   ArrowsLeftRight,
-  ArrowSquareOut,
   ArrowUp as PhArrowUp,
   ArrowUpRight as PhArrowUpRight,
   Baby as PhBaby,
-  Backspace as PhBackspace,
   Bank,
   Barbell,
   Bell as PhBell,
@@ -23,22 +22,20 @@ import {
   Briefcase as PhBriefcase,
   Buildings,
   Bus as PhBus,
-  Calculator as PhCalculator,
   CalendarBlank,
   Camera as PhCamera,
   Car as PhCar,
   CaretDown,
   CaretLeft,
   CaretRight,
-  CaretUp,
   ChartBar,
+  ChartPie,
   Check as PhCheck,
   CheckCircle,
   Clock as PhClock,
   Coffee as PhCoffee,
   Coins as PhCoins,
   Compass as PhCompass,
-  Cookie as PhCookie,
   Copy as PhCopy,
   CreditCard as PhCreditCard,
   CurrencyBtc,
@@ -50,6 +47,8 @@ import {
   EnvelopeSimple,
   Eye as PhEye,
   EyeSlash,
+  FileCode,
+  FileCsv,
   FileText as PhFileText,
   FolderPlus as PhFolderPlus,
   ForkKnife,
@@ -67,7 +66,6 @@ import {
   type IconWeight,
   Info as PhInfo,
   Keyboard as PhKeyboard,
-  KeyReturn,
   Lightning,
   List as PhList,
   ListBullets,
@@ -82,7 +80,6 @@ import {
   PawPrint as PhPawPrint,
   PencilSimple,
   PaperPlaneTilt,
-  Percent as PhPercent,
   PiggyBank as PhPiggyBank,
   Pill as PhPill,
   Pizza as PhPizza,
@@ -99,6 +96,7 @@ import {
   ShoppingBag as PhShoppingBag,
   ShoppingCart as PhShoppingCart,
   SignOut,
+  SlidersHorizontal as PhSlidersHorizontal,
   Sparkle,
   SpinnerGap,
   SquaresFour,
@@ -124,15 +122,6 @@ import {
   Wrench as PhWrench,
   X as PhX,
 } from '@phosphor-icons/react';
-import {
-  IconAdjustmentsHorizontal,
-  IconAdjustmentsHorizontalFilled,
-  IconArrowsSort,
-  IconChartPie,
-  IconChartPieFilled,
-  IconFileSpreadsheet,
-  IconJson,
-} from '@tabler/icons-react';
 
 export {IconContext};
 export type {IconWeight};
@@ -140,46 +129,12 @@ export type {IconWeight};
 export type AppIconProps = Omit<PhIconProps, 'ref'>;
 export type AppIcon = React.ComponentType<AppIconProps>;
 
-type TablerSvgComponent = React.ComponentType<{
-  size?: string | number;
-  stroke?: string | number;
-  className?: string;
-  'aria-hidden'?: boolean | 'true' | 'false';
-}>;
-
-/**
- * Wraps a Tabler dashboard/toolbar icon so it accepts Phosphor-compatible props
- * (`weight`, `className`) while defaulting to a 1.75 stroke matching Phosphor regular.
- */
-function fromTabler(
-  Outline: TablerSvgComponent,
-  Filled?: TablerSvgComponent
-): AppIcon {
-  const Wrapped: AppIcon = ({
-    weight,
-    alt: _alt,
-    mirrored: _mirrored,
-    color: _color,
-    ...rest
-  }) => {
-    if (weight === 'fill' && Filled) {
-      return <Filled {...rest} />;
-    }
-    return <Outline stroke={1.75} {...rest} />;
-  };
-  Wrapped.displayName = 'TablerIconWrapper';
-  return Wrapped;
-}
-
-// --- Tabler icons: niche dashboard, data-heavy & file formats ---
-export const ArrowUpDown = fromTabler(IconArrowsSort);
-export const FileJson = fromTabler(IconJson);
-export const FileSpreadsheet = fromTabler(IconFileSpreadsheet);
-export const PieChart = fromTabler(IconChartPie, IconChartPieFilled);
-export const SlidersHorizontal = fromTabler(
-  IconAdjustmentsHorizontal,
-  IconAdjustmentsHorizontalFilled
-);
+// --- Data & Toolbar Icons ---
+export const ArrowUpDown = ArrowsDownUp;
+export const FileJson = FileCode;
+export const FileSpreadsheet = FileCsv;
+export const PieChart = ChartPie;
+export const SlidersHorizontal = PhSlidersHorizontal;
 
 // --- Phosphor icons: warm, expressive default UI, navigation & categories ---
 export const AlertCircle = WarningCircle;
@@ -192,7 +147,6 @@ export const ArrowRight = PhArrowRight;
 export const ArrowUp = PhArrowUp;
 export const ArrowUpRight = PhArrowUpRight;
 export const Baby = PhBaby;
-export const Backspace = PhBackspace;
 export const Banknote = Money;
 export const BarChart3 = ChartBar;
 export const Bell = PhBell;
@@ -203,7 +157,6 @@ export const BookOpen = PhBookOpen;
 export const Briefcase = PhBriefcase;
 export const Building2 = Buildings;
 export const Bus = PhBus;
-export const Calculator = PhCalculator;
 export const Calendar = CalendarBlank;
 export const CalendarIcon = CalendarBlank;
 export const Camera = PhCamera;
@@ -213,20 +166,16 @@ export const CheckCircle2 = CheckCircle;
 export const ChevronDown = CaretDown;
 export const ChevronLeft = CaretLeft;
 export const ChevronRight = CaretRight;
-export const ChevronUp = CaretUp;
 export const Clock = PhClock;
 export const Coffee = PhCoffee;
 export const Coins = PhCoins;
 export const Compass = PhCompass;
-export const Cookie = PhCookie;
 export const Copy = PhCopy;
-export const CornerDownLeft = KeyReturn;
 export const CreditCard = PhCreditCard;
 export const CreditCardIcon = PhCreditCard;
 export const Download = DownloadSimple;
 export const Dumbbell = Barbell;
 export const Edit3 = PencilSimple;
-export const ExternalLink = ArrowSquareOut;
 export const Eye = PhEye;
 export const EyeOff = EyeSlash;
 export const FileText = PhFileText;
@@ -258,7 +207,6 @@ export const Music = MusicNotes;
 export const PauseCircle = PhPauseCircle;
 export const PawPrint = PhPawPrint;
 export const Pencil = PencilSimple;
-export const Percent = PhPercent;
 export const PiggyBank = PhPiggyBank;
 export const Pill = PhPill;
 export const Pizza = PhPizza;

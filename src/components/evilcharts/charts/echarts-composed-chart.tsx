@@ -31,12 +31,11 @@ import {
   type BrushRange,
 } from "@/components/evilcharts/ui/echarts-brush";
 import {
-  DataZoomComponent,
   GridComponent,
-  TooltipComponent,
-  type DataZoomComponentOption,
   type GridComponentOption,
+  TooltipComponent,
   type TooltipComponentOption,
+  type DataZoomComponentOption,
 } from "echarts/components";
 import {
   Children,
@@ -75,7 +74,7 @@ export type {
 // `DataZoomComponent` bundles both the slider (brush footer) and inside (wheel/
 // drag) zoom; the brush's frame/handles/labels are raw zrender elements, NOT the
 // graphic component (never registered) — see syncBrushOverlay.
-echarts.use([BarChart, LineChart, GridComponent, TooltipComponent, DataZoomComponent]);
+echarts.use([BarChart, LineChart, GridComponent, TooltipComponent]);
 
 type EChartsInstance = ReturnType<typeof echarts.init>;
 
@@ -1642,7 +1641,7 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       // bars before lines so the polyline strokes read above the columns. Line
       // glow copies come AFTER the main series (their z keeps them under the lines
       // and over the bars) so the seriesIndex→key map for clicks stays intact.

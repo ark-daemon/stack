@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -23,12 +23,19 @@ import {
 } from './icons';
 import {AnimatePresence, motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
-import {CategoryIcon, StakdMark} from './CategoryIcon';
+import {CategoryIcon} from './CategoryIcon';
+import {StakdMark} from './StakdMark';
 import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
-import {useFinance} from '../context/FinanceContext';
+import {
+  useFinanceActions,
+  useFinanceAuth,
+  useFinanceLedger,
+  useFinanceUI,
+  usePrivacyMode,
+} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {getCurrencyFlag} from '../lib/currencyMeta';
 import {
@@ -125,38 +132,89 @@ const CADENCE_KEYS = Object.keys(RECURRING_CADENCE_META) as RecurringCadence[];
 
 type ActivePopover = 'space' | 'currency' | 'category' | 'account' | 'toAccount' | 'cadence' | null;
 
-export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
+const QUICK_ENTRY_DRAFT_KEY = 'stakd_quick_entry_draft_v1';
+
+interface QuickEntryDraft {
+  rawInput?: string;
+  noteInput?: string;
+  typeOverride?: TransactionType | null;
+  currencyOverride?: CurrencyCode | null;
+}
+
+function readQuickEntryDraft(): QuickEntryDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(QUICK_ENTRY_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as QuickEntryDraft;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeQuickEntryDraft(draft: QuickEntryDraft | null) {
+  try {
+    if (!draft || (!draft.rawInput?.trim() && !draft.noteInput?.trim())) {
+      window.sessionStorage.removeItem(QUICK_ENTRY_DRAFT_KEY);
+    } else {
+      window.sessionStorage.setItem(QUICK_ENTRY_DRAFT_KEY, JSON.stringify(draft));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export const QuickEntryModal: React.FC<QuickEntryModalProps> = (props) => {
+  const sheet = useFluidSheet({
+    open: props.open,
+    onClose: props.onClose,
+    fallbackSelector: '[data-trigger="quick-entry"]',
+    enableDrag: true,
+    pushBackCanvas: false,
+    instant: props.instant ?? false,
+  });
+
+  if (!sheet.rendered) return null;
+
+  return <QuickEntryModalInner {...props} sheet={sheet} />;
+};
+
+interface QuickEntryModalInnerProps extends QuickEntryModalProps {
+  sheet: ReturnType<typeof useFluidSheet>;
+}
+
+const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   open,
   instant = false,
   defaultScope = 'mine',
   onClose,
   onOpenManualForm,
   onOpenManageRoutines,
+  sheet,
 }) => {
+  const {profile, spaces} = useFinanceAuth();
+  const {currency, fxRates, togetherSpace} = useFinanceUI();
+  const {accounts, creditCards, categories, categoryGroups, transactions} = useFinanceLedger();
+  const {privacyMode} = usePrivacyMode();
   const {
-    profile,
-    accounts,
-    creditCards,
-    categories,
-    categoryGroups,
-    transactions,
-    currency,
-    fxRates,
-    privacyMode,
-    spaces,
-    togetherSpace,
     setActiveSpace,
     saveTransaction,
     deleteTransaction,
     saveCategory,
     updatePreferences,
     logRoutinePreset,
-  } = useFinance();
+  } = useFinanceActions();
   const {showToast} = useToast();
 
-  const [rawInput, setRawInput] = useState('');
-  const [typeOverride, setTypeOverride] = useState<TransactionType | null>(null);
-  const [currencyOverride, setCurrencyOverride] = useState<CurrencyCode | null>(null);
+  const initialDraft = useMemo(() => readQuickEntryDraft(), []);
+
+  const [rawInput, setRawInput] = useState(() => initialDraft?.rawInput ?? '');
+  const [typeOverride, setTypeOverride] = useState<TransactionType | null>(
+    () => initialDraft?.typeOverride ?? null
+  );
+  const [currencyOverride, setCurrencyOverride] = useState<CurrencyCode | null>(
+    () => initialDraft?.currencyOverride ?? null
+  );
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [timeInput, setTimeInput] = useState<string>(() => getCurrentTimeHHMM());
   const [categoryIdOverride, setCategoryIdOverride] = useState<string | null>(null);
@@ -169,11 +227,19 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [cashbackRaw, setCashbackRaw] = useState<string>('');
   const [cashbackAccountId, setCashbackAccountId] = useState<string>('');
   const [extraTagsRaw, setExtraTagsRaw] = useState('');
-  const [noteInput, setNoteInput] = useState('');
+  const [noteInput, setNoteInput] = useState(() => initialDraft?.noteInput ?? '');
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [showHoursSetup, setShowHoursSetup] = useState(false);
-  const [incomeInput, setIncomeInput] = useState('');
-  const [hoursInput, setHoursInput] = useState(String(DEFAULT_WORK_HOURS_PER_MONTH));
+  const [incomeInput, setIncomeInput] = useState(() =>
+    typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
+      ? String(profile.monthlyNetIncome)
+      : ''
+  );
+  const [hoursInput, setHoursInput] = useState(() =>
+    typeof profile?.workHoursPerMonth === 'number' && profile.workHoursPerMonth > 0
+      ? String(profile.workHoursPerMonth)
+      : String(DEFAULT_WORK_HOURS_PER_MONTH)
+  );
   const [runningRoutineId, setRunningRoutineId] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
   const [cadence, setCadence] = useState<RecurringCadence>('monthly');
@@ -187,7 +253,9 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [inlineCatGroupId, setInlineCatGroupId] = useState('');
   const [creatingInlineCat, setCreatingInlineCat] = useState(false);
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
-  const [scope, setScope] = useState<'mine' | 'together'>('mine');
+  const [scope, setScope] = useState<'mine' | 'together'>(() =>
+    defaultScope === 'together' && togetherSpace ? 'together' : 'mine'
+  );
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
   const [categorySearch, setCategorySearch] = useState('');
   const [accountSearch, setAccountSearch] = useState('');
@@ -206,66 +274,17 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const accountSearchRef = useRef<HTMLInputElement>(null);
   const lastParsedCurrencyRef = useRef<CurrencyCode | null>(null);
 
-  const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
-    useFluidSheet({
-      open,
-      onClose,
-      fallbackSelector: '[data-trigger="quick-entry"]',
-      enableDrag: true,
-      pushBackCanvas: false,
-      instant,
-    });
+  const {isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} = sheet;
 
+  // Persist lightweight in-progress draft so accidental dismissal never loses typed input
   useEffect(() => {
     if (!open) return;
-    setRawInput('');
-    setTypeOverride(null);
-    setCurrencyOverride(null);
-    lastParsedCurrencyRef.current = null;
-    setDateOverride(null);
-    setTimeInput(getCurrentTimeHHMM());
-    setCategoryIdOverride(null);
-    setAccountIdOverride(null);
-    setToAccountIdOverride(null);
-    setReceivedAmountOverride('');
-    setTransferFeeRaw('');
-    setExpenseFeeRaw('');
-    setCashbackMode('percent');
-    setCashbackRaw('');
-    setCashbackAccountId('');
-    setExtraTagsRaw('');
-    setNoteInput('');
-    setMoreOptionsOpen(false);
-    setShowHoursSetup(false);
-    setShowInlineNewCat(false);
-    setInlineCatName('');
-    setInlineCatGroupId('');
-    setRecurringHandling('manual');
-    setRecurringEndCond('forever');
-    setRecurringEndDate('');
-    setRecurringMaxPayments('12');
-    setRecurringMaxTotal('');
-    setIncomeInput(
-      typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
-        ? String(profile.monthlyNetIncome)
-        : ''
-    );
-    setHoursInput(
-      typeof profile?.workHoursPerMonth === 'number' && profile.workHoursPerMonth > 0
-        ? String(profile.workHoursPerMonth)
-        : String(DEFAULT_WORK_HOURS_PER_MONTH)
-    );
-    setRunningRoutineId(null);
-    setIsRecurring(false);
-    setCadence('monthly');
-    setKeepOpenAfterSave(false);
-    setScope(defaultScope === 'together' && togetherSpace ? 'together' : 'mine');
-    setActivePopover(null);
-    setCategorySearch('');
-    setAccountSearch('');
-    setError('');
-    setJustSaved(false);
+    writeQuickEntryDraft({rawInput, noteInput, typeOverride, currencyOverride});
+  }, [open, rawInput, noteInput, typeOverride, currencyOverride]);
 
+  // Focus smart input once on open without resetting active draft on background profile/space sync
+  useEffect(() => {
+    if (!open) return;
     if (typeof window !== 'undefined' && window.innerWidth >= 640) {
       if (instant) {
         inputRef.current?.focus();
@@ -274,7 +293,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         return () => window.clearTimeout(t);
       }
     }
-  }, [open, instant, defaultScope, togetherSpace, profile?.monthlyNetIncome, profile?.workHoursPerMonth]);
+  }, [open, instant]);
 
   useEffect(() => {
     if (!open) return;
@@ -512,10 +531,12 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     return tokens;
   }, [allAccountOptions]);
 
+  const deferredRawInput = useDeferredValue(rawInput);
+
   const merchantSuggestions = useMemo(
     () =>
       getMergedMerchantAutocomplete({
-        rawInput,
+        rawInput: deferredRawInput,
         type: effectiveType,
         transactions,
         categories,
@@ -523,7 +544,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         resolveCategoryForBucket,
         limit: 4,
       }),
-    [rawInput, effectiveType, transactions, categories, accountTokens]
+    [deferredRawInput, effectiveType, transactions, categories, accountTokens]
   );
 
   const frequentChips = useMemo<QuickChip[]>(() => {
@@ -838,7 +859,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!parsed.valid || saving) return;
 
@@ -853,128 +874,132 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
       }
     }
 
-    setSaving(true);
     setError('');
-    try {
-      const resolvedCategoryName =
+    const resolvedCategoryName =
+      effectiveType === 'transfer'
+        ? 'Transfer'
+        : effectiveCategory?.name ?? parsed.inferredCategoryLabel;
+    const isGenericFallbackMerchant =
+      !parsed.merchant ||
+      parsed.merchant === 'Quick Expense' ||
+      (effectiveType === 'income' &&
+        parsed.merchant === 'Salary' &&
+        resolvedCategoryName !== 'Salary');
+    const resolvedMerchant =
+      effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
+        ? effectiveToAccount.isCreditCard
+          ? `Card Payment · ${effectiveFromAccount.name} to ${effectiveToAccount.name}`
+          : `Transfer ${effectiveFromAccount.name} to ${effectiveToAccount.name}`
+        : isGenericFallbackMerchant
+          ? resolvedCategoryName
+          : parsed.merchant;
+
+    const amountSnapshot = parsed.amount;
+    const currencySnapshot = effectiveCurrency;
+    const cashbackSnapshot = computedCashback;
+    const typeSnapshot = effectiveType;
+    const fromAccSnapshot = effectiveFromAccount;
+    const toAccSnapshot = effectiveToAccount;
+
+    writeQuickEntryDraft(null);
+    triggerHaptic('success');
+
+    const savePromise = saveTransaction({
+      type: effectiveType,
+      amount: parsed.amount,
+      currency: effectiveCurrency,
+      categoryId:
         effectiveType === 'transfer'
-          ? 'Transfer'
-          : effectiveCategory?.name ?? parsed.inferredCategoryLabel;
-      const isGenericFallbackMerchant =
-        !parsed.merchant ||
-        parsed.merchant === 'Quick Expense' ||
-        (effectiveType === 'income' &&
-          parsed.merchant === 'Salary' &&
-          resolvedCategoryName !== 'Salary');
-      const resolvedMerchant =
-        effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
-          ? effectiveToAccount.isCreditCard
-            ? `Card Payment · ${effectiveFromAccount.name} to ${effectiveToAccount.name}`
-            : `Transfer ${effectiveFromAccount.name} to ${effectiveToAccount.name}`
-          : isGenericFallbackMerchant
-            ? resolvedCategoryName
-            : parsed.merchant;
+          ? 'transfer'
+          : effectiveCategory?.id ?? (effectiveType === 'income' ? 'income' : 'general'),
+      categoryName: resolvedCategoryName,
+      merchant: resolvedMerchant,
+      note: noteInput.trim(),
+      date: effectiveDate,
+      time: timeInput || getCurrentTimeHHMM(),
+      accountId: effectiveFromAccount?.id,
+      accountName: effectiveFromAccount?.name,
+      toAccountId: effectiveType === 'transfer' ? effectiveToAccount?.id : undefined,
+      toAccountName: effectiveType === 'transfer' ? effectiveToAccount?.name : undefined,
+      toAmount: effectiveType === 'transfer' ? finalTransferCreditAmount : undefined,
+      toCurrency: effectiveType === 'transfer' ? effectiveToAccount?.currency : undefined,
+      transferFee:
+        effectiveType === 'transfer' && parsedTransferFee > 0 ? parsedTransferFee : undefined,
+      fee: effectiveType === 'expense' && parsedExpenseFee > 0 ? parsedExpenseFee : undefined,
+      cashback:
+        effectiveType === 'expense' && computedCashback > 0 ? computedCashback : undefined,
+      cashbackAccountId:
+        effectiveType === 'expense' && computedCashback > 0
+          ? effectiveCashbackAccount?.id
+          : undefined,
+      cashbackAccountName:
+        effectiveType === 'expense' && computedCashback > 0
+          ? effectiveCashbackAccount?.name
+          : undefined,
+      tags: effectiveTags,
+      scope: togetherSpace ? scope : 'mine',
+      recurringCadence: effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
+      recurringPaymentHandling:
+        effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
+      recurringEndCondition:
+        effectiveType !== 'transfer' && isRecurring ? recurringEndCond : undefined,
+      recurringEndDate:
+        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'until_date'
+          ? recurringEndDate
+          : undefined,
+      recurringMaxPayments:
+        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'payments'
+          ? parseInt(recurringMaxPayments, 10) || 12
+          : undefined,
+      recurringMaxTotalAmount:
+        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'total'
+          ? parseFloat(recurringMaxTotal) || undefined
+          : undefined,
+    });
 
-      const createdTx = await saveTransaction({
-        type: effectiveType,
-        amount: parsed.amount,
-        currency: effectiveCurrency,
-        categoryId:
-          effectiveType === 'transfer'
-            ? 'transfer'
-            : effectiveCategory?.id ?? (effectiveType === 'income' ? 'income' : 'general'),
-        categoryName: resolvedCategoryName,
-        merchant: resolvedMerchant,
-        note: noteInput.trim(),
-        date: effectiveDate,
-        time: timeInput || getCurrentTimeHHMM(),
-        accountId: effectiveFromAccount?.id,
-        accountName: effectiveFromAccount?.name,
-        toAccountId: effectiveType === 'transfer' ? effectiveToAccount?.id : undefined,
-        toAccountName: effectiveType === 'transfer' ? effectiveToAccount?.name : undefined,
-        toAmount: effectiveType === 'transfer' ? finalTransferCreditAmount : undefined,
-        toCurrency: effectiveType === 'transfer' ? effectiveToAccount?.currency : undefined,
-        transferFee:
-          effectiveType === 'transfer' && parsedTransferFee > 0 ? parsedTransferFee : undefined,
-        fee: effectiveType === 'expense' && parsedExpenseFee > 0 ? parsedExpenseFee : undefined,
-        cashback:
-          effectiveType === 'expense' && computedCashback > 0 ? computedCashback : undefined,
-        cashbackAccountId:
-          effectiveType === 'expense' && computedCashback > 0
-            ? effectiveCashbackAccount?.id
-            : undefined,
-        cashbackAccountName:
-          effectiveType === 'expense' && computedCashback > 0
-            ? effectiveCashbackAccount?.name
-            : undefined,
-        tags: effectiveTags,
-        scope: togetherSpace ? scope : 'mine',
-        recurringCadence: effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
-        recurringPaymentHandling:
-          effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
-        recurringEndCondition:
-          effectiveType !== 'transfer' && isRecurring ? recurringEndCond : undefined,
-        recurringEndDate:
-          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'until_date'
-            ? recurringEndDate
-            : undefined,
-        recurringMaxPayments:
-          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'payments'
-            ? parseInt(recurringMaxPayments, 10) || 12
-            : undefined,
-        recurringMaxTotalAmount:
-          effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'total'
-            ? parseFloat(recurringMaxTotal) || undefined
-            : undefined,
-      });
-
-      const cbSuffix =
-        computedCashback > 0
-          ? ` (+${formatCurrency(computedCashback, effectiveCurrency)} cashback)`
-          : '';
-      showToast(
-        effectiveType === 'transfer' && effectiveFromAccount && effectiveToAccount
-          ? `Transferred ${formatCurrency(parsed.amount, effectiveCurrency)} (${effectiveFromAccount.name} to ${effectiveToAccount.name})`
-          : `Logged ${formatCurrency(parsed.amount, effectiveCurrency)} · ${resolvedMerchant}${cbSuffix}`,
-        createdTx
-          ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                await deleteTransaction(createdTx);
-                showToast(`Undid ${createdTx.merchant}`);
-              },
-            }
-          : {tone: 'success'}
-      );
-
-      if (keepOpenAfterSave) {
-        setRawInput('');
-        setNoteInput('');
-        setExtraTagsRaw('');
-        setTransferFeeRaw('');
-        setExpenseFeeRaw('');
-        setCashbackRaw('');
-        setCashbackAccountId('');
-        setReceivedAmountOverride('');
-        setCategoryIdOverride(null);
-        setTimeInput(getCurrentTimeHHMM());
-        setError('');
-        window.setTimeout(() => inputRef.current?.focus(), 20);
-      } else {
-        setJustSaved(true);
-        window.setTimeout(() => {
-          onClose();
-        }, 140);
+    const cbSuffix =
+      cashbackSnapshot > 0
+        ? ` (+${formatCurrency(cashbackSnapshot, currencySnapshot)} cashback)`
+        : '';
+    showToast(
+      typeSnapshot === 'transfer' && fromAccSnapshot && toAccSnapshot
+        ? `Transferred ${formatCurrency(amountSnapshot, currencySnapshot)} (${fromAccSnapshot.name} to ${toAccSnapshot.name})`
+        : `Logged ${formatCurrency(amountSnapshot, currencySnapshot)} · ${resolvedMerchant}${cbSuffix}`,
+      {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: async () => {
+          const createdTx = await savePromise;
+          if (!createdTx) return;
+          await deleteTransaction(createdTx);
+          showToast(`Undid ${createdTx.merchant}`);
+        },
       }
-    } catch {
-      setError('Could not save entry. Please try again.');
-    } finally {
+    );
+
+    void savePromise.catch(() => {
+      showToast('Could not save entry. Please try again.', {tone: 'danger'});
+    });
+
+    if (keepOpenAfterSave) {
+      setRawInput('');
+      setNoteInput('');
+      setExtraTagsRaw('');
+      setTransferFeeRaw('');
+      setExpenseFeeRaw('');
+      setCashbackRaw('');
+      setCashbackAccountId('');
+      setReceivedAmountOverride('');
+      setCategoryIdOverride(null);
+      setTimeInput(getCurrentTimeHHMM());
+      setError('');
+      window.setTimeout(() => inputRef.current?.focus(), 20);
+    } else {
+      setJustSaved(true);
       setSaving(false);
+      onClose();
     }
   };
-
-  if (!rendered) return null;
 
   const hasContent = rawInput.trim().length > 0;
   const effectiveCatMeta = effectiveCategory
@@ -1243,6 +1268,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                       type="button"
                       onClick={() => {
                         setRawInput('');
+                        writeQuickEntryDraft(null);
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear entry input"
@@ -1796,11 +1822,10 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 {moreOptionsOpen && (
                   <motion.div
                     key="qe-more-options"
-                    initial={{opacity: 0, height: 0}}
-                    animate={{opacity: 1, height: 'auto'}}
-                    exit={{opacity: 0, height: 0}}
+                    initial={{opacity: 0, y: -4}}
+                    animate={{opacity: 1, y: 0}}
+                    exit={{opacity: 0, y: -4}}
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
-                    className="overflow-hidden"
                   >
                     <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC]/75 dark:bg-[#0F0D18]/80 p-3.5 space-y-3">
                       {/* Time (Native input type="time") + Note */}

@@ -1373,8 +1373,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               className="mx-auto h-2 max-w-md rounded-full bg-[#E2E0EC]/80 dark:bg-[#262338] overflow-hidden"
             >
               <div
-                className="h-full rounded-full bg-brand-track transition-[width] duration-200"
-                style={{width: `${Math.max(8, progressPct)}%`}}
+                className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-200"
+                style={{transform: `scaleX(${Math.max(0.08, Math.min(1, progressPct / 100))})`}}
               />
             </div>
           </div>

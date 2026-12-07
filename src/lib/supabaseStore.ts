@@ -383,7 +383,28 @@ export function rollbackCacheMutation(
 
 const storeCache = createOptimisticCache();
 const localWriteUntil = new Map<string, number>();
+const hydratedWorkspaceUids = new Set<string>();
 const ECHO_SUPPRESSION_MS = 2500;
+const WS_CACHE_PREFIX = 'stakd_ws_cache_v1:';
+const ALL_USER_COLLECTIONS = [
+  'accounts',
+  'pockets',
+  'categoryGroups',
+  'categories',
+  'transactions',
+  'recurringItems',
+  'goals',
+  'holdings',
+  'snapshots',
+  'savingsTargets',
+  'creditCards',
+  'loans',
+  'receivables',
+  'insurancePolicies',
+  'forexPositions',
+] as const;
+const ALL_SPACE_COLLECTIONS = ['accounts', 'transactions', 'recurringItems', 'goals'] as const;
+let cacheSaveTimer: number | null = null;
 
 interface ActiveListener {
   id: number;
@@ -514,11 +535,199 @@ export function resetStoreCache(): void {
   storeCache.docs.clear();
   storeCache.collections.clear();
   localWriteUntil.clear();
+  hydratedWorkspaceUids.clear();
+  if (cacheSaveTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(cacheSaveTimer);
+    cacheSaveTimer = null;
+  }
   if (supabase && realtimeChannel) {
     void supabase.removeChannel(realtimeChannel);
   }
   realtimeChannel = null;
   currentRealtimeUserId = null;
+}
+
+function scheduleLocalCacheSave(uid: string): void {
+  if (typeof window === 'undefined' || !uid) return;
+  if (cacheSaveTimer !== null) window.clearTimeout(cacheSaveTimer);
+  cacheSaveTimer = window.setTimeout(() => {
+    cacheSaveTimer = null;
+    try {
+      const profileDoc = storeCache.docs.get(`users/${uid}`) ?? null;
+      const collections: Record<string, Record<string, Record<string, unknown>>> = {};
+      for (const col of ALL_USER_COLLECTIONS) {
+        const colPath = `users/${uid}/${col}`;
+        const map = storeCache.collections.get(colPath);
+        if (map) {
+          collections[col] = Object.fromEntries(map.entries());
+        }
+      }
+      const spacesMap = storeCache.collections.get('spaces');
+      const payload = {
+        v: 1,
+        savedAt: Date.now(),
+        profile: profileDoc,
+        collections,
+        spaces: spacesMap ? Object.fromEntries(spacesMap.entries()) : undefined,
+      };
+      window.localStorage.setItem(`${WS_CACHE_PREFIX}${uid}`, JSON.stringify(payload));
+    } catch {
+      // Ignore quota exceeded / private browsing errors
+    }
+  }, 500);
+}
+
+/**
+ * Synchronously hydrates in-memory storeCache from persistent localStorage SWR cache
+ * so returning visits render immediately at 0ms before background Supabase reconciliation.
+ */
+export function hydrateStoreFromLocalCache(uid: string): boolean {
+  if (typeof window === 'undefined' || !uid) return false;
+  try {
+    const raw = window.localStorage.getItem(`${WS_CACHE_PREFIX}${uid}`);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {
+      v?: number;
+      profile?: Record<string, unknown> | null;
+      collections?: Record<string, Record<string, Record<string, unknown>>>;
+      spaces?: Record<string, Record<string, unknown>>;
+    };
+    if (!parsed || parsed.v !== 1 || !parsed.profile) return false;
+
+    storeCache.docs.set(`users/${uid}`, parsed.profile);
+    if (parsed.collections) {
+      for (const [col, entries] of Object.entries(parsed.collections)) {
+        const colPath = `users/${uid}/${col}`;
+        const map = new Map<string, Record<string, unknown>>();
+        for (const [id, data] of Object.entries(entries)) {
+          map.set(id, data);
+          storeCache.docs.set(`${colPath}/${id}`, data);
+        }
+        storeCache.collections.set(colPath, map);
+      }
+    }
+    if (parsed.spaces) {
+      const spacesMap = new Map<string, Record<string, unknown>>();
+      for (const [id, data] of Object.entries(parsed.spaces)) {
+        spacesMap.set(id, data);
+        storeCache.docs.set(`spaces/${id}`, data);
+      }
+      storeCache.collections.set('spaces', spacesMap);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Single-wave parallel workspace hydration: collapses 22 sequential/fragmented queries
+ * into 3–4 parallel Postgres reads (`user_profiles`, 1 `user_records` query, `spaces`,
+ * and optionally 1 `space_records` query), populating storeCache and emitting immediately.
+ */
+export async function hydrateUserWorkspace(
+  uid: string,
+  cachedSpaceId?: string
+): Promise<Record<string, unknown> | null> {
+  if (!supabase || !uid) return null;
+  const client = supabase;
+  const spaceToPrefetch = cachedSpaceId && cachedSpaceId !== 'mine' ? cachedSpaceId : '';
+
+  const [profileRes, recordsRes, spacesRes, spaceRecordsRes] = await Promise.all([
+    client
+      .from('user_profiles')
+      .select('uid, data, created_at, updated_at')
+      .eq('uid', uid)
+      .maybeSingle(),
+    client
+      .from('user_records')
+      .select('collection, id, data')
+      .eq('owner_id', uid),
+    client
+      .from('spaces')
+      .select('*')
+      .contains('member_ids', [uid]),
+    spaceToPrefetch
+      ? client
+          .from('space_records')
+          .select('collection, id, data')
+          .eq('space_id', spaceToPrefetch)
+      : Promise.resolve({data: null, error: null}),
+  ]);
+
+  let profileData: Record<string, unknown> | null = null;
+  if (!profileRes.error && profileRes.data) {
+    profileData = {
+      ...((profileRes.data.data as Record<string, unknown>) ?? {}),
+      uid: profileRes.data.uid,
+    };
+    storeCache.docs.set(`users/${uid}`, profileData);
+  }
+
+  if (!recordsRes.error && Array.isArray(recordsRes.data)) {
+    const grouped = new Map<string, Map<string, Record<string, unknown>>>();
+    for (const col of ALL_USER_COLLECTIONS) {
+      grouped.set(col, new Map());
+    }
+    for (const row of recordsRes.data as Array<{
+      collection: string;
+      id: string;
+      data: Record<string, unknown>;
+    }>) {
+      let colMap = grouped.get(row.collection);
+      if (!colMap) {
+        colMap = new Map();
+        grouped.set(row.collection, colMap);
+      }
+      const cleanData = row.data ?? {};
+      colMap.set(row.id, cleanData);
+      storeCache.docs.set(`users/${uid}/${row.collection}/${row.id}`, cleanData);
+    }
+    for (const [col, colMap] of grouped.entries()) {
+      storeCache.collections.set(`users/${uid}/${col}`, colMap);
+    }
+  }
+
+  if (!spacesRes.error && Array.isArray(spacesRes.data)) {
+    const spacesMap = new Map<string, Record<string, unknown>>();
+    for (const row of spacesRes.data as SpaceRow[]) {
+      const mapped = spaceRowToDoc(row);
+      spacesMap.set(row.id, mapped);
+      storeCache.docs.set(`spaces/${row.id}`, mapped);
+    }
+    storeCache.collections.set('spaces', spacesMap);
+  }
+
+  if (spaceToPrefetch && !spaceRecordsRes.error && Array.isArray(spaceRecordsRes.data)) {
+    const groupedSpace = new Map<string, Map<string, Record<string, unknown>>>();
+    for (const col of ALL_SPACE_COLLECTIONS) {
+      groupedSpace.set(col, new Map());
+    }
+    for (const row of spaceRecordsRes.data as Array<{
+      collection: string;
+      id: string;
+      data: Record<string, unknown>;
+    }>) {
+      let colMap = groupedSpace.get(row.collection);
+      if (!colMap) {
+        colMap = new Map();
+        groupedSpace.set(row.collection, colMap);
+      }
+      const cleanData = row.data ?? {};
+      colMap.set(row.id, cleanData);
+      storeCache.docs.set(`spaces/${spaceToPrefetch}/${row.collection}/${row.id}`, cleanData);
+    }
+    for (const [col, colMap] of groupedSpace.entries()) {
+      storeCache.collections.set(`spaces/${spaceToPrefetch}/${col}`, colMap);
+    }
+  }
+
+  hydratedWorkspaceUids.add(uid);
+  const scopes = [`user_profiles:${uid}`, 'user_records:*', 'spaces'];
+  if (spaceToPrefetch) scopes.push('space_records:*');
+  emitScopesImmediately(scopes);
+  scheduleLocalCacheSave(uid);
+  return profileData;
 }
 
 export async function getDoc(docRef: DocRef): Promise<DocSnapshot> {
@@ -978,11 +1187,12 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
         | {type: 'delete'; ref: DocRef}
       > = [];
 
-      // Ensure any uncached update targets are loaded before applying optimistic merge
-      for (const op of ops) {
-        if (op.type === 'update' && !storeCache.docs.has(op.ref.path)) {
-          await getDoc(op.ref);
-        }
+      // Ensure any uncached update targets are loaded in parallel before applying optimistic merge
+      const uncachedUpdateRefs = ops
+        .filter((op) => op.type === 'update' && !storeCache.docs.has(op.ref.path))
+        .map((op) => op.ref);
+      if (uncachedUpdateRefs.length > 0) {
+        await Promise.all(uncachedUpdateRefs.map((ref) => getDoc(ref)));
       }
 
       // Apply all optimistic cache mutations synchronously first
@@ -1012,6 +1222,7 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
 
       markLocalWrite(affectedScopes);
       emitScopesImmediately(affectedScopes);
+      if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
 
       try {
         const bulkUserUpserts: Array<{
@@ -1034,18 +1245,22 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
         let fallbackSpaceOwnerId: string | null = null;
 
         for (const op of preparedOps) {
-          if (op.type === 'set' && op.ref.target.kind === 'user_doc') {
+          if ((op.type === 'set' || op.type === 'update') && op.ref.target.kind === 'user_doc') {
             bulkUserUpserts.push({
               owner_id: op.ref.target.uid,
               collection: op.ref.target.col,
               id: op.ref.target.id,
-              data: op.clean,
+              data: op.type === 'set' ? op.clean : op.merged,
               updated_at: nowIso,
             });
-          } else if (op.type === 'set' && op.ref.target.kind === 'space_doc_record') {
+          } else if (
+            (op.type === 'set' || op.type === 'update') &&
+            op.ref.target.kind === 'space_doc_record'
+          ) {
+            const payload = op.type === 'set' ? op.clean : op.merged;
             let ownerId =
-              typeof op.clean.ownerId === 'string' && op.clean.ownerId
-                ? op.clean.ownerId
+              typeof payload.ownerId === 'string' && payload.ownerId
+                ? payload.ownerId
                 : currentRealtimeUserId || '';
             if (!ownerId) {
               if (fallbackSpaceOwnerId === null) {
@@ -1058,7 +1273,7 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
               collection: op.ref.target.col,
               id: op.ref.target.id,
               owner_id: ownerId,
-              data: op.clean,
+              data: payload,
               updated_at: nowIso,
             });
           } else if (op.type === 'delete' && op.ref.target.kind === 'user_doc') {
@@ -1075,36 +1290,62 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
           }
         }
 
+        const parallelTasks: Promise<void>[] = [];
+
         if (bulkUserUpserts.length > 0) {
-          const {error} = await client
-            .from('user_records')
-            .upsert(bulkUserUpserts, {onConflict: 'owner_id,collection,id'});
-          if (error) throw error;
+          parallelTasks.push(
+            (async () => {
+              const {error} = await client
+                .from('user_records')
+                .upsert(bulkUserUpserts, {onConflict: 'owner_id,collection,id'});
+              if (error) throw error;
+            })()
+          );
         }
 
         if (bulkSpaceUpserts.length > 0) {
-          const {error} = await client
-            .from('space_records')
-            .upsert(bulkSpaceUpserts, {onConflict: 'space_id,collection,id'});
-          if (error) throw error;
+          parallelTasks.push(
+            (async () => {
+              const {error} = await client
+                .from('space_records')
+                .upsert(bulkSpaceUpserts, {onConflict: 'space_id,collection,id'});
+              if (error) throw error;
+            })()
+          );
         }
 
         for (const bucket of bulkUserDeletes.values()) {
-          const {error} = await client
-            .from('user_records')
-            .delete()
-            .eq('owner_id', bucket.uid)
-            .eq('collection', bucket.col)
-            .in('id', bucket.ids);
-          if (error) throw error;
+          parallelTasks.push(
+            (async () => {
+              const {error} = await client
+                .from('user_records')
+                .delete()
+                .eq('owner_id', bucket.uid)
+                .eq('collection', bucket.col)
+                .in('id', bucket.ids);
+              if (error) throw error;
+            })()
+          );
         }
 
-        const orderedRemaining = [
-          ...remainingOps.filter((o) => o.ref.target.kind !== 'user_profile'),
-          ...remainingOps.filter((o) => o.ref.target.kind === 'user_profile'),
-        ];
+        const nonProfileRemaining = remainingOps.filter((o) => o.ref.target.kind !== 'user_profile');
+        const profileRemaining = remainingOps.filter((o) => o.ref.target.kind === 'user_profile');
 
-        for (const op of orderedRemaining) {
+        for (const op of nonProfileRemaining) {
+          parallelTasks.push(
+            op.type === 'set'
+              ? persistSetDoc(op.ref, op.clean, nowIso)
+              : op.type === 'update'
+                ? persistUpdateDoc(op.ref, op.cleanPatch, op.merged, nowIso)
+                : persistDeleteDoc(op.ref)
+          );
+        }
+
+        if (parallelTasks.length > 0) {
+          await Promise.all(parallelTasks);
+        }
+
+        for (const op of profileRemaining) {
           if (op.type === 'set') {
             await persistSetDoc(op.ref, op.clean, nowIso);
           } else if (op.type === 'update') {
@@ -1213,7 +1454,12 @@ export function onSnapshot(
   });
 
   ensureRealtimeSubscription();
-  void refresh();
+  // Local-first SWR: emit immediately from warm storeCache (hydrated from localStorage or single-wave fetch)
+  // before reconciling in the background so returning visits paint in 0ms!
+  const hadWarmCache = emitCached();
+  if (!hadWarmCache || !hydratedWorkspaceUids.has(currentRealtimeUserId ?? '')) {
+    void refresh();
+  }
 
   return () => {
     cancelled = true;

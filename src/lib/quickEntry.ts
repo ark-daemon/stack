@@ -66,6 +66,70 @@ export interface ParsedQuickEntry {
 const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MATH_MULTIPLY_X_REGEX = /(\d(?:\.\d+)?\s*[km]?|\))\s*x\s*(\d|\()/gi;
 
+const PREFIXED_CURRENCY_PATTERNS: {regex: RegExp; code: CurrencyCode}[] = [
+  {regex: /US\$\s*/i, code: 'USD'},
+  {regex: /S\$\s*/i, code: 'SGD'},
+  {regex: /HK\$\s*/i, code: 'HKD'},
+  {regex: /NT\$\s*/i, code: 'TWD'},
+  {regex: /NZ\$\s*/i, code: 'NZD'},
+  {regex: /MX\$\s*/i, code: 'MXN'},
+  {regex: /A\$\s*/i, code: 'AUD'},
+  {regex: /CA?\$\s*/i, code: 'CAD'},
+  {regex: /R\$\s*/i, code: 'BRL'},
+  {regex: /\bRM\s*(?=\d)/i, code: 'MYR'},
+  {regex: /₱\s*/, code: 'PHP'},
+  {regex: /€\s*/, code: 'EUR'},
+  {regex: /£\s*/, code: 'GBP'},
+  {regex: /¥\s*/, code: 'JPY'},
+  {regex: /₩\s*/, code: 'KRW'},
+  {regex: /฿\s*/, code: 'THB'},
+  {regex: /₫\s*/, code: 'VND'},
+  {regex: /₹\s*/, code: 'INR'},
+  {regex: /₺\s*/, code: 'TRY'},
+  {regex: /₪\s*/, code: 'ILS'},
+  {regex: /₦\s*/, code: 'NGN'},
+  {regex: /₴\s*/, code: 'UAH'},
+  {regex: /₽\s*/, code: 'RUB'},
+];
+
+const SPOKEN_CURRENCY_ALIASES: {
+  regex: RegExp;
+  code: CurrencyCode;
+  afterRe?: RegExp;
+  beforeRe?: RegExp;
+}[] = [
+  {regex: /\bbaht\b/i, code: 'THB'},
+  {regex: /\byen\b/i, code: 'JPY'},
+  {regex: /\bpesos?\b/i, code: 'PHP'},
+  {regex: /\bdollars?\b/i, code: 'USD'},
+  {regex: /\beuros?\b/i, code: 'EUR'},
+  {regex: /\bpounds?\b/i, code: 'GBP'},
+  {
+    regex: /\bwon\b/i,
+    code: 'KRW',
+    afterRe: /(\d+(?:,\d{3})*(?:\.\d+)?[km]?)\s+(?:\bwon\b)/i,
+    beforeRe: /(?:\bwon\b)\s+(\d+(?:,\d{3})*(?:\.\d+)?[km]?)/i,
+  },
+];
+
+// ISO codes that collide with common English words require adjacency to a number (e.g. "500 TRY" or "TRY 500")
+const WORD_COLLISION_CODES = new Set<string>([
+  'ALL', 'TRY', 'TOP', 'PEN', 'CUP', 'GEL', 'MAD', 'BOB', 'KID', 'RON',
+  'MOP', 'BTN', 'MNT', 'NAD', 'PAB', 'SOS', 'BAM', 'ERN', 'IMP', 'JEP',
+  'LAK', 'LYD', 'PGK', 'SCR', 'SHP', 'STN', 'VUV', 'GYD', 'FOK',
+]);
+const SAFE_FREE_CODES = CURRENCY_CODES.filter((c) => !WORD_COLLISION_CODES.has(c));
+const ADJACENT_ONLY_CODES = CURRENCY_CODES.filter((c) => WORD_COLLISION_CODES.has(c));
+const SAFE_CURRENCY_REGEX = new RegExp(`\\b(${SAFE_FREE_CODES.join('|')})\\b`, 'i');
+const ADJACENT_AFTER_NUM_REGEX =
+  ADJACENT_ONLY_CODES.length > 0
+    ? new RegExp(`(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)\\s+(${ADJACENT_ONLY_CODES.join('|')})\\b`, 'i')
+    : null;
+const ADJACENT_BEFORE_NUM_REGEX =
+  ADJACENT_ONLY_CODES.length > 0
+    ? new RegExp(`\\b(${ADJACENT_ONLY_CODES.join('|')})\\s+(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)`, 'i')
+    : null;
+
 type MathToken =
   | {kind: 'num'; value: number}
   | {kind: 'op'; value: '+' | '-' | '*' | '/'}
@@ -487,54 +551,8 @@ export function parseQuickEntry(
   let currency: CurrencyCode = defaultCurrency;
   let currencyAmbiguous = false;
 
-  const prefixedPatterns: {regex: RegExp; code: CurrencyCode}[] = [
-    {regex: /US\$\s*/i, code: 'USD'},
-    {regex: /S\$\s*/i, code: 'SGD'},
-    {regex: /HK\$\s*/i, code: 'HKD'},
-    {regex: /NT\$\s*/i, code: 'TWD'},
-    {regex: /NZ\$\s*/i, code: 'NZD'},
-    {regex: /MX\$\s*/i, code: 'MXN'},
-    {regex: /A\$\s*/i, code: 'AUD'},
-    {regex: /CA?\$\s*/i, code: 'CAD'},
-    {regex: /R\$\s*/i, code: 'BRL'},
-    {regex: /\bRM\s*(?=\d)/i, code: 'MYR'},
-    {regex: /₱\s*/, code: 'PHP'},
-    {regex: /€\s*/, code: 'EUR'},
-    {regex: /£\s*/, code: 'GBP'},
-    {regex: /¥\s*/, code: 'JPY'},
-    {regex: /₩\s*/, code: 'KRW'},
-    {regex: /฿\s*/, code: 'THB'},
-    {regex: /₫\s*/, code: 'VND'},
-    {regex: /₹\s*/, code: 'INR'},
-    {regex: /₺\s*/, code: 'TRY'},
-    {regex: /₪\s*/, code: 'ILS'},
-    {regex: /₦\s*/, code: 'NGN'},
-    {regex: /₴\s*/, code: 'UAH'},
-    {regex: /₽\s*/, code: 'RUB'},
-  ];
-
-  // Spoken / common currency words (e.g. "baht 105 snacks", "1800 yen ramen", "15000 won kbbq")
-  const SPOKEN_CURRENCY_ALIASES: {regex: RegExp; code: CurrencyCode; requireAdjacentNumber?: boolean}[] = [
-    {regex: /\bbaht\b/i, code: 'THB'},
-    {regex: /\byen\b/i, code: 'JPY'},
-    {regex: /\bpesos?\b/i, code: 'PHP'},
-    {regex: /\bdollars?\b/i, code: 'USD'},
-    {regex: /\beuros?\b/i, code: 'EUR'},
-    {regex: /\bpounds?\b/i, code: 'GBP'},
-    {regex: /\bwon\b/i, code: 'KRW', requireAdjacentNumber: true},
-  ];
-
-  // ISO codes that collide with common English words require adjacency to a number (e.g. "500 TRY" or "TRY 500")
-  const WORD_COLLISION_CODES = new Set<string>([
-    'ALL', 'TRY', 'TOP', 'PEN', 'CUP', 'GEL', 'MAD', 'BOB', 'KID', 'RON',
-    'MOP', 'BTN', 'MNT', 'NAD', 'PAB', 'SOS', 'BAM', 'ERN', 'IMP', 'JEP',
-    'LAK', 'LYD', 'PGK', 'SCR', 'SHP', 'STN', 'VUV', 'GYD', 'FOK',
-  ]);
-  const SAFE_FREE_CODES = CURRENCY_CODES.filter((c) => !WORD_COLLISION_CODES.has(c));
-  const ADJACENT_ONLY_CODES = CURRENCY_CODES.filter((c) => WORD_COLLISION_CODES.has(c));
-
   let matchedCurrency = false;
-  for (const p of prefixedPatterns) {
+  for (const p of PREFIXED_CURRENCY_PATTERNS) {
     if (p.regex.test(working)) {
       currency = p.code;
       working = working.replace(p.regex, ' ');
@@ -544,24 +562,14 @@ export function parseQuickEntry(
   }
 
   if (!matchedCurrency) {
-    const safeRegex = new RegExp(`\\b(${SAFE_FREE_CODES.join('|')})\\b`, 'i');
-    const safeMatch = working.match(safeRegex);
+    const safeMatch = working.match(SAFE_CURRENCY_REGEX);
     if (safeMatch) {
       currency = safeMatch[1].toUpperCase() as CurrencyCode;
       working = working.replace(safeMatch[0], ' ');
       matchedCurrency = true;
-    } else if (ADJACENT_ONLY_CODES.length > 0) {
-      const adjList = ADJACENT_ONLY_CODES.join('|');
-      const afterNumRegex = new RegExp(
-        `(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)\\s+(${adjList})\\b`,
-        'i'
-      );
-      const beforeNumRegex = new RegExp(
-        `\\b(${adjList})\\s+(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)`,
-        'i'
-      );
-      const afterMatch = working.match(afterNumRegex);
-      const beforeMatch = !afterMatch ? working.match(beforeNumRegex) : null;
+    } else if (ADJACENT_AFTER_NUM_REGEX && ADJACENT_BEFORE_NUM_REGEX) {
+      const afterMatch = working.match(ADJACENT_AFTER_NUM_REGEX);
+      const beforeMatch = !afterMatch ? working.match(ADJACENT_BEFORE_NUM_REGEX) : null;
       if (afterMatch) {
         currency = afterMatch[2].toUpperCase() as CurrencyCode;
         working = working.replace(afterMatch[0], afterMatch[1]);
@@ -575,12 +583,9 @@ export function parseQuickEntry(
 
     if (!matchedCurrency) {
       for (const alias of SPOKEN_CURRENCY_ALIASES) {
-        if (alias.requireAdjacentNumber) {
-          const word = alias.regex.source;
-          const afterRe = new RegExp(`(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)\\s+(?:${word})`, 'i');
-          const beforeRe = new RegExp(`(?:${word})\\s+(\\d+(?:,\\d{3})*(?:\\.\\d+)?[km]?)`, 'i');
-          const afterM = working.match(afterRe);
-          const beforeM = !afterM ? working.match(beforeRe) : null;
+        if (alias.afterRe && alias.beforeRe) {
+          const afterM = working.match(alias.afterRe);
+          const beforeM = !afterM ? working.match(alias.beforeRe) : null;
           if (afterM) {
             currency = alias.code;
             working = working.replace(afterM[0], afterM[1]);

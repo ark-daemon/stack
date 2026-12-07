@@ -29,8 +29,10 @@ import {
   Wallet,
   type AppIcon,
 } from './icons';
-import {StakdMark} from './CategoryIcon';
+import {StakdMark} from './StakdMark';
 import {FloatingPopover} from './FloatingPopover';
+import {useFinanceActions, useFinanceLedger, usePrivacyMode} from '../context/FinanceContext';
+import {useNotificationAlertCount} from '../lib/notificationAlerts';
 import {triggerHaptic} from '../lib/haptics';
 import type {NavTab, TogetherSpace, TrackModuleKey} from '../types/finance';
 
@@ -109,35 +111,115 @@ export interface DesktopSidebarProps {
   activeTab: NavTab;
   isWalletsTabActive: boolean;
   togetherSpace: TogetherSpace | null;
-  privacyMode: boolean;
   theme: 'light' | 'dark';
-  notificationAlertCount: number;
-  dueSoonRecurringCount: number;
-  openReceivablesCount: number;
   activeModules: TrackModuleKey[];
   onNavigate: (tab: NavTab) => void;
+  onPrefetchTab?: (tab: NavTab) => void;
   onOpenQuickEntry: () => void;
   onOpenSpaceSwitcher: () => void;
-  onTogglePrivacy: () => void;
   onOpenNotifications: () => void;
   onToggleTheme: () => void;
   onOpenTrackMore: () => void;
 }
 
-export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
+const SidebarPrivacyToggle: React.FC = React.memo(() => {
+  const {privacyMode, togglePrivacyMode} = usePrivacyMode();
+  return (
+    <button
+      type="button"
+      data-tour="privacy-toggle"
+      onClick={() => {
+        triggerHaptic('selection');
+        void togglePrivacyMode();
+      }}
+      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+      title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
+      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
+    >
+      {privacyMode ? (
+        <EyeOff className="h-[17px] w-[17px]" />
+      ) : (
+        <Eye className="h-[17px] w-[17px]" />
+      )}
+    </button>
+  );
+});
+
+const SidebarNotificationBell: React.FC<{onOpenNotifications: () => void}> = React.memo(
+  ({onOpenNotifications}) => {
+    const notificationAlertCount = useNotificationAlertCount();
+    return (
+      <button
+        type="button"
+        data-tour="notifications-bell"
+        onClick={() => {
+          triggerHaptic('selection');
+          onOpenNotifications();
+        }}
+        aria-label="Open notifications"
+        title="Notifications"
+        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
+      >
+        <Bell className="h-[17px] w-[17px]" />
+        {notificationAlertCount > 0 && (
+          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-white dark:ring-[#14121F]">
+            {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+          </span>
+        )}
+      </button>
+    );
+  }
+);
+
+const SidebarDueSoonBadge: React.FC = React.memo(() => {
+  const {recurringItems} = useFinanceLedger();
+  const count = useMemo(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + 3);
+    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
+      cutoff.getDate()
+    ).padStart(2, '0')}`;
+    let total = 0;
+    for (const item of recurringItems) {
+      if (item.status === 'active' && item.nextDueDate <= cutoffISO) total += 1;
+    }
+    return total;
+  }, [recurringItems]);
+  if (count <= 0) return null;
+  return (
+    <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+      {count}
+    </span>
+  );
+});
+
+const SidebarOpenReceivablesBadge: React.FC = React.memo(() => {
+  const {receivables} = useFinanceLedger();
+  const count = useMemo(() => {
+    let total = 0;
+    for (const r of receivables) {
+      if (r.status === 'open') total += 1;
+    }
+    return total;
+  }, [receivables]);
+  if (count <= 0) return null;
+  return (
+    <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+      {count}
+    </span>
+  );
+});
+
+export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   activeTab,
   isWalletsTabActive,
   togetherSpace,
-  privacyMode,
   theme,
-  notificationAlertCount,
-  dueSoonRecurringCount,
-  openReceivablesCount,
   activeModules,
   onNavigate,
+  onPrefetchTab,
   onOpenQuickEntry,
   onOpenSpaceSwitcher,
-  onTogglePrivacy,
   onOpenNotifications,
   onToggleTheme,
   onOpenTrackMore,
@@ -212,7 +294,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     tab: NavTab;
     icon: AppIcon;
     active: boolean;
-    badge?: number;
+    hasDueBadge?: boolean;
   }[] = [
     {id: 'overview', label: 'Overview', tab: 'overview', icon: Home, active: activeTab === 'overview'},
     {id: 'wallets', label: 'Wallets', tab: 'accounts', icon: Wallet, active: isWalletsTabActive},
@@ -223,7 +305,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       tab: 'recurring',
       icon: Repeat,
       active: activeTab === 'recurring',
-      badge: dueSoonRecurringCount,
+      hasDueBadge: true,
     },
   ];
 
@@ -256,39 +338,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
           {/* Minimal Utility Cluster: Privacy Eye + Notifications Bell (zero full-width top bar) */}
           <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              data-tour="privacy-toggle"
-              onClick={onTogglePrivacy}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
-            >
-              {privacyMode ? (
-                <EyeOff className="h-[17px] w-[17px]" />
-              ) : (
-                <Eye className="h-[17px] w-[17px]" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-tour="notifications-bell"
-              onClick={() => {
-                triggerHaptic('selection');
-                onOpenNotifications();
-              }}
-              aria-label="Open notifications"
-              title="Notifications"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
-            >
-              <Bell className="h-[17px] w-[17px]" />
-              {notificationAlertCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-white dark:ring-[#14121F]">
-                  {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-                </span>
-              )}
-            </button>
+            <SidebarPrivacyToggle />
+            <SidebarNotificationBell onOpenNotifications={onOpenNotifications} />
           </div>
         </div>
 
@@ -347,6 +398,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 type="button"
                 data-tour={`nav-${item.tab}`}
                 data-sidebar-nav={item.tab}
+                onPointerEnter={() => onPrefetchTab?.(item.tab)}
                 onClick={() => onNavigate(item.tab)}
                 aria-current={item.active ? 'page' : undefined}
                 className={navItemClass(item.active)}
@@ -360,11 +412,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                    {item.badge}
-                  </span>
-                )}
+                {item.hasDueBadge && <SidebarDueSoonBadge />}
               </button>
             );
           })}
@@ -395,12 +443,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             visibleTools.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.key;
-              const showOwedBadge = item.key === 'receivables' && openReceivablesCount > 0;
               return (
                 <button
                   key={item.key}
                   type="button"
                   data-sidebar-nav={item.key}
+                  onPointerEnter={() => onPrefetchTab?.(item.key)}
                   onClick={() => onNavigate(item.key)}
                   aria-current={active ? 'page' : undefined}
                   className={navItemClass(active)}
@@ -414,11 +462,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                     />
                     <span className="truncate">{item.label}</span>
                   </span>
-                  {showOwedBadge && (
-                    <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                      {openReceivablesCount}
-                    </span>
-                  )}
+                  {item.key === 'receivables' && <SidebarOpenReceivablesBadge />}
                 </button>
               );
             })
@@ -462,6 +506,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                   key={modKey}
                   type="button"
                   data-sidebar-nav={modKey}
+                  onPointerEnter={() => onPrefetchTab?.(modKey)}
                   onClick={() => onNavigate(modKey)}
                   aria-current={active ? 'page' : undefined}
                   className={navItemClass(active)}
@@ -512,6 +557,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             type="button"
             data-tour="nav-settings"
             data-sidebar-nav="settings"
+            onPointerEnter={() => onPrefetchTab?.('settings')}
             onClick={() => onNavigate('settings')}
             aria-current={activeTab === 'settings' ? 'page' : undefined}
             className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -630,4 +676,4 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       </FloatingPopover>
     </aside>
   );
-};
+});

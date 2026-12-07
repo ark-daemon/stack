@@ -1,9 +1,15 @@
-import React from 'react';
+import React, {Suspense, lazy} from 'react';
 import {PieChart, Wallet} from './icons';
 import {triggerHaptic} from '../lib/haptics';
 import type {AssetClass, CurrencyCode, Holding, NavTab} from '../types/finance';
-import {AccountsView} from '../views/AccountsView';
-import {PortfolioView} from '../views/PortfolioView';
+
+const loadAccountsView = () =>
+  import('../views/AccountsView').then((m) => ({default: m.AccountsView}));
+const loadPortfolioView = () =>
+  import('../views/PortfolioView').then((m) => ({default: m.PortfolioView}));
+
+const AccountsView = lazy(loadAccountsView);
+const PortfolioView = lazy(loadPortfolioView);
 
 interface WalletsHubViewProps {
   subTab: 'accounts' | 'portfolio';
@@ -18,7 +24,14 @@ interface WalletsHubViewProps {
   onEditHolding: (holding: Holding) => void;
 }
 
-export const WalletsHubView: React.FC<WalletsHubViewProps> = ({
+const SubTabFallback: React.FC = () => (
+  <div className="space-y-3" aria-busy="true">
+    <div className="shimmer-block h-28 rounded-3xl" />
+    <div className="shimmer-block h-40 rounded-3xl" />
+  </div>
+);
+
+export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
   subTab,
   onChangeSubTab,
   onOpenTransfer,
@@ -48,6 +61,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = ({
             type="button"
             role="tab"
             aria-selected={subTab === 'accounts'}
+            onPointerEnter={() => void loadAccountsView()}
             onClick={() => {
               if (subTab !== 'accounts') {
                 triggerHaptic('selection');
@@ -67,6 +81,8 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = ({
             type="button"
             role="tab"
             aria-selected={subTab === 'portfolio'}
+            onPointerEnter={() => void loadPortfolioView()}
+            onFocus={() => void loadPortfolioView()}
             onClick={() => {
               if (subTab !== 'portfolio') {
                 triggerHaptic('selection');
@@ -85,16 +101,20 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = ({
         </div>
       </div>
 
-      {subTab === 'accounts' ? (
-        <AccountsView embedded onOpenTransfer={onOpenTransfer} onNavigate={onNavigate} />
-      ) : (
-        <PortfolioView
-          embedded
-          onNavigate={onNavigate}
-          onOpenAddHolding={onOpenAddHolding}
-          onEditHolding={onEditHolding}
-        />
-      )}
+      <Suspense fallback={<SubTabFallback />}>
+        {subTab === 'accounts' ? (
+          <AccountsView embedded onOpenTransfer={onOpenTransfer} onNavigate={onNavigate} />
+        ) : (
+          <PortfolioView
+            embedded
+            onNavigate={onNavigate}
+            onOpenAddHolding={onOpenAddHolding}
+            onEditHolding={onEditHolding}
+          />
+        )}
+      </Suspense>
     </div>
   );
-};
+});
+
+WalletsHubView.displayName = 'WalletsHubView';

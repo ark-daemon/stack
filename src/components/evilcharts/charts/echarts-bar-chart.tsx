@@ -30,12 +30,11 @@ import {
   type BrushRange,
 } from "@/components/evilcharts/ui/echarts-brush";
 import {
-  DataZoomComponent,
   GridComponent,
-  TooltipComponent,
-  type DataZoomComponentOption,
   type GridComponentOption,
+  TooltipComponent,
   type TooltipComponentOption,
+  type DataZoomComponentOption,
 } from "echarts/components";
 import {
   Children,
@@ -73,7 +72,7 @@ export type {
 // zoom. The brush's frame/handles/labels are raw zrender elements, not the
 // graphic component — see syncBrushOverlay. No LineChart: the main plot, the
 // loading skeleton, and the brush mini chart are ALL bar series.
-echarts.use([BarChart, GridComponent, TooltipComponent, DataZoomComponent]);
+echarts.use([BarChart, GridComponent, TooltipComponent]);
 
 type EChartsInstance = ReturnType<typeof echarts.init>;
 
@@ -1696,7 +1695,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       series: [...buildBarSeries(ctx), ...(brush?.miniSeries ?? [])],
     };
   }, [

@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -29,9 +29,18 @@ import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
-import {TransactionModal} from '../components/TransactionModal';
-import {useFinance} from '../context/FinanceContext';
+import {
+  useFinanceActions,
+  useFinanceAuth,
+  useFinanceLedger,
+  useFinanceUI,
+  usePrivacyMode,
+} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
+
+const TransactionModal = lazy(() =>
+  import('../components/TransactionModal').then((m) => ({default: m.TransactionModal}))
+);
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
   buildAccountSelectGroups,
@@ -78,6 +87,31 @@ const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const TX_PAGE_SIZE = 60;
 const DENSITY_STORAGE_KEY = 'stakd_tx_density_v1';
 const RANGE_STORAGE_KEY = 'stakd_tx_range_v2';
+const TX_FILTERS_SESSION_KEY = 'stakd_tx_filters_v1';
+
+interface SavedTxFilters {
+  sortBy?: SortOption;
+  typeFilter?: TypeFilter;
+  categoryFilter?: string;
+  accountFilter?: string;
+  selectedTags?: string[];
+  scopeFilter?: ScopeFilter;
+  memberFilter?: string;
+}
+
+function readSavedTxFilters(): SavedTxFilters {
+  try {
+    const raw = window.sessionStorage.getItem(TX_FILTERS_SESSION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SavedTxFilters;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const LONG_MONTH_FMT = new Intl.DateTimeFormat('en-US', {month: 'long'});
+const SHORT_MONTH_FMT = new Intl.DateTimeFormat('en-US', {month: 'short'});
 
 const PERIOD_OPTIONS: {value: DateRangeMode; label: string}[] = [
   {value: 'today', label: 'Today'},
@@ -119,8 +153,8 @@ function buildDateSearchHaystack(isoDate: string): string {
   const dateObj = new Date(y, m - 1, d);
   const mm = String(m).padStart(2, '0');
   const dd = String(d).padStart(2, '0');
-  const longMonth = new Intl.DateTimeFormat('en-US', {month: 'long'}).format(dateObj);
-  const shortMonth = new Intl.DateTimeFormat('en-US', {month: 'short'}).format(dateObj);
+  const longMonth = LONG_MONTH_FMT.format(dateObj);
+  const shortMonth = SHORT_MONTH_FMT.format(dateObj);
   return [
     isoDate,
     `${mm}/${dd}`,
@@ -171,8 +205,12 @@ const SwipeableTxRow: React.FC<{
   onDelete: () => void;
   children: React.ReactNode;
 }> = ({disabled = false, allowOverflow = false, onDuplicate, onDelete, children}) => {
-  const [offset, setOffset] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const dupBgRef = useRef<HTMLDivElement | null>(null);
+  const dupLabelRef = useRef<HTMLSpanElement | null>(null);
+  const delBgRef = useRef<HTMLDivElement | null>(null);
+  const delLabelRef = useRef<HTMLSpanElement | null>(null);
   const startRef = useRef<{x: number; y: number; pointerId: number} | null>(null);
   const axisRef = useRef<'none' | 'x' | 'y'>('none');
   const didSwipeRef = useRef(false);
@@ -182,13 +220,48 @@ const SwipeableTxRow: React.FC<{
   const THRESHOLD = 84;
   const MAX_DRAG = 116;
 
+  const applyVisualOffset = (next: number, isDragging: boolean) => {
+    const contentEl = contentRef.current;
+    if (contentEl) {
+      contentEl.style.transition = isDragging ? 'none' : 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)';
+      contentEl.style.transform = Math.abs(next) > 0.5 ? `translate3d(${next}px, 0, 0)` : '';
+    }
+    const rowEl = rowRef.current;
+    if (rowEl) {
+      rowEl.style.overflow = Math.abs(next) > 1 ? 'hidden' : '';
+    }
+    const dupEl = dupBgRef.current;
+    if (dupEl) {
+      const showDup = next > 1;
+      dupEl.style.display = showDup ? 'flex' : 'none';
+      if (showDup) {
+        const armed = next >= THRESHOLD;
+        dupEl.dataset.armed = armed ? 'true' : 'false';
+        if (dupLabelRef.current) {
+          dupLabelRef.current.textContent = armed ? 'Release to duplicate' : 'Duplicate';
+        }
+      }
+    }
+    const delEl = delBgRef.current;
+    if (delEl) {
+      const showDel = next < -1;
+      delEl.style.display = showDel ? 'flex' : 'none';
+      if (showDel) {
+        const armed = next <= -THRESHOLD;
+        delEl.dataset.armed = armed ? 'true' : 'false';
+        if (delLabelRef.current) {
+          delLabelRef.current.textContent = armed ? 'Release to delete' : 'Delete';
+        }
+      }
+    }
+  };
+
   const resetSwipe = () => {
     startRef.current = null;
     axisRef.current = 'none';
     crossedThresholdRef.current = 'none';
     offsetRef.current = 0;
-    setDragging(false);
-    setOffset(0);
+    applyVisualOffset(0, false);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -216,7 +289,6 @@ const SwipeableTxRow: React.FC<{
       if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
         axisRef.current = 'x';
         didSwipeRef.current = true;
-        setDragging(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -235,7 +307,7 @@ const SwipeableTxRow: React.FC<{
       next = Math.sign(next) * Math.min(MAX_DRAG, THRESHOLD + extra * 0.35);
     }
     offsetRef.current = next;
-    setOffset(next);
+    applyVisualOffset(next, true);
 
     if (next <= -THRESHOLD && crossedThresholdRef.current !== 'left') {
       crossedThresholdRef.current = 'left';
@@ -272,15 +344,12 @@ const SwipeableTxRow: React.FC<{
     }
   };
 
-  const isSwiping = Math.abs(offset) > 1;
-  const dupArmed = offset >= THRESHOLD;
-  const delArmed = offset <= -THRESHOLD;
-
   return (
     <div
+      ref={rowRef}
       data-swipeable-row="true"
       className={`relative touch-pan-y select-none ${
-        allowOverflow && !isSwiping ? 'overflow-visible' : 'overflow-hidden'
+        allowOverflow ? 'overflow-visible' : 'overflow-hidden'
       }`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -293,41 +362,30 @@ const SwipeableTxRow: React.FC<{
         }
       }}
     >
-      {isSwiping && offset > 0 && (
-        <div
-          aria-hidden="true"
-          className={`absolute inset-y-0 left-0 right-0 flex items-center justify-start px-4 transition-colors duration-150 ${
-            dupArmed
-              ? 'bg-[#5F5296] text-white'
-              : 'bg-[#EBE5FF] dark:bg-[#2B2058] text-brand-ink dark:text-[#DDD5FE]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-            <Copy className="h-4 w-4" />
-            <span>{dupArmed ? 'Release to duplicate' : 'Duplicate'}</span>
-          </span>
-        </div>
-      )}
-      {isSwiping && offset < 0 && (
-        <div
-          aria-hidden="true"
-          className={`absolute inset-y-0 left-0 right-0 flex items-center justify-end px-4 transition-colors duration-150 ${
-            delArmed
-              ? 'bg-[#C84050] text-white'
-              : 'bg-[#FCEEEF] dark:bg-[#3E1A22] text-[#C84050] dark:text-[#F87D8A]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-            <span>{delArmed ? 'Release to delete' : 'Delete'}</span>
-            <Trash2 className="h-4 w-4" />
-          </span>
-        </div>
-      )}
-
       <div
-        style={{transform: isSwiping ? `translate3d(${offset}px, 0, 0)` : undefined}}
-        className={dragging ? '' : 'transition-transform duration-150 ease-out'}
+        ref={dupBgRef}
+        aria-hidden="true"
+        style={{display: 'none'}}
+        className="absolute inset-y-0 left-0 right-0 items-center justify-start px-4 transition-colors duration-150 bg-[#EBE5FF] dark:bg-[#2B2058] text-brand-ink dark:text-[#DDD5FE] data-[armed=true]:bg-[#5F5296] data-[armed=true]:text-white"
       >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+          <Copy className="h-4 w-4" />
+          <span ref={dupLabelRef}>Duplicate</span>
+        </span>
+      </div>
+      <div
+        ref={delBgRef}
+        aria-hidden="true"
+        style={{display: 'none'}}
+        className="absolute inset-y-0 left-0 right-0 items-center justify-end px-4 transition-colors duration-150 bg-[#FCEEEF] dark:bg-[#3E1A22] text-[#C84050] dark:text-[#F87D8A] data-[armed=true]:bg-[#C84050] data-[armed=true]:text-white"
+      >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+          <span ref={delLabelRef}>Delete</span>
+          <Trash2 className="h-4 w-4" />
+        </span>
+      </div>
+
+      <div ref={contentRef}>
         {children}
       </div>
     </div>
@@ -340,22 +398,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   initialSearchQuery,
   onConsumedInitialSearch,
 }) => {
-  const {
-    user,
-    transactions,
-    accounts,
-    creditCards,
-    categories,
-    categoryGroups,
-    currency,
-    dateFormat,
-    privacyMode,
-    togetherSpace,
-    spaceMembers,
-    convertToBase,
-    saveTransaction,
-    deleteTransaction,
-  } = useFinance();
+  const {user} = useFinanceAuth();
+  const {currency, dateFormat, togetherSpace, spaceMembers, convertToBase} = useFinanceUI();
+  const {transactions, accounts, creditCards, categories, categoryGroups} = useFinanceLedger();
+  const {privacyMode} = usePrivacyMode();
+  const {saveTransaction, deleteTransaction} = useFinanceActions();
   const {showToast} = useToast();
 
   const todayISO = getTodayISO();
@@ -412,19 +459,41 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     }
   };
 
+  const savedFilters = useMemo(() => readSavedTxFilters(), []);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [accountFilter, setAccountFilter] = useState<string>('all');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
-  const [memberFilter, setMemberFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortOption>(() => savedFilters.sortBy ?? 'newest');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(() => savedFilters.typeFilter ?? 'all');
+  const [categoryFilter, setCategoryFilter] = useState<string>(() => savedFilters.categoryFilter ?? 'all');
+  const [accountFilter, setAccountFilter] = useState<string>(() => savedFilters.accountFilter ?? 'all');
+  const [selectedTags, setSelectedTags] = useState<string[]>(() => savedFilters.selectedTags ?? []);
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(() => savedFilters.scopeFilter ?? 'all');
+  const [memberFilter, setMemberFilter] = useState<string>(() => savedFilters.memberFilter ?? 'all');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
   const [openNoteRowKey, setOpenNoteRowKey] = useState<string | null>(null);
   const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TX_PAGE_SIZE);
+  const [txModalMounted, setTxModalMounted] = useState(false);
+
+  // Persist active filter choices across tab switches within the session
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        TX_FILTERS_SESSION_KEY,
+        JSON.stringify({
+          sortBy,
+          typeFilter,
+          categoryFilter,
+          accountFilter,
+          selectedTags,
+          scopeFilter,
+          memberFilter,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [sortBy, typeFilter, categoryFilter, accountFilter, selectedTags, scopeFilter, memberFilter]);
 
   // Popovers & mobile sheets
   const [tagsPopoverOpen, setTagsPopoverOpen] = useState(false);
@@ -544,14 +613,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     );
   };
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const queryTokens = useMemo(
     () =>
-      searchQuery
+      deferredSearchQuery
         .trim()
         .toLowerCase()
         .split(/[\s,]+/)
         .filter(Boolean),
-    [searchQuery]
+    [deferredSearchQuery]
   );
 
   const dateHaystackMap = useMemo(() => {
@@ -563,6 +634,39 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     }
     return map;
   }, [transactions]);
+
+  // Precompute normalized search haystacks once per ledger/category/account update (O(1) lookup per keystroke)
+  const txSearchHaystackMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of transactions) {
+      const liveCatName = categoryMap.get(t.categoryId)?.name ?? '';
+      const fromAcc = t.accountId ? accountMap.get(t.accountId) : undefined;
+      const toAcc = t.toAccountId ? accountMap.get(t.toAccountId) : undefined;
+      const parts: string[] = [];
+      if (t.merchant) parts.push(t.merchant);
+      if (t.categoryName) parts.push(t.categoryName);
+      if (liveCatName) parts.push(liveCatName);
+      if (t.type === 'transfer') parts.push('transfer');
+      else if (t.type === 'income') parts.push('income');
+      parts.push(dateHaystackMap.get(t.date) ?? t.date);
+      if (t.accountName) parts.push(t.accountName);
+      if (t.toAccountName) parts.push(t.toAccountName);
+      if (fromAcc) {
+        parts.push(fromAcc.name);
+        if (fromAcc.institution) parts.push(fromAcc.institution);
+      }
+      if (toAcc) {
+        parts.push(toAcc.name);
+        if (toAcc.institution) parts.push(toAcc.institution);
+      }
+      if (t.note) parts.push(t.note);
+      if (t.tags && t.tags.length > 0) {
+        for (const tag of t.tags) parts.push(`#${tag}`, tag);
+      }
+      map.set(`${t.scope ?? 'mine'}_${t.id}`, parts.join(' ').toLowerCase());
+    }
+    return map;
+  }, [transactions, categoryMap, accountMap, dateHaystackMap]);
 
   const weekStartISO = useMemo(() => shiftIsoDate(todayISO, -6), [todayISO]);
   const normalizedCustomStart = customStart <= customEnd ? customStart : customEnd;
@@ -590,29 +694,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         if (!hasMatch) return false;
       }
       if (queryTokens.length > 0) {
-        const liveCatName = categoryMap.get(t.categoryId)?.name ?? '';
-        const fromAcc = t.accountId ? accountMap.get(t.accountId) : undefined;
-        const toAcc = t.toAccountId ? accountMap.get(t.toAccountId) : undefined;
-        const hay = [
-          t.merchant,
-          t.categoryName,
-          liveCatName,
-          t.type === 'transfer' ? 'transfer' : '',
-          t.type === 'income' ? 'income' : '',
-          dateHaystackMap.get(t.date) ?? t.date,
-          t.accountName,
-          t.toAccountName,
-          fromAcc?.name,
-          fromAcc?.institution,
-          toAcc?.name,
-          toAcc?.institution,
-          t.note,
-          ...(t.tags ?? []).map((tag) => `#${tag} ${tag}`),
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-
+        const hay = txSearchHaystackMap.get(`${t.scope ?? 'mine'}_${t.id}`) ?? '';
         for (const token of queryTokens) {
           if (!hay.includes(token)) return false;
         }
@@ -627,9 +709,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     accountFilter,
     selectedTags,
     queryTokens,
-    categoryMap,
-    accountMap,
-    dateHaystackMap,
+    txSearchHaystackMap,
   ]);
 
   const allDatesFiltered = useMemo(
@@ -720,25 +800,28 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     currency,
   ]);
 
-  // Strict chronological sort (tie-broken stably so same-timestamp items stay grouped cleanly under 1 day)
+  // Strict chronological sort using O(N) decorate-sort-undecorate (zero Date allocations inside comparator)
   const sortedTransactions = useMemo(() => {
-    const list = [...visibleTransactions];
-    list.sort((a, b) => {
-      if (sortBy === 'amount_desc' || sortBy === 'amount_asc') {
-        const amtA = convertToBase(a.amount, a.currency ?? currency);
-        const amtB = convertToBase(b.amount, b.currency ?? currency);
-        if (amtA !== amtB) {
-          return sortBy === 'amount_desc' ? amtB - amtA : amtA - amtB;
-        }
+    const isAmtSort = sortBy === 'amount_desc' || sortBy === 'amount_asc';
+    const decorated = visibleTransactions.map((tx) => ({
+      tx,
+      ts: getTxTimestampMs(tx),
+      amt: isAmtSort ? convertToBase(tx.amount, tx.currency ?? currency) : 0,
+    }));
+    decorated.sort((a, b) => {
+      if (isAmtSort && a.amt !== b.amt) {
+        return sortBy === 'amount_desc' ? b.amt - a.amt : a.amt - b.amt;
       }
-      const dateDiff =
-        sortBy === 'oldest' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
-      if (dateDiff !== 0) return dateDiff;
-      const timeDiff = getTxTimestampMs(b) - getTxTimestampMs(a);
-      if (timeDiff !== 0) return sortBy === 'oldest' ? -timeDiff : timeDiff;
-      return b.id.localeCompare(a.id);
+      if (a.tx.date !== b.tx.date) {
+        const cmp = a.tx.date < b.tx.date ? -1 : 1;
+        return sortBy === 'oldest' ? cmp : -cmp;
+      }
+      if (a.ts !== b.ts) {
+        return sortBy === 'oldest' ? a.ts - b.ts : b.ts - a.ts;
+      }
+      return b.tx.id.localeCompare(a.tx.id);
     });
-    return list;
+    return decorated.map((item) => item.tx);
   }, [visibleTransactions, sortBy, convertToBase, currency]);
 
   const isAmountSort = sortBy === 'amount_desc' || sortBy === 'amount_asc';
@@ -748,11 +831,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     [sortedTransactions, visibleLimit]
   );
 
-  // Strict calendar-day totals
+  // Compute strict calendar-day totals only for day keys actually shown in paginatedTransactions
   const fullDayTotalsMap = useMemo(() => {
+    const visibleDayKeys = new Set<string>();
+    for (const tx of paginatedTransactions) {
+      visibleDayKeys.add((tx.date || '').slice(0, 10));
+    }
     const map = new Map<string, {income: number; expense: number; net: number}>();
+    if (visibleDayKeys.size === 0) return map;
     for (const tx of sortedTransactions) {
       const dayKey = (tx.date || '').slice(0, 10);
+      if (!visibleDayKeys.has(dayKey)) continue;
       const prev = map.get(dayKey) ?? {income: 0, expense: 0, net: 0};
       if (isExcludedFromCashflow(tx)) {
         if (!map.has(dayKey)) map.set(dayKey, prev);
@@ -769,7 +858,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       map.set(dayKey, prev);
     }
     return map;
-  }, [sortedTransactions, convertToBase, currency]);
+  }, [paginatedTransactions, sortedTransactions, convertToBase, currency]);
 
   // Strict calendar-day grouping (NEVER split by timestamp)
   const dayGroups = useMemo(() => {
@@ -1286,12 +1375,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           onClick={() => {
             setOpenCardMenuId(null);
             setEditingTx(tx);
+            setTxModalMounted(true);
             setTxModalOpen(true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               setEditingTx(tx);
+              setTxModalMounted(true);
               setTxModalOpen(true);
             }
           }}
@@ -1960,7 +2051,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
       {/* Main 55% / 45% Desktop Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-5 items-start">
-        <div className="space-y-3.5 min-w-0">
+        <div className="space-y-3.5 min-w-0 [overflow-anchor:auto]">
           {sortedTransactions.length === 0 ? (
             <div className="surface-card rounded-[24px] p-8 text-center">
               <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-brand-ink">
@@ -2110,7 +2201,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           )}
 
           {sortedTransactions.length > paginatedTransactions.length && (
-            <div className="surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+            <div className="surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-2 [overflow-anchor:none]">
               <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                 Showing {paginatedTransactions.length} of {sortedTransactions.length}
               </span>
@@ -2326,6 +2417,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         }
       >
+        {mobileFiltersOpen && (
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -2476,23 +2568,28 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </button>
           )}
         </div>
+        )}
       </SheetModal>
 
       {/* Transaction Details Sheet (Desktop Slide-Over Drawer / Mobile Swipe-Down Bottom Sheet) */}
-      <TransactionModal
-        open={txModalOpen}
-        editing={editingTx}
-        defaultMonthKey={monthKey}
-        onFilterByMerchant={(merchantName) => {
-          setSearchQuery(merchantName);
-          setDateRangeMode('all');
-          setSelectedDate(null);
-        }}
-        onClose={() => {
-          setTxModalOpen(false);
-          setEditingTx(null);
-        }}
-      />
+      {(txModalMounted || txModalOpen) && (
+        <Suspense fallback={null}>
+          <TransactionModal
+            open={txModalOpen}
+            editing={editingTx}
+            defaultMonthKey={monthKey}
+            onFilterByMerchant={(merchantName) => {
+              setSearchQuery(merchantName);
+              setDateRangeMode('all');
+              setSelectedDate(null);
+            }}
+            onClose={() => {
+              setTxModalOpen(false);
+              setEditingTx(null);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

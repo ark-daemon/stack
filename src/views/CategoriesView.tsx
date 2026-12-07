@@ -207,25 +207,38 @@ export const CategoriesView: React.FC = () => {
     commitCategoryMove(catId, groupItems[targetIdx].id, groupItems);
   };
 
-  // Touch drag support on grip handles
+  const touchMoveRafRef = useRef<number | null>(null);
+  const lastTouchPointRef = useRef<{x: number; y: number} | null>(null);
+
+  // Touch drag support on grip handles (rAF-throttled + guarded setState)
   const handleTouchMoveOnPage = (e: React.TouchEvent) => {
     const active = touchDragRef.current;
     if (!active || e.touches.length === 0) return;
     const touch = e.touches[0];
-    const el = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
-    if (!el) return;
-    if (active.kind === 'group') {
-      const targetSec = el.closest<HTMLElement>('[data-category-group-id]');
-      const tid = targetSec?.dataset.categoryGroupId;
-      if (tid && tid !== active.id) setDragOverGroupId(tid);
-    } else {
-      const targetRow = el.closest<HTMLElement>('[data-category-row-id]');
-      const tid = targetRow?.dataset.categoryRowId;
-      const tGrp = targetRow?.dataset.categoryRowGroup;
-      if (tid && tid !== active.id && tGrp === active.groupId) {
-        setDragOverCatId(tid);
+    lastTouchPointRef.current = {x: touch.clientX, y: touch.clientY};
+    if (touchMoveRafRef.current !== null) return;
+    touchMoveRafRef.current = window.requestAnimationFrame(() => {
+      touchMoveRafRef.current = null;
+      const pt = lastTouchPointRef.current;
+      const currentActive = touchDragRef.current;
+      if (!pt || !currentActive) return;
+      const el = document.elementFromPoint(pt.x, pt.y) as HTMLElement | null;
+      if (!el) return;
+      if (currentActive.kind === 'group') {
+        const targetSec = el.closest<HTMLElement>('[data-category-group-id]');
+        const tid = targetSec?.dataset.categoryGroupId;
+        if (tid && tid !== currentActive.id) {
+          setDragOverGroupId((prev) => (prev === tid ? prev : tid));
+        }
+      } else {
+        const targetRow = el.closest<HTMLElement>('[data-category-row-id]');
+        const tid = targetRow?.dataset.categoryRowId;
+        const tGrp = targetRow?.dataset.categoryRowGroup;
+        if (tid && tid !== currentActive.id && tGrp === currentActive.groupId) {
+          setDragOverCatId((prev) => (prev === tid ? prev : tid));
+        }
       }
-    }
+    });
   };
 
   const handleTouchEndOnPage = () => {

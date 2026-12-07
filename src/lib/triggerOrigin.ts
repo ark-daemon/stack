@@ -256,17 +256,24 @@ export function useFluidSheet({
   instant = false,
 }: UseFluidSheetOptions) {
   const [rendered, setRendered] = useState(open);
-  const [isDragging, setIsDragging] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const depthTokenRef = useRef<symbol>(Symbol('fluid-sheet'));
   const controlsRef = useRef<AnimationPlaybackControls[]>([]);
+  const exitTimerRef = useRef<number | null>(null);
   const isExitingRef = useRef(false);
   const dismissedByDragRef = useRef(false);
   const lastLaunchVectorRef = useRef<{fromX: number; fromY: number}>({fromX: 0, fromY: 24});
   const closeCallbackRef = useRef(onClose);
   closeCallbackRef.current = onClose;
+
+  const setDraggingAttr = useCallback((active: boolean) => {
+    const el = panelRef.current;
+    if (!el) return;
+    if (active) el.dataset.dragging = 'true';
+    else delete el.dataset.dragging;
+  }, []);
 
   // Pointer drag state (kept in refs for 0-re-render 1:1 tracking)
   const dragStateRef = useRef<{
@@ -298,6 +305,10 @@ export function useFluidSheet({
   const backdropOpacity = useTransform(backdropProgress, [0, 1], [0, 1]);
 
   const stopAnimations = useCallback(() => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
     for (const ctrl of controlsRef.current) {
       ctrl.stop();
     }
@@ -417,16 +428,23 @@ export function useFluidSheet({
 
     isExitingRef.current = true;
 
+    const finalizeExit = () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+      if (isExitingRef.current) {
+        isExitingRef.current = false;
+        setRendered(false);
+      }
+    };
+
     if (reduced) {
       const fadeOut = animate(opacity, 0, {duration: 0.16, ease: MOTION_EASINGS.easeOut});
       const scrimOut = animate(backdropProgress, 0, {duration: 0.16, ease: MOTION_EASINGS.easeOut});
       controlsRef.current = [fadeOut, scrimOut];
-      void Promise.all([fadeOut.finished, scrimOut.finished]).then(() => {
-        if (isExitingRef.current) {
-          isExitingRef.current = false;
-          setRendered(false);
-        }
-      });
+      exitTimerRef.current = window.setTimeout(finalizeExit, 200);
+      void Promise.all([fadeOut.finished, scrimOut.finished]).then(finalizeExit);
       return;
     }
 
@@ -439,13 +457,8 @@ export function useFluidSheet({
     const exitBackdrop = animate(backdropProgress, 0, {duration: 0.19, ease: MOTION_EASINGS.easeOut});
 
     controlsRef.current = [exitX, exitY, exitScale, exitOpacity, exitBackdrop];
-
-    void Promise.all([exitOpacity.finished, exitBackdrop.finished]).then(() => {
-      if (isExitingRef.current) {
-        isExitingRef.current = false;
-        setRendered(false);
-      }
-    });
+    exitTimerRef.current = window.setTimeout(finalizeExit, 230);
+    void Promise.all([exitOpacity.finished, exitBackdrop.finished]).then(finalizeExit);
   }, [open, rendered, instant, triggerRef, fallbackSelector, stopAnimations, x, y, scale, opacity, backdropProgress]);
 
   // Clean up on unmount
@@ -503,7 +516,7 @@ export function useFluidSheet({
       if (!ds.committed) {
         if (Math.abs(deltaY) < 8) return;
         ds.committed = true;
-        setIsDragging(true);
+        setDraggingAttr(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -536,7 +549,7 @@ export function useFluidSheet({
         }
       }
     },
-    [y, scale, backdropProgress]
+    [y, scale, backdropProgress, setDraggingAttr]
   );
 
   const finishDrag = useCallback(
@@ -556,7 +569,7 @@ export function useFluidSheet({
         }
       }
 
-      setIsDragging(false);
+      setDraggingAttr(false);
       if (!wasCommitted) return;
 
       const {vy} = ds.tracker.getVelocity(e.timeStamp || performance.now());
@@ -611,7 +624,7 @@ export function useFluidSheet({
         ];
       }
     },
-    [x, y, scale, opacity, backdropProgress]
+    [x, y, scale, opacity, backdropProgress, setDraggingAttr]
   );
 
   // Native iOS pull-down-to-dismiss directly from scrollBodyRef when scrollTop <= 0.
@@ -680,7 +693,7 @@ export function useFluidSheet({
         stopAnimations();
         isExitingRef.current = false;
         dismissedByDragRef.current = false;
-        setIsDragging(true);
+        setDraggingAttr(true);
       }
 
       if (e.cancelable) {
@@ -706,7 +719,7 @@ export function useFluidSheet({
       activeTouchId = null;
       committed = false;
       cancelled = false;
-      setIsDragging(false);
+      setDraggingAttr(false);
       if (!wasCommitted) return;
 
       const {vy} = tracker.getVelocity(performance.now());
@@ -763,11 +776,11 @@ export function useFluidSheet({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [rendered, open, enableDrag, stopAnimations, x, y, scale, opacity, backdropProgress]);
+  }, [rendered, open, enableDrag, stopAnimations, x, y, scale, opacity, backdropProgress, setDraggingAttr]);
 
   return {
     rendered,
-    isDragging,
+    isDragging: false,
     panelRef,
     scrollBodyRef,
     panelStyle: {x, y, scale, opacity},

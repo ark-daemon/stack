@@ -63,8 +63,27 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/__\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
-          globIgnores: ['**/StakdDesignLab*'],
+          globIgnores: [
+            '**/NativeEmojiPicker*',
+            '**/chartHelpers*',
+            '**/InsightsView*',
+            '**/CsvImportModal*',
+          ],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(NativeEmojiPicker|chartHelpers|InsightsView|CsvImportModal).*\.js$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'lazy-feature-chunks',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/open\.er-api\.com\/.*/i,
               handler: 'NetworkFirst',

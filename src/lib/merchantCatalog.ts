@@ -250,17 +250,28 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const TERM_REGEX_CACHE = new Map<string, RegExp>();
+
 export function termMatchesText(haystack: string, term: string): boolean {
   const cleanTerm = term.trim().toLowerCase();
   if (!cleanTerm) return false;
-  const escaped = escapeRegExp(cleanTerm);
-  // Enforce strict word boundaries around alphanumeric edges so short tokens ("sb", "pal", "ac", "vp")
-  // never false-match inside unrelated words ("husband", "palengke", "snack").
-  const startsAlnum = /^[a-z0-9]/.test(cleanTerm);
-  const endsAlnum = /[a-z0-9]$/.test(cleanTerm);
-  const left = startsAlnum ? '(?:^|[^a-z0-9])' : '';
-  const right = endsAlnum ? '(?:$|[^a-z0-9])' : '';
-  return new RegExp(`${left}${escaped}${right}`, 'i').test(haystack);
+  // Fast substring pre-check avoids regex overhead for 99%+ of dictionary terms
+  const lowerHaystack = haystack.toLowerCase();
+  if (!lowerHaystack.includes(cleanTerm)) return false;
+
+  let re = TERM_REGEX_CACHE.get(cleanTerm);
+  if (!re) {
+    const escaped = escapeRegExp(cleanTerm);
+    // Enforce strict word boundaries around alphanumeric edges so short tokens ("sb", "pal", "ac", "vp")
+    // never false-match inside unrelated words ("husband", "palengke", "snack").
+    const startsAlnum = /^[a-z0-9]/.test(cleanTerm);
+    const endsAlnum = /[a-z0-9]$/.test(cleanTerm);
+    const left = startsAlnum ? '(?:^|[^a-z0-9])' : '';
+    const right = endsAlnum ? '(?:$|[^a-z0-9])' : '';
+    re = new RegExp(`${left}${escaped}${right}`);
+    TERM_REGEX_CACHE.set(cleanTerm, re);
+  }
+  return re.test(lowerHaystack);
 }
 
 interface CompiledCatalogTerm {

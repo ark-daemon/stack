@@ -514,10 +514,6 @@ function escapeCsvCell(val: string | number): string {
   return safe;
 }
 
-function serializeCsvRows(rows: (string | number)[][]): string {
-  return '\uFEFF' + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
-}
-
 function buildTransactionsCsvRows(
   transactions: Transaction[],
   currency: CurrencyCode,
@@ -635,32 +631,6 @@ async function serializeCsvRowsChunked(
   }
 
   return lines;
-}
-
-export function exportTransactionsCsv(transactions: Transaction[], currency: CurrencyCode) {
-  const csv = serializeCsvRows(buildTransactionsCsvRows(transactions, currency));
-  triggerDownload(`stakd-transactions-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
-}
-
-export function exportPortfolioCsv(holdings: Holding[], currency: CurrencyCode) {
-  const csv = serializeCsvRows(buildPortfolioCsvRows(holdings, currency));
-  triggerDownload(`stakd-portfolio-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
-}
-
-export function exportCombinedDataCsv(
-  transactions: Transaction[],
-  holdings: Holding[],
-  currency: CurrencyCode
-) {
-  const rows: (string | number)[][] = [
-    ['TRANSACTIONS'],
-    ...buildTransactionsCsvRows(transactions, currency),
-    [],
-    ['PORTFOLIO HOLDINGS'],
-    ...buildPortfolioCsvRows(holdings, currency),
-  ];
-  const csv = serializeCsvRows(rows);
-  triggerDownload(`stakd-export-${getTodayISO()}.csv`, csv, 'text/csv;charset=utf-8;');
 }
 
 export async function exportTransactionsCsvAsync(

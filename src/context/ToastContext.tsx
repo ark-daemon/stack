@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {CheckCircle2, Info, RotateCcw, X} from '../components/icons';
 import {Toaster, toast as sonnerToast} from 'sonner';
 import {triggerHaptic} from '../lib/haptics';
@@ -100,6 +100,16 @@ function useIsDesktopViewport(): boolean {
   return isDesktop;
 }
 
+const TOASTER_OFFSET = {bottom: 20} as const;
+const TOASTER_MOBILE_OFFSET = {top: 64, left: 16, right: 16} as const;
+const TOASTER_STYLE = {zIndex: 60} as const;
+const TOASTER_OPTIONS = {
+  unstyled: true,
+  classNames: {
+    toast: 'flex justify-center w-full pointer-events-none',
+  },
+} as const;
+
 export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const isDesktop = useIsDesktopViewport();
 
@@ -129,23 +139,23 @@ export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children})
     );
   }, []);
 
+  const value = useMemo<ToastContextValue>(
+    () => ({showToast, dismissToast}),
+    [showToast, dismissToast]
+  );
+
   return (
-    <ToastContext.Provider value={{showToast, dismissToast}}>
+    <ToastContext.Provider value={value}>
       {children}
       <Toaster
-        position={isDesktop ? 'bottom-right' : 'top-center'}
+        position={isDesktop ? 'bottom-center' : 'top-center'}
         expand={false}
         visibleToasts={3}
         gap={8}
-        offset={{bottom: 20, right: 20}}
-        mobileOffset={{top: 64, left: 16, right: 16}}
-        style={{zIndex: 60}}
-        toastOptions={{
-          unstyled: true,
-          classNames: {
-            toast: 'flex justify-center lg:justify-end w-full pointer-events-none',
-          },
-        }}
+        offset={TOASTER_OFFSET}
+        mobileOffset={TOASTER_MOBILE_OFFSET}
+        style={TOASTER_STYLE}
+        toastOptions={TOASTER_OPTIONS}
       />
     </ToastContext.Provider>
   );

@@ -134,11 +134,10 @@ export const IconPicker: React.FC<IconPickerProps> = ({
         {open && !disabled && (
           <motion.div
             key="icon-picker-tray"
-            initial={{opacity: 0, height: 0}}
-            animate={{opacity: 1, height: 'auto'}}
-            exit={{opacity: 0, height: 0}}
+            initial={{opacity: 0, y: -4}}
+            animate={{opacity: 1, y: 0}}
+            exit={{opacity: 0, y: -4}}
             transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
-            className="overflow-hidden"
           >
             <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#100E1B] p-2.5 sm:p-3 space-y-2.5 shadow-sm">
               {/* Top Controls: Icons Search + Icons/Emoji Tabs */}

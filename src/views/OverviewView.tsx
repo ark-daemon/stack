@@ -1,8 +1,4 @@
-import React, {useMemo, useState} from 'react';
-import {
-  EChartsAreaChart,
-  type ChartConfig,
-} from '@/components/evilcharts/charts/echarts-area-chart';
+import React, {Suspense, lazy, useMemo, useState} from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -29,9 +25,57 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
-import {useFinance} from '../context/FinanceContext';
+import {
+  useFinanceActions,
+  useFinanceAuth,
+  useFinanceLedger,
+  useFinanceUI,
+  usePrivacyMode,
+} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {buildAxisTooltipOption, CHART_FONT_FAMILY} from '../lib/chartHelpers';
+
+const loadOverviewNetWorthChart = () =>
+  import('../components/OverviewNetWorthChart').then((m) => ({default: m.OverviewNetWorthChart}));
+const LazyOverviewNetWorthChart = lazy(loadOverviewNetWorthChart);
+
+const LiveMoney: React.FC<{
+  amount: number;
+  currency: CurrencyCode;
+  compact?: boolean;
+  signed?: boolean;
+  whole?: boolean;
+  prefix?: string;
+  suffix?: string;
+  asMoneyText?: boolean;
+}> = React.memo(({amount, currency, compact, signed, whole, prefix = '', suffix = '', asMoneyText = false}) => {
+  const {privacyMode} = usePrivacyMode();
+  const formatted = `${prefix}${formatCurrency(amount, currency, {
+    compact,
+    signed,
+    whole,
+    masked: privacyMode,
+  })}${suffix}`;
+  if (asMoneyText) return <MoneyText value={formatted} />;
+  return <>{formatted}</>;
+});
+
+const LiveOverviewNetWorthChart: React.FC<{
+  data: {month: string; netWorth: number}[];
+  isDark: boolean;
+  isPositive: boolean;
+  currency: CurrencyCode;
+}> = React.memo(({data, isDark, isPositive, currency}) => {
+  const {privacyMode} = usePrivacyMode();
+  return (
+    <LazyOverviewNetWorthChart
+      data={data}
+      isDark={isDark}
+      isPositive={isPositive}
+      currency={currency}
+      privacyMode={privacyMode}
+    />
+  );
+});
 import {
   computeAccountReconciliation,
   computeCashbackSummary,
@@ -111,9 +155,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenManageRoutines,
   onStartTour,
 }) => {
+  const {user, profile} = useFinanceAuth();
   const {
-    user,
-    profile,
+    spaceMembers,
+    currency,
+    dateFormat,
+    theme,
+    showSafeToSpend,
+    paydaySchedule,
+    convertToBase,
+  } = useFinanceUI();
+  const {
     accounts,
     personalAccounts,
     pockets,
@@ -126,14 +178,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     loans,
     receivables,
     forexPositions,
-    spaceMembers,
-    currency,
-    dateFormat,
-    theme,
-    privacyMode,
-    showSafeToSpend,
-    paydaySchedule,
-    convertToBase,
+  } = useFinanceLedger();
+  const {
     markRecurringPaid,
     saveTransaction,
     deleteTransaction,
@@ -141,7 +187,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     reconcileAccountBalance,
     seedSampleData,
     updatePreferences,
-  } = useFinance();
+  } = useFinanceActions();
   const {showToast} = useToast();
   const prefersReducedMotion = useReducedMotion();
 
@@ -393,22 +439,31 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const groupedRecentActivity = useMemo(() => {
-    const filtered = (
-      filterAccountId
-        ? transactions.filter(
-            (tx) => tx.accountId === filterAccountId || tx.toAccountId === filterAccountId
-          )
-        : transactions
-    )
-      .slice()
-      .sort((a, b) => {
-        const d = b.date.localeCompare(a.date);
-        if (d !== 0) return d;
-        return (b.time || '').localeCompare(a.time || '');
-      });
-    const slice = filtered.slice(0, 8);
+    // Transactions are already date-descending in FinanceContext; pick top 8 in O(N) without copying/sorting 1,000+ rows
+    let totalCount = 0;
+    const top: Transaction[] = [];
+    const cmp = (a: Transaction, b: Transaction) => {
+      const d = b.date.localeCompare(a.date);
+      if (d !== 0) return d;
+      return (b.time || '').localeCompare(a.time || '');
+    };
+    for (const tx of transactions) {
+      if (filterAccountId && tx.accountId !== filterAccountId && tx.toAccountId !== filterAccountId) {
+        continue;
+      }
+      totalCount += 1;
+      if (top.length < 8) {
+        top.push(tx);
+        if (top.length === 8) top.sort(cmp);
+      } else if (cmp(tx, top[7]) < 0) {
+        top[7] = tx;
+        top.sort(cmp);
+      }
+    }
+    if (top.length < 8) top.sort(cmp);
+
     const byDate = new Map<string, {date: string; label: string; items: Transaction[]}>();
-    for (const tx of slice) {
+    for (const tx of top) {
       const existing = byDate.get(tx.date);
       if (existing) {
         existing.items.push(tx);
@@ -420,7 +475,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         });
       }
     }
-    return {totalCount: filtered.length, groups: Array.from(byDate.values())};
+    return {totalCount, groups: Array.from(byDate.values())};
   }, [transactions, filterAccountId, todayISO, yesterdayISO, dateFormat]);
 
   // Check Balance state helpers
@@ -548,7 +603,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     void logRoutinePreset(routine).then(({count, createdTransactions}) => {
       if (count <= 0) return;
       showToast(
-        `Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`,
+        `Logged ${routine.name} (${formatCurrency(total, currency)})`,
         {
           tone: 'success',
           durationMs: 4800,
@@ -613,41 +668,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const showOnboardingCard = isEmptyWorkspace && profile && !profile.onboardingComplete;
 
   const isPositiveNetWorthTrend = !netWorthDelta || netWorthDelta.diff >= 0;
-  const sparklineConfig = useMemo<ChartConfig>(
-    () => ({
-      netWorth: {
-        label: 'Net Worth',
-        colors: isPositiveNetWorthTrend
-          ? {light: ['#5F5296'], dark: ['#C6C6FA']}
-          : {light: ['#C84050'], dark: ['#F87D8A']},
-      },
-    }),
-    [isPositiveNetWorthTrend]
-  );
-  const sparklineChartOptions = useMemo(
-    () => ({
-      textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 2, right: 2, top: 6, bottom: 2},
-      yAxis: {type: 'value', show: false, scale: true},
-      tooltip: buildAxisTooltipOption({
-        isDark,
-        colorMap: {
-          netWorth: isPositiveNetWorthTrend
-            ? isDark
-              ? '#C6C6FA'
-              : '#5F5296'
-            : isDark
-              ? '#F87D8A'
-              : '#C84050',
-        },
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
-      }),
-    }),
-    [isDark, isPositiveNetWorthTrend, currency, privacyMode]
-  );
 
-  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean; whole?: boolean}) =>
-    formatCurrency(val, currency, {...opts, masked: privacyMode});
+  const fmtPlain = (val: number, opts?: {compact?: boolean; signed?: boolean; whole?: boolean}) =>
+    formatCurrency(val, currency, opts);
 
   const routines = profile?.routines ?? [];
   const isShortfall = safeToSpend.safeToSpend < 0;
@@ -697,7 +720,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </span>
           {activePulseDay ? (
             <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
-              {activePulseDay.shortLabel}: {fmt(activePulseDay.amount)}
+              {activePulseDay.shortLabel}: <LiveMoney amount={activePulseDay.amount} currency={currency} />
             </span>
           ) : (
             <span
@@ -711,7 +734,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
         <p className="mt-1.5 money-hero text-2xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA]">
-          <MoneyText value={fmt(monthSummary.expenses)} />
+          <LiveMoney amount={monthSummary.expenses} currency={currency} asMoneyText />
           <span className="ml-1.5 font-sans text-xs font-normal tracking-normal text-[#6E6C7A] dark:text-[#8E89A8]">
             spent in {formatMonthLabel(selectedMonth)}
           </span>
@@ -739,19 +762,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 triggerHaptic('selection');
                 setSelectedPulseIdx((prev) => (prev === idx ? null : idx));
               }}
-              aria-label={`${day.shortLabel}: ${fmt(day.amount)}`}
-              title={`${day.shortLabel}: ${fmt(day.amount)}`}
+              aria-label={`${day.shortLabel}: ${fmtPlain(day.amount)}`}
+              title={`${day.shortLabel}: ${fmtPlain(day.amount)}`}
               className="no-press group flex-1 h-full flex flex-col items-center justify-end focus:outline-none"
             >
               <span
-                className={`w-full rounded-t-lg rounded-b-sm transition-all duration-150 ${
+                className={`w-full h-full origin-bottom rounded-t-lg rounded-b-sm transition-[transform,background-color] duration-150 ${
                   active
                     ? 'bg-brand-ink'
                     : day.amount > 0
                       ? 'bg-primary/75 dark:bg-[#2E2752] group-hover:bg-primary'
                       : 'bg-[#ECEBF5] dark:bg-[#1E1B2F]'
                 }`}
-                style={{height: `${pct}%`}}
+                style={{transform: `scaleY(${Math.max(0.08, pct / 100)})`}}
               />
             </button>
           );
@@ -762,16 +785,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <span className="tabular-nums">
           In{' '}
           <strong className="text-[#187954] dark:text-[#6EE7B7]">
-            +{fmt(monthSummary.income, {compact: true})}
+            <LiveMoney amount={monthSummary.income} currency={currency} compact prefix="+" />
           </strong>
         </span>
         {monthSummary.cashback.total > 0 ? (
           <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
-            <Gift className="h-3.5 w-3.5" />+{fmt(monthSummary.cashback.total)} cashback
+            <Gift className="h-3.5 w-3.5" />
+            <LiveMoney amount={monthSummary.cashback.total} currency={currency} prefix="+" suffix=" cashback" />
           </span>
         ) : (
           <span className="font-semibold tabular-nums text-[#514E66] dark:text-[#B8B3D2]">
-            Avg {fmt(dailySpend14d.avgPerDay, {whole: true})}/day
+            Avg <LiveMoney amount={dailySpend14d.avgPerDay} currency={currency} whole suffix="/day" />
           </span>
         )}
       </div>
@@ -864,9 +888,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             key="onboarding-hero-card"
             initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
             animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
-            exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
+            exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -6, scale: 0.98}}
             transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
-            className="overflow-hidden"
           >
             <section className="surface-card rounded-[28px] p-5 sm:p-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -951,6 +974,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={heroMode === 'networth'}
+                  onPointerEnter={() => void loadOverviewNetWorthChart()}
+                  onFocus={() => void loadOverviewNetWorthChart()}
                   onClick={() => {
                     triggerHaptic('selection');
                     setHeroMode('networth');
@@ -996,7 +1021,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 data-hero-balance
                 className="mt-0.5 money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-white"
               >
-                <MoneyText value={fmt(heroMode === 'cash' ? readyCashTotal : netWorth)} />
+                <LiveMoney amount={heroMode === 'cash' ? readyCashTotal : netWorth} currency={currency} asMoneyText />
               </p>
             </div>
 
@@ -1017,25 +1042,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   </button>
                 </div>
                 <div className="h-20 w-full">
-                  <EChartsAreaChart
-                    data={trendData}
-                    config={sparklineConfig}
-                    xDataKey="month"
-                    curveType="monotone"
-                    className="h-full w-full"
-                    chartOptions={sparklineChartOptions}
-                  >
-                    <EChartsAreaChart.XAxis dataKey="month" hideDots />
-                    <EChartsAreaChart.Area
-                      dataKey="netWorth"
-                      variant="gradient"
-                      strokeVariant="solid"
-                      strokeWidth={2.4}
-                    >
-                      <EChartsAreaChart.ActiveDot variant="border" />
-                    </EChartsAreaChart.Area>
-                    <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
-                  </EChartsAreaChart>
+                  <Suspense fallback={<div className="shimmer-block h-full w-full rounded-xl" />}>
+                    <LiveOverviewNetWorthChart
+                      data={trendData}
+                      isDark={isDark}
+                      isPositive={isPositiveNetWorthTrend}
+                      currency={currency}
+                    />
+                  </Suspense>
                 </div>
               </div>
             )}
@@ -1060,7 +1074,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       {isShortfall ? 'Shortfall' : 'Safe to Spend'}
                     </span>
                     <strong className="tabular-nums font-semibold text-[#1E1D26] dark:text-white">
-                      <MoneyText value={fmt(safeToSpend.safeToSpend)} />
+                      <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
                     </strong>
                   </span>
 
@@ -1090,18 +1104,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       />
                     </div>
                     <p className="text-[11px] opacity-85">
-                      Bills before payday exceed liquid cash by {fmt(Math.abs(safeToSpend.safeToSpend))}.
+                      Bills before payday exceed liquid cash by{' '}
+                      <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />.
                     </p>
                   </div>
                 )}
 
                 {safeMathOpen && (
                   <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#514E66] dark:text-[#C4C0DB] tabular-nums">
-                    <span>Ready cash {fmt(safeToSpend.liquidTotal)}</span>
+                    <span>
+                      Ready cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
+                    </span>
                     <span>
                       − {safeToSpend.upcomingBills.length}{' '}
                       {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
-                      {fmt(safeToSpend.billsTotal)})
+                      <LiveMoney amount={safeToSpend.billsTotal} currency={currency} />)
                     </span>
                   </div>
                 )}
@@ -1163,11 +1180,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {walletsOpen && (
                 <motion.div
                   key="hero-wallets-accordion"
-                  initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
-                  animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, height: 'auto'}}
-                  exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, height: 0}}
-                  transition={{duration: 0.15, ease: MOTION_EASINGS.easeOut}}
-                  className="overflow-hidden"
+                  initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -6}}
+                  animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, y: 0}}
+                  exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -4}}
+                  transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                 >
                   <div className="pt-3 space-y-2.5">
                     {pinnedWallets.length === 0 ? (
@@ -1213,10 +1229,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                 )}
                               </div>
                               <span className="text-[11px] sm:text-xs font-bold tabular-nums shrink-0 text-[#141224] dark:text-white">
-                                {formatCurrency(totalInNative, account.currency, {
-                                  masked: privacyMode,
-                                  whole: true,
-                                })}
+                                <LiveMoney amount={totalInNative} currency={account.currency} whole />
                               </span>
                             </button>
                           );
@@ -1290,7 +1303,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       {routine.name}
                     </p>
                     <p className="text-[10px] text-[#76728C] dark:text-[#9A95B5] tabular-nums">
-                      {fmt(total, {whole: true})}
+                      <LiveMoney amount={total} currency={currency} whole />
                     </p>
                   </div>
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -1335,12 +1348,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 onClick={() => void handleMarkBillPaid(mobileNextUp.bill)}
                 className="btn-primary rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums shrink-0"
               >
-                {payingBillId === mobileNextUp.bill.id
-                  ? '...'
-                  : formatCurrency(mobileNextUp.bill.amount, mobileNextUp.bill.currency, {
-                      masked: privacyMode,
-                      whole: true,
-                    })}
+                {payingBillId === mobileNextUp.bill.id ? (
+                  '...'
+                ) : (
+                  <LiveMoney
+                    amount={mobileNextUp.bill.amount}
+                    currency={mobileNextUp.bill.currency}
+                    whole
+                  />
+                )}
               </button>
             </div>
           )}
@@ -1368,7 +1384,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="inline-flex items-center gap-2">
                 <Banknote className="h-3.5 w-3.5" />
                 <span>
-                  Owed to you: {fmt(openReceivablesSummary.total)} ({openReceivablesSummary.count})
+                  Owed to you: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /> ({openReceivablesSummary.count})
                 </span>
               </span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1383,10 +1399,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             >
               <span className="truncate">
                 Low balance: {mobileNextUp.account.name} (
-                {formatCurrency(mobileNextUp.account.balance, mobileNextUp.account.currency, {
-                  masked: privacyMode,
-                  whole: true,
-                })}
+                <LiveMoney
+                  amount={mobileNextUp.account.balance}
+                  currency={mobileNextUp.account.currency}
+                  whole
+                />
                 )
               </span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -1532,18 +1549,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                       : 'text-[#1E1D26] dark:text-[#F2F1FA]'
                                 }`}
                               >
-                                <MoneyText
-                                  value={`${isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(
-                                    tx.amount,
-                                    txCurr,
-                                    {masked: privacyMode}
-                                  )}`}
+                                <LiveMoney
+                                  amount={tx.amount}
+                                  currency={txCurr}
+                                  prefix={isIncome ? '+' : isTransfer ? '' : '−'}
+                                  asMoneyText
                                 />
                               </p>
                               {typeof tx.cashback === 'number' && tx.cashback > 0 && (
                                 <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
-                                  <Gift className="h-2.5 w-2.5" />+
-                                  {formatCurrency(tx.cashback, txCurr, {masked: privacyMode})}
+                                  <Gift className="h-2.5 w-2.5" />
+                                  <LiveMoney amount={tx.cashback} currency={txCurr} prefix="+" />
                                 </p>
                               )}
                             </div>
@@ -1630,7 +1646,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           </p>
                           <p className="text-[11px] text-[#76728C] dark:text-[#9A95B5] tabular-nums truncate">
                             {routine.legs.length} {routine.legs.length === 1 ? 'item' : 'items'} ·{' '}
-                            {fmt(total)}
+                            <LiveMoney amount={total} currency={currency} />
                           </p>
                         </div>
                       </div>
@@ -1657,7 +1673,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7] hover:underline"
                 >
                   <Banknote className="h-3.5 w-3.5" />
-                  <span>Owed: {fmt(openReceivablesSummary.total)}</span>
+                  <span>Owed: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /></span>
                 </button>
               ) : (
                 <button
@@ -1707,10 +1723,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       {payingBillId === bill.id ? (
                         <Check className="h-3 w-3" />
                       ) : (
-                        formatCurrency(bill.amount, bill.currency, {
-                          masked: privacyMode,
-                          whole: true,
-                        })
+                        <LiveMoney amount={bill.amount} currency={bill.currency} whole />
                       )}
                     </button>
                   </div>
@@ -1779,17 +1792,24 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     {selectedCheckInAccount.name}
                   </p>
                   <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
-                    {checkInPocketsTotal > 0
-                      ? `Total in Stakd: ${formatCurrency(
-                          selectedCheckInAccount.balance + checkInPocketsTotal,
-                          selectedCheckInAccount.currency,
-                          {masked: privacyMode}
-                        )} (incl. pockets)`
-                      : `In Stakd: ${formatCurrency(
-                          selectedCheckInAccount.balance,
-                          selectedCheckInAccount.currency,
-                          {masked: privacyMode}
-                        )}`}
+                    {checkInPocketsTotal > 0 ? (
+                      <>
+                        Total in Stakd:{' '}
+                        <LiveMoney
+                          amount={selectedCheckInAccount.balance + checkInPocketsTotal}
+                          currency={selectedCheckInAccount.currency}
+                        />{' '}
+                        (incl. pockets)
+                      </>
+                    ) : (
+                      <>
+                        In Stakd:{' '}
+                        <LiveMoney
+                          amount={selectedCheckInAccount.balance}
+                          currency={selectedCheckInAccount.currency}
+                        />
+                      </>
+                    )}
                   </p>
                 </div>
               </div>

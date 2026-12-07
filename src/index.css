@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
@@ -72,8 +70,7 @@
   [role="tab"],
   [role="menuitem"],
   [role="option"],
-  [role="switch"],
-  .tappable {
+  [role="switch"] {
     touch-action: manipulation;
   }
 
@@ -82,9 +79,7 @@
   [role="tab"],
   [role="switch"],
   [data-sheet-handle],
-  .tab,
-  .chip,
-  .drag-handle {
+  .chip {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -264,20 +259,6 @@ html.dark {
 /* ============================================================================
    Refined Apple Finance: Elevation Tiers & Surface Materials
    ============================================================================ */
-
-/* Tier 1: Whisper-soft cool-tinted card elevation */
-.card-surface {
-  box-shadow:
-    0 1px 2px rgba(30, 29, 38, 0.024),
-    0 6px 18px -6px rgba(99, 85, 216, 0.045);
-}
-
-.dark .card-surface {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.32),
-    0 8px 24px -12px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
-}
 
 /* Self-contained primary card primitive */
 .surface-card {
@@ -518,7 +499,7 @@ html.dark {
   -webkit-backdrop-filter: blur(16px) saturate(160%);
   backdrop-filter: blur(16px) saturate(160%);
   border-bottom: 1px solid rgba(21, 16, 42, 0.075);
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .glass-chrome-top[data-scrolled="true"] {
@@ -536,20 +517,6 @@ html.dark {
   background: rgba(18, 16, 29, 0.92);
   border-bottom-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
-}
-
-.glass-chrome-bottom {
-  background: rgba(255, 255, 255, 0.86);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  border-top: 1px solid rgba(21, 16, 42, 0.09);
-  box-shadow: 0 -10px 28px -18px rgba(21, 16, 42, 0.14);
-}
-
-.dark .glass-chrome-bottom {
-  background: rgba(20, 18, 31, 0.86);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 -12px 30px -16px rgba(0, 0, 0, 0.72);
 }
 
 /* Subtle frosted-glass floating mobile dock capsule */
@@ -615,10 +582,6 @@ html.dark {
   display: none !important;
 }
 
-.touch-inline-only {
-  display: inline;
-}
-
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
   .desktop-kbd-only {
     display: inline-flex !important;
@@ -626,10 +589,6 @@ html.dark {
 
   .desktop-inline-only {
     display: inline !important;
-  }
-
-  .touch-inline-only {
-    display: none !important;
   }
 }
 
@@ -785,15 +744,6 @@ html.dark {
 }
 
 /* Compositor-only animations */
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 @keyframes goal-ring-pulse {
   from {
     opacity: 0.38;
@@ -803,10 +753,6 @@ html.dark {
     opacity: 0;
     transform: scale(1.04);
   }
-}
-
-.animate-fade-in {
-  animation: fade-in 100ms var(--ease-out) both;
 }
 
 .animate-goal-ring-pulse {
@@ -855,19 +801,6 @@ html.dark {
   .animate-origin-right {
     opacity: 0;
     transform: translate3d(8px, 0, 0) scale(0.96);
-  }
-}
-
-/* Subtle right-edge fade hint for horizontally scrollable mobile strips */
-.scroll-fade-right {
-  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-}
-
-@media (min-width: 640px) {
-  .sm\:scroll-fade-none {
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 }
 

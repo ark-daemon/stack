@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {
   EChartsAreaChart,
   type ChartConfig,
@@ -304,19 +304,24 @@ export const InsightsView: React.FC = () => {
     return {rows: sorted, top3Share};
   }, [categoryScopedTx, convertToBase, currency]);
 
-  // 4, 5, 6. Period series: Income vs Expenses, Net Cash Flow, Savings Rate
+  // 4, 5, 6. Period series: Income vs Expenses, Net Cash Flow, Savings Rate (single O(N) Map pass)
   const monthlySeries = useMemo(() => {
+    const totalsByBucket = new Map<string, {income: number; expenses: number}>();
+    for (const tx of filteredTx) {
+      const bucketKey = useDailyBuckets ? tx.date : tx.monthKey;
+      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const bucket = totalsByBucket.get(bucketKey) ?? {income: 0, expenses: 0};
+      if (tx.type === 'income') bucket.income += amt;
+      else if (tx.type === 'expense') bucket.expenses += amt;
+      totalsByBucket.set(bucketKey, bucket);
+    }
+
     if (useDailyBuckets) {
       const days = enumerateDaysISO(rangeStartISO, rangeEndISO);
       return days.map((dayISO) => {
-        let income = 0;
-        let expenses = 0;
-        for (const tx of filteredTx) {
-          if (tx.date !== dayISO) continue;
-          const amt = convertToBase(tx.amount, tx.currency ?? currency);
-          if (tx.type === 'income') income += amt;
-          else if (tx.type === 'expense') expenses += amt;
-        }
+        const bucket = totalsByBucket.get(dayISO);
+        const income = bucket?.income ?? 0;
+        const expenses = bucket?.expenses ?? 0;
         const net = income - expenses;
         const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
         return {
@@ -330,14 +335,9 @@ export const InsightsView: React.FC = () => {
     }
 
     return monthKeys.map((mk) => {
-      let income = 0;
-      let expenses = 0;
-      for (const tx of filteredTx) {
-        if (tx.monthKey !== mk) continue;
-        const amt = convertToBase(tx.amount, tx.currency ?? currency);
-        if (tx.type === 'income') income += amt;
-        else if (tx.type === 'expense') expenses += amt;
-      }
+      const bucket = totalsByBucket.get(mk);
+      const income = bucket?.income ?? 0;
+      const expenses = bucket?.expenses ?? 0;
       const net = income - expenses;
       const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
       return {
@@ -478,6 +478,9 @@ export const InsightsView: React.FC = () => {
     []
   );
 
+  const privacyModeRef = useRef(privacyMode);
+  privacyModeRef.current = privacyMode;
+
   const spendingChartOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
@@ -485,10 +488,10 @@ export const InsightsView: React.FC = () => {
       tooltip: buildAxisTooltipOption({
         isDark,
         colorMap: {total: isDark ? '#F87D8A' : '#C84050'},
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, currency, privacyMode]
+    [isDark, currency]
   );
 
   const categoryConfig = useMemo<ChartConfig>(() => {
@@ -514,10 +517,10 @@ export const InsightsView: React.FC = () => {
       tooltip: buildPieTooltipOption({
         colorMap,
         labelMap,
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyModeRef.current}),
       }),
     };
-  }, [categoryBreakdown.rows, currency, privacyMode]);
+  }, [categoryBreakdown.rows, currency]);
 
   const incomeExpenseConfig = useMemo<ChartConfig>(
     () => ({
@@ -538,10 +541,10 @@ export const InsightsView: React.FC = () => {
           income: isDark ? '#4ADEA8' : '#1F7A5A',
           expenses: isDark ? '#F87D8A' : '#C84050',
         },
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
+        formatValue: (val) => formatCurrency(val, currency, {masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, currency, privacyMode]
+    [isDark, currency]
   );
 
   const netCashflowData = useMemo(
@@ -579,10 +582,10 @@ export const InsightsView: React.FC = () => {
               ? '#F87D8A'
               : '#C84050',
         },
-        formatValue: (val) => formatCurrency(val, currency, {signed: true, masked: privacyMode}),
+        formatValue: (val) => formatCurrency(val, currency, {signed: true, masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, isPositiveNet, currency, privacyMode]
+    [isDark, isPositiveNet, currency]
   );
 
   const savingsRateData = useMemo(
@@ -1371,8 +1374,8 @@ export const InsightsView: React.FC = () => {
                     <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
                       <div className="h-full w-full overflow-hidden rounded-full">
                         <div
-                          className={`h-full rounded-full transition-all duration-150 ${barClass}`}
-                          style={{width: `${Math.min(100, Math.max(2, row.pct))}%`}}
+                          className={`h-full w-full origin-left rounded-full transition-transform duration-150 ${barClass}`}
+                          style={{transform: `scaleX(${Math.min(1, Math.max(0.02, row.pct / 100))})`}}
                         />
                       </div>
                       <span

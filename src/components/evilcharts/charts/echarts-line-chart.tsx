@@ -31,12 +31,11 @@ import {
   type BrushRange,
 } from "@/components/evilcharts/ui/echarts-brush";
 import {
-  DataZoomComponent,
   GridComponent,
-  TooltipComponent,
-  type DataZoomComponentOption,
   type GridComponentOption,
+  TooltipComponent,
   type TooltipComponentOption,
+  type DataZoomComponentOption,
 } from "echarts/components";
 import {
   Children,
@@ -80,7 +79,7 @@ export type {
 // `DataZoomComponent` bundles both the slider (brush footer) and inside (wheel/drag)
 // zoom. The brush's frame/handles/labels are raw zrender elements, not the
 // graphic component — see syncBrushOverlay. No GraphicComponent is registered.
-echarts.use([LineChart, GridComponent, TooltipComponent, DataZoomComponent]);
+echarts.use([LineChart, GridComponent, TooltipComponent]);
 
 type EChartsInstance = ReturnType<typeof echarts.init>;
 
@@ -1627,7 +1626,7 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       series,
     };
   }, [

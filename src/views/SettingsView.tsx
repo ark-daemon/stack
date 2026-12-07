@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import React, {lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -50,7 +50,11 @@ import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
 import {CurrencyPicker} from '../components/CurrencyPicker';
 import {DatePicker} from '../components/DatePicker';
 import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
-import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
+import type {LegalDocTab} from '../components/LegalCenterModal';
+
+const LegalCenterModal = lazy(() =>
+  import('../components/LegalCenterModal').then((m) => ({default: m.LegalCenterModal}))
+);
 import {PWAInstallButton} from '../components/PWAInstallButton';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -521,6 +525,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [accounts, exportSpaceFilter]);
 
   const exportTransactions = useMemo(() => {
+    if (settingsTab !== 'personal' || openPersonalSection !== 'data') return [];
     const {start, end} = resolvedExportBounds;
     return transactions.filter((tx) => {
       if (exportSpaceFilter === 'mine' && tx.scope === 'together') return false;
@@ -529,7 +534,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (end && tx.date > end) return false;
       return true;
     });
-  }, [transactions, resolvedExportBounds, exportSpaceFilter]);
+  }, [settingsTab, openPersonalSection, transactions, resolvedExportBounds, exportSpaceFilter]);
 
   const scheduleExportReset = () => {
     if (exportResetTimerRef.current !== null) {
@@ -2314,12 +2319,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {exportState && (
                   <motion.div
                     key="csv-export-progress"
-                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0}}
-                    animate={prefersReduced ? {opacity: 1} : {opacity: 1, height: 'auto'}}
-                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0}}
+                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
+                    animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0}}
+                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
                     transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
-                    style={{transformOrigin: 'top center'}}
-                    className="overflow-hidden"
                     aria-live="polite"
                   >
                     <div className="pt-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-1.5">
@@ -2520,12 +2523,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </SettingsAccordionCard>
 
-          <LegalCenterModal
-            open={legalOpen}
-            activeTab={legalTab}
-            onChangeTab={setLegalTab}
-            onClose={() => setLegalOpen(false)}
-          />
+          {legalOpen && (
+            <Suspense fallback={null}>
+              <LegalCenterModal
+                open={legalOpen}
+                activeTab={legalTab}
+                onChangeTab={setLegalTab}
+                onClose={() => setLegalOpen(false)}
+              />
+            </Suspense>
+          )}
 
           {/* Delete Account Confirmation Modal */}
           <SheetModal

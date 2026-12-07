@@ -335,11 +335,11 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
             className="w-full sm:max-w-[520px] max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_32px_90px_-16px_rgba(18,12,46,0.48)] dark:shadow-[0_36px_96px_-16px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             {/* Thin Top Progress Bar */}
-            <div className="h-1 w-full bg-[#ECEAF5] dark:bg-[#221E36]">
+            <div className="h-1 w-full bg-[#ECEAF5] dark:bg-[#221E36] overflow-hidden">
               <motion.div
-                className="h-full bg-brand-track origin-left"
+                className="h-full w-full bg-brand-track origin-left"
                 initial={false}
-                animate={{width: `${(step / TOTAL_STEPS) * 100}%`}}
+                animate={{scaleX: step / TOTAL_STEPS}}
                 transition={{duration: 0.22, ease: MOTION_EASINGS.easeOut}}
               />
             </div>

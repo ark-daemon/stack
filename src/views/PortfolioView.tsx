@@ -137,13 +137,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     }[] = [];
     const liabilityRows: {id: string; name: string; sub: string; amount: number}[] = [];
 
+    const pocketsByAccountId = new Map<string, number>();
+    for (const p of pockets) {
+      pocketsByAccountId.set(p.accountId, (pocketsByAccountId.get(p.accountId) ?? 0) + p.balance);
+    }
+
     for (const acc of scopedAccounts) {
-      const accPocketsSum =
-        acc.scope !== 'together'
-          ? pockets
-              .filter((p) => p.accountId === acc.id)
-              .reduce((s, p) => s + convertToBase(p.balance, acc.currency), 0)
-          : 0;
+      const rawPocketsSum = acc.scope !== 'together' ? (pocketsByAccountId.get(acc.id) ?? 0) : 0;
+      const accPocketsSum = rawPocketsSum > 0 ? convertToBase(rawPocketsSum, acc.currency) : 0;
       const val = convertToBase(acc.balance, acc.currency) + accPocketsSum;
       const tier = resolveAccountLiquidityTier(acc);
       if (val >= 0) {
@@ -346,8 +347,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       ownerFilter === 'combined' ||
       (ownerFilter === 'mine' && otherMembers.length === 0);
 
+    const firstMonthKey = monthKeys[0] ?? '';
     const monthlyNetCashflow = new Map<string, number>();
     for (const tx of transactions) {
+      if (tx.monthKey < firstMonthKey) continue;
       if (isExcludedFromCashflow(tx)) continue;
       const matchesOwner =
         ownerFilter === 'combined'
