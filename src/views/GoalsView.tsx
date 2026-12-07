@@ -3,6 +3,7 @@ import {Archive, CheckCircle2, Plus, Target} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
+import {MoneyText} from '../components/MoneyText';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {GoalModal} from '../components/GoalModal';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -175,7 +176,7 @@ export const GoalsView: React.FC = () => {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
           <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Goals
             </h1>
             <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -216,10 +217,12 @@ export const GoalsView: React.FC = () => {
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.saved, currency, {
-                compact: Math.abs(summary.saved) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(summary.saved, currency, {
+                  compact: Math.abs(summary.saved) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
               <AnimatedCurrency value={summary.saved} currency={currency} masked={privacyMode} />
@@ -233,10 +236,12 @@ export const GoalsView: React.FC = () => {
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.target, currency, {
-                compact: Math.abs(summary.target) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(summary.target, currency, {
+                  compact: Math.abs(summary.target) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
               <AnimatedCurrency value={summary.target} currency={currency} masked={privacyMode} />
@@ -379,10 +384,15 @@ export const GoalsView: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
                       <span className="text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {formatCurrency(goal.currentAmount, goal.currency, {masked: privacyMode})}
+                        <MoneyText
+                          value={formatCurrency(goal.currentAmount, goal.currency, {masked: privacyMode})}
+                        />
                       </span>
                       <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                        of {formatCurrency(goal.targetAmount, goal.currency, {masked: privacyMode})}
+                        of{' '}
+                        <MoneyText
+                          value={formatCurrency(goal.targetAmount, goal.currency, {masked: privacyMode})}
+                        />
                       </span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B] overflow-hidden">
@@ -401,7 +411,10 @@ export const GoalsView: React.FC = () => {
                       <AnimatePresence mode="popLayout" initial={false}>
                         {remaining > 0 ? (
                           <span key="remaining" className="tabular-nums">
-                            {`${formatCurrency(remaining, goal.currency, {masked: privacyMode})} remaining`}
+                            <MoneyText
+                              value={formatCurrency(remaining, goal.currency, {masked: privacyMode})}
+                            />{' '}
+                            remaining
                           </span>
                         ) : (
                           <motion.span
@@ -426,7 +439,13 @@ export const GoalsView: React.FC = () => {
                           </span>
                         ) : (
                           <span className="tabular-nums">
-                            {formatCurrency(monthlyPace.amount, goal.currency, {compact: true, masked: privacyMode})}/mo pace
+                            <MoneyText
+                              value={formatCurrency(monthlyPace.amount, goal.currency, {
+                                compact: true,
+                                masked: privacyMode,
+                              })}
+                            />
+                            /mo pace
                           </span>
                         )
                       )}
@@ -439,7 +458,7 @@ export const GoalsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="flex-1 min-h-[44px] rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-xs font-semibold text-brand-ink hover:bg-[#DCDCF7] dark:hover:bg-[#2B2A4D] transition"
+                      className="btn-primary flex-1 min-h-[44px] rounded-2xl text-xs font-semibold transition"
                     >
                       + Contribute
                     </button>

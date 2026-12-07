@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {CreditCard as CreditCardIcon, Edit3, Plus, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -154,7 +155,7 @@ export const CreditCardsView: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Credit Cards
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -183,10 +184,15 @@ export const CreditCardsView: React.FC = () => {
             title={privacyMode ? undefined : formatCurrency(summary.totalBalance, currency)}
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.totalBalance, currency, {compact: true, masked: privacyMode})}
+              <MoneyText
+                value={formatCurrency(summary.totalBalance, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(summary.totalBalance, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.totalBalance, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -200,10 +206,15 @@ export const CreditCardsView: React.FC = () => {
             title={privacyMode ? undefined : formatCurrency(summary.totalLimit, currency)}
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.totalLimit, currency, {compact: true, masked: privacyMode})}
+              <MoneyText
+                value={formatCurrency(summary.totalLimit, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(summary.totalLimit, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.totalLimit, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -311,15 +322,19 @@ export const CreditCardsView: React.FC = () => {
                       }
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(card.statementBalance, card.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(card.statementBalance, card.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(card.statementBalance, card.currency, {
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(card.statementBalance, card.currency, {
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                     </p>
                   </div>
@@ -332,13 +347,15 @@ export const CreditCardsView: React.FC = () => {
                       title={privacyMode ? undefined : formatCurrency(available, card.currency)}
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(available, card.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(available, card.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(available, card.currency, {masked: privacyMode})}
+                        <MoneyText value={formatCurrency(available, card.currency, {masked: privacyMode})} />
                       </span>
                     </p>
                   </div>
@@ -349,7 +366,9 @@ export const CreditCardsView: React.FC = () => {
                     <span>Utilization</span>
                     <span className="tabular-nums break-words">
                       {privacyMode ? '••%' : `${rawPct}%`} of{' '}
-                      {formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
+                      <MoneyText
+                        value={formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
+                      />
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">

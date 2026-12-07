@@ -12,6 +12,7 @@ import {
 import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
+import {MoneyText} from '../components/MoneyText';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
@@ -366,14 +367,22 @@ export const CategoriesView: React.FC = () => {
                 {cat.name}
               </p>
               <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                {isIncome
-                  ? 'Income'
-                  : cat.monthlyLimit > 0
-                    ? `Limit ${formatCurrency(cat.monthlyLimit, currency, {
+                {isIncome ? (
+                  'Income'
+                ) : cat.monthlyLimit > 0 ? (
+                  <>
+                    Limit{' '}
+                    <MoneyText
+                      value={formatCurrency(cat.monthlyLimit, currency, {
                         compact: cat.monthlyLimit >= 100_000,
                         masked: privacyMode,
-                      })}/mo`
-                    : 'No limit'}
+                      })}
+                    />
+                    /mo
+                  </>
+                ) : (
+                  'No limit'
+                )}
               </p>
             </div>
           </button>
@@ -381,8 +390,8 @@ export const CategoriesView: React.FC = () => {
 
         <div className="flex items-center gap-1 shrink-0">
           {spent > 0 && (
-            <span className="text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] mr-1">
-              {formatCurrency(spent, currency, {masked: privacyMode})}
+            <span className="text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] mr-1">
+              <MoneyText value={formatCurrency(spent, currency, {masked: privacyMode})} />
             </span>
           )}
           {groupItems.length > 1 && (
@@ -436,7 +445,7 @@ export const CategoriesView: React.FC = () => {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Categories
             </h1>
             <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -664,10 +673,12 @@ export const CategoriesView: React.FC = () => {
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     {group.groupType === 'expense' && totalLimit > 0 && (
                       <span className="hidden sm:inline text-xs tabular-nums text-[#738291] dark:text-[#8A99A8] mr-1">
-                        {formatCurrency(totalLimit, currency, {
-                          compact: totalLimit >= 100_000,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(totalLimit, currency, {
+                            compact: totalLimit >= 100_000,
+                            masked: privacyMode,
+                          })}
+                        />
                         /mo
                       </span>
                     )}

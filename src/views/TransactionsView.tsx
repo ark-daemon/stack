@@ -216,9 +216,13 @@ const SwipeableTxRow: React.FC<{
   const didSwipeRef = useRef(false);
   const crossedThresholdRef = useRef<'none' | 'left' | 'right'>('none');
   const offsetRef = useRef(0);
+  const onDuplicateRef = useRef(onDuplicate);
+  const onDeleteRef = useRef(onDelete);
+  onDuplicateRef.current = onDuplicate;
+  onDeleteRef.current = onDelete;
 
-  const THRESHOLD = 84;
-  const MAX_DRAG = 116;
+  const THRESHOLD = 72;
+  const MAX_DRAG = 112;
 
   const applyVisualOffset = (next: number, isDragging: boolean) => {
     const contentEl = contentRef.current;
@@ -264,8 +268,120 @@ const SwipeableTxRow: React.FC<{
     applyVisualOffset(0, false);
   };
 
+  // Native non-passive touch listeners so iOS Safari never steals horizontal swipes
+  // for vertical scroll or fires premature pointercancel mid-swipe.
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el || disabled) return;
+
+    let touchId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let axis: 'none' | 'x' | 'y' = 'none';
+
+    const findTouch = (list: TouchList, id: number): Touch | null => {
+      for (let i = 0; i < list.length; i += 1) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('[data-no-swipe="true"]')) return;
+      const t = e.touches[0];
+      touchId = t.identifier;
+      startX = t.clientX;
+      startY = t.clientY;
+      axis = 'none';
+      didSwipeRef.current = false;
+      crossedThresholdRef.current = 'none';
+      offsetRef.current = 0;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchId === null) return;
+      const t = findTouch(e.touches, touchId);
+      if (!t) return;
+
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (axis === 'none') {
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) {
+          axis = 'y';
+          return;
+        }
+        if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+          axis = 'x';
+          didSwipeRef.current = true;
+        } else {
+          return;
+        }
+      }
+
+      if (axis !== 'x') return;
+
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+
+      let next = dx;
+      if (Math.abs(next) > THRESHOLD) {
+        const extra = Math.abs(next) - THRESHOLD;
+        next = Math.sign(next) * Math.min(MAX_DRAG, THRESHOLD + extra * 0.35);
+      }
+      offsetRef.current = next;
+      applyVisualOffset(next, true);
+
+      if (next <= -THRESHOLD && crossedThresholdRef.current !== 'left') {
+        crossedThresholdRef.current = 'left';
+        triggerHaptic('selection');
+      } else if (next >= THRESHOLD && crossedThresholdRef.current !== 'right') {
+        crossedThresholdRef.current = 'right';
+        triggerHaptic('selection');
+      } else if (Math.abs(next) < THRESHOLD && crossedThresholdRef.current !== 'none') {
+        crossedThresholdRef.current = 'none';
+      }
+    };
+
+    const finishTouch = (cancelled: boolean) => {
+      if (touchId === null) return;
+      const wasHorizontal = axis === 'x';
+      const finalOffset = offsetRef.current;
+      touchId = null;
+      axis = 'none';
+      resetSwipe();
+
+      if (wasHorizontal) {
+        window.setTimeout(() => {
+          didSwipeRef.current = false;
+        }, 120);
+        if (!cancelled) {
+          if (finalOffset <= -THRESHOLD) onDeleteRef.current();
+          else if (finalOffset >= THRESHOLD) onDuplicateRef.current();
+        }
+      }
+    };
+
+    const onTouchEnd = () => finishTouch(false);
+    const onTouchCancel = () => finishTouch(true);
+
+    el.addEventListener('touchstart', onTouchStart, {passive: true});
+    el.addEventListener('touchmove', onTouchMove, {passive: false});
+    el.addEventListener('touchend', onTouchEnd, {passive: true});
+    el.addEventListener('touchcancel', onTouchCancel, {passive: true});
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [disabled]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (disabled || e.pointerType === 'touch') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest('[data-no-swipe="true"]')) return;
@@ -276,6 +392,7 @@ const SwipeableTxRow: React.FC<{
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     const start = startRef.current;
     if (!start || disabled) return;
     const dx = e.clientX - start.x;
@@ -286,7 +403,7 @@ const SwipeableTxRow: React.FC<{
         axisRef.current = 'y';
         return;
       }
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         axisRef.current = 'x';
         didSwipeRef.current = true;
         try {
@@ -321,7 +438,7 @@ const SwipeableTxRow: React.FC<{
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
-    if (!startRef.current) return;
+    if (e.pointerType === 'touch' || !startRef.current) return;
     const wasHorizontal = axisRef.current === 'x';
     const finalOffset = offsetRef.current;
     try {
@@ -338,8 +455,8 @@ const SwipeableTxRow: React.FC<{
         didSwipeRef.current = false;
       }, 90);
       if (!cancelled) {
-        if (finalOffset <= -THRESHOLD) onDelete();
-        else if (finalOffset >= THRESHOLD) onDuplicate();
+        if (finalOffset <= -THRESHOLD) onDeleteRef.current();
+        else if (finalOffset >= THRESHOLD) onDuplicateRef.current();
       }
     }
   };
@@ -385,7 +502,7 @@ const SwipeableTxRow: React.FC<{
         </span>
       </div>
 
-      <div ref={contentRef}>
+      <div ref={contentRef} className="relative z-[1] will-change-transform">
         {children}
       </div>
     </div>
@@ -1314,10 +1431,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         {calendarData.avgDailyExpense > 0 && (
           <span className="tabular-nums">
             Avg{' '}
-            {formatCurrency(calendarData.avgDailyExpense, currency, {
-              compact: true,
-              masked: privacyMode,
-            })}
+            <MoneyText
+              value={formatCurrency(calendarData.avgDailyExpense, currency, {
+                compact: true,
+                masked: privacyMode,
+              })}
+            />
             /d
           </span>
         )}
@@ -1506,8 +1625,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
                   {txCashback > 0 && (
                     <span className="shrink-0 inline-flex items-center gap-0.5 rounded-md bg-[#EAF5F0] dark:bg-[#132C23] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-                      <Gift className="h-2.5 w-2.5" />+
-                      {formatCurrency(txCashback, txCurr, {masked: privacyMode})}
+                      <Gift className="h-2.5 w-2.5" />
+                      <MoneyText value={`+${formatCurrency(txCashback, txCurr, {masked: privacyMode})}`} />
                     </span>
                   )}
                 </div>
@@ -1574,7 +1693,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   {txFee > 0 && (
-                    <span>+{formatCurrency(txFee, txCurr, {masked: privacyMode})} fee ·</span>
+                    <span>
+                      <MoneyText value={`+${formatCurrency(txFee, txCurr, {masked: privacyMode})}`} />{' '}
+                      fee ·
+                    </span>
                   )}
                   {spaceMembers.length > 1 && (
                     <span
@@ -1678,7 +1800,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Activity
             </h1>
             <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">

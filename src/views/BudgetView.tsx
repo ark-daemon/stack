@@ -12,6 +12,7 @@ import {
   Target,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
+import {MoneyText} from '../components/MoneyText';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -291,7 +292,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
           <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Budget
             </h1>
             <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -307,14 +308,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             >
               <Plus className="h-4 w-4 shrink-0" />
               New Category
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAddTransaction}
-              className="btn-primary hidden lg:inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              New Entry
             </button>
           </div>
         </div>
@@ -361,8 +354,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             title={fmt(totalIncome)}
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
-            <span className="sm:hidden">{fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})}</span>
-            <span className="hidden sm:inline">{fmt(totalIncome)}</span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})} /></span>
+            <span className="hidden sm:inline"><MoneyText value={fmt(totalIncome)} /></span>
           </p>
         </div>
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
@@ -371,8 +364,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             title={fmt(totalBudgeted)}
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
-            <span className="sm:hidden">{fmt(totalBudgeted, {compact: Math.abs(totalBudgeted) >= 100_000})}</span>
-            <span className="hidden sm:inline">{fmt(totalBudgeted)}</span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalBudgeted, {compact: Math.abs(totalBudgeted) >= 100_000})} /></span>
+            <span className="hidden sm:inline"><MoneyText value={fmt(totalBudgeted)} /></span>
           </p>
         </div>
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
@@ -381,8 +374,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             title={fmt(totalSpent)}
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
-            <span className="sm:hidden">{fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})}</span>
-            <span className="hidden sm:inline">{fmt(totalSpent)}</span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})} /></span>
+            <span className="hidden sm:inline"><MoneyText value={fmt(totalSpent)} /></span>
           </p>
         </div>
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
@@ -398,9 +391,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             }`}
           >
             <span className="sm:hidden">
-              {fmt(Math.abs(remainingBudget), {compact: Math.abs(remainingBudget) >= 100_000})}
+              <MoneyText value={fmt(Math.abs(remainingBudget), {compact: Math.abs(remainingBudget) >= 100_000})} />
             </span>
-            <span className="hidden sm:inline">{fmt(Math.abs(remainingBudget))}</span>
+            <span className="hidden sm:inline"><MoneyText value={fmt(Math.abs(remainingBudget))} /></span>
           </p>
         </div>
       </div>
@@ -470,12 +463,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                         : 'text-[#C84050] dark:text-[#F87D8A]'
                     }`}
                   >
-                    {fmt(savingsGoal.netSaved, {signed: savingsGoal.netSaved < 0})}
+                    <MoneyText value={fmt(savingsGoal.netSaved, {signed: savingsGoal.netSaved < 0})} />
                   </span>
                   <span className="text-sm text-[#738291] dark:text-[#6E7E8F]">
-                    {savingsGoal.needsIncome
-                      ? `of ${savingsGoal.rawValue}% income goal`
-                      : `of ${fmt(savingsGoal.targetAmount)} goal`}
+                    {savingsGoal.needsIncome ? (
+                      `of ${savingsGoal.rawValue}% income goal`
+                    ) : (
+                      <>
+                        of <MoneyText value={fmt(savingsGoal.targetAmount)} /> goal
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
@@ -574,8 +571,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     title={fmt(totalIncome)}
                     className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
                   >
-                    <span className="sm:hidden">{fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})}</span>
-                    <span className="hidden sm:inline">{fmt(totalIncome)}</span>
+                    <span className="sm:hidden"><MoneyText value={fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})} /></span>
+                    <span className="hidden sm:inline"><MoneyText value={fmt(totalIncome)} /></span>
                   </p>
                 </div>
                 <div className="min-w-0">
@@ -584,8 +581,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     title={fmt(totalSpent)}
                     className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                   >
-                    <span className="sm:hidden">{fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})}</span>
-                    <span className="hidden sm:inline">{fmt(totalSpent)}</span>
+                    <span className="sm:hidden"><MoneyText value={fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})} /></span>
+                    <span className="hidden sm:inline"><MoneyText value={fmt(totalSpent)} /></span>
                   </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1 min-w-0">
@@ -612,11 +609,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           : 'text-[#C84050] dark:text-[#F87D8A]'
                     }`}
                   >
-                    {savingsGoal.needsIncome
-                      ? `${savingsGoal.rawValue}%`
-                      : savingsGoal.gapOrSurplus >= 0
-                        ? fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})
-                        : fmt(Math.abs(savingsGoal.gapOrSurplus))}
+                    {savingsGoal.needsIncome ? (
+                      `${savingsGoal.rawValue}%`
+                    ) : savingsGoal.gapOrSurplus >= 0 ? (
+                      <MoneyText value={fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})} />
+                    ) : (
+                      <MoneyText value={fmt(Math.abs(savingsGoal.gapOrSurplus))} />
+                    )}
                   </p>
                 </div>
               </div>
@@ -627,11 +626,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <span>
               Net saved in {formatMonthLabel(selectedMonth)}:{' '}
               <strong className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                {fmt(savingsGoal.netSaved, {signed: savingsGoal.netSaved < 0})}
+                <MoneyText value={fmt(savingsGoal.netSaved, {signed: savingsGoal.netSaved < 0})} />
               </strong>
             </span>
             <span className="text-xs tabular-nums">
-              Income {fmt(totalIncome)} · Expenses {fmt(totalSpent)}
+              Income <MoneyText value={fmt(totalIncome)} /> · Expenses <MoneyText value={fmt(totalSpent)} />
             </span>
           </div>
         )}
@@ -739,13 +738,21 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                         : 'text-[#738291] dark:text-[#8A99A8]'
                                 }`}
                               >
-                                {grp.totalLimit <= 0
-                                  ? 'Spent without a limit'
-                                  : isOver
-                                    ? `Over budget by ${fmt(Math.abs(grp.remaining))}`
-                                    : isNear
-                                      ? `Near limit · ${fmt(grp.remaining)} left`
-                                      : `${fmt(Math.max(0, grp.remaining))} left`}
+                                {grp.totalLimit <= 0 ? (
+                                  'Spent without a limit'
+                                ) : isOver ? (
+                                  <>
+                                    Over budget by <MoneyText value={fmt(Math.abs(grp.remaining))} />
+                                  </>
+                                ) : isNear ? (
+                                  <>
+                                    Near limit · <MoneyText value={fmt(grp.remaining)} /> left
+                                  </>
+                                ) : (
+                                  <>
+                                    <MoneyText value={fmt(Math.max(0, grp.remaining))} /> left
+                                  </>
+                                )}
                               </p>
                             </div>
                           </div>
@@ -753,11 +760,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           <div className="flex items-center gap-2 shrink-0">
                             <div className="text-right tabular-nums">
                               <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                                {fmt(grp.totalSpent)}
+                                <MoneyText value={fmt(grp.totalSpent)} />
                               </p>
                               {grp.totalLimit > 0 && (
                                 <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
-                                  / {fmt(grp.totalLimit)}
+                                  / <MoneyText value={fmt(grp.totalLimit)} />
                                 </p>
                               )}
                             </div>
@@ -819,21 +826,29 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                           : 'text-[#738291] dark:text-[#8A99A8]'
                                       }`}
                                     >
-                                      {cat.monthlyLimit > 0
-                                        ? catOver
-                                          ? `Over by ${fmt(Math.abs(cat.remaining))}`
-                                          : `${fmt(Math.max(0, cat.remaining))} left`
-                                        : 'Tap to set limit'}
+                                      {cat.monthlyLimit > 0 ? (
+                                        catOver ? (
+                                          <>
+                                            Over by <MoneyText value={fmt(Math.abs(cat.remaining))} />
+                                          </>
+                                        ) : (
+                                          <>
+                                            <MoneyText value={fmt(Math.max(0, cat.remaining))} /> left
+                                          </>
+                                        )
+                                      ) : (
+                                        'Tap to set limit'
+                                      )}
                                     </p>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <span className="text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                                    {fmt(cat.spent)}
+                                    <MoneyText value={fmt(cat.spent)} />
                                     {cat.monthlyLimit > 0 && (
                                       <span className="font-normal text-[#738291]">
                                         {' '}
-                                        / {fmt(cat.monthlyLimit)}
+                                        / <MoneyText value={fmt(cat.monthlyLimit)} />
                                       </span>
                                     )}
                                   </span>
@@ -1049,12 +1064,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                             : 'text-[#111820] dark:text-[#F1F5F9]'
                         }`}
                       >
-                        {privacyMode ? '' : isIncome ? '+' : isTransfer ? '' : '−'}
-                        {formatCurrency(tx.amount, txCurr, {masked: privacyMode})}
+                        <MoneyText
+                          value={`${privacyMode ? '' : isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(tx.amount, txCurr, {masked: privacyMode})}`}
+                        />
                       </span>
                       {txCurr !== currency && !privacyMode && (
                         <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                          ≈ {formatCurrency(convertToBase(tx.amount, txCurr), currency)}
+                          ≈ <MoneyText value={formatCurrency(convertToBase(tx.amount, txCurr), currency)} />
                         </p>
                       )}
                     </div>

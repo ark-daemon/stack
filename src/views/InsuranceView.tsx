@@ -2,6 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {Edit3, Plus, ShieldCheck, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {DatePicker} from '../components/DatePicker';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -149,7 +150,7 @@ export const InsuranceView: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Insurance
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -176,7 +177,12 @@ export const InsuranceView: React.FC = () => {
             className="mt-2 text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
             title={privacyMode ? undefined : formatCurrency(summary.totalCoverage, currency)}
           >
-            {formatCurrency(summary.totalCoverage, currency, {compact: true, masked: privacyMode})}
+            <MoneyText
+              value={formatCurrency(summary.totalCoverage, currency, {
+                compact: true,
+                masked: privacyMode,
+              })}
+            />
           </p>
         </div>
 
@@ -189,10 +195,15 @@ export const InsuranceView: React.FC = () => {
             title={privacyMode ? undefined : formatCurrency(summary.monthlyCost, currency)}
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.monthlyCost, currency, {compact: true, masked: privacyMode})}
+              <MoneyText
+                value={formatCurrency(summary.monthlyCost, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.monthlyCost, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -206,10 +217,15 @@ export const InsuranceView: React.FC = () => {
             title={privacyMode ? undefined : formatCurrency(summary.annualCost, currency)}
           >
             <span className="sm:hidden">
-              {formatCurrency(summary.annualCost, currency, {compact: true, masked: privacyMode})}
+              <MoneyText
+                value={formatCurrency(summary.annualCost, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(summary.annualCost, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(summary.annualCost, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -298,15 +314,19 @@ export const InsuranceView: React.FC = () => {
                       }
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(pol.coverageAmount, pol.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(pol.coverageAmount, pol.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(pol.coverageAmount, pol.currency, {
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(pol.coverageAmount, pol.currency, {
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                     </p>
                   </div>
@@ -321,13 +341,19 @@ export const InsuranceView: React.FC = () => {
                       }
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(pol.premiumAmount, pol.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(pol.premiumAmount, pol.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(pol.premiumAmount, pol.currency, {masked: privacyMode})}
+                        <MoneyText
+                          value={formatCurrency(pol.premiumAmount, pol.currency, {
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>{' '}
                       / {CYCLE_LABELS[pol.cycle]}
                     </p>

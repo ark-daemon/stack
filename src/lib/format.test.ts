@@ -13,7 +13,7 @@ import {
   shiftIsoDate,
 } from './format';
 import {DEFAULT_ACCENT_HEX, normalizeHexColor} from './accentTheme';
-import {splitMoneyCents} from '../components/MoneyText';
+import {splitMoneyCents, splitMoneyParts} from '../components/MoneyText';
 
 test('getInitials handles accents, suffixes, emojis, CJK, RTL, and whitespace safely', () => {
   assert.equal(getInitials('Aleksandra Wiśniewska-Kowalczyk'), 'AW');
@@ -75,8 +75,8 @@ test('formatCurrency supports whole pesos and masked dots cleanly', () => {
 });
 
 test('getGreeting rotates naturally across time of day and payday mode', () => {
-  assert.equal(getGreeting(new Date(2026, 11, 6, 7, 0)), 'Good morning');
-  assert.equal(getGreeting(new Date(2026, 11, 7, 10, 0)), 'Morning');
+  assert.equal(getGreeting(new Date(2026, 11, 6, 7, 0)), 'Fresh start');
+  assert.equal(getGreeting(new Date(2026, 11, 7, 10, 0)), 'Good morning');
   assert.equal(getGreeting(new Date(2026, 11, 6, 14, 0)), 'Good afternoon');
   assert.equal(getGreeting(new Date(2026, 11, 6, 19, 0)), 'Good evening');
   assert.equal(getGreeting(new Date(2026, 11, 6, 23, 0)), 'Late night');
@@ -108,4 +108,31 @@ test('splitMoneyCents separates trailing cents while leaving compact and masked 
   assert.deepEqual(splitMoneyCents('+$5,800.25'), {whole: '+$5,800', fraction: '.25'});
   assert.deepEqual(splitMoneyCents('₱1.2M'), {whole: '₱1.2M', fraction: null});
   assert.deepEqual(splitMoneyCents('•••••'), {whole: '•••••', fraction: null});
+});
+
+test('splitMoneyParts isolates sign, currency symbol, whole digits, and decimal cents', () => {
+  assert.deepEqual(splitMoneyParts('₱245,486.00'), {
+    sign: '',
+    symbol: '₱',
+    whole: '245,486',
+    fraction: '.00',
+  });
+  assert.deepEqual(splitMoneyParts('−₱3,920.50'), {
+    sign: '−',
+    symbol: '₱',
+    whole: '3,920',
+    fraction: '.50',
+  });
+  assert.deepEqual(splitMoneyParts('+US$1,200.00'), {
+    sign: '+',
+    symbol: 'US$',
+    whole: '1,200',
+    fraction: '.00',
+  });
+  assert.deepEqual(splitMoneyParts('••••'), {
+    sign: '',
+    symbol: '',
+    whole: '••••',
+    fraction: null,
+  });
 });

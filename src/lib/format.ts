@@ -439,7 +439,7 @@ export function getGreeting(now = new Date(), opts?: {isPayday?: boolean}): stri
   const hour = now.getHours();
   const day = now.getDate();
   if (hour < 5) return 'Late night';
-  if (hour < 12) return day % 2 === 0 ? 'Good morning' : 'Morning';
+  if (hour < 12) return day % 3 === 0 ? 'Fresh start' : 'Good morning';
   if (hour < 18) return 'Good afternoon';
   if (hour < 22) return 'Good evening';
   return 'Late night';

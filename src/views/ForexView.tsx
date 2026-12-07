@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Edit3, Globe2, Plus, Trash2} from '../components/icons';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -103,7 +104,7 @@ export const ForexView: React.FC = () => {
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Forex Positions
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -133,13 +134,15 @@ export const ForexView: React.FC = () => {
             title={privacyMode ? undefined : formatCurrency(totals.totalBaseValue, currency)}
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.totalBaseValue, currency, {
-                compact: true,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.totalBaseValue, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(totals.totalBaseValue, currency, {masked: privacyMode})}
+              <MoneyText value={formatCurrency(totals.totalBaseValue, currency, {masked: privacyMode})} />
             </span>
           </p>
         </div>
@@ -161,17 +164,21 @@ export const ForexView: React.FC = () => {
             }
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.totalBasePnl, currency, {
-                compact: true,
-                signed: true,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.totalBasePnl, currency, {
+                  compact: true,
+                  signed: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
-              {formatCurrency(totals.totalBasePnl, currency, {
-                signed: true,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.totalBasePnl, currency, {
+                  signed: true,
+                  masked: privacyMode,
+                })}
+              />
             </span>
           </p>
         </div>
@@ -232,13 +239,17 @@ export const ForexView: React.FC = () => {
                     title={privacyMode ? undefined : formatCurrency(row.amount, row.foreignCurrency)}
                   >
                     <span className="sm:hidden">
-                      {formatCurrency(row.amount, row.foreignCurrency, {
-                        compact: true,
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(row.amount, row.foreignCurrency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                     <span className="hidden sm:inline">
-                      {formatCurrency(row.amount, row.foreignCurrency, {masked: privacyMode})}
+                      <MoneyText
+                        value={formatCurrency(row.amount, row.foreignCurrency, {masked: privacyMode})}
+                      />
                     </span>
                   </p>
                   <p
@@ -249,15 +260,19 @@ export const ForexView: React.FC = () => {
                   >
                     Now{' '}
                     <span className="sm:hidden">
-                      {formatCurrency(row.currentInQuote, row.quoteCurrency, {
-                        compact: true,
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(row.currentInQuote, row.quoteCurrency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                     <span className="hidden sm:inline">
-                      {formatCurrency(row.currentInQuote, row.quoteCurrency, {
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(row.currentInQuote, row.quoteCurrency, {
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                   </p>
                 </div>
@@ -276,17 +291,21 @@ export const ForexView: React.FC = () => {
                     }
                   >
                     <span className="sm:hidden">
-                      {formatCurrency(row.pnlQuote, row.quoteCurrency, {
-                        compact: true,
-                        signed: true,
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(row.pnlQuote, row.quoteCurrency, {
+                          compact: true,
+                          signed: true,
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                     <span className="hidden sm:inline">
-                      {formatCurrency(row.pnlQuote, row.quoteCurrency, {
-                        signed: true,
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(row.pnlQuote, row.quoteCurrency, {
+                          signed: true,
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                   </p>
                   <p className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">

@@ -1,8 +1,4 @@
-import React, {useMemo, useState} from 'react';
-import {
-  EChartsLineChart,
-  type ChartConfig,
-} from '@/components/evilcharts/charts/echarts-line-chart';
+import React, {Suspense, lazy, useMemo, useState} from 'react';
 import {
   ArrowRight,
   Eye,
@@ -15,14 +11,10 @@ import {
   Wallet,
 } from '../components/icons';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {MoneyText} from '../components/MoneyText';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {
-  buildAxisTooltipOption,
-  buildYAxisOption,
-  CHART_FONT_FAMILY,
-} from '../lib/chartHelpers';
 import {
   LIQUIDITY_TIER_META,
   isExcludedFromCashflow,
@@ -48,6 +40,12 @@ import {
   type NavTab,
   getHoldingMarketValue,
 } from '../types/finance';
+
+const PortfolioNetWorthChart = lazy(() =>
+  import('../components/PortfolioNetWorthChart').then((m) => ({
+    default: m.PortfolioNetWorthChart,
+  }))
+);
 
 interface PortfolioViewProps {
   embedded?: boolean;
@@ -495,71 +493,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   };
 
   const isDark = theme === 'dark';
-  const chartData = useMemo(
-    () =>
-      chartSeries.map((pt) => ({
-        ...pt,
-        baseline: periodStats.startValue,
-      })),
-    [chartSeries, periodStats.startValue],
-  );
-  const netWorthConfig = useMemo<ChartConfig>(
-    () => ({
-      baseline: {
-        label: 'Start',
-        colors: {light: ['#D8D5E6'], dark: ['#2D2942']},
-      },
-      netWorth: {
-        label: 'Net Worth',
-        colors: periodStats.isPositive
-          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
-          : {light: ['#C84050'], dark: ['#F87D8A']},
-      },
-    }),
-    [periodStats.isPositive],
-  );
-  const portfolioChartOptions = useMemo(
-    () => ({
-      textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 6, right: 12, top: 12, bottom: 4, containLabel: true},
-      yAxis: buildYAxisOption({
-        isDark,
-        min: periodStats.yDomain[0],
-        max: periodStats.yDomain[1],
-        tickFormatter: (v) =>
-          formatCurrency(Number(v ?? 0), currency, {
-            compact: true,
-            masked: privacyMode,
-          }),
-      }),
-      tooltip: buildAxisTooltipOption({
-        isDark,
-        ignoreSeriesKeys: ['baseline'],
-        colorMap: {
-          netWorth: periodStats.isPositive
-            ? isDark
-              ? '#4ADEA8'
-              : '#1F7A5A'
-            : isDark
-              ? '#F87D8A'
-              : '#C84050',
-        },
-        formatTitle: (axisVal, idx) => chartSeries[idx]?.fullLabel ?? axisVal,
-        formatValue: (val) => formatCurrency(val, currency, {masked: privacyMode}),
-        formatFooter: (idx) => {
-          const point = chartSeries[idx];
-          if (!point || point.momDelta === null || privacyMode) return null;
-          return {
-            text: `${formatCurrency(point.momDelta, currency, {signed: true})} ${
-              timeframe === '1W' || timeframe === '1M' ? 'day' : 'MoM'
-            }`,
-            tone: point.momDelta >= 0 ? 'positive' : 'negative',
-          };
-        },
-      }),
-    }),
-    [isDark, periodStats.yDomain, periodStats.isPositive, currency, privacyMode, chartSeries],
-  );
+  const isDailyWindow = timeframe === '1W' || timeframe === '1M';
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-6 sm:pb-8">
@@ -568,7 +502,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <div className="space-y-3">
           {!embedded && (
             <div className="hidden lg:block">
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
                 Net Worth &amp; Portfolio
               </h1>
               <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -647,7 +581,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 ) : (
                   <TrendingDown className="h-4 w-4 shrink-0" />
                 )}
-                <span>{fmt(periodStats.diff, {signed: true})}</span>
+                <span>
+                  <MoneyText value={fmt(periodStats.diff, {signed: true})} />
+                </span>
                 {periodStats.pct !== null && (
                   <span className="font-semibold">
                     ({formatPercent(periodStats.pct, true)})
@@ -682,30 +618,25 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         </div>
 
         <div className="h-48 sm:h-64 w-full">
-          <EChartsLineChart
-            data={chartData}
-            config={netWorthConfig}
-            xDataKey="label"
-            curveType="monotone"
-            className="h-full w-full"
-            chartOptions={portfolioChartOptions}
+          <Suspense
+            fallback={
+              <div
+                aria-busy="true"
+                className="h-full w-full rounded-2xl bg-white/55 dark:bg-white/[0.04] animate-pulse"
+              />
+            }
           >
-            <EChartsLineChart.Grid />
-            <EChartsLineChart.XAxis dataKey="label" hideDots />
-            <EChartsLineChart.YAxis hideDots />
-            <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
-            <EChartsLineChart.Line
-              dataKey="baseline"
-              strokeVariant="dashed"
-              strokeWidth={1.25}
+            <PortfolioNetWorthChart
+              chartSeries={chartSeries}
+              startValue={periodStats.startValue}
+              yDomain={periodStats.yDomain}
+              isPositive={periodStats.isPositive}
+              isDark={isDark}
+              currency={currency}
+              privacyMode={privacyMode}
+              isDailyWindow={isDailyWindow}
             />
-            <EChartsLineChart.Line dataKey="netWorth" strokeVariant="solid" strokeWidth={2.75}>
-              {chartData.length <= 16 ? (
-                <EChartsLineChart.Dot variant="colored-border" />
-              ) : null}
-              <EChartsLineChart.ActiveDot variant="border" />
-            </EChartsLineChart.Line>
-          </EChartsLineChart>
+          </Suspense>
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
@@ -717,7 +648,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               title={fmt(periodStats.startValue)}
               className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
             >
-              {fmt(periodStats.startValue, {compact: true})}
+              <MoneyText value={fmt(periodStats.startValue, {compact: true})} />
             </p>
           </div>
           <div className="min-w-0">
@@ -728,7 +659,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               title={fmt(periodStats.high)}
               className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
             >
-              {fmt(periodStats.high, {compact: true})}
+              <MoneyText value={fmt(periodStats.high, {compact: true})} />
             </p>
           </div>
           <div className="min-w-0">
@@ -739,7 +670,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               title={fmt(periodStats.low)}
               className="mt-0.5 text-xs sm:text-sm font-semibold tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] whitespace-nowrap"
             >
-              {fmt(periodStats.low, {compact: true})}
+              <MoneyText value={fmt(periodStats.low, {compact: true})} />
             </p>
           </div>
         </div>
@@ -778,7 +709,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               title={fmt(breakdown.liquidAssets)}
               className="text-[clamp(1.125rem,5.4vw,1.375rem)] sm:text-xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
             >
-              {fmt(breakdown.liquidAssets)}
+              <MoneyText value={fmt(breakdown.liquidAssets)} />
             </p>
             <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
               {breakdown.liquidCount}{' '}
@@ -820,7 +751,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 title={fmt(breakdown.marketableAssets)}
                 className="text-[clamp(1.125rem,5.4vw,1.375rem)] sm:text-xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
               >
-                {fmt(breakdown.marketableAssets)}
+                <MoneyText value={fmt(breakdown.marketableAssets)} />
               </p>
               <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
                 {breakdown.marketableCount}{' '}
@@ -862,7 +793,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               title={fmt(breakdown.lockedAssets)}
               className="text-[clamp(1.125rem,5.4vw,1.375rem)] sm:text-xl font-semibold tracking-tight tabular-nums text-[#111820] dark:text-[#F1F5F9] break-words"
             >
-              {fmt(breakdown.lockedAssets)}
+              <MoneyText value={fmt(breakdown.lockedAssets)} />
             </p>
             <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
               {breakdown.lockedCount}{' '}
@@ -888,7 +819,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">Assets</span>
             <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-              {fmt(breakdown.totalAssets)}
+              <MoneyText value={fmt(breakdown.totalAssets)} />
             </span>
           </div>
           <div className="list-inset-compact">
@@ -915,7 +846,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     </div>
                   </div>
                   <span className="shrink-0 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                    {fmt(row.amount)}
+                    <MoneyText value={fmt(row.amount)} />
                   </span>
                 </div>
               ))
@@ -927,7 +858,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               Liabilities
             </span>
             <span className="text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-              {breakdown.totalLiabilities > 0 ? `−${fmt(breakdown.totalLiabilities)}` : fmt(0)}
+              <MoneyText
+                value={
+                  breakdown.totalLiabilities > 0 ? `−${fmt(breakdown.totalLiabilities)}` : fmt(0)
+                }
+              />
             </span>
           </div>
           {breakdown.liabilityRows.length === 0 ? (
@@ -951,7 +886,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-medium tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                    −{fmt(row.amount)}
+                    <MoneyText value={`−${fmt(row.amount)}`} />
                   </span>
                 </div>
               ))}
@@ -1010,7 +945,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-2.5 tabular-nums">
                 <span className="text-xl sm:text-2xl font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  {fmt(portfolioSummary.totalValue)}
+                  <MoneyText value={fmt(portfolioSummary.totalValue)} />
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -1019,14 +954,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
                   }`}
                 >
-                  {fmt(portfolioSummary.pnl, {signed: true})}
+                  <MoneyText value={fmt(portfolioSummary.pnl, {signed: true})} />
                   {portfolioSummary.pnlPct !== null && !privacyMode
                     ? ` (${formatPercent(portfolioSummary.pnlPct, true)})`
                     : ''}
                 </span>
               </div>
               <span className="text-xs tabular-nums text-[#738291] dark:text-[#8A99A8]">
-                Cost basis {fmt(portfolioSummary.totalCost)}
+                Cost basis <MoneyText value={fmt(portfolioSummary.totalCost)} />
               </span>
             </div>
 
@@ -1095,8 +1030,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         {h.institution || 'Liability'}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-                      −{fmt(val)}
+                    <span className="shrink-0 text-sm font-medium tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+                      <MoneyText value={`−${fmt(val)}`} />
                     </span>
                   </button>
                 );

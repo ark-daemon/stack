@@ -311,7 +311,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Bills &amp; Routines
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -518,7 +518,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                           </p>
                           <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
                             {routine.legs.length} {routine.legs.length === 1 ? 'leg' : 'legs'} ·{' '}
-                            {formatCurrency(total, currency, {masked: privacyMode})}
+                            <MoneyText value={formatCurrency(total, currency, {masked: privacyMode})} />
                           </p>
                         </div>
                       </div>

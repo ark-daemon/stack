@@ -10,6 +10,7 @@ import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart'
 import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -659,7 +660,7 @@ export const InsightsView: React.FC = () => {
       {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
       <div className="space-y-3">
         <div>
-          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Insights
           </h1>
           <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -813,8 +814,13 @@ export const InsightsView: React.FC = () => {
               {periodCashback.count === 1 ? 'rebate' : 'rebates'}
             </p>
           </div>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
-            {formatCurrency(periodCashback.total, currency, {signed: true, masked: privacyMode})}
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+            <MoneyText
+              value={formatCurrency(periodCashback.total, currency, {
+                signed: true,
+                masked: privacyMode,
+              })}
+            />
           </span>
         </div>
       )}
@@ -839,8 +845,8 @@ export const InsightsView: React.FC = () => {
                 Cumulative spend · {periodLabel}
               </p>
             </div>
-            <span className="shrink-0 text-sm font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-              {formatCurrency(scopedTotalSpend, currency, {masked: privacyMode})}
+            <span className="shrink-0 text-sm font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
+              <MoneyText value={formatCurrency(scopedTotalSpend, currency, {masked: privacyMode})} />
             </span>
           </div>
 
@@ -852,10 +858,12 @@ export const InsightsView: React.FC = () => {
                 </span>
                 {cumulativeSpendingData.length === 1 ? (
                   <>
-                    <p className="mt-2.5 text-base font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                      {formatCurrency(cumulativeSpendingData[0].total, currency, {
-                        masked: privacyMode,
-                      })}
+                    <p className="mt-2.5 text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      <MoneyText
+                        value={formatCurrency(cumulativeSpendingData[0].total, currency, {
+                          masked: privacyMode,
+                        })}
+                      />
                     </p>
                     <p className="mt-0.5 text-xs text-[#738291] dark:text-[#8A99A8]">
                       Logged on {cumulativeSpendingData[0].date}. Add expenses on 2+ days to plot a curve.
@@ -963,12 +971,14 @@ export const InsightsView: React.FC = () => {
                       <span className="max-w-[90px] truncate text-[10px] uppercase tracking-wider text-[#738291]">
                         {activeSlice ? activeSlice.name : 'Total'}
                       </span>
-                      <span className="text-sm font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {formatCurrency(
-                          activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
-                          currency,
-                          {compact: true, masked: privacyMode}
-                        )}
+                      <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        <MoneyText
+                          value={formatCurrency(
+                            activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
+                            currency,
+                            {compact: true, masked: privacyMode}
+                          )}
+                        />
                       </span>
                       {activeSlice && (
                         <span className="text-[10px] font-semibold tabular-nums text-brand-ink">
@@ -1070,8 +1080,8 @@ export const InsightsView: React.FC = () => {
                           {m.count}× · {Math.round(m.share)}%
                         </span>
                       </div>
-                      <span className="shrink-0 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {formatCurrency(m.amount, currency, {masked: privacyMode})}
+                      <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        <MoneyText value={formatCurrency(m.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
@@ -1144,17 +1154,19 @@ export const InsightsView: React.FC = () => {
               </p>
             </div>
             <span
-              className={`shrink-0 text-xs font-bold tabular-nums ${
+              className={`shrink-0 text-xs font-semibold tabular-nums ${
                 isPositiveNet
                   ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                   : 'text-[#C84050] dark:text-[#F87D8A]'
               }`}
             >
-              {formatCurrency(periodNetSummary.net, currency, {
-                signed: true,
-                compact: Math.abs(periodNetSummary.net) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(periodNetSummary.net, currency, {
+                  signed: true,
+                  compact: Math.abs(periodNetSummary.net) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
           </div>
 
@@ -1162,16 +1174,18 @@ export const InsightsView: React.FC = () => {
             {netCashflowData.length < 2 ? (
               <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
                 <p
-                  className={`text-lg font-bold tabular-nums ${
+                  className={`text-lg font-semibold tabular-nums ${
                     isPositiveNet
                       ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
                       : 'text-[#C84050] dark:text-[#F87D8A]'
                   }`}
                 >
-                  {formatCurrency(periodNetSummary.net, currency, {
-                    signed: true,
-                    masked: privacyMode,
-                  })}
+                  <MoneyText
+                    value={formatCurrency(periodNetSummary.net, currency, {
+                      signed: true,
+                      masked: privacyMode,
+                    })}
+                  />
                 </p>
                 <p className="mt-1 text-xs text-[#738291] dark:text-[#8A99A8]">
                   Switch to 3M or 6M to compare net flow across multiple months.
@@ -1353,21 +1367,26 @@ export const InsightsView: React.FC = () => {
                         <strong
                           className={
                             isOver
-                              ? 'text-[#C84050] dark:text-[#F87D8A]'
-                              : 'text-[#111820] dark:text-[#F1F5F9]'
+                              ? 'font-semibold text-[#C84050] dark:text-[#F87D8A]'
+                              : 'font-semibold text-[#111820] dark:text-[#F1F5F9]'
                           }
                         >
-                          {formatCurrency(row.actual, currency, {
-                            compact: row.actual >= 100_000,
-                            masked: privacyMode,
-                          })}
+                          <MoneyText
+                            value={formatCurrency(row.actual, currency, {
+                              compact: row.actual >= 100_000,
+                              masked: privacyMode,
+                            })}
+                          />
                         </strong>
                         <span className="text-[#738291] dark:text-[#8A99A8]">
                           {' '}
-                          / {formatCurrency(row.planned, currency, {
-                            compact: row.planned >= 100_000,
-                            masked: privacyMode,
-                          })}
+                          /{' '}
+                          <MoneyText
+                            value={formatCurrency(row.planned, currency, {
+                              compact: row.planned >= 100_000,
+                              masked: privacyMode,
+                            })}
+                          />
                         </span>
                       </span>
                     </div>
@@ -1442,8 +1461,8 @@ export const InsightsView: React.FC = () => {
                           · {row.count} {row.count === 1 ? 'entry' : 'entries'}
                         </span>
                       </div>
-                      <span className="shrink-0 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {formatCurrency(row.amount, currency, {masked: privacyMode})}
+                      <span className="shrink-0 font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        <MoneyText value={formatCurrency(row.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
                     <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">

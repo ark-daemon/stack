@@ -550,6 +550,53 @@ function prefetchTabChunk(tab: NavTab) {
   void loader();
 }
 
+const DesktopPrivacyButton: React.FC = React.memo(() => {
+  const {privacyMode, togglePrivacyMode} = usePrivacyMode();
+  return (
+    <button
+      type="button"
+      data-tour="privacy-toggle"
+      onClick={() => {
+        triggerHaptic('selection');
+        void togglePrivacyMode();
+      }}
+      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+      title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-white dark:hover:bg-[#1A172B] hover:text-[#1E1D26] dark:hover:text-white border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] transition-colors"
+    >
+      {privacyMode ? (
+        <EyeOff className="h-[18px] w-[18px]" />
+      ) : (
+        <Eye className="h-[18px] w-[18px]" />
+      )}
+    </button>
+  );
+});
+
+const DesktopBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) => {
+  const notificationAlertCount = useNotificationAlertCount();
+  return (
+    <button
+      type="button"
+      data-tour="notifications-bell"
+      onClick={() => {
+        triggerHaptic('selection');
+        onOpen();
+      }}
+      aria-label="Open notifications"
+      title="Notifications"
+      className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-white dark:hover:bg-[#1A172B] hover:text-[#1E1D26] dark:hover:text-white border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] transition-colors"
+    >
+      <Bell className="h-[18px] w-[18px]" />
+      {notificationAlertCount > 0 && (
+        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0C0B12]">
+          {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+        </span>
+      )}
+    </button>
+  );
+});
+
 const MobilePrivacyButton: React.FC = React.memo(() => {
   const {privacyMode, togglePrivacyMode} = usePrivacyMode();
   return (
@@ -1157,11 +1204,16 @@ const StakdShell: React.FC = () => {
         togetherSpace={togetherSpace}
         theme={theme}
         activeModules={sidebarModules}
+        userDisplayName={
+          profile?.nameConfirmed !== false && profile?.displayName?.trim()
+            ? profile.displayName.trim()
+            : user?.displayName?.trim() || 'Account'
+        }
+        userSubtitle="Settings"
         onNavigate={navigateTo}
         onPrefetchTab={prefetchTabChunk}
         onOpenQuickEntry={openQuickEntry}
         onOpenSpaceSwitcher={handleOpenSpaceSwitcher}
-        onOpenNotifications={handleOpenNotifications}
         onToggleTheme={handleToggleTheme}
         onOpenTrackMore={handleOpenTrackMoreModal}
       />
@@ -1232,8 +1284,19 @@ const StakdShell: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:py-7 focus:outline-none"
+          className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none"
         >
+          {/* Desktop Top-Right Utility Slot: Privacy Eye + Notifications Bell */}
+          <div
+            data-desktop-header-utilities
+            className={`hidden lg:flex items-center justify-end gap-1 ${
+              activeTab === 'overview' ? '-mb-9 relative z-20' : 'mb-2'
+            }`}
+          >
+            <DesktopPrivacyButton />
+            <DesktopBellButton onOpen={handleOpenNotifications} />
+          </div>
+
           {/* Pending Shared Space Invite Banner */}
           <AnimatePresence initial={false}>
             {pendingInvite && !alreadyInPendingSpace && (
@@ -1289,7 +1352,7 @@ const StakdShell: React.FC = () => {
 
           {!VIEWS_WITH_SELF_HEADER.has(activeTab) && (
             <div className="hidden lg:flex items-center justify-between gap-6 mb-6">
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+              <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
                 {PAGE_TITLES[activeTab]}
               </h1>
             </div>

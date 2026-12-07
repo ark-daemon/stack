@@ -257,6 +257,58 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     defaultScope === 'together' && togetherSpace ? 'together' : 'mine'
   );
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
+  const [mobileViewport, setMobileViewport] = useState<{
+    top: number;
+    height: number;
+    keyboardOpen: boolean;
+  } | null>(null);
+
+  // Track iOS/Android visualViewport so the mobile bottom sheet + math strip
+  // stay pinned directly above the software keyboard while typing.
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') {
+      setMobileViewport(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    let rafId: number | null = null;
+    const syncViewport = () => {
+      rafId = null;
+      if (window.innerWidth >= 640) {
+        setMobileViewport(null);
+        return;
+      }
+      const height = Math.round(vv.height);
+      const top = Math.max(0, Math.round(vv.offsetTop));
+      const keyboardOpen = window.innerHeight - height > 120;
+      setMobileViewport((prev) =>
+        prev &&
+        prev.top === top &&
+        prev.height === height &&
+        prev.keyboardOpen === keyboardOpen
+          ? prev
+          : {top, height, keyboardOpen}
+      );
+    };
+
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncViewport);
+    };
+
+    syncViewport();
+    vv.addEventListener('resize', scheduleSync);
+    vv.addEventListener('scroll', scheduleSync);
+    window.addEventListener('resize', scheduleSync);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      vv.removeEventListener('resize', scheduleSync);
+      vv.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', scheduleSync);
+    };
+  }, [open]);
   const [categorySearch, setCategorySearch] = useState('');
   const [accountSearch, setAccountSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -1091,9 +1143,23 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     );
   };
 
+  const mobileBackdropViewportStyle =
+    mobileViewport && mobileViewport.height > 0
+      ? {
+          top: `${mobileViewport.top}px`,
+          height: `${mobileViewport.height}px`,
+          bottom: 'auto' as const,
+        }
+      : undefined;
+  const isMobileKeyboardOpen = Boolean(mobileViewport?.keyboardOpen);
+
   return (
     <motion.div
-      style={backdropStyle}
+      style={
+        mobileBackdropViewportStyle
+          ? {...backdropStyle, ...mobileBackdropViewportStyle}
+          : backdropStyle
+      }
       className={`fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end bg-[#15102A]/24 dark:bg-black/48 backdrop-blur-[3px] sm:backdrop-blur-none p-0 ${
         open ? '' : 'pointer-events-none'
       }`}
@@ -1108,7 +1174,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         ref={panelRef}
         data-sheet-panel
         style={panelStyle}
-        className="w-full max-h-[90dvh] sm:max-h-none sm:h-full sm:w-full sm:max-w-[468px] flex flex-col rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none bg-white dark:bg-[#14121F] border-t sm:border-t-0 sm:border-l border-[#15102A]/[0.08] dark:border-white/[0.08] glass-sheet overflow-hidden"
+        className={`w-full ${
+          isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
+        } sm:max-h-none sm:h-full sm:w-full sm:max-w-[468px] flex flex-col rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none bg-white dark:bg-[#14121F] border-t sm:border-t-0 sm:border-l border-[#15102A]/[0.08] dark:border-white/[0.08] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
@@ -2186,7 +2254,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY) */}
           <div
             data-qe-mobile-math-strip
-            className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#100E1B] px-3 py-2"
+            className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#100E1B] px-3 py-1.5"
           >
             <div className="grid grid-cols-7 gap-1.5">
               {MATH_STRIP_TOKENS.map((btn) => (
@@ -2194,6 +2262,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   key={btn.token}
                   type="button"
                   aria-label={btn.ariaLabel}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => appendMathToken(btn.token)}
                   className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#19162B] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9] active:scale-[0.95] transition"
                 >
@@ -2204,6 +2274,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 type="button"
                 aria-label="Evaluate math expression"
                 disabled={!parsed.amountExpression}
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={simplifyMathInInput}
                 className="h-9 rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40 active:scale-[0.95] transition"
               >
@@ -2213,8 +2285,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           </div>
 
           {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
-          <div className="shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2">
-            <div className="flex items-center justify-between gap-2">
+          <div
+            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 ${
+              isMobileKeyboardOpen
+                ? 'py-2 space-y-0'
+                : 'pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2'
+            }`}
+          >
+            <div className={`${isMobileKeyboardOpen ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
               <button
                 type="button"
                 role="switch"

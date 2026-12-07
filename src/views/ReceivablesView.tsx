@@ -12,6 +12,7 @@ import {
 } from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -259,7 +260,7 @@ export const ReceivablesView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Owed to You
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -288,10 +289,12 @@ export const ReceivablesView: React.FC = () => {
             className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.openTotal, currency, {
-                compact: Math.abs(totals.openTotal) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.openTotal, currency, {
+                  compact: Math.abs(totals.openTotal) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
               <AnimatedCurrency value={totals.openTotal} currency={currency} masked={privacyMode} />
@@ -313,10 +316,12 @@ export const ReceivablesView: React.FC = () => {
             className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
           >
             <span className="sm:hidden">
-              {formatCurrency(totals.settledTotal, currency, {
-                compact: Math.abs(totals.settledTotal) >= 100_000,
-                masked: privacyMode,
-              })}
+              <MoneyText
+                value={formatCurrency(totals.settledTotal, currency, {
+                  compact: Math.abs(totals.settledTotal) >= 100_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
             <span className="hidden sm:inline">
               <AnimatedCurrency
@@ -458,11 +463,14 @@ export const ReceivablesView: React.FC = () => {
                           : 'text-[#738291] dark:text-[#8A99A8] line-through'
                       }`}
                     >
-                      {formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                      <MoneyText value={formatCurrency(item.amount, item.currency, {masked: privacyMode})} />
                     </p>
                     {item.currency !== currency && !privacyMode && (
                       <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#7D8C9C]">
-                        ≈ {formatCurrency(convertToBase(item.amount, item.currency), currency)}
+                        ≈{' '}
+                        <MoneyText
+                          value={formatCurrency(convertToBase(item.amount, item.currency), currency)}
+                        />
                       </p>
                     )}
                   </div>
@@ -667,8 +675,12 @@ export const ReceivablesView: React.FC = () => {
                   {settlingItem.personName} · {settlingItem.description}
                 </p>
               </div>
-              <p className="text-base font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] shrink-0">
-                +{formatCurrency(settlingItem.amount, settlingItem.currency, {masked: privacyMode})}
+              <p className="text-base font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8] shrink-0">
+                <MoneyText
+                  value={`+${formatCurrency(settlingItem.amount, settlingItem.currency, {
+                    masked: privacyMode,
+                  })}`}
+                />
               </p>
             </div>
 

@@ -432,7 +432,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Portfolio
             </h1>
             <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -544,7 +544,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 Total Cost Basis
               </p>
               <p className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                {fmt(summary.totalCost)}
+                <MoneyText value={fmt(summary.totalCost)} />
               </p>
             </div>
 
@@ -566,7 +566,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   ) : (
                     <TrendingDown className="h-3.5 w-3.5 shrink-0" />
                   )}
-                  <span>{fmt(summary.totalPnl, {signed: true})}</span>
+                  <span>
+                    <MoneyText value={fmt(summary.totalPnl, {signed: true})} />
+                  </span>
                   {summary.totalPnlPct !== null && !privacyMode && (
                     <span>({formatPercent(summary.totalPnlPct, true)})</span>
                   )}
@@ -585,7 +587,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               </span>
               {activeTooltipSlice ? (
                 <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                  {activeTooltipSlice.meta.label}: {fmt(activeTooltipSlice.value)} (
+                  {activeTooltipSlice.meta.label}:{' '}
+                  <MoneyText value={fmt(activeTooltipSlice.value)} /> (
                   {formatPercent(activeTooltipSlice.pct)})
                 </span>
               ) : (
@@ -753,7 +756,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     </div>
                   </div>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                    {fmt(section.totalBase)}
+                    <MoneyText value={fmt(section.totalBase)} />
                   </span>
                 </div>
 
@@ -827,7 +830,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                           <div className="mt-0.5 flex items-center justify-end gap-1.5">
                             {isForeign && !privacyMode && (
                               <span className="hidden sm:inline text-[11px] text-[#738291] dark:text-[#8A99A8]">
-                                {formatCurrency(item.marketValueNative, item.nativeCurrency)}
+                                <MoneyText
+                                  value={formatCurrency(item.marketValueNative, item.nativeCurrency)}
+                                />
                               </span>
                             )}
                             {item.pnlPct !== null ? (
@@ -839,13 +844,13 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                 }`}
                               >
                                 <span className="hidden sm:inline">
-                                  {fmt(item.pnlBase, {signed: true})} ·{' '}
+                                  <MoneyText value={fmt(item.pnlBase, {signed: true})} /> ·{' '}
                                 </span>
                                 {formatPercent(item.pnlPct, true)}
                               </span>
                             ) : (
                               <span className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                                Cost {fmt(item.costBasisBase)}
+                                Cost <MoneyText value={fmt(item.costBasisBase)} />
                               </span>
                             )}
                           </div>
@@ -900,11 +905,16 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                       </span>
                     </div>
                     <p className="mt-1 text-xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                      {fmt(selectedItem.marketValueBase)}
+                      <MoneyText value={fmt(selectedItem.marketValueBase)} />
                     </p>
                     {selectedItem.nativeCurrency !== currency && !privacyMode && (
                       <p className="text-xs tabular-nums text-[#738291] dark:text-[#8A99A8]">
-                        {formatCurrency(selectedItem.marketValueNative, selectedItem.nativeCurrency)}{' '}
+                        <MoneyText
+                          value={formatCurrency(
+                            selectedItem.marketValueNative,
+                            selectedItem.nativeCurrency
+                          )}
+                        />{' '}
                         ({selectedItem.nativeCurrency})
                       </p>
                     )}
@@ -916,11 +926,15 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 <div>
                   <p className="text-[#738291] dark:text-[#8A99A8]">Total Cost Basis</p>
                   <p className="mt-0.5 font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                    {fmt(selectedItem.costBasisBase)}
+                    <MoneyText value={fmt(selectedItem.costBasisBase)} />
                   </p>
                   {selectedItem.avgBuyNative !== null && !privacyMode && (
                     <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#8A99A8]">
-                      Avg {formatCurrency(selectedItem.avgBuyNative, selectedItem.nativeCurrency)} ×{' '}
+                      Avg{' '}
+                      <MoneyText
+                        value={formatCurrency(selectedItem.avgBuyNative, selectedItem.nativeCurrency)}
+                      />{' '}
+                      ×{' '}
                       {selectedItem.holding.quantity.toLocaleString('en-US', {
                         maximumFractionDigits: 6,
                       })}
@@ -936,7 +950,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         : 'text-[#C84050] dark:text-[#F87D8A]'
                     }`}
                   >
-                    {fmt(selectedItem.pnlBase, {signed: true})}
+                    <MoneyText value={fmt(selectedItem.pnlBase, {signed: true})} />
                     {selectedItem.pnlPct !== null && !privacyMode
                       ? ` (${formatPercent(selectedItem.pnlPct, true)})`
                       : ''}

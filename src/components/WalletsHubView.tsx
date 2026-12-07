@@ -1,4 +1,4 @@
-import React, {Suspense, lazy} from 'react';
+import React, {Suspense, lazy, useEffect} from 'react';
 import {PieChart, Wallet} from './icons';
 import {triggerHaptic} from '../lib/haptics';
 import type {AssetClass, CurrencyCode, Holding, NavTab} from '../types/finance';
@@ -39,11 +39,30 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
   onOpenAddHolding,
   onEditHolding,
 }) => {
+  // Prefetch the sibling sub-tab chunk during idle time so switching between
+  // Accounts and Net Worth on mobile touch devices is instant (0ms Suspense).
+  useEffect(() => {
+    const prefetch = () => {
+      if (subTab === 'accounts') void loadPortfolioView();
+      else void loadAccountsView();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, {timeout: 300});
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 120);
+    return () => window.clearTimeout(timer);
+  }, [subTab]);
+
   return (
     <div className="space-y-5">
       <div className="space-y-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Wallets
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -62,6 +81,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
             role="tab"
             aria-selected={subTab === 'accounts'}
             onPointerEnter={() => void loadAccountsView()}
+            onTouchStart={() => void loadAccountsView()}
             onClick={() => {
               if (subTab !== 'accounts') {
                 triggerHaptic('selection');
@@ -82,6 +102,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
             role="tab"
             aria-selected={subTab === 'portfolio'}
             onPointerEnter={() => void loadPortfolioView()}
+            onTouchStart={() => void loadPortfolioView()}
             onFocus={() => void loadPortfolioView()}
             onClick={() => {
               if (subTab !== 'portfolio') {

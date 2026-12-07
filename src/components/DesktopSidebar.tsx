@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Banknote,
   BarChart3,
-  Bell,
   ChevronDown,
   CreditCard,
   Eye,
@@ -17,7 +16,6 @@ import {
   Plus,
   Repeat,
   RotateCcw,
-  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
@@ -31,8 +29,8 @@ import {
 } from './icons';
 import {StakdMark} from './StakdMark';
 import {FloatingPopover} from './FloatingPopover';
-import {useFinanceActions, useFinanceLedger, usePrivacyMode} from '../context/FinanceContext';
-import {useNotificationAlertCount} from '../lib/notificationAlerts';
+import {useFinanceLedger} from '../context/FinanceContext';
+import {getAvatarColorClass, getInitials} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import type {NavTab, TogetherSpace, TrackModuleKey} from '../types/finance';
 
@@ -113,63 +111,15 @@ export interface DesktopSidebarProps {
   togetherSpace: TogetherSpace | null;
   theme: 'light' | 'dark';
   activeModules: TrackModuleKey[];
+  userDisplayName: string;
+  userSubtitle?: string;
   onNavigate: (tab: NavTab) => void;
   onPrefetchTab?: (tab: NavTab) => void;
   onOpenQuickEntry: () => void;
   onOpenSpaceSwitcher: () => void;
-  onOpenNotifications: () => void;
   onToggleTheme: () => void;
   onOpenTrackMore: () => void;
 }
-
-const SidebarPrivacyToggle: React.FC = React.memo(() => {
-  const {privacyMode, togglePrivacyMode} = usePrivacyMode();
-  return (
-    <button
-      type="button"
-      data-tour="privacy-toggle"
-      onClick={() => {
-        triggerHaptic('selection');
-        void togglePrivacyMode();
-      }}
-      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
-    >
-      {privacyMode ? (
-        <EyeOff className="h-[17px] w-[17px]" />
-      ) : (
-        <Eye className="h-[17px] w-[17px]" />
-      )}
-    </button>
-  );
-});
-
-const SidebarNotificationBell: React.FC<{onOpenNotifications: () => void}> = React.memo(
-  ({onOpenNotifications}) => {
-    const notificationAlertCount = useNotificationAlertCount();
-    return (
-      <button
-        type="button"
-        data-tour="notifications-bell"
-        onClick={() => {
-          triggerHaptic('selection');
-          onOpenNotifications();
-        }}
-        aria-label="Open notifications"
-        title="Notifications"
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.08] hover:text-[#141224] dark:hover:text-white transition-colors"
-      >
-        <Bell className="h-[17px] w-[17px]" />
-        {notificationAlertCount > 0 && (
-          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-white dark:ring-[#14121F]">
-            {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-          </span>
-        )}
-      </button>
-    );
-  }
-);
 
 const SidebarDueSoonBadge: React.FC = React.memo(() => {
   const {recurringItems} = useFinanceLedger();
@@ -216,11 +166,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   togetherSpace,
   theme,
   activeModules,
+  userDisplayName,
+  userSubtitle,
   onNavigate,
   onPrefetchTab,
   onOpenQuickEntry,
   onOpenSpaceSwitcher,
-  onOpenNotifications,
   onToggleTheme,
   onOpenTrackMore,
 }) => {
@@ -312,7 +263,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   const navItemClass = (active: boolean) =>
     `no-press w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-120 ${
       active
-        ? 'bg-accent text-brand-ink'
+        ? 'bg-primary text-primary-foreground dark:bg-[#231F36] dark:text-[#DDD8FF]'
         : 'text-[#4A4858] dark:text-[#B4AFCC] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06] hover:text-[#1E1D26] dark:hover:text-[#F3F2FA]'
     }`;
 
@@ -322,25 +273,19 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
       data-desktop-sidebar
       className="hidden lg:flex lg:flex-col fixed inset-y-0 left-0 z-30 w-[240px] shrink-0 bg-white dark:bg-[#14121F] border-r border-[#ECEBF5] dark:border-white/[0.08]"
     >
-      {/* Top Section: Brand + Minimal Utility Icons + Space Switcher + Primary CTA */}
-      <div className="shrink-0 px-3.5 pt-4 pb-3 space-y-2.5 border-b border-[#ECEBF5] dark:border-white/[0.06]">
-        <div className="flex items-center justify-between gap-1.5 px-0.5">
+      {/* Top Section: Brand + Space Switcher + Primary CTA */}
+      <div className="shrink-0 px-3.5 pt-4 pb-3 space-y-2.5 border-b border-[rgba(23,21,46,0.08)] dark:border-white/[0.06]">
+        <div className="flex items-center px-0.5">
           <button
             type="button"
             onClick={() => onNavigate('overview')}
             className="flex items-center gap-2 shrink-0 text-left rounded-xl focus-visible:outline-none"
           >
             <StakdMark className="h-7 w-7 shrink-0" />
-            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
+            <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
               stakd
             </span>
           </button>
-
-          {/* Minimal Utility Cluster: Privacy Eye + Notifications Bell (zero full-width top bar) */}
-          <div className="flex items-center gap-0.5 shrink-0">
-            <SidebarPrivacyToggle />
-            <SidebarNotificationBell onOpenNotifications={onOpenNotifications} />
-          </div>
         </div>
 
         {/* Scalable Space Switcher Pill */}
@@ -536,23 +481,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
         </div>
       </nav>
 
-      {/* Sticky Footer: Dark Mode + Settings */}
-      <div className="shrink-0 p-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.07] bg-white dark:bg-[#14121F]">
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            data-sidebar-theme-btn
-            onClick={onToggleTheme}
-            className="min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl bg-[#F5F4FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-2.5 text-xs font-medium text-[#34364A] dark:text-[#D9D6EC] hover:bg-[#ECEAF6] dark:hover:bg-[#1C192B] transition-colors whitespace-nowrap"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Moon className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>{theme === 'dark' ? 'Light' : 'Dark Mode'}</span>
-          </button>
-
+      {/* Grounded Profile & Controls Footer */}
+      <div className="shrink-0 p-2.5 border-t border-[rgba(23,21,46,0.08)] dark:border-white/[0.07] bg-white dark:bg-[#14121F]">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             data-tour="nav-settings"
@@ -560,17 +491,44 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             onPointerEnter={() => onPrefetchTab?.('settings')}
             onClick={() => onNavigate('settings')}
             aria-current={activeTab === 'settings' ? 'page' : undefined}
-            className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+            aria-label={`Open Settings for ${userDisplayName}`}
+            className={`no-press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors ${
               activeTab === 'settings'
-                ? 'bg-accent text-brand-ink font-semibold border border-brand-ink/20'
-                : 'bg-[#F5F4FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#34364A] dark:text-[#D9D6EC] hover:bg-[#ECEAF6] dark:hover:bg-[#1C192B]'
+                ? 'bg-primary text-primary-foreground dark:bg-[#231F36] dark:text-[#DDD8FF]'
+                : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06]'
             }`}
           >
-            <Settings
-              className="h-3.5 w-3.5 shrink-0"
-              weight={activeTab === 'settings' ? 'fill' : 'regular'}
-            />
-            <span>Settings</span>
+            <span
+              aria-hidden="true"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(
+                userDisplayName
+              )}`}
+            >
+              {getInitials(userDisplayName)}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-[13px] font-medium">
+                {userDisplayName}
+              </span>
+              <span className="block truncate text-[11px] text-[#6E6C7A] dark:text-[#8E89A8]">
+                {userSubtitle || 'Settings'}
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-sidebar-theme-btn
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0F0D18] border border-[rgba(23,21,46,0.08)] dark:border-white/[0.08] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1C192B] transition-colors"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
           </button>
         </div>
       </div>

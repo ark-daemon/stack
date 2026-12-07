@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {Edit3, Landmark, Plus, Sparkles, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
+import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -214,7 +215,7 @@ export const LoansView: React.FC = () => {
     <div className="space-y-4 sm:space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
             Loans &amp; OLA Payoff
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -278,13 +279,15 @@ export const LoansView: React.FC = () => {
                 title={privacyMode ? undefined : formatCurrency(summary.totalRemaining, currency)}
               >
                 <span className="sm:hidden">
-                  {formatCurrency(summary.totalRemaining, currency, {
-                    compact: true,
-                    masked: privacyMode,
-                  })}
+                  <MoneyText
+                    value={formatCurrency(summary.totalRemaining, currency, {
+                      compact: true,
+                      masked: privacyMode,
+                    })}
+                  />
                 </span>
                 <span className="hidden sm:inline">
-                  {formatCurrency(summary.totalRemaining, currency, {masked: privacyMode})}
+                  <MoneyText value={formatCurrency(summary.totalRemaining, currency, {masked: privacyMode})} />
                 </span>
               </p>
               <p
@@ -293,13 +296,15 @@ export const LoansView: React.FC = () => {
               >
                 Monthly due:{' '}
                 <span className="sm:hidden">
-                  {formatCurrency(summary.totalMonthly, currency, {
-                    compact: true,
-                    masked: privacyMode,
-                  })}
+                  <MoneyText
+                    value={formatCurrency(summary.totalMonthly, currency, {
+                      compact: true,
+                      masked: privacyMode,
+                    })}
+                  />
                 </span>
                 <span className="hidden sm:inline">
-                  {formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})}
+                  <MoneyText value={formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})} />
                 </span>
               </p>
             </div>
@@ -311,7 +316,8 @@ export const LoansView: React.FC = () => {
                   Extra Monthly Payoff Simulator (Highest Fee First)
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-brand-ink">
-                  +{formatCurrency(extraMonthly, currency, {masked: privacyMode})}/mo
+                  <MoneyText value={`+${formatCurrency(extraMonthly, currency, {masked: privacyMode})}`} />
+                  /mo
                 </span>
               </div>
 
@@ -344,13 +350,15 @@ export const LoansView: React.FC = () => {
                   Est. fees saved:{' '}
                   <strong className="tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
                     <span className="sm:hidden">
-                      {formatCurrency(summary.feeSaved, currency, {
-                        compact: true,
-                        masked: privacyMode,
-                      })}
+                      <MoneyText
+                        value={formatCurrency(summary.feeSaved, currency, {
+                          compact: true,
+                          masked: privacyMode,
+                        })}
+                      />
                     </span>
                     <span className="hidden sm:inline">
-                      {formatCurrency(summary.feeSaved, currency, {masked: privacyMode})}
+                      <MoneyText value={formatCurrency(summary.feeSaved, currency, {masked: privacyMode})} />
                     </span>
                   </strong>
                 </span>
@@ -448,15 +456,19 @@ export const LoansView: React.FC = () => {
                       }
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(loan.remainingBalance, loan.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(loan.remainingBalance, loan.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(loan.remainingBalance, loan.currency, {
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(loan.remainingBalance, loan.currency, {
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                     </p>
                   </div>
@@ -473,21 +485,31 @@ export const LoansView: React.FC = () => {
                       }
                     >
                       <span className="sm:hidden">
-                        {formatCurrency(loan.monthlyInstallment, loan.currency, {
-                          compact: true,
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(loan.monthlyInstallment, loan.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       <span className="hidden sm:inline">
-                        {formatCurrency(loan.monthlyInstallment, loan.currency, {
-                          masked: privacyMode,
-                        })}
+                        <MoneyText
+                          value={formatCurrency(loan.monthlyInstallment, loan.currency, {
+                            masked: privacyMode,
+                          })}
+                        />
                       </span>
                       {isTwiceMonthly ? '/pay' : '/mo'} · {loan.remainingMonths} mo left
                     </p>
                     {isTwiceMonthly && (
                       <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
-                        {formatCurrency(monthlyTotal, loan.currency, {compact: true, masked: privacyMode})}/mo total
+                        <MoneyText
+                          value={formatCurrency(monthlyTotal, loan.currency, {
+                            compact: true,
+                            masked: privacyMode,
+                          })}
+                        />
+                        /mo total
                       </p>
                     )}
                   </div>

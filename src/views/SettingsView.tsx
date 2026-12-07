@@ -889,7 +889,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div data-settings-view className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 pb-8">
       <div className="lg:text-center">
-        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
           Settings
         </h1>
         <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1871,7 +1871,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* 3. Payday, Routines & Modules */}
           <SettingsAccordionCard
             id="workflow"
-            title="Payday, Routines & Modules"
+            title="Home Display, Payday & Modules"
             subtitle={`${formatPaydayScheduleLabel(paydaySchedule)} · ${activeModules.length} optional ${
               activeModules.length === 1 ? 'module' : 'modules'
             } on`}
