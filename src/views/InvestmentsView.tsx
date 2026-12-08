@@ -483,7 +483,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 }}
                 className={`min-h-[32px] rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition whitespace-nowrap ${
                   groupMode === opt.key
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
@@ -502,7 +502,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by ticker, name, or broker…"
               aria-label="Filter holdings by ticker, name, or broker"
-              className="w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] pl-9 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
+              className="w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] pl-9 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
             />
           </div>
         </div>
@@ -599,7 +599,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             </div>
 
             <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C192B] gap-0.5"
+              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C1C21] gap-0.5"
               onMouseLeave={() => setHoveredSlice(null)}
             >
               {summary.slices.map((slice) => {
@@ -649,7 +649,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
                       active
                         ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[#14121F]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[#141417]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
                     }`}
                   >
                     <span
@@ -707,14 +707,14 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAddPosition('crypto')}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
                 >
                   + Crypto
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAddPosition('govt_savings')}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
                 >
                   + Pag-IBIG MP2
                 </button>
@@ -733,7 +733,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 data-portfolio-group={section.id}
                 className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden"
               >
-                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {'platform' in section && section.platform ? (
                       <PlatformLogo institution={section.platform} size="xs" />
@@ -773,7 +773,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         type="button"
                         data-holding-row={h.symbol || h.name}
                         onClick={() => openDetails(item)}
-                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]/70 transition"
+                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]/70 transition"
                       >
                         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <PlatformLogo
@@ -882,7 +882,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
         {selectedItem && (
           <div className="space-y-4">
             {/* Summary Banner */}
-            <div className="rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#15102A]/[0.06] dark:border-white/[0.06] p-4 space-y-3">
+            <div className="rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#15102A]/[0.06] dark:border-white/[0.06] p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <PlatformLogo
@@ -897,7 +897,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                           {selectedItem.holding.symbol}
                         </span>
                       )}
-                      <span className="rounded-full bg-white dark:bg-[#1C192B] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      <span className="rounded-full bg-white dark:bg-[#1C1C21] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                         {
                           LIQUIDITY_TIER_META[resolveHoldingLiquidityTier(selectedItem.holding)]
                             .shortLabel
@@ -996,7 +996,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   required
                   value={quickPriceInput}
                   onChange={(e) => setQuickPriceInput(e.target.value)}
-                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1024,7 +1024,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onClick={() => setTradeMode('add')}
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
                       tradeMode === 'add'
-                        ? 'bg-white dark:bg-[#262338] text-[#1F7A5A] dark:text-[#4ADEA8] shadow-xs'
+                        ? 'bg-white dark:bg-[#242429] text-[#1F7A5A] dark:text-[#4ADEA8] shadow-xs'
                         : 'text-[#514E66] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -1035,7 +1035,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onClick={() => setTradeMode('trim')}
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
                       tradeMode === 'trim'
-                        ? 'bg-white dark:bg-[#262338] text-[#C84050] dark:text-[#F87D8A] shadow-xs'
+                        ? 'bg-white dark:bg-[#242429] text-[#C84050] dark:text-[#F87D8A] shadow-xs'
                         : 'text-[#514E66] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -1065,7 +1065,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     value={tradeQtyInput}
                     onChange={(e) => setTradeQtyInput(e.target.value)}
                     placeholder="0"
-                    className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                   />
                 </div>
                 {selectedItem.usesUnits && (
@@ -1081,7 +1081,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                       min="0"
                       value={tradePriceInput}
                       onChange={(e) => setTradePriceInput(e.target.value)}
-                      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                     />
                   </div>
                 )}
@@ -1090,7 +1090,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <button
                 type="submit"
                 disabled={busyDetailAction !== null || !tradeQtyInput}
-                className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#1C192B] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
+                className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1C1C21] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
               >
                 {busyDetailAction === 'trade'
                   ? 'Updating…'
@@ -1113,7 +1113,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   setSelectedHoldingId(null);
                   onEditPosition(target);
                 }}
-                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
               >
                 <Edit3 className="h-4 w-4 text-brand-ink" />
                 <span>Edit Position</span>

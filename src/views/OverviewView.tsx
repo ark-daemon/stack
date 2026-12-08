@@ -37,6 +37,29 @@ const loadOverviewNetWorthChart = () =>
   import('../components/OverviewNetWorthChart').then((m) => ({default: m.OverviewNetWorthChart}));
 const LazyOverviewNetWorthChart = lazy(loadOverviewNetWorthChart);
 
+const HeroLiveMoney: React.FC<{
+  amount: number;
+  currency: CurrencyCode;
+}> = React.memo(({amount, currency}) => {
+  const {privacyMode, togglePrivacyMode} = usePrivacyMode();
+  const formatted = formatCurrency(amount, currency, {masked: privacyMode});
+  return (
+    <button
+      type="button"
+      data-hero-balance
+      onClick={() => {
+        triggerHaptic('selection');
+        void togglePrivacyMode();
+      }}
+      title={privacyMode ? 'Click to show balances' : 'Click to hide balances'}
+      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+      className="no-press mt-0.5 block text-left money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-[#F4F4F6] rounded-xl cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none"
+    >
+      <MoneyText value={formatted} />
+    </button>
+  );
+});
+
 const LiveMoney: React.FC<{
   amount: number;
   currency: CurrencyCode;
@@ -867,7 +890,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     type="button"
                     disabled={seeding}
                     onClick={handleStartFresh}
-                    className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
+                    className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
                   >
                     Start Fresh
                   </button>
@@ -956,12 +979,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                   : 'Cash + investments minus liabilities'}
               </p>
-              <p
-                data-hero-balance
-                className="mt-0.5 money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-white"
-              >
-                <LiveMoney amount={heroMode === 'cash' ? readyCashTotal : netWorth} currency={currency} asMoneyText />
-              </p>
+              <HeroLiveMoney amount={heroMode === 'cash' ? readyCashTotal : netWorth} currency={currency} />
             </div>
 
             {/* Solid Net Worth mini chart when switched to Net Worth mode */}
@@ -1232,7 +1250,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={routine.id}
                   type="button"
                   onClick={() => handleRunRoutine(routine)}
-                  className="snap-start shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] pl-2.5 pr-3 py-2"
+                  className="snap-start shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#141417] pl-2.5 pr-3 py-2"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-accent text-brand-ink">
                     <CategoryIcon icon={routine.icon} className="h-3.5 w-3.5" />
@@ -1256,7 +1274,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
-            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-white/80 dark:bg-[#14121F] px-3.5 py-2.5 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2]"
+            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-white/80 dark:bg-[#141417] px-3.5 py-2.5 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2]"
           >
             <span className="inline-flex items-center gap-2">
               <Plus className="h-3.5 w-3.5 text-brand-ink" />
@@ -1556,7 +1574,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
-                className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-3 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2] hover:border-brand-ink/55 transition"
+                className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-3 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2] hover:border-brand-ink/55 transition"
               >
                 <span className="inline-flex items-center gap-2">
                   <Plus className="h-4 w-4 text-brand-ink" />
@@ -1698,7 +1716,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                         isSelected
                           ? 'border-brand-ink bg-accent text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
                       <AccountLogo
@@ -1764,7 +1782,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   required
                   value={checkInActualInput}
                   onChange={(e) => setCheckInActualInput(e.target.value)}
-                  className="w-full min-h-[48px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                  className="w-full min-h-[48px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                 />
               </div>
 
@@ -1797,7 +1815,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   value={checkInNote}
                   onChange={(e) => setCheckInNote(e.target.value)}
                   placeholder="Optional note (e.g. bank interest, small fee)"
-                  className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs text-[#111820] dark:text-[#F1F5F9]"
+                  className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9]"
                 />
               </div>
 
@@ -1810,7 +1828,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCheckInOpen(false)}
-                className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
               >
                 Cancel
               </button>

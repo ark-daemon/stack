@@ -1,9 +1,10 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Calendar as CalendarIcon,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Edit3,
@@ -14,6 +15,7 @@ import {
   Play,
   Plus,
   Repeat,
+  RotateCcw,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo, hasMerchantLogo} from '../components/MerchantLogo';
@@ -34,11 +36,16 @@ import {
   shiftMonthKey,
 } from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
-import {getRecurringMonthDays} from '../lib/recurring';
+import {
+  getRecurringMonthDays,
+  isRecurringPaidForCycle,
+  rewindDateByCadence,
+} from '../lib/recurring';
 import {
   RECURRING_CADENCE_META,
   type RecurringItem,
   type ScopeFilter,
+  type Transaction,
 } from '../types/finance';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -57,6 +64,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
     togetherSpace,
     convertToBase,
     markRecurringPaid,
+    revertRecurringPayment,
     logRoutinePreset,
     reorderRoutines,
     deleteTransaction,
@@ -71,11 +79,33 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringItem | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+  const [paidSectionOpen, setPaidSectionOpen] = useState(true);
+  const payingIdsRef = useRef<Set<string>>(new Set());
+  const [paidUndoMap, setPaidUndoMap] = useState<
+    Record<
+      string,
+      {
+        prev: {
+          nextDueDate: string;
+          completedPayments: number;
+          completedTotalAmount: number;
+          status: 'active' | 'paused';
+          lastPaidDate?: string;
+        };
+        tx: Transaction | null;
+      }
+    >
+  >({});
   const [draggingRoutineId, setDraggingRoutineId] = useState<string | null>(null);
   const [dragOverRoutineId, setDragOverRoutineId] = useState<string | null>(null);
   const routines = profile?.routines ?? [];
 
   const todayISO = getTodayISO();
+  const currentMonthShort = useMemo(() => {
+    const [y, m] = todayISO.split('-').map(Number);
+    return new Date(y, (m || 1) - 1, 1).toLocaleDateString('en-US', {month: 'short'});
+  }, [todayISO]);
   const {nextPaydayISO} = useMemo(
     () => computeNextPaydayDate(todayISO, paydaySchedule),
     [todayISO, paydaySchedule]
@@ -125,15 +155,22 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const sections = useMemo(() => {
     const dueThisCutoff: RecurringItem[] = [];
     const later: RecurringItem[] = [];
+    const paidThisMonth: RecurringItem[] = [];
     const paused: RecurringItem[] = [];
 
     for (const item of filtered) {
-      if (item.status === 'paused') paused.push(item);
-      else if (item.nextDueDate <= nextPaydayISO) dueThisCutoff.push(item);
-      else later.push(item);
+      if (item.status === 'paused') {
+        paused.push(item);
+      } else if (isRecurringPaidForCycle(item, todayISO)) {
+        paidThisMonth.push(item);
+      } else if (item.nextDueDate <= nextPaydayISO) {
+        dueThisCutoff.push(item);
+      } else {
+        later.push(item);
+      }
     }
-    return {dueThisCutoff, later, paused};
-  }, [filtered, nextPaydayISO]);
+    return {dueThisCutoff, later, paidThisMonth, paused};
+  }, [filtered, nextPaydayISO, todayISO]);
 
   const calendarCells = useMemo(() => {
     const [yStr, mStr] = monthKey.split('-');
@@ -160,39 +197,95 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
     return cells;
   }, [monthKey, filtered]);
 
+  const handleUndoPaid = async (
+    item: RecurringItem,
+    explicitUndo?: {
+      prev: {
+        nextDueDate: string;
+        completedPayments: number;
+        completedTotalAmount: number;
+        status: 'active' | 'paused';
+        lastPaidDate?: string;
+      };
+      tx: Transaction | null;
+    },
+    e?: React.MouseEvent
+  ) => {
+    e?.stopPropagation();
+    if (revertingId === item.id || payingIdsRef.current.has(item.id)) return;
+    setRevertingId(item.id);
+    payingIdsRef.current.add(item.id);
+    try {
+      const undoInfo = explicitUndo ?? paidUndoMap[item.id];
+      const prevSnapshot = undoInfo?.prev ?? {
+        nextDueDate: rewindDateByCadence(item.nextDueDate, item.cadence),
+        completedPayments: Math.max(0, (item.completedPayments ?? 1) - 1),
+        completedTotalAmount: Math.max(
+          0,
+          Math.round(((item.completedTotalAmount ?? item.amount) - item.amount) * 100) / 100
+        ),
+        status: 'active' as const,
+        lastPaidDate: '',
+      };
+      await revertRecurringPayment(item, prevSnapshot, undoInfo?.tx ?? null);
+      setPaidUndoMap((prev) => {
+        if (!(item.id in prev)) return prev;
+        const next = {...prev};
+        delete next[item.id];
+        return next;
+      });
+      triggerHaptic('selection');
+      showToast(`Undid payment for ${item.title}`);
+    } finally {
+      payingIdsRef.current.delete(item.id);
+      setRevertingId(null);
+    }
+  };
+
   const handleMarkPaid = async (item: RecurringItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (payingId) return;
+    if (payingIdsRef.current.has(item.id) || isRecurringPaidForCycle(item, todayISO)) return;
+    payingIdsRef.current.add(item.id);
     setPayingId(item.id);
+    const prevSnapshot = {
+      nextDueDate: item.nextDueDate,
+      completedPayments: item.completedPayments ?? 0,
+      completedTotalAmount: item.completedTotalAmount ?? 0,
+      status: item.status,
+      lastPaidDate: item.lastPaidDate ?? '',
+    };
     try {
       const loggedTx = await markRecurringPaid(item);
+      const undoEntry = {prev: prevSnapshot, tx: loggedTx};
+      setPaidUndoMap((prev) => ({...prev, [item.id]: undoEntry}));
+      setPaidSectionOpen(true);
+      triggerHaptic('impact');
       showToast(
-        `${item.type === 'income' ? 'Logged' : 'Marked paid'}: ${item.title}`,
-        loggedTx
-          ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                await deleteTransaction(loggedTx);
-                showToast(`Undid ${item.title}`);
-              },
-            }
-          : {tone: 'success'}
+        `${item.type === 'income' ? 'Received' : `Paid for ${currentMonthShort}`}: ${item.title}`,
+        {
+          tone: 'success',
+          actionLabel: 'Undo',
+          onAction: () => handleUndoPaid(item, undoEntry),
+        }
       );
     } finally {
+      payingIdsRef.current.delete(item.id);
       setPayingId(null);
     }
   };
 
   const renderRow = (item: RecurringItem) => {
-    const overdue = item.status === 'active' && item.nextDueDate < todayISO;
+    const isPaidCycle = isRecurringPaidForCycle(item, todayISO);
+    const overdue = !isPaidCycle && item.status === 'active' && item.nextDueDate < todayISO;
     const isIncome = item.type === 'income';
     const rowMeta = [
       RECURRING_CADENCE_META[item.cadence].shortLabel,
       item.paymentHandling === 'auto' ? 'Auto-deduct' : 'Manual',
-      overdue
-        ? `Overdue (${formatShortDate(item.nextDueDate)})`
-        : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
+      isPaidCycle
+        ? `Paid ${formatShortDate(item.lastPaidDate || todayISO)} · Next due ${formatShortDate(item.nextDueDate)}`
+        : overdue
+          ? `Overdue (${formatShortDate(item.nextDueDate)})`
+          : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
       item.endCondition === 'payments' && item.maxPayments
         ? `${item.completedPayments ?? 0}/${item.maxPayments} paid`
         : item.endCondition === 'until_date' && item.endDate
@@ -207,7 +300,9 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
     return (
       <div
         key={`${item.scope ?? 'mine'}_${item.id}`}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+        data-recurring-row={item.id}
+        data-recurring-paid={isPaidCycle ? 'true' : 'false'}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 hover:bg-[#F8F7FC] dark:hover:bg-[#1B1B20] transition"
       >
         <button
           type="button"
@@ -241,7 +336,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             <div
               className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                 item.status === 'paused'
-                  ? 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#738291] dark:text-[#6E7E8F]'
+                  ? 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#738291] dark:text-[#6E7E8F]'
                   : overdue
                     ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
                     : isIncome
@@ -289,17 +384,39 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             />
           </span>
 
-          {item.status === 'active' && (
-            <button
-              type="button"
-              disabled={payingId === item.id}
-              onClick={(e) => handleMarkPaid(item, e)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-transparent bg-[#F1F0F6] dark:bg-[#1C192B] px-3.5 text-xs font-medium text-[#4C4E63] dark:text-[#DDDCEB] hover:bg-[#E7E5F2] dark:hover:bg-[#262338] disabled:opacity-50 transition whitespace-nowrap shrink-0"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}
-            </button>
-          )}
+          {item.status === 'active' &&
+            (isPaidCycle ? (
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                <span
+                  data-paid-badge={item.id}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-[#EAF5F0] dark:bg-[#132C23] border border-[#1F7A5A]/15 dark:border-[#4ADEA8]/20 px-3 text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {isIncome ? `Received · ${currentMonthShort}` : `Paid for ${currentMonthShort}`}
+                </span>
+                <button
+                  type="button"
+                  data-undo-paid-btn={item.id}
+                  disabled={revertingId === item.id}
+                  onClick={(e) => void handleUndoPaid(item, undefined, e)}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[#1B1B20] px-2.5 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#242429] disabled:opacity-50 transition whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3 w-3 shrink-0" />
+                  {revertingId === item.id ? 'Undoing…' : 'Undo'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-mark-paid-btn={item.id}
+                disabled={payingId === item.id}
+                onClick={(e) => void handleMarkPaid(item, e)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F4F3FA] dark:bg-[#1B1B20] px-3.5 text-xs font-medium text-[#2B2840] dark:text-[#E5E5EC] hover:bg-primary hover:text-primary-foreground hover:border-transparent dark:hover:bg-[#25252C] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}
+              </button>
+            ))}
         </div>
       </div>
     );
@@ -362,7 +479,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               }}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'bills'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -379,7 +496,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               }}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'routines'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -399,7 +516,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   }}
                   className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
                     viewMode === 'list'
-                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -414,7 +531,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   }}
                   className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
                     viewMode === 'calendar'
-                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -496,7 +613,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     className={`rounded-2xl border p-4 space-y-3 transition ${
                       isDragOver
                         ? 'border-brand-ink bg-accent/40'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2.5">
@@ -531,7 +648,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                               disabled={idx === 0}
                               onClick={() => handleMoveRoutine(idx, idx - 1)}
                               aria-label={`Move ${routine.name} up`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -540,7 +657,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                               disabled={idx === routines.length - 1}
                               onClick={() => handleMoveRoutine(idx, idx + 1)}
                               aria-label={`Move ${routine.name} down`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
@@ -551,7 +668,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                             type="button"
                             onClick={onOpenManageRoutines}
                             aria-label={`Edit ${routine.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C192B] hover:text-brand-ink transition"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] hover:text-brand-ink transition"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -679,7 +796,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
         <div className="space-y-4">
           {sections.dueThisCutoff.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
                   Due This Cutoff ({sections.dueThisCutoff.length})
                 </h2>
@@ -695,8 +812,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
 
           {sections.later.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9A9AA3]">
                   Later ({sections.later.length})
                 </h2>
               </div>
@@ -706,9 +823,38 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             </section>
           )}
 
+          {sections.paidThisMonth.length > 0 && (
+            <section
+              data-paid-this-month-section
+              className="surface-card rounded-[24px] overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => setPaidSectionOpen((v) => !v)}
+                aria-expanded={paidSectionOpen}
+                className="no-press flex w-full items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F3FAF6] dark:bg-[#121D18] text-left transition-colors hover:bg-[#EAF5F0] dark:hover:bg-[#15241D]"
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#1F7A5A] dark:text-[#4ADEA8]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Paid This Month ({sections.paidThisMonth.length})
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-[#1F7A5A] dark:text-[#4ADEA8] transition-transform duration-150 ${
+                    paidSectionOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {paidSectionOpen && (
+                <div className="list-inset">
+                  {sections.paidThisMonth.map(renderRow)}
+                </div>
+              )}
+            </section>
+          )}
+
           {sections.paused.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                   Paused ({sections.paused.length})
                 </h2>
@@ -734,7 +880,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     setSelectedDay(null);
                   }}
                   aria-label="Previous month"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -745,7 +891,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     setSelectedDay(null);
                   }}
                   aria-label="Next month"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -775,10 +921,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     key={cell.day}
                     className={`min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
                       isSelected
-                        ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0F0D18]'
+                        ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0E0E11]'
                         : isToday
                           ? 'border-brand-ink/55 bg-[#F8F6FF] dark:bg-[#1B1533]'
-                          : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                          : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]'
                     }`}
                   >
                     {/* Mobile full-cell accessible button */}
@@ -887,7 +1033,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 : Array.from(dedupedMonthMap.values());
               return (
                 <>
-                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                       {selectedDay !== null
                         ? `${new Date(`${monthKey}-${String(selectedDay).padStart(2, '0')}T00:00:00`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})} (${itemsToShow.length})`

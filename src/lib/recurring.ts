@@ -74,6 +74,39 @@ export function computeNextRecurringState(
 }
 
 /**
+ * Steps a YYYY-MM-DD date backward by one recurring cadence interval (used for Undo after reload).
+ */
+export function rewindDateByCadence(iso: string, cadence: RecurringItem['cadence']): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  const dt = new Date(y, m - 1, d);
+  if (cadence === 'daily') dt.setDate(dt.getDate() - 1);
+  else if (cadence === 'weekly') dt.setDate(dt.getDate() - 7);
+  else if (cadence === 'biweekly') dt.setDate(dt.getDate() - 14);
+  else if (cadence === 'twice_monthly') dt.setDate(dt.getDate() - 15);
+  else if (cadence === 'quarterly') dt.setMonth(dt.getMonth() - 3);
+  else if (cadence === 'yearly') dt.setFullYear(dt.getFullYear() - 1);
+  else dt.setMonth(dt.getMonth() - 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Returns true when an active recurring bill/income has already been marked paid for the current cycle.
+ */
+export function isRecurringPaidForCycle(
+  item: Pick<RecurringItem, 'status' | 'cadence' | 'lastPaidDate' | 'nextDueDate'>,
+  todayISO: string
+): boolean {
+  if (item.status !== 'active' || !item.lastPaidDate) return false;
+  if (item.nextDueDate <= todayISO) return false;
+  if (item.cadence === 'daily') return item.lastPaidDate === todayISO;
+  if (item.cadence === 'weekly' || item.cadence === 'biweekly') {
+    return item.lastPaidDate === todayISO;
+  }
+  return item.lastPaidDate.slice(0, 7) === todayISO.slice(0, 7);
+}
+
+/**
  * Returns the day-of-month numbers (1..daysInMonth) on which an active recurring item
  * should appear in the Recurring calendar for a given YYYY-MM monthKey.
  */

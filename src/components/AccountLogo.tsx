@@ -54,7 +54,31 @@ export type AccountBrandId =
   | 'autosweep'
   | 'easytrip'
   | 'filipay'
-  | 'cash';
+  | 'cash'
+  | 'sunlife'
+  | 'prulife'
+  | 'fwd'
+  | 'allianz'
+  | 'axa'
+  | 'insularlife'
+  | 'bdolife'
+  | 'bpiaia'
+  | 'manulife'
+  | 'aia'
+  | 'singlife'
+  | 'cocolife'
+  | 'maxicare'
+  | 'intellicare'
+  | 'medicard'
+  | 'icare'
+  | 'philcare'
+  | 'pacificcross'
+  | 'pioneer'
+  | 'pga'
+  | 'malayan'
+  | 'standardinsurance'
+  | 'stronghold'
+  | 'bpims';
 
 interface BrandMatcher {
   id: AccountBrandId;
@@ -71,6 +95,9 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   },
   {id: 'gcash', label: 'GCash', patterns: [/\bgcash\b/, /\bg-?cash\b/, /\bgloan\b/, /\bggives\b/, /\bgcredit\b/]},
   {id: 'maya', label: 'Maya', patterns: [/\bmaya\b/, /\bpaymaya\b/]},
+  {id: 'bpiaia', label: 'BPI AIA', patterns: [/\bbpi\s*aia\b/, /\bbpi-?philam\b/]},
+  {id: 'bpims', label: 'BPI/MS', patterns: [/\bbpi\/?ms\b/, /\bbpi\s*ms\b/]},
+  {id: 'bdolife', label: 'BDO Life', patterns: [/\bbdo\s*life\b/]},
   {id: 'bpi', label: 'BPI', patterns: [/\bbpi\b/, /bank of the philippine islands/, /\bvybe\b/]},
   {id: 'bdo', label: 'BDO', patterns: [/\bbdo\b/, /\bbdo unibank\b/]},
   {id: 'unionbank', label: 'UnionBank', patterns: [/\bunionbank\b/, /\bunion\s*bank\b/, /\bubp\b/]},
@@ -89,7 +116,7 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'diskartech', label: 'DiskarTech', patterns: [/\bdiskartech\b/]},
   {id: 'unobank', label: 'UNObank', patterns: [/\bunobank\b/, /\buno\s*digital\b/, /\buno\s*bank\b/]},
   {id: 'netbank', label: 'Netbank', patterns: [/\bnetbank\b/]},
-  {id: 'shopeepay', label: 'ShopeePay', patterns: [/\bshopeepay\b/, /\bshopee\b/, /\bspaylater\b/]},
+  {id: 'shopeepay', label: 'ShopeePay', patterns: [/\bshopeepay\b/, /\bshopee\b/, /\bspaylater\b/, /\bsloan\b/]},
   {id: 'grabpay', label: 'GrabPay', patterns: [/\bgrabpay\b/, /\bgrab\s*pay\b/]},
   {id: 'wise', label: 'Wise', patterns: [/\bwise\b/, /\btransferwise\b/]},
   {id: 'paypal', label: 'PayPal', patterns: [/\bpaypal\b/]},
@@ -112,6 +139,28 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'autosweep', label: 'Autosweep RFID', patterns: [/\bautosweep\b/]},
   {id: 'easytrip', label: 'Easytrip RFID', patterns: [/\beasytrip\b/]},
   {id: 'filipay', label: 'FILIPAY Card', patterns: [/\bfilipay\b/]},
+  // PH Insurance & HMO Providers
+  {id: 'sunlife', label: 'Sun Life', patterns: [/\bsun\s*life\b/, /\bsunlife\b/]},
+  {id: 'prulife', label: 'Pru Life UK', patterns: [/\bpru\s*life\b/, /\bprulife\b/]},
+  {id: 'fwd', label: 'FWD', patterns: [/\bfwd\b/]},
+  {id: 'allianz', label: 'Allianz PNB Life', patterns: [/\ballianz\b/]},
+  {id: 'axa', label: 'AXA Philippines', patterns: [/\baxa\b/]},
+  {id: 'insularlife', label: 'Insular Life', patterns: [/\binsular\s*life\b/, /\binlife\b/]},
+  {id: 'manulife', label: 'Manulife', patterns: [/\bmanulife\b/]},
+  {id: 'aia', label: 'AIA Philippines', patterns: [/\baia\b/, /\bphilam\b/]},
+  {id: 'singlife', label: 'Singlife', patterns: [/\bsinglife\b/]},
+  {id: 'cocolife', label: 'Cocolife', patterns: [/\bcocolife\b/]},
+  {id: 'maxicare', label: 'Maxicare', patterns: [/\bmaxicare\b/]},
+  {id: 'intellicare', label: 'Intellicare', patterns: [/\bintellicare\b/]},
+  {id: 'medicard', label: 'MediCard', patterns: [/\bmedicard\b/]},
+  {id: 'icare', label: 'iCare', patterns: [/\bicare\b/, /\binsular\s*health\b/]},
+  {id: 'philcare', label: 'PhilCare', patterns: [/\bphilcare\b/]},
+  {id: 'pacificcross', label: 'Pacific Cross', patterns: [/\bpacific\s*cross\b/]},
+  {id: 'pioneer', label: 'Pioneer Insurance', patterns: [/\bpioneer\b/]},
+  {id: 'pga', label: 'Prudential Guarantee', patterns: [/\bpga\b/, /\bprudential\s*guarantee\b/]},
+  {id: 'malayan', label: 'Malayan Insurance', patterns: [/\bmalayan\b/]},
+  {id: 'standardinsurance', label: 'Standard Insurance', patterns: [/\bstandard\s*insurance\b/]},
+  {id: 'stronghold', label: 'Stronghold Insurance', patterns: [/\bstronghold\b/]},
 ];
 
 const BRAND_LOGO_FILES: Partial<Record<AccountBrandId, string>> = {
@@ -199,7 +248,57 @@ export function getBrandLabel(brandId: AccountBrandId | null): string | null {
   return BRAND_MATCHERS.find((b) => b.id === brandId)?.label ?? null;
 }
 
+const INSURANCE_SVG_SPECS: Partial<
+  Record<AccountBrandId, {bg: string; fg: string; accent?: string; text: string; size?: number}>
+> = {
+  sunlife: {bg: '#FFCB05', fg: '#003946', accent: '#FFFFFF', text: 'SUN', size: 12.5},
+  prulife: {bg: '#ED1B2E', fg: '#FFFFFF', text: 'PRU', size: 12.5},
+  fwd: {bg: '#E87722', fg: '#FFFFFF', text: 'FWD', size: 12},
+  allianz: {bg: '#003781', fg: '#FFFFFF', accent: '#60A5FA', text: 'ALZ', size: 12},
+  axa: {bg: '#00008F', fg: '#FFFFFF', accent: '#FF1721', text: 'AXA', size: 12.5},
+  insularlife: {bg: '#004B87', fg: '#FFFFFF', accent: '#FACC15', text: 'InL', size: 13},
+  bdolife: {bg: '#0038A8', fg: '#FFCB05', text: 'BDO', size: 12},
+  bpiaia: {bg: '#B11116', fg: '#FFFFFF', accent: '#FCD116', text: 'AIA', size: 12.5},
+  manulife: {bg: '#00A758', fg: '#FFFFFF', text: 'ML', size: 14},
+  aia: {bg: '#D31145', fg: '#FFFFFF', text: 'AIA', size: 12.5},
+  singlife: {bg: '#E60028', fg: '#FFFFFF', text: 'SL', size: 14},
+  cocolife: {bg: '#0056A3', fg: '#FFFFFF', accent: '#38BDF8', text: 'CL', size: 14},
+  maxicare: {bg: '#0055A5', fg: '#FFFFFF', accent: '#7AC143', text: 'MX', size: 14},
+  intellicare: {bg: '#0066B3', fg: '#FFFFFF', accent: '#00A99D', text: 'IC', size: 14},
+  medicard: {bg: '#0072CE', fg: '#FFFFFF', accent: '#E31837', text: 'MC', size: 13.5},
+  icare: {bg: '#008C95', fg: '#FFFFFF', accent: '#FACC15', text: 'iC', size: 14.5},
+  philcare: {bg: '#00A651', fg: '#FFFFFF', text: 'PC', size: 14},
+  pacificcross: {bg: '#004A8F', fg: '#FFFFFF', accent: '#EF4444', text: 'PX', size: 14},
+  pioneer: {bg: '#0B3D91', fg: '#FFFFFF', accent: '#F59E0B', text: 'PI', size: 14},
+  pga: {bg: '#1B365D', fg: '#FACC15', text: 'PGA', size: 12},
+  malayan: {bg: '#003087', fg: '#FFFFFF', accent: '#D52B1E', text: 'MLY', size: 11.5},
+  standardinsurance: {bg: '#004F9F', fg: '#FFFFFF', text: 'SI', size: 14.5},
+  stronghold: {bg: '#1E3A8A', fg: '#FDE047', text: 'SH', size: 14},
+  bpims: {bg: '#A6192E', fg: '#FFFFFF', accent: '#F59E0B', text: 'MS', size: 13.5},
+};
+
 const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => {
+  const ins = INSURANCE_SVG_SPECS[brand];
+  if (ins) {
+    return (
+      <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+        <rect width="40" height="40" fill={ins.bg} />
+        {ins.accent && <rect x="0" y="34" width="40" height="6" fill={ins.accent} />}
+        <text
+          x="20"
+          y={ins.accent ? '22.5' : '24.5'}
+          textAnchor="middle"
+          fill={ins.fg}
+          fontFamily="Lexend, Figtree, sans-serif"
+          fontWeight="800"
+          fontSize={ins.size ?? 13}
+          letterSpacing="-0.4"
+        >
+          {ins.text}
+        </text>
+      </svg>
+    );
+  }
   switch (brand) {
     case 'gotyme':
       return (

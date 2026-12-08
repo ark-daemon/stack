@@ -25,6 +25,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {CategoryIcon} from './CategoryIcon';
 import {StakdMark} from './StakdMark';
+import {CurrencyFlag} from './CurrencyFlag';
 import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
@@ -37,7 +38,6 @@ import {
   usePrivacyMode,
 } from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {getCurrencyFlag} from '../lib/currencyMeta';
 import {
   applyMerchantAutocomplete,
   getMergedMerchantAutocomplete,
@@ -1109,7 +1109,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
           selected
             ? 'bg-accent text-brand-ink'
-            : 'hover:bg-[#F7F6FC] dark:hover:bg-[#1E1A30] text-[#111820] dark:text-[#F1F5F9]'
+            : 'hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9]'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1160,7 +1160,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           ? {...backdropStyle, ...mobileBackdropViewportStyle}
           : backdropStyle
       }
-      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end bg-[#15102A]/24 dark:bg-black/48 backdrop-blur-[3px] sm:backdrop-blur-none p-0 ${
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:justify-center bg-[#15102A]/24 dark:bg-black/52 backdrop-blur-[3px] sm:backdrop-blur-none p-0 sm:p-4 ${
         open ? '' : 'pointer-events-none'
       }`}
       onClick={() => {
@@ -1176,14 +1176,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         style={panelStyle}
         className={`w-full ${
           isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
-        } sm:max-h-none sm:h-full sm:w-full sm:max-w-[468px] flex flex-col rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none bg-white dark:bg-[#14121F] border-t sm:border-t-0 sm:border-l border-[#15102A]/[0.08] dark:border-white/[0.08] glass-sheet overflow-hidden`}
+        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[500px] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#1B1B20] border-t sm:border border-[#15102A]/[0.08] dark:border-white/[0.09] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2.5 bg-white/95 dark:bg-[#14121F]/95 ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2.5 bg-white/95 dark:bg-[#141417]/95 ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -1204,7 +1204,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
                   New Entry
                 </h2>
-                <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#262338] bg-[#F7F7FA] dark:bg-[#0F0D18] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#26262C] bg-[#F7F7FA] dark:bg-[#0E0E11] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                   N
                 </kbd>
               </div>
@@ -1221,7 +1221,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   className={`inline-flex h-8 max-w-[138px] items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition ${
                     scope === 'together'
                       ? 'border-brand-ink/40 bg-accent text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#A39EB8]'
+                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#A39EB8]'
                   }`}
                 >
                   {scope === 'together' ? (
@@ -1241,7 +1241,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     onClose();
                     onOpenManualForm();
                   }}
-                  className="hidden sm:inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
+                  className="hidden sm:inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
                 >
                   Full form
                 </button>
@@ -1251,7 +1251,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close New Entry"
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1285,7 +1285,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   }}
                   className={`h-8 rounded-xl text-xs font-semibold transition-colors duration-150 ${
                     active
-                      ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
@@ -1305,7 +1305,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           >
             {/* TIER 1: SMART INPUT + INLINE CURRENCY PILL + SLIM QUICK STRIP */}
             <div className="space-y-2.5">
-              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition space-y-2">
+              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition space-y-2">
                 <div className="flex items-center gap-2">
                   <input
                     ref={inputRef}
@@ -1357,12 +1357,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         ? 'border-brand-ink bg-accent text-brand-ink'
                         : parsed.currencyMatched && !currencyOverride
                           ? 'border-brand-ink/40 bg-accent/70 text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] text-[#34364A] dark:text-[#E5E3F5]'
+                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#34364A] dark:text-[#E5E3F5]'
                     }`}
                   >
-                    <span aria-hidden="true" className="text-xs leading-none">
-                      {getCurrencyFlag(effectiveCurrency)}
-                    </span>
+                    <CurrencyFlag code={effectiveCurrency} size="sm" />
                     <span>{effectiveCurrency}</span>
                     <ChevronDown
                       className={`h-3 w-3 transition-transform duration-150 ${
@@ -1461,7 +1459,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       type="button"
                       aria-label={btn.ariaLabel}
                       onClick={() => appendMathToken(btn.token)}
-                      className="h-7 min-w-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-2 text-xs font-semibold tabular-nums text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/50 transition"
+                      className="h-7 min-w-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-xs font-semibold tabular-nums text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/50 transition"
                     >
                       {btn.label}
                     </button>
@@ -1512,7 +1510,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         setRawInput(chip.text);
                         inputRef.current?.focus();
                       }}
-                      className="inline-flex h-8 max-w-[210px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/45 transition whitespace-nowrap"
+                      className="inline-flex h-8 max-w-[210px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-medium text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/45 transition whitespace-nowrap"
                     >
                       <span className="truncate tabular-nums">{chip.label}</span>
                       {chip.toLabel && (
@@ -1550,7 +1548,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className={`min-h-[52px] flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                       activePopover === 'account'
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                     }`}
                   >
                     {effectiveFromAccount ? (
@@ -1586,7 +1584,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     type="button"
                     onClick={handleSwapTransferAccounts}
                     aria-label="Swap accounts"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50 hover:text-brand-ink transition"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50 hover:text-brand-ink transition"
                   >
                     <ArrowLeftRight className="h-4 w-4" />
                   </button>
@@ -1599,7 +1597,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className={`min-h-[52px] flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                       activePopover === 'toAccount'
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                     }`}
                   >
                     {effectiveToAccount ? (
@@ -1633,7 +1631,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
 
                 {isCrossCurrencyTransfer && effectiveToAccount && (
-                  <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5">
+                  <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                         Received in {effectiveToAccount.currency}
@@ -1661,7 +1659,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 )}
 
                 {/* Date selector for Transfer */}
-                <div className="min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 py-1.5">
+                <div className="min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-1.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                     <CalendarIcon className="h-4 w-4 text-brand-ink" />
                     <span>Date</span>
@@ -1720,7 +1718,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
                         : isCategoryAutoSuggested
                           ? 'border-brand-ink/35 bg-[#F5F4FD] dark:bg-[#19162D] hover:border-brand-ink/60'
-                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -1766,7 +1764,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className={`min-h-[52px] flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
                       activePopover === 'account'
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -1810,7 +1808,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
 
                 {/* 3. Date Selector (Uniform Compact Row) */}
-                <div className="min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 py-1.5">
+                <div className="min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-1.5">
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <CalendarIcon className="h-4 w-4 shrink-0 text-brand-ink" />
                     <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
@@ -1870,7 +1868,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 className={`w-full min-h-[42px] flex items-center justify-between gap-2 rounded-2xl border px-3.5 text-xs font-semibold transition ${
                   moreOptionsOpen || moreOptionsCount > 0
                     ? 'border-brand-ink/35 bg-[#F6F5FD] dark:bg-[#19162D] text-brand-ink'
-                    : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#A39EB8] hover:border-brand-ink/40'
+                    : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#A39EB8] hover:border-brand-ink/40'
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -1895,7 +1893,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     exit={{opacity: 0, y: -4}}
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                   >
-                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC]/75 dark:bg-[#0F0D18]/80 p-3.5 space-y-3">
+                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC]/75 dark:bg-[#0E0E11]/80 p-3.5 space-y-3">
                       {/* Time (Native input type="time") + Note */}
                       <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2.5">
                         <div>
@@ -1911,7 +1909,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             type="time"
                             value={timeInput}
                             onChange={(e) => setTimeInput(e.target.value)}
-                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                           />
                         </div>
 
@@ -1930,7 +1928,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             value={noteInput}
                             onChange={(e) => setNoteInput(e.target.value)}
                             placeholder="Optional receipt memo or detail"
-                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1956,7 +1954,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   className={`h-7 rounded-full border px-2.5 text-[11px] font-medium transition ${
                                     active
                                       ? 'border-brand-ink bg-accent text-brand-ink'
-                                      : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6]'
                                   }`}
                                 >
                                   #{tag}
@@ -1971,7 +1969,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           value={extraTagsRaw}
                           onChange={(e) => setExtraTagsRaw(e.target.value)}
                           placeholder="Add tags (e.g. #coffee #work #trip)"
-                          className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                          className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                         />
                       </div>
 
@@ -1999,7 +1997,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   : setExpenseFeeRaw(e.target.value)
                               }
                               placeholder="0"
-                              className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                              className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                             />
                           </div>
 
@@ -2047,7 +2045,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 value={cashbackRaw}
                                 onChange={(e) => setCashbackRaw(e.target.value)}
                                 placeholder={cashbackMode === 'percent' ? 'e.g. 2' : '0'}
-                                className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#161326] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                                className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                               />
                               {computedCashback > 0 && (
                                 <p className="mt-1 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
@@ -2078,7 +2076,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             <span
                               aria-hidden="true"
                               className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
-                                isRecurring ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                                isRecurring ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                               }`}
                             >
                               <span
@@ -2103,13 +2101,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       )}
 
                       {isRecurring && effectiveType !== 'transfer' && (
-                        <div className="space-y-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] p-2.5">
+                        <div className="space-y-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] p-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <button
                               ref={cadenceBtnRef}
                               type="button"
                               onClick={() => togglePopover('cadence')}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-[#262338] px-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] px-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
                             >
                               <span>{RECURRING_CADENCE_META[cadence].label}</span>
                               <ChevronDown className="h-3 w-3 opacity-70" />
@@ -2123,7 +2121,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   onClick={() => setRecurringHandling(h)}
                                   className={`rounded-md px-2 py-1 ${
                                     recurringHandling === h
-                                      ? 'bg-white dark:bg-[#262338] text-brand-ink font-semibold'
+                                      ? 'bg-white dark:bg-[#242429] text-brand-ink font-semibold'
                                       : 'text-[#738291]'
                                   }`}
                                 >
@@ -2149,7 +2147,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 className={`h-7 rounded-lg text-[11px] font-medium border transition ${
                                   recurringEndCond === opt.id
                                     ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                                    : 'border-[#E2E0EC] dark:border-[#262338] text-[#738291]'
+                                    : 'border-[#E2E0EC] dark:border-[#26262C] text-[#738291]'
                                 }`}
                               >
                                 {opt.label}
@@ -2172,7 +2170,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxPayments}
                               onChange={(e) => setRecurringMaxPayments(e.target.value)}
                               placeholder="Number of payments (e.g. 12)"
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs tabular-nums"
                             />
                           )}
                           {recurringEndCond === 'total' && (
@@ -2184,7 +2182,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxTotal}
                               onChange={(e) => setRecurringMaxTotal(e.target.value)}
                               placeholder={`Stop after total (${effectiveCurrency})`}
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs tabular-nums"
                             />
                           )}
 
@@ -2195,7 +2193,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       )}
 
                       {showHoursSetup && effectiveType === 'expense' && (
-                        <div className="rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] p-2.5 space-y-2">
+                        <div className="rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] p-2.5 space-y-2">
                           <p className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                             See spending as hours of work (monthly take-home / work hours)
                           </p>
@@ -2207,7 +2205,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={incomeInput}
                               onChange={(e) => setIncomeInput(e.target.value)}
                               placeholder={`Monthly net (${currency})`}
-                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs tabular-nums"
+                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs tabular-nums"
                             />
                             <input
                               type="number"
@@ -2217,7 +2215,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={hoursInput}
                               onChange={(e) => setHoursInput(e.target.value)}
                               placeholder="160 hrs/mo"
-                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs tabular-nums"
+                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs tabular-nums"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
@@ -2254,7 +2252,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY) */}
           <div
             data-qe-mobile-math-strip
-            className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#100E1B] px-3 py-1.5"
+            className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#111114] px-3 py-1.5"
           >
             <div className="grid grid-cols-7 gap-1.5">
               {MATH_STRIP_TOKENS.map((btn) => (
@@ -2265,7 +2263,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => appendMathToken(btn.token)}
-                  className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#19162B] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9] active:scale-[0.95] transition"
+                  className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9] active:scale-[0.95] transition"
                 >
                   {btn.label}
                 </button>
@@ -2286,7 +2284,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
           {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
           <div
-            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-4 sm:px-5 ${
+            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-4 sm:px-5 ${
               isMobileKeyboardOpen
                 ? 'py-2 space-y-0'
                 : 'pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2'
@@ -2306,7 +2304,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 <span
                   aria-hidden="true"
                   className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150 ${
-                    keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                    keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                   }`}
                 >
                   <span
@@ -2382,7 +2380,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
             scope === 'mine'
               ? 'bg-accent text-brand-ink'
-              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1E1A30]'
+              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
           }`}
         >
           <span className="inline-flex items-center gap-2">
@@ -2409,7 +2407,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
                 isSelected
                   ? 'bg-accent text-brand-ink'
-                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1E1A30]'
+                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
               }`}
             >
               <span className="inline-flex items-center gap-2 min-w-0">
@@ -2443,7 +2441,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2.5"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={categorySearchRef}
@@ -2477,7 +2475,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
                         active
                           ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                          : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40'
+                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40'
                       }`}
                     >
                       <span
@@ -2509,7 +2507,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   }
                 }}
                 placeholder="New category name"
-                className="flex-1 min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs focus:border-brand-ink focus:outline-none"
+                className="flex-1 min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs focus:border-brand-ink focus:outline-none"
               />
               <button
                 type="button"
@@ -2543,7 +2541,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={accountSearchRef}
@@ -2640,7 +2638,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
               cadence === key
                 ? 'bg-accent text-brand-ink font-semibold'
-                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1E1A30]'
+                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
             }`}
           >
             <span>{RECURRING_CADENCE_META[key].label}</span>

@@ -115,6 +115,7 @@ export interface DesktopSidebarProps {
   userSubtitle?: string;
   onNavigate: (tab: NavTab) => void;
   onPrefetchTab?: (tab: NavTab) => void;
+  onPrefetchQuickEntry?: () => void;
   onOpenQuickEntry: () => void;
   onOpenSpaceSwitcher: () => void;
   onToggleTheme: () => void;
@@ -170,6 +171,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   userSubtitle,
   onNavigate,
   onPrefetchTab,
+  onPrefetchQuickEntry,
   onOpenQuickEntry,
   onOpenSpaceSwitcher,
   onToggleTheme,
@@ -263,7 +265,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   const navItemClass = (active: boolean) =>
     `no-press w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-120 ${
       active
-        ? 'bg-primary text-primary-foreground dark:bg-[#231F36] dark:text-[#DDD8FF]'
+        ? 'bg-primary text-primary-foreground dark:bg-[#242429] dark:text-[#DDD8FF]'
         : 'text-[#4A4858] dark:text-[#B4AFCC] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06] hover:text-[#1E1D26] dark:hover:text-[#F3F2FA]'
     }`;
 
@@ -271,7 +273,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
     <aside
       aria-label="Desktop navigation"
       data-desktop-sidebar
-      className="hidden lg:flex lg:flex-col fixed inset-y-0 left-0 z-30 w-[240px] shrink-0 bg-white dark:bg-[#14121F] border-r border-[#ECEBF5] dark:border-white/[0.08]"
+      className="hidden lg:flex lg:flex-col fixed inset-y-0 left-0 z-30 w-[240px] shrink-0 bg-white dark:bg-[#141417] border-r border-[#ECEBF5] dark:border-white/[0.07]"
     >
       {/* Top Section: Brand + Space Switcher + Primary CTA */}
       <div className="shrink-0 px-3.5 pt-4 pb-3 space-y-2.5 border-b border-[rgba(23,21,46,0.08)] dark:border-white/[0.06]">
@@ -297,7 +299,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           }}
           aria-label="Switch active space"
           title={togetherSpace ? togetherSpace.name : 'Personal (Just Me)'}
-          className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
+          className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             {togetherSpace ? (
@@ -317,6 +319,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           type="button"
           data-trigger="quick-entry"
           data-tour="quick-entry"
+          onPointerEnter={() => onPrefetchQuickEntry?.()}
+          onFocus={() => onPrefetchQuickEntry?.()}
           onClick={onOpenQuickEntry}
           className="btn-primary w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap"
         >
@@ -350,8 +354,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`h-[17px] w-[17px] shrink-0 ${
-                      item.active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#8E89A8]'
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      item.active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#9A9AA3]'
                     }`}
                     weight={item.active ? 'fill' : 'regular'}
                   />
@@ -400,8 +404,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`h-[17px] w-[17px] shrink-0 ${
-                        active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#8E89A8]'
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#9A9AA3]'
                       }`}
                       weight={active ? 'fill' : 'regular'}
                     />
@@ -458,8 +462,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`h-[17px] w-[17px] shrink-0 ${
-                        active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#8E89A8]'
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        active ? 'text-brand-ink' : 'text-[#6D6982] dark:text-[#9A9AA3]'
                       }`}
                       weight={active ? 'fill' : 'regular'}
                     />
@@ -482,7 +486,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
       </nav>
 
       {/* Grounded Profile & Controls Footer */}
-      <div className="shrink-0 p-2.5 border-t border-[rgba(23,21,46,0.08)] dark:border-white/[0.07] bg-white dark:bg-[#14121F]">
+      <div className="shrink-0 p-2.5 border-t border-[rgba(23,21,46,0.08)] dark:border-white/[0.07] bg-white dark:bg-[#141417]">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -494,7 +498,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             aria-label={`Open Settings for ${userDisplayName}`}
             className={`no-press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors ${
               activeTab === 'settings'
-                ? 'bg-primary text-primary-foreground dark:bg-[#231F36] dark:text-[#DDD8FF]'
+                ? 'bg-primary text-primary-foreground dark:bg-[#242429] dark:text-[#DDD8FF]'
                 : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06]'
             }`}
           >
@@ -522,7 +526,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0F0D18] border border-[rgba(23,21,46,0.08)] dark:border-white/[0.08] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1C192B] transition-colors"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0E0E11] border border-[rgba(23,21,46,0.08)] dark:border-white/[0.08] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1C1C21] transition-colors"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4" />
@@ -576,7 +580,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                   className={`flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors ${
                     isHidden
                       ? 'bg-[#F8F7FC]/60 dark:bg-white/[0.02] opacity-60'
-                      : 'bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                      : 'bg-[#F8F7FC] dark:bg-[#0E0E11]'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
@@ -593,7 +597,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                       disabled={idx === 0}
                       onClick={() => moveTool(item.key, -1)}
                       aria-label={`Move ${item.label} up`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition-colors"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition-colors"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
@@ -603,7 +607,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                       disabled={idx === orderedTools.length - 1}
                       onClick={() => moveTool(item.key, 1)}
                       aria-label={`Move ${item.label} down`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] disabled:opacity-30 transition-colors"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition-colors"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </button>
@@ -615,7 +619,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                       onClick={() => toggleToolVisibility(item.key)}
                       className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
                         isHidden
-                          ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[#1C192B]'
+                          ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[#1C1C21]'
                           : 'text-brand-ink bg-accent/70 hover:bg-accent'
                       }`}
                     >

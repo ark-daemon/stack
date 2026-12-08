@@ -213,6 +213,11 @@ export function useTriggerOriginAnimation(
     );
 
     animControlsRef.current = ctrl;
+    void ctrl.finished.then(() => {
+      if (animControlsRef.current === ctrl && panelEl.isConnected) {
+        panelEl.style.transform = 'none';
+      }
+    });
     return () => {
       ctrl.stop();
       if (animControlsRef.current === ctrl) {
@@ -233,6 +238,8 @@ export interface UseFluidSheetOptions {
   enableDrag?: boolean;
   /** Coordinates iOS-style background canvas push-back while open */
   pushBackCanvas?: boolean;
+  /** On desktop (>= 640px), slide cleanly in from the right edge as a side drawer instead of trigger-origin zoom */
+  desktopSlideFromRight?: boolean;
   /** Skip enter/exit springs for high-frequency keyboard shortcuts (0ms open/close) */
   instant?: boolean;
 }
@@ -253,6 +260,7 @@ export function useFluidSheet({
   fallbackSelector,
   enableDrag = true,
   pushBackCanvas = true,
+  desktopSlideFromRight = false,
   instant = false,
 }: UseFluidSheetOptions) {
   const [rendered, setRendered] = useState(open);
@@ -364,6 +372,7 @@ export function useFluidSheet({
         scale.set(1);
         opacity.set(1);
         backdropProgress.set(1);
+        panelEl.style.transform = 'none';
         return;
       }
 
@@ -371,6 +380,7 @@ export function useFluidSheet({
         x.set(0);
         y.set(0);
         scale.set(1);
+        panelEl.style.transform = 'none';
         controlsRef.current = [
           animate(opacity, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
           animate(backdropProgress, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
@@ -378,34 +388,62 @@ export function useFluidSheet({
         return;
       }
 
+      const useRightDrawer =
+        desktopSlideFromRight && typeof window !== 'undefined' && window.innerWidth >= 640;
+
       if (!wasInterruptingExit) {
         // Measure panel at resting transform (0,0,1) before first paint
         x.set(0);
         y.set(0);
         scale.set(1);
         const panelRect = panelEl.getBoundingClientRect();
-        const triggerRect = resolveTriggerRect({triggerRef, fallbackSelector});
-        const geom = computeTriggerOriginGeometry(panelRect, triggerRect, 'dialog');
 
-        lastLaunchVectorRef.current = {fromX: geom.fromX, fromY: geom.fromY};
-        panelEl.dataset.originSource = geom.source;
-        panelEl.style.transformOrigin = `${geom.originX.toFixed(1)}px ${geom.originY.toFixed(1)}px`;
+        if (useRightDrawer) {
+          const slideDist = Math.min(480, Math.max(320, panelRect.width || 440));
+          lastLaunchVectorRef.current = {fromX: slideDist, fromY: 0};
+          panelEl.dataset.originSource = 'drawer-right';
+          panelEl.style.transformOrigin = 'right center';
 
-        x.set(geom.fromX);
-        y.set(geom.fromY);
-        scale.set(geom.fromScale);
-        opacity.set(0);
-        backdropProgress.set(0);
+          x.set(slideDist);
+          y.set(0);
+          scale.set(1);
+          opacity.set(1);
+          backdropProgress.set(0);
+        } else {
+          const triggerRect = resolveTriggerRect({triggerRef, fallbackSelector});
+          const geom = computeTriggerOriginGeometry(panelRect, triggerRect, 'dialog');
+
+          lastLaunchVectorRef.current = {fromX: geom.fromX, fromY: geom.fromY};
+          panelEl.dataset.originSource = geom.source;
+          panelEl.style.transformOrigin = `${geom.originX.toFixed(1)}px ${geom.originY.toFixed(1)}px`;
+
+          x.set(geom.fromX);
+          y.set(geom.fromY);
+          scale.set(geom.fromScale);
+          opacity.set(0);
+          backdropProgress.set(0);
+        }
       }
 
-      // Independent X & Y critically damped springs (zero overshoot on open)
-      controlsRef.current = [
-        animate(x, 0, FLUID_SPRINGS.sheetEnter),
-        animate(y, 0, FLUID_SPRINGS.sheetEnter),
-        animate(scale, 1, FLUID_SPRINGS.sheetEnter),
-        animate(opacity, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut}),
-        animate(backdropProgress, 1, FLUID_SPRINGS.sheetEnter),
-      ];
+      // Independent X & Y critically damped springs (zero overshoot on open); crisp 200ms ease-out for desktop side drawers
+      const enterX = useRightDrawer
+        ? animate(x, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut})
+        : animate(x, 0, FLUID_SPRINGS.sheetEnter);
+      const enterY = animate(y, 0, FLUID_SPRINGS.sheetEnter);
+      const enterScale = animate(scale, 1, FLUID_SPRINGS.sheetEnter);
+      const enterOpacity = animate(opacity, 1, {
+        duration: useRightDrawer ? 0.1 : 0.18,
+        ease: MOTION_EASINGS.easeOut,
+      });
+      const enterBackdrop = useRightDrawer
+        ? animate(backdropProgress, 1, {duration: 0.18, ease: MOTION_EASINGS.easeOut})
+        : animate(backdropProgress, 1, FLUID_SPRINGS.sheetEnter);
+      controlsRef.current = [enterX, enterY, enterScale, enterOpacity, enterBackdrop];
+      void Promise.all([enterX.finished, enterY.finished, enterScale.finished]).then(() => {
+        if (!isExitingRef.current && panelEl.isConnected && !panelEl.dataset.dragging) {
+          panelEl.style.transform = 'none';
+        }
+      });
       return;
     }
 
@@ -448,18 +486,23 @@ export function useFluidSheet({
       return;
     }
 
-    // Symmetric exit back toward the trigger origin
+    // Symmetric exit back toward the trigger origin (or right edge for desktop drawers)
+    const useRightDrawerExit =
+      desktopSlideFromRight && typeof window !== 'undefined' && window.innerWidth >= 640;
     const {fromX, fromY} = lastLaunchVectorRef.current;
-    const exitX = animate(x, fromX * 0.68, FLUID_SPRINGS.sheetExit);
-    const exitY = animate(y, fromY * 0.68, FLUID_SPRINGS.sheetExit);
-    const exitScale = animate(scale, 0.9, FLUID_SPRINGS.sheetExit);
-    const exitOpacity = animate(opacity, 0, {duration: 0.17, ease: MOTION_EASINGS.easeOut});
+    const exitX = animate(x, useRightDrawerExit ? fromX : fromX * 0.68, FLUID_SPRINGS.sheetExit);
+    const exitY = animate(y, useRightDrawerExit ? 0 : fromY * 0.68, FLUID_SPRINGS.sheetExit);
+    const exitScale = animate(scale, useRightDrawerExit ? 1 : 0.9, FLUID_SPRINGS.sheetExit);
+    const exitOpacity = animate(opacity, useRightDrawerExit ? 0.9 : 0, {
+      duration: 0.17,
+      ease: MOTION_EASINGS.easeOut,
+    });
     const exitBackdrop = animate(backdropProgress, 0, {duration: 0.19, ease: MOTION_EASINGS.easeOut});
 
     controlsRef.current = [exitX, exitY, exitScale, exitOpacity, exitBackdrop];
     exitTimerRef.current = window.setTimeout(finalizeExit, 230);
     void Promise.all([exitOpacity.finished, exitBackdrop.finished]).then(finalizeExit);
-  }, [open, rendered, instant, triggerRef, fallbackSelector, stopAnimations, x, y, scale, opacity, backdropProgress]);
+  }, [open, rendered, instant, desktopSlideFromRight, triggerRef, fallbackSelector, stopAnimations, x, y, scale, opacity, backdropProgress]);
 
   // Clean up on unmount
   useEffect(() => {

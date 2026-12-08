@@ -852,7 +852,7 @@ export const InsightsView: React.FC = () => {
 
           <div className="h-52 w-full shrink-0">
             {cumulativeSpendingData.length < 2 ? (
-              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                   <TrendingUp className="h-4 w-4" />
                 </span>
@@ -930,7 +930,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {categoryBreakdown.rows.length === 0 ? (
-            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] text-xs text-[#738291] dark:text-[#8A99A8]">
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] text-xs text-[#738291] dark:text-[#8A99A8]">
               No category spend in {periodLabel}
             </div>
           ) : (
@@ -1003,7 +1003,7 @@ export const InsightsView: React.FC = () => {
                           className={`no-press flex w-full min-h-[32px] items-center justify-between gap-2 rounded-xl px-2 text-left text-xs transition ${
                             isSelected
                               ? 'bg-accent text-brand-ink font-semibold'
-                              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -1054,7 +1054,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {topMerchants.rows.length === 0 ? (
-            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] text-xs text-[#738291] dark:text-[#8A99A8]">
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] text-xs text-[#738291] dark:text-[#8A99A8]">
               No merchants recorded yet
             </div>
           ) : (
@@ -1084,7 +1084,7 @@ export const InsightsView: React.FC = () => {
                         <MoneyText value={formatCurrency(m.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-brand-track"
                         style={{width: `${widthPct}%`}}
@@ -1172,7 +1172,7 @@ export const InsightsView: React.FC = () => {
 
           <div className="h-52 w-full shrink-0">
             {netCashflowData.length < 2 ? (
-              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
                 <p
                   className={`text-lg font-semibold tabular-nums ${
                     isPositiveNet
@@ -1328,7 +1328,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {budgetPace.rows.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                 <Target className="h-4 w-4" />
               </span>
@@ -1390,7 +1390,7 @@ export const InsightsView: React.FC = () => {
                         </span>
                       </span>
                     </div>
-                    <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                    <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
                       <div className="h-full w-full overflow-hidden rounded-full">
                         <div
                           className={`h-full w-full origin-left rounded-full transition-transform duration-150 ${barClass}`}
@@ -1425,7 +1425,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {tagLeaderboard.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-center">
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                 <Hash className="h-4 w-4" />
               </span>
@@ -1451,7 +1451,7 @@ export const InsightsView: React.FC = () => {
                       setTagFilter((prev) => (prev === row.tag ? 'all' : row.tag));
                     }}
                     className={`w-full rounded-xl p-1.5 -mx-1.5 text-left transition ${
-                      active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                      active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -1465,7 +1465,7 @@ export const InsightsView: React.FC = () => {
                         <MoneyText value={formatCurrency(row.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
-                    <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C192B] overflow-hidden">
+                    <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-brand-track"
                         style={{width: `${widthPct}%`}}

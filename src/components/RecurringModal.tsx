@@ -231,7 +231,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               onClick={() => setType(opt)}
               className={`min-h-[40px] rounded-xl text-sm font-medium transition ${
                 type === opt
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -262,7 +262,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={type === 'income' ? 'e.g. Monthly Salary, Retainer' : 'e.g. Spotify Duo, Condo Rent, Converge Fiber'}
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -286,7 +286,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-11 pr-4 text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-11 pr-4 text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -371,7 +371,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
         </div>
 
         {/* Payment Handling: Auto-deduct vs Manual mark */}
-        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-2">
+        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 space-y-2">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
             Payment Handling
           </span>
@@ -393,7 +393,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
                   paymentHandling === opt.id
                     ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
-                    : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
                 {opt.label}
@@ -408,7 +408,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
         </div>
 
         {/* Start Later Toggle */}
-        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-2.5">
+        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">Start later</p>
@@ -432,7 +432,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 });
               }}
               className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-1 transition-colors ${
-                startLater ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                startLater ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
               }`}
             >
               <span
@@ -455,7 +455,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
         </div>
 
         {/* End Condition */}
-        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-2.5">
+        <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 space-y-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
             End Condition
           </span>
@@ -479,7 +479,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 className={`min-h-[34px] rounded-xl border text-[11px] font-semibold transition ${
                   endCondition === opt.id
                     ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
-                    : 'border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
                 {opt.label}
@@ -504,7 +504,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               value={maxPayments}
               onChange={(e) => setMaxPayments(e.target.value)}
               placeholder="Stop after how many payments (e.g. 12)"
-              className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+              className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
             />
           )}
           {endCondition === 'total' && (
@@ -517,7 +517,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               value={maxTotalAmount}
               onChange={(e) => setMaxTotalAmount(e.target.value)}
               placeholder={`Stop after total reaches (${itemCurrency})`}
-              className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+              className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9]"
             />
           )}
 
@@ -555,7 +555,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 onClick={() => setStatus(st)}
                 className={`min-h-[38px] rounded-xl text-xs font-medium capitalize transition ${
                   status === st
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -576,7 +576,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Auto-debit, account number, or billing memo"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 

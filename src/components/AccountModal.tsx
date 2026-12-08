@@ -352,7 +352,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               }}
               className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
                 mode === tab.key
-                  ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-brand-ink shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -364,7 +364,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
       {editing && mode === 'reconcile' ? (
         <form onSubmit={handleReconcileSubmit} className="space-y-4">
-          <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
+          <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <AccountLogo
@@ -412,11 +412,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={actualBalance}
               onChange={(e) => setActualBalance(e.target.value)}
               placeholder={String(recordedTotal)}
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
-          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 space-y-2">
+          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 <Scale className="h-3.5 w-3.5 text-brand-ink" />
@@ -471,7 +471,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={reconcileNote}
               onChange={(e) => setReconcileNote(e.target.value)}
               placeholder="e.g. Unlogged cash, ATM drift, interest credit"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -496,7 +496,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           const detectedBrand = resolveAccountBrand({name, institution, preset, accountType});
           const detectedLabel = getBrandLabel(detectedBrand);
           return (
-            <div className="flex items-center gap-3.5 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-3.5 py-3">
+            <div className="flex items-center gap-3.5 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] px-3.5 py-3">
               <AccountLogo
                 name={name}
                 institution={institution}
@@ -533,7 +533,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   className={`inline-flex items-center gap-1.5 rounded-xl pl-2 pr-3 py-1.5 text-xs font-medium transition ${
                     preset === p.id
                       ? 'bg-primary text-primary-foreground'
-                      : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338]'
+                      : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429]'
                   }`}
                 >
                   <AccountLogo
@@ -572,7 +572,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. GoTyme Bank or Travel Ipon"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -597,7 +597,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
                 placeholder="Type any bank, wallet, or brokerage…"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-4 pr-10 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-4 pr-10 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
               <button
                 type="button"
@@ -654,7 +654,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   }
                   className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
                     active
-                      ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
+                      ? 'bg-white dark:bg-[#242429] text-brand-ink shadow-xs'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
@@ -681,7 +681,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={balance}
               onChange={(e) => setBalance(e.target.value)}
               placeholder="0.00"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -716,7 +716,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={lowBalanceThreshold}
               onChange={(e) => setLowBalanceThreshold(e.target.value)}
               placeholder="e.g. 100 (optional)"
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
               Highlights this card and shows a reload reminder when its balance drops at or below this amount.
@@ -760,7 +760,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="e.g. Payroll account, daily spending"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -802,7 +802,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         maxWidth={340}
         className="p-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
           <input
             ref={directorySearchRef}
@@ -862,7 +862,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                         active
                           ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                          : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
+                          : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">

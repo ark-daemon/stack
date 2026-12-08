@@ -1,6 +1,7 @@
 import React from 'react';
 import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
+import {CurrencyFlag} from '../components/CurrencyFlag';
 import type {SelectOption, SelectOptionGroup} from '../components/SelectDropdown';
 import {CURRENCY_PICKER_ITEMS} from './currencyMeta';
 import {
@@ -15,13 +16,9 @@ export function buildCurrencyOptions(compactTrigger = true): SelectOption[] {
   return CURRENCY_PICKER_ITEMS.map((c) => ({
     value: c.code,
     label: `${c.code} · ${c.name}`,
-    shortLabel: compactTrigger ? `${c.flag} ${c.code}` : `${c.flag} ${c.code} · ${c.name}`,
+    shortLabel: compactTrigger ? c.code : `${c.code} · ${c.name}`,
     meta: c.displaySymbol,
-    icon: (
-      <span aria-hidden="true" className="text-sm leading-none">
-        {c.flag}
-      </span>
-    ),
+    icon: <CurrencyFlag code={c.code} size="sm" />,
     keywords: c.searchText,
   }));
 }

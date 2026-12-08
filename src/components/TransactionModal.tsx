@@ -694,7 +694,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleDuplicate()}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] active:scale-[0.98] transition"
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] active:scale-[0.98] transition"
               >
                 <Copy className="h-4 w-4" />
                 <span>Duplicate</span>
@@ -729,7 +729,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     <span
                       aria-hidden="true"
                       className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150 ${
-                        keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                        keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                       }`}
                     >
                       <span
@@ -794,7 +794,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 }}
                 className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                    ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -808,7 +808,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       {isDetailsMode && editing ? (
         <div className="space-y-3.5">
           {/* Hero Summary Card */}
-          <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-5 py-5 text-center">
+          <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-5 py-5 text-center">
             <div className="flex justify-center">
               {editing.type !== 'transfer' && !editing.isReconciliation && hasMerchantLogo(editing.merchant) ? (
                 <MerchantLogo
@@ -863,7 +863,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
 
           {/* Structured Read-Only Details Card */}
-          <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] divide-y divide-[#15102A]/[0.06] dark:divide-white/[0.06] px-4">
+          <div className="rounded-3xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] divide-y divide-[#15102A]/[0.06] dark:divide-white/[0.06] px-4">
             <div className="py-3 flex items-center justify-between gap-3 text-sm">
               <span className="text-xs font-medium uppercase tracking-wider text-[#738291] dark:text-[#8E9EAE]">
                 Type
@@ -1079,7 +1079,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               }}
               className={`relative min-h-[42px] rounded-xl text-sm font-medium transition-colors duration-150 ${
                 type === option
-                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] disabled:opacity-40'
               }`}
             >
@@ -1157,7 +1157,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   }
                 }}
                 placeholder="0.00"
-                className="w-full min-h-[54px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-12 pr-4 text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#94A3B3] dark:placeholder:text-[#4E5E6F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[54px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-12 pr-4 text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#94A3B3] dark:placeholder:text-[#4E5E6F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             {hoursOfWorkLabel && (
@@ -1195,13 +1195,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   triggerHaptic('selection');
                   setShowExpenseFee(true);
                 }}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink hover:border-brand-ink/50 transition"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink hover:border-brand-ink/50 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add fee (ATM / platform / FX markup)</span>
               </button>
             ) : (
-              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3 space-y-1.5">
+              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="tx-expense-fee"
@@ -1234,7 +1234,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     value={expenseFee}
                     onChange={(e) => setExpenseFee(e.target.value)}
                     placeholder="0.00 (ATM, Instapay, platform or FX fee)"
-                    className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] pl-9 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] pl-9 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
                 {evaluatedAmount > 0 && parsedExpenseFee > 0 && (
@@ -1299,7 +1299,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       className={`min-h-[26px] rounded-lg px-2 text-[11px] font-semibold tabular-nums transition ${
                         cashbackRaw === pct
                           ? 'bg-[#1F7A5A] text-white'
-                          : 'bg-white dark:bg-[#14121F] border border-[#1F7A5A]/20 text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          : 'bg-white dark:bg-[#141417] border border-[#1F7A5A]/20 text-[#1F7A5A] dark:text-[#4ADEA8]'
                       }`}
                     >
                       {pct}
@@ -1313,7 +1313,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     value={cashbackRaw}
                     onChange={(e) => setCashbackRaw(e.target.value)}
                     placeholder="e.g. 1% or 15"
-                    className="w-full min-h-[38px] rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#14121F] px-3 text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                    className="w-full min-h-[38px] rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#141417] px-3 text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                   />
                   {accounts.length > 0 && (
                     <select
@@ -1321,7 +1321,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       disabled={isReadOnlyMemberTx}
                       value={cashbackAccountId || accountId || accounts[0]?.id || ''}
                       onChange={(e) => setCashbackAccountId(e.target.value)}
-                      className="compact-select min-h-[38px] rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#14121F] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
+                      className="compact-select min-h-[38px] rounded-xl border border-[#1F7A5A]/25 bg-white dark:bg-[#141417] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
                     >
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
@@ -1396,7 +1396,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   value={receivedAmount}
                   onChange={(e) => setReceivedAmount(e.target.value)}
                   placeholder={String(autoConvertedToAmount || '')}
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             )}
@@ -1422,7 +1422,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           className={`min-h-[24px] rounded-lg px-2 text-[11px] tabular-nums font-medium transition ${
                             active
                               ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                              : 'bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#738291] dark:text-[#8E9EAE] border border-[#E2E0EC] dark:border-[#262338]'
+                              : 'bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#738291] dark:text-[#8E9EAE] border border-[#E2E0EC] dark:border-[#26262C]'
                           }`}
                         >
                           {currencySymbol}
@@ -1444,12 +1444,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   value={transferFee}
                   onChange={(e) => setTransferFee(e.target.value)}
                   placeholder="0.00 (InstaPay / PESONet / ATM fee)"
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 space-y-2">
+            <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-2">
               <div className="flex items-start gap-2.5">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]">
                   <ShieldCheck className="h-3.5 w-3.5" />
@@ -1500,7 +1500,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     ? `Transfer ${fromAccount.name} → ${toAccount.name}`
                     : 'e.g. ATM Withdrawal, Top up GCash'
                 }
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </>
@@ -1518,7 +1518,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 value={merchant}
                 onChange={(e) => setMerchant(e.target.value)}
                 placeholder={type === 'income' ? 'e.g. Payroll 15th, Client Invoice' : 'e.g. Landers, Meralco, Grab'}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
 
@@ -1535,7 +1535,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     value={incomeSource}
                     onChange={(e) => setIncomeSource(e.target.value)}
                     placeholder="Salary & Income"
-                    className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               ) : (
@@ -1571,21 +1571,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     searchPlaceholder="Search categories…"
                   />
                   {showQuickNewCat && !isReadOnlyMemberTx && (
-                    <div className="rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-2.5 space-y-2">
+                    <div className="rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-2.5 space-y-2">
                       <input
                         type="text"
                         maxLength={LIMITS.CATEGORY_NAME_MAX}
                         value={quickCatName}
                         onChange={(e) => setQuickCatName(e.target.value)}
                         placeholder="New category name…"
-                        className="w-full min-h-[34px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2.5 text-xs text-[#111820] dark:text-[#F1F5F9]"
+                        className="w-full min-h-[34px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs text-[#111820] dark:text-[#F1F5F9]"
                       />
                       {categoryGroups.length > 0 && (
                         <select
                           aria-label="Category parent group"
                           value={quickCatGroupId}
                           onChange={(e) => setQuickCatGroupId(e.target.value)}
-                          className="compact-select w-full min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2 text-xs text-[#111820] dark:text-[#F1F5F9]"
+                          className="compact-select w-full min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-xs text-[#111820] dark:text-[#F1F5F9]"
                         >
                           <option value="">No parent group</option>
                           {categoryGroups
@@ -1601,7 +1601,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowQuickNewCat(false)}
-                          className="flex-1 min-h-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#262338] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                          className="flex-1 min-h-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
                         >
                           Cancel
                         </button>
@@ -1685,7 +1685,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 disabled={isReadOnlyMemberTx}
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
 
@@ -1699,7 +1699,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 value={tagsRaw}
                 onChange={(e) => setTagsRaw(e.target.value)}
                 placeholder="#date #food #bills"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -1719,7 +1719,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     className={`min-h-[26px] rounded-lg px-2 text-[11px] font-medium transition ${
                       active
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink ring-1 ring-brand-ink/30'
-                        : 'bg-[#F8F7FC] dark:bg-[#0F0D18] border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50'
+                        : 'bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50'
                     }`}
                   >
                     #{tag}
@@ -1731,7 +1731,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         </div>
 
         {!isReadOnlyMemberTx && type !== 'transfer' && (
-          <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] overflow-hidden">
+          <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] overflow-hidden">
             <button
               type="button"
               role="switch"
@@ -1765,7 +1765,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 className={`relative inline-flex h-6 w-10 shrink-0 items-center justify-start rounded-full p-1 transition-colors duration-200 ${
                   isRecurring
                     ? 'bg-brand-track'
-                    : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                    : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                 }`}
               >
                 <span
@@ -1787,7 +1787,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     align="right"
                     menuMinWidth={185}
                     ariaLabel="Recurring cadence"
-                    className="bg-white dark:bg-[#14121F] min-w-[140px]"
+                    className="bg-white dark:bg-[#141417] min-w-[140px]"
                   />
                 </div>
                 <p className="text-[11px] leading-relaxed text-[#738291] dark:text-[#8E9EAE]">
@@ -1817,7 +1817,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Add context or memo"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 

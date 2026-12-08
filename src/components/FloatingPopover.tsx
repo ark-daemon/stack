@@ -165,21 +165,26 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
                 }
           }
           transition={{duration: 0.09, ease: MOTION_EASINGS.easeOut}}
+          onAnimationComplete={() => {
+            if (open && popoverRef.current) {
+              popoverRef.current.style.transform = 'none';
+            }
+          }}
           style={{
             position: 'fixed',
-            top: activeCoords.top,
-            left: activeCoords.left,
-            width: activeCoords.width,
+            top: Math.round(activeCoords.top),
+            left: Math.round(activeCoords.left),
+            width: activeCoords.width ? Math.round(activeCoords.width) : undefined,
             minWidth: activeCoords.width ? undefined : minWidth,
             maxWidth: `min(${maxWidth}px, calc(100vw - 24px))`,
-            maxHeight: activeCoords.maxHeight,
+            maxHeight: Math.round(activeCoords.maxHeight),
             '--popover-max-h': `${Math.round(activeCoords.maxHeight)}px`,
-            zIndex: 80,
-            transformOrigin: `${activeCoords.originX.toFixed(1)}px ${activeCoords.originY}`,
+            zIndex: 9999,
+            transformOrigin: `${Math.round(activeCoords.originX)}px ${activeCoords.originY}`,
           } as React.CSSProperties}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.08] dark:border-white/[0.1] shadow-[0_18px_48px_-12px_rgba(21,16,42,0.22),0_4px_14px_-4px_rgba(21,16,42,0.08)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.74),0_6px_18px_-4px_rgba(0,0,0,0.5)] ${className}`}
+          className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#1B1B20] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_18px_48px_-12px_rgba(21,16,42,0.22),0_4px_14px_-4px_rgba(21,16,42,0.08)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.74),0_6px_18px_-4px_rgba(0,0,0,0.5)] ${className}`}
         >
           {children}
         </motion.div>

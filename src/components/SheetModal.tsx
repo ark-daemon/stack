@@ -26,12 +26,14 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   footer,
   children,
 }) => {
+  const isDrawer = desktopLayout === 'drawer';
   const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
     useFluidSheet({
       open,
       onClose,
       enableDrag: true,
-      pushBackCanvas: true,
+      pushBackCanvas: !isDrawer,
+      desktopSlideFromRight: isDrawer,
     });
 
   useEffect(() => {
@@ -49,16 +51,14 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
   if (!rendered || typeof document === 'undefined') return null;
 
-  const isDrawer = desktopLayout === 'drawer';
-
   return createPortal(
     <motion.div
       style={backdropStyle}
       className={`fixed inset-0 z-50 flex ${
         isDrawer
-          ? 'items-end justify-center sm:items-stretch sm:justify-end p-0'
-          : 'items-end sm:items-center justify-center p-0 sm:p-4'
-      } glass-backdrop ${open ? '' : 'pointer-events-none'}`}
+          ? 'items-end justify-center sm:items-stretch sm:justify-end p-0 glass-backdrop sm:backdrop-blur-none sm:bg-[#15102A]/20 dark:sm:bg-black/45'
+          : 'items-end sm:items-center justify-center p-0 sm:p-4 glass-backdrop'
+      } ${open ? '' : 'pointer-events-none'}`}
       onClick={() => {
         if (open) onClose();
       }}
@@ -74,14 +74,14 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           isDrawer
             ? 'max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
             : 'max-h-[85dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border'
-        } flex flex-col bg-white dark:bg-[#14121F] border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet overflow-hidden`}
+        } flex flex-col bg-white dark:bg-[#1B1B20] border-[#15102A]/[0.075] dark:border-white/[0.09] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none bg-white/90 dark:bg-[#14121F]/90 backdrop-blur-md ${
+          className={`shrink-0 select-none touch-none bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -110,7 +110,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C192B] transition"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
             >
               <X className="h-5 w-5" />
             </button>
@@ -128,7 +128,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         </div>
 
         {footer && (
-          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#14121F]/92 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
             {footer}
           </div>
         )}

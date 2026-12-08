@@ -4,6 +4,7 @@ import {AccountLogo} from '../components/AccountLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
 import {getLoanMonthlyInstallment, getNextLoanDueDate} from '../lib/financeMetrics';
@@ -14,7 +15,9 @@ import {
   OLA_LOAN_PRESETS,
   type CurrencyCode,
   type Loan,
+  type LoanKind,
   type LoanPaymentFrequency,
+  type ScopeFilter,
 } from '../types/finance';
 
 export const LoansView: React.FC = () => {
@@ -22,6 +25,8 @@ export const LoansView: React.FC = () => {
     user,
     loans,
     accounts,
+    spaces,
+    togetherSpace,
     currency,
     privacyMode,
     convertToBase,
@@ -31,6 +36,7 @@ export const LoansView: React.FC = () => {
   } = useFinance();
 
   const [sortMode, setSortMode] = useState<'due' | 'fee'>('fee');
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [extraMonthly, setExtraMonthly] = useState(2000);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -38,6 +44,8 @@ export const LoansView: React.FC = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
+  const [loanKind, setLoanKind] = useState<LoanKind>('installment');
+  const [selectedPresetHint, setSelectedPresetHint] = useState<string>('');
   const [remainingBalance, setRemainingBalance] = useState('');
   const [monthlyInstallment, setMonthlyInstallment] = useState('');
   const [remainingMonths, setRemainingMonths] = useState('');
@@ -46,6 +54,7 @@ export const LoansView: React.FC = () => {
   const [paymentFrequency, setPaymentFrequency] = useState<LoanPaymentFrequency>('monthly');
   const [secondDueDay, setSecondDueDay] = useState('30');
   const [loanCurrency, setLoanCurrency] = useState<CurrencyCode>(currency);
+  const [loanSpaceId, setLoanSpaceId] = useState<string>('personal');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -55,25 +64,33 @@ export const LoansView: React.FC = () => {
 
   const todayISO = getTodayISO();
 
+  const filteredLoans = useMemo(() => {
+    return loans.filter((l) => {
+      if (scopeFilter === 'mine') return l.scope !== 'together';
+      if (scopeFilter === 'together') return l.scope === 'together';
+      return true;
+    });
+  }, [loans, scopeFilter]);
+
   const sortedLoans = useMemo(() => {
-    return [...loans].sort((a, b) => {
+    return [...filteredLoans].sort((a, b) => {
       if (sortMode === 'fee') return b.monthlyFeePercent - a.monthlyFeePercent;
       return getNextLoanDueDate(a, todayISO).localeCompare(getNextLoanDueDate(b, todayISO));
     });
-  }, [loans, sortMode, todayISO]);
+  }, [filteredLoans, sortMode, todayISO]);
 
   const summary = useMemo(() => {
-    const totalRemaining = loans.reduce(
+    const totalRemaining = filteredLoans.reduce(
       (sum, l) => sum + convertToBase(l.remainingBalance, l.currency),
       0
     );
-    const totalMonthly = loans.reduce(
+    const totalMonthly = filteredLoans.reduce(
       (sum, l) => sum + convertToBase(getLoanMonthlyInstallment(l), l.currency),
       0
     );
 
     // Extra payment payoff simulation (avalanche on highest monthlyFeePercent first)
-    const active = loans.filter((l) => l.remainingBalance > 0);
+    const active = filteredLoans.filter((l) => l.remainingBalance > 0);
     if (active.length === 0) {
       return {
         totalRemaining: 0,
@@ -131,7 +148,7 @@ export const LoansView: React.FC = () => {
       baselineCapped: baseline.capped,
       fastCapped: accelerated.capped,
     };
-  }, [loans, extraMonthly, convertToBase]);
+  }, [filteredLoans, extraMonthly, convertToBase]);
 
   const openModal = (loan?: Loan) => {
     setConfirmDelete(false);
@@ -139,6 +156,8 @@ export const LoansView: React.FC = () => {
       setEditing(loan);
       setName(loan.name);
       setProvider(loan.provider);
+      setLoanKind(loan.loanKind ?? 'installment');
+      setSelectedPresetHint('');
       setRemainingBalance(String(loan.remainingBalance));
       setMonthlyInstallment(String(loan.monthlyInstallment));
       setRemainingMonths(String(loan.remainingMonths));
@@ -149,19 +168,24 @@ export const LoansView: React.FC = () => {
         String(loan.secondDueDay ?? (loan.dueDay <= 15 ? Math.min(30, loan.dueDay + 15) : 30))
       );
       setLoanCurrency(loan.currency);
+      setLoanSpaceId(loan.scope === 'together' ? (loan.spaceId || togetherSpace?.id || 'personal') : 'personal');
       setNote(loan.note);
     } else {
+      const firstPreset = OLA_LOAN_PRESETS[0];
       setEditing(null);
-      setName('SPayLater');
-      setProvider('Shopee');
+      setName(firstPreset.name);
+      setProvider(firstPreset.provider);
+      setLoanKind(firstPreset.loanKind);
+      setSelectedPresetHint(firstPreset.termsHint);
       setRemainingBalance('');
       setMonthlyInstallment('');
-      setRemainingMonths('6');
-      setMonthlyFeePercent('3.5');
+      setRemainingMonths(String(firstPreset.defaultMonths));
+      setMonthlyFeePercent(String(firstPreset.typicalFeePct));
       setDueDay('15');
-      setPaymentFrequency('monthly');
+      setPaymentFrequency(firstPreset.paymentFrequency);
       setSecondDueDay('30');
       setLoanCurrency(currency);
+      setLoanSpaceId(scopeFilter === 'together' && togetherSpace ? togetherSpace.id : 'personal');
       setNote('');
     }
     setModalOpen(true);
@@ -174,19 +198,25 @@ export const LoansView: React.FC = () => {
     try {
       const clampedFirstDay = Math.max(1, Math.min(31, parseInt(dueDay || '15', 10) || 15));
       const clampedSecondDay = Math.max(1, Math.min(31, parseInt(secondDueDay || '30', 10) || 30));
+      const isRevolving = loanKind === 'revolving';
+      const effectiveFrequency: LoanPaymentFrequency = isRevolving ? 'monthly' : paymentFrequency;
+      const isShared = loanSpaceId !== 'personal';
       await saveLoan(
         {
           name: name.trim(),
           provider: provider.trim(),
+          loanKind,
           remainingBalance: parseFloat(remainingBalance || '0') || 0,
           monthlyInstallment: parseFloat(monthlyInstallment || '0') || 0,
-          remainingMonths: parseInt(remainingMonths || '0', 10) || 0,
+          remainingMonths: isRevolving ? 0 : parseInt(remainingMonths || '0', 10) || 0,
           monthlyFeePercent: parseFloat(monthlyFeePercent || '0') || 0,
           dueDay: clampedFirstDay,
-          paymentFrequency,
-          secondDueDay: paymentFrequency === 'twice_monthly' ? clampedSecondDay : undefined,
+          paymentFrequency: effectiveFrequency,
+          secondDueDay: effectiveFrequency === 'twice_monthly' ? clampedSecondDay : undefined,
           currency: loanCurrency,
           note: note.trim(),
+          scope: isShared ? 'together' : 'mine',
+          spaceId: isShared ? loanSpaceId : undefined,
         },
         editing?.id
       );
@@ -224,6 +254,13 @@ export const LoansView: React.FC = () => {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <SpaceDropdown
+            mode="filter"
+            value={scopeFilter}
+            onChange={setScopeFilter}
+            ariaLabel="Filter loans by space"
+            className="min-h-[38px] rounded-2xl text-xs"
+          />
           <div className="grid grid-cols-2 sm:inline-flex rounded-2xl surface-recessed p-1">
             <button
               type="button"
@@ -233,7 +270,7 @@ export const LoansView: React.FC = () => {
               }}
               className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'fee'
-                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -247,7 +284,7 @@ export const LoansView: React.FC = () => {
               }}
               className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
                 sortMode === 'due'
-                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -267,7 +304,7 @@ export const LoansView: React.FC = () => {
       </div>
 
       {/* Payoff helper simulator */}
-      {loans.length > 0 && (
+      {filteredLoans.length > 0 && (
         <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
             <div className="min-w-0">
@@ -309,7 +346,7 @@ export const LoansView: React.FC = () => {
               </p>
             </div>
 
-            <div className="md:col-span-2 min-w-0 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4">
+            <div className="md:col-span-2 min-w-0 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
@@ -392,52 +429,82 @@ export const LoansView: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
           {sortedLoans.map((loan, idx) => {
-            const isTwiceMonthly = loan.paymentFrequency === 'twice_monthly';
+            const isRevolving = loan.loanKind === 'revolving';
+            const isShortTerm = loan.loanKind === 'short_term';
+            const isTwiceMonthly = !isRevolving && loan.paymentFrequency === 'twice_monthly';
             const day1 = Math.min(loan.dueDay, loan.secondDueDay ?? (loan.dueDay <= 15 ? 30 : 15));
             const day2 = Math.max(loan.dueDay, loan.secondDueDay ?? (loan.dueDay <= 15 ? 30 : 15));
             const nextDueISO = getNextLoanDueDate(loan, todayISO);
             const monthlyTotal = getLoanMonthlyInstallment(loan);
-            const providerSubtitle = isTwiceMonthly
-              ? `${loan.provider || 'Lender'} · 2×/mo (Days ${day1} & ${day2}) · ${loan.monthlyFeePercent}%/mo`
-              : `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;
+            const matchedSpace = loan.scope === 'together'
+              ? spaces.find((s) => s.id === loan.spaceId) ?? togetherSpace
+              : null;
+            const providerSubtitle = isRevolving
+              ? `${loan.provider || 'Lender'} · Revolving line · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo`
+              : isTwiceMonthly
+                ? `${loan.provider || 'Lender'} · 2×/mo (Days ${day1} & ${day2}) · ${loan.monthlyFeePercent}%/mo`
+                : `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;
             return (
               <div
                 key={loan.id}
                 className="surface-card rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <h3
-                        dir="auto"
-                        title={loan.name}
-                        className="truncate text-[15px] sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                  <div className="flex items-start gap-3 min-w-0">
+                    <AccountLogo
+                      name={loan.name}
+                      institution={loan.provider}
+                      size="md"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h3
+                          dir="auto"
+                          title={loan.name}
+                          className="truncate text-[15px] sm:text-base font-semibold text-[#111820] dark:text-[#F4F4F6]"
+                        >
+                          {loan.name}
+                        </h3>
+                        {isRevolving && (
+                          <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand-ink">
+                            Revolving
+                          </span>
+                        )}
+                        {isShortTerm && (
+                          <span className="shrink-0 rounded-full bg-[#FEF3C7] dark:bg-[#332712] px-2 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                            Short-term
+                          </span>
+                        )}
+                        {isTwiceMonthly && (
+                          <span className="shrink-0 rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2 py-0.5 text-[10px] font-semibold text-brand-ink">
+                            2×/mo
+                          </span>
+                        )}
+                        {matchedSpace && (
+                          <span className="shrink-0 rounded-full bg-[#F2F0FE] dark:bg-[#1B1B20] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#514E66] dark:text-[#9A9AA3]">
+                            {matchedSpace.name}
+                          </span>
+                        )}
+                        {idx === 0 && sortMode === 'fee' && loan.remainingBalance > 0 && (
+                          <span className="shrink-0 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
+                            · Priority #1
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        title={providerSubtitle}
+                        className="truncate tabular-nums text-xs text-[#4E5D6C] dark:text-[#9A9AA3]"
                       >
-                        {loan.name}
-                      </h3>
-                      {isTwiceMonthly && (
-                        <span className="shrink-0 rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2 py-0.5 text-[10px] font-semibold text-brand-ink">
-                          2×/mo
-                        </span>
-                      )}
-                      {idx === 0 && sortMode === 'fee' && loan.remainingBalance > 0 && (
-                        <span className="shrink-0 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A]">
-                          · Priority #1
-                        </span>
-                      )}
+                        {providerSubtitle}
+                      </p>
                     </div>
-                    <p
-                      title={providerSubtitle}
-                      className="truncate tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
-                    >
-                      {providerSubtitle}
-                    </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openModal(loan)}
-                    className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                     aria-label={`Edit ${loan.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -473,11 +540,11 @@ export const LoansView: React.FC = () => {
                     </p>
                   </div>
                   <div className="min-w-0 text-left sm:text-right">
-                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-                      {isTwiceMonthly ? 'Per Payment' : 'Installment'}
+                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#9A9AA3]">
+                      {isRevolving ? 'Min / Statement' : isTwiceMonthly ? 'Per Payment' : 'Installment'}
                     </p>
                     <p
-                      className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]"
+                      className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9A9AA3]"
                       title={
                         privacyMode
                           ? undefined
@@ -499,7 +566,9 @@ export const LoansView: React.FC = () => {
                           })}
                         />
                       </span>
-                      {isTwiceMonthly ? '/pay' : '/mo'} · {loan.remainingMonths} mo left
+                      {isRevolving
+                        ? '/cycle'
+                        : `${isTwiceMonthly ? '/pay' : '/mo'} · ${loan.remainingMonths} mo left`}
                     </p>
                     {isTwiceMonthly && (
                       <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
@@ -578,7 +647,7 @@ export const LoansView: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     Cancel
                   </button>
@@ -608,30 +677,68 @@ export const LoansView: React.FC = () => {
       >
         <form id="loan-editor-form" onSubmit={handleSave} className="space-y-4">
           {!editing && (
-            <div>
-              <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
-                PH OLA &amp; PayLater Presets
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                  2026 PH OLA &amp; PayLater Presets
+                </p>
+                <p className="text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  Typical terms, adjust to match your in-app offer
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" data-ola-presets-grid>
                 {OLA_LOAN_PRESETS.map((p) => (
                   <button
                     key={p.name}
                     type="button"
+                    data-ola-preset={p.name}
                     onClick={() => {
+                      triggerHaptic('selection');
                       setName(p.name);
                       setProvider(p.provider);
+                      setLoanKind(p.loanKind);
+                      setPaymentFrequency(p.paymentFrequency);
+                      setRemainingMonths(p.loanKind === 'revolving' ? '0' : String(p.defaultMonths));
                       setMonthlyFeePercent(String(p.typicalFeePct));
+                      setSelectedPresetHint(p.termsHint);
                     }}
-                    className={`min-h-[36px] rounded-xl px-3 text-xs font-medium transition ${
+                    className={`min-h-[38px] flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                       name === p.name
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338]'
+                        ? 'border-brand-ink bg-primary text-primary-foreground'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                     }`}
                   >
-                    {p.name}
+                    <AccountLogo name={p.name} institution={p.provider} size="xs" />
+                    <span className="truncate">{p.name}</span>
                   </button>
                 ))}
               </div>
+              {selectedPresetHint && (
+                <p className="rounded-xl bg-[#F2F0FE] dark:bg-[#141417] border border-[#15102A]/[0.06] dark:border-white/[0.07] px-3 py-1.5 text-[11px] text-[#4A4668] dark:text-[#9A9AA3]">
+                  {selectedPresetHint}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Space Selector (Personal vs Shared Spaces) */}
+          {spaces.length > 0 && (
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
+                Space
+              </label>
+              <SelectDropdown
+                ariaLabel="Loan Space"
+                value={loanSpaceId}
+                onChange={setLoanSpaceId}
+                options={[
+                  {value: 'personal', label: 'Personal (Just Me)'},
+                  ...spaces.map((sp) => ({
+                    value: sp.id,
+                    label: `${sp.name} (Shared)`,
+                  })),
+                ]}
+              />
             </div>
           )}
 
@@ -646,7 +753,7 @@ export const LoansView: React.FC = () => {
                 maxLength={LIMITS.ACCOUNT_NAME_MAX}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -658,46 +765,85 @@ export const LoansView: React.FC = () => {
                 maxLength={LIMITS.INSTITUTION_MAX}
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
 
-          {/* Payment Schedule: 1x/mo vs 2x/mo */}
-          <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Payment Schedule
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setPaymentFrequency('monthly');
-                }}
-                className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
-                  paymentFrequency === 'monthly'
-                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                Monthly (1×/mo)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setPaymentFrequency('twice_monthly');
-                }}
-                className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
-                  paymentFrequency === 'twice_monthly'
-                    ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                Twice a month (2×/mo)
-              </button>
+          {/* Loan Structure: Installment vs Revolving Credit Line vs Short-term */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
+                Loan Type
+              </label>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1">
+                {(
+                  [
+                    {key: 'installment', label: 'Installment'},
+                    {key: 'revolving', label: 'Revolving Line'},
+                    {key: 'short_term', label: 'Short-Term'},
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setLoanKind(opt.key);
+                      if (opt.key === 'revolving') {
+                        setPaymentFrequency('monthly');
+                        setRemainingMonths('0');
+                      }
+                    }}
+                    className={`min-h-[36px] rounded-xl text-xs font-semibold transition ${
+                      loanKind === opt.key
+                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {loanKind !== 'revolving' && (
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
+                  Payment Schedule
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setPaymentFrequency('monthly');
+                    }}
+                    className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
+                      paymentFrequency === 'monthly'
+                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                    }`}
+                  >
+                    Monthly (1×/mo)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setPaymentFrequency('twice_monthly');
+                    }}
+                    className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
+                      paymentFrequency === 'twice_monthly'
+                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                    }`}
+                  >
+                    Twice a month (2×/mo)
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -714,12 +860,16 @@ export const LoansView: React.FC = () => {
                 required
                 value={remainingBalance}
                 onChange={(e) => setRemainingBalance(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                {paymentFrequency === 'twice_monthly' ? 'Per Payment Due' : 'Monthly Due'}
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
+                {loanKind === 'revolving'
+                  ? 'Est. Cycle Payment'
+                  : paymentFrequency === 'twice_monthly'
+                    ? 'Per Payment Due'
+                    : 'Monthly Due'}
               </label>
               <input
                 type="number"
@@ -730,7 +880,7 @@ export const LoansView: React.FC = () => {
                 required
                 value={monthlyInstallment}
                 onChange={(e) => setMonthlyInstallment(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
               {paymentFrequency === 'twice_monthly' && parseFloat(monthlyInstallment) > 0 && (
                 <p className="mt-1 text-[10px] tabular-nums text-brand-ink">
@@ -757,25 +907,29 @@ export const LoansView: React.FC = () => {
 
           <div
             className={`grid gap-3 ${
-              paymentFrequency === 'twice_monthly'
-                ? 'grid-cols-2 sm:grid-cols-4'
-                : 'grid-cols-2 sm:grid-cols-3'
+              loanKind === 'revolving'
+                ? 'grid-cols-2'
+                : paymentFrequency === 'twice_monthly'
+                  ? 'grid-cols-2 sm:grid-cols-4'
+                  : 'grid-cols-2 sm:grid-cols-3'
             }`}
           >
-            <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Months Left
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                max="600"
-                value={remainingMonths}
-                onChange={(e) => setRemainingMonths(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
-            </div>
+            {loanKind !== 'revolving' && (
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
+                  Months Left
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="600"
+                  value={remainingMonths}
+                  onChange={(e) => setRemainingMonths(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141417] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F4F4F6] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Monthly Fee %
@@ -788,7 +942,7 @@ export const LoansView: React.FC = () => {
                 max="100"
                 value={monthlyFeePercent}
                 onChange={(e) => setMonthlyFeePercent(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className={paymentFrequency === 'twice_monthly' ? '' : 'col-span-2 sm:col-span-1'}>
@@ -802,7 +956,7 @@ export const LoansView: React.FC = () => {
                 max="31"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             {paymentFrequency === 'twice_monthly' && (
@@ -817,7 +971,7 @@ export const LoansView: React.FC = () => {
                   max="31"
                   value={secondDueDay}
                   onChange={(e) => setSecondDueDay(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             )}
@@ -833,7 +987,7 @@ export const LoansView: React.FC = () => {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Auto-debit from payroll account"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </form>
@@ -869,7 +1023,7 @@ export const LoansView: React.FC = () => {
               required
               value={payAmount}
               onChange={(e) => setPayAmount(e.target.value)}
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             {payLoan && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -891,7 +1045,7 @@ export const LoansView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPayAmount(String(payLoan.remainingBalance))}
-                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                   >
                     Full Remaining (
                     {formatCurrency(payLoan.remainingBalance, payLoan.currency, {

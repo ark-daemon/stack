@@ -94,7 +94,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         ref={panelRef}
         style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/12 dark:border-white/10 glass-sheet"
+        className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/12 dark:border-white/10 glass-sheet"
       >
         {/* Drag-to-dismiss header */}
         <div
@@ -136,7 +136,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close privacy and terms dialog"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink transition"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink transition"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -147,7 +147,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         <div
           role="tablist"
           aria-label="Policy documents"
-          className="shrink-0 flex items-center gap-1.5 px-5 sm:px-6 py-2.5 bg-[#F8F7FC] dark:bg-[#0F0D18] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
+          className="shrink-0 flex items-center gap-1.5 px-5 sm:px-6 py-2.5 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
         >
           {LEGAL_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -164,7 +164,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink ${
                   selected
                     ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#262338] hover:border-brand-ink/45'
+                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#26262C] hover:border-brand-ink/45'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -292,7 +292,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18]">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]">
           {onOpenContact ? (
             <button
               type="button"

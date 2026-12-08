@@ -332,7 +332,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                   ? '50% 100%'
                   : '50% 18%',
             }}
-            className="w-full sm:max-w-[520px] max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_32px_90px_-16px_rgba(18,12,46,0.48)] dark:shadow-[0_36px_96px_-16px_rgba(0,0,0,0.85)] overflow-hidden"
+            className="w-full sm:max-w-[520px] max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_32px_90px_-16px_rgba(18,12,46,0.48)] dark:shadow-[0_36px_96px_-16px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             {/* Thin Top Progress Bar */}
             <div className="h-1 w-full bg-[#ECEAF5] dark:bg-[#221E36] overflow-hidden">
@@ -373,7 +373,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                     void finishWizard('skip');
                   }
                 }}
-                className="min-h-[36px] rounded-xl px-3 text-xs font-medium text-[#514E66] dark:text-[#A39EB8] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+                className="min-h-[36px] rounded-xl px-3 text-xs font-medium text-[#514E66] dark:text-[#A39EB8] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-50 transition whitespace-nowrap shrink-0"
               >
                 {canDismiss ? 'Close' : savingMode === 'skip' ? 'Skipping…' : 'Skip setup'}
               </button>
@@ -413,7 +413,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="First name or nickname"
-                      className="w-full min-h-[44px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-base sm:text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                      className="w-full min-h-[44px] rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-base sm:text-sm font-medium text-[#141224] dark:text-[#F3F2FA] placeholder-[#76728C] dark:placeholder-[#75708C] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                     />
                     {suggestedFirstName &&
                       name.trim().toLowerCase() !== suggestedFirstName.toLowerCase() && (
@@ -464,7 +464,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                             className={`min-h-[34px] rounded-xl px-3 text-xs font-semibold transition ${
                               active
                                 ? 'bg-primary text-primary-foreground'
-                                : 'border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#514E66] dark:text-[#A39EB8] hover:border-brand-ink/45'
+                                : 'border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#514E66] dark:text-[#A39EB8] hover:border-brand-ink/45'
                             }`}
                           >
                             {code}
@@ -497,7 +497,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                             className={`rounded-2xl border p-2.5 text-left transition ${
                               active
                                 ? 'border-brand-ink bg-[#E6E6FA]/60 dark:bg-[#21203B] text-[#141224] dark:text-[#F3F2FA]'
-                                : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
                             }`}
                           >
                             <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -563,11 +563,11 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                           className={`w-full rounded-2xl border p-3 text-left flex items-start justify-between gap-3 transition ${
                             active
                               ? 'border-brand-ink bg-[#E6E6FA]/55 dark:bg-[#21203B]/90'
-                              : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                              : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                           }`}
                         >
                           <div className="flex items-start gap-3 min-w-0">
-                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#14121F] border border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#141417] border border-[#15102A]/[0.06] dark:border-white/[0.06]">
                               {MODULE_ICONS[mod.key]}
                             </span>
                             <div className="min-w-0">
@@ -583,7 +583,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                             className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                               active
                                 ? 'border-brand-ink bg-brand-ink text-white'
-                                : 'border-[#C6C2D9] dark:border-[#3A3554] bg-white dark:bg-[#14121F]'
+                                : 'border-[#C6C2D9] dark:border-[#3A3554] bg-white dark:bg-[#141417]'
                             }`}
                           >
                             {active && <Check className="h-3 w-3" />}
@@ -605,7 +605,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                         className={`rounded-2xl border p-3 transition ${
                           selected
                             ? 'border-brand-ink bg-[#E6E6FA]/50 dark:bg-[#21203B]/85'
-                            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18]'
+                            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11]'
                         }`}
                       >
                         <button
@@ -614,7 +614,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                           className="w-full flex items-center justify-between gap-3 text-left"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#14121F] border border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#141417] border border-[#15102A]/[0.06] dark:border-white/[0.06]">
                               {ACCOUNT_ICONS[tpl.key] ?? <Wallet className="h-4 w-4 text-brand-ink" />}
                             </span>
                             <div className="min-w-0">
@@ -630,7 +630,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                               selected
                                 ? 'border-brand-ink bg-brand-ink text-white'
-                                : 'border-[#C6C2D9] dark:border-[#3A3554] bg-white dark:bg-[#14121F]'
+                                : 'border-[#C6C2D9] dark:border-[#3A3554] bg-white dark:bg-[#141417]'
                             }`}
                           >
                             {selected && <Check className="h-3 w-3" />}
@@ -660,7 +660,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                                     [tpl.key]: e.target.value,
                                   }))
                                 }
-                                className="w-full min-h-[36px] rounded-xl border border-[#DDD7F2] dark:border-[#2C2744] bg-white dark:bg-[#14121F] px-3 text-right text-xs font-semibold tabular-nums text-[#141224] dark:text-[#F3F2FA] placeholder-[#9A95B2] focus:border-brand-ink focus:outline-none"
+                                className="w-full min-h-[36px] rounded-xl border border-[#DDD7F2] dark:border-[#2C2744] bg-white dark:bg-[#141417] px-3 text-right text-xs font-semibold tabular-nums text-[#141224] dark:text-[#F3F2FA] placeholder-[#9A95B2] focus:border-brand-ink focus:outline-none"
                               />
                             </div>
                           </div>
@@ -687,10 +687,10 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                           className={`rounded-2xl border p-3 text-left flex items-start gap-2.5 transition ${
                             active
                               ? 'border-brand-ink bg-[#E6E6FA]/60 dark:bg-[#21203B]'
-                              : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+                              : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
                           }`}
                         >
-                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#14121F]">
+                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#141417]">
                             {opt.icon}
                           </span>
                           <div className="min-w-0">
@@ -714,7 +714,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       {pinnedPreviewNames.map((catName) => (
                         <span
                           key={catName}
-                          className="inline-flex items-center rounded-xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] px-2.5 py-1 text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9]"
+                          className="inline-flex items-center rounded-xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#141417] px-2.5 py-1 text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9]"
                         >
                           {catName}
                         </span>
@@ -726,14 +726,14 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
             </div>
 
             {/* Sticky Footer */}
-            <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#14121F]/95 px-5 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#141417]/95 px-5 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {step < 4 ? (
                 <div className="flex items-center justify-between gap-2.5">
                   {step > 1 ? (
                     <button
                       type="button"
                       onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : 1))}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       Back
@@ -760,7 +760,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                       type="button"
                       disabled={savingMode !== null}
                       onClick={() => setStep(3)}
-                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition shrink-0"
+                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition shrink-0"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       Back
@@ -781,7 +781,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                     type="button"
                     disabled={savingMode !== null}
                     onClick={() => void finishWizard('overview')}
-                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#0F0D18] px-4 text-xs font-semibold text-[#141224] dark:text-[#F3F2FA] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] disabled:opacity-50 transition"
+                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#0E0E11] px-4 text-xs font-semibold text-[#141224] dark:text-[#F3F2FA] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-50 transition"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>

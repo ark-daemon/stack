@@ -34,6 +34,7 @@ import {
 } from './components/icons';
 import {StakdMark} from './components/StakdMark';
 import {DesktopSidebar} from './components/DesktopSidebar';
+import {NotificationsSheet} from './components/NotificationsSheet';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
@@ -72,9 +73,6 @@ import {
 
 const SignInView = lazy(() =>
   import('./views/SignInView').then((m) => ({default: m.SignInView}))
-);
-const NotificationsSheet = lazy(() =>
-  import('./components/NotificationsSheet').then((m) => ({default: m.NotificationsSheet}))
 );
 
 const AccountModal = lazy(() =>
@@ -550,6 +548,14 @@ function prefetchTabChunk(tab: NavTab) {
   void loader();
 }
 
+let quickEntryPrefetched = false;
+function prefetchQuickEntry() {
+  if (quickEntryPrefetched) return;
+  quickEntryPrefetched = true;
+  void import('./components/QuickEntryModal');
+  void import('./components/TransactionModal');
+}
+
 const DesktopPrivacyButton: React.FC = React.memo(() => {
   const {privacyMode, togglePrivacyMode} = usePrivacyMode();
   return (
@@ -562,7 +568,7 @@ const DesktopPrivacyButton: React.FC = React.memo(() => {
       }}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
       title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-white dark:hover:bg-[#1A172B] hover:text-[#1E1D26] dark:hover:text-white border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] transition-colors"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] active:scale-[0.94] transition-[background-color,color,transform] duration-100"
     >
       {privacyMode ? (
         <EyeOff className="h-[18px] w-[18px]" />
@@ -573,23 +579,34 @@ const DesktopPrivacyButton: React.FC = React.memo(() => {
   );
 });
 
-const DesktopBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) => {
+const DesktopBellButton: React.FC<{
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  onToggle: () => void;
+}> = React.memo(({buttonRef, open, onToggle}) => {
   const notificationAlertCount = useNotificationAlertCount();
   return (
     <button
+      ref={buttonRef}
       type="button"
       data-tour="notifications-bell"
+      aria-expanded={open}
+      aria-haspopup="dialog"
       onClick={() => {
         triggerHaptic('selection');
-        onOpen();
+        onToggle();
       }}
       aria-label="Open notifications"
       title="Notifications"
-      className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#B4AFCC] hover:bg-white dark:hover:bg-[#1A172B] hover:text-[#1E1D26] dark:hover:text-white border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] transition-colors"
+      className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border active:scale-[0.94] transition-[background-color,color,transform] duration-100 ${
+        open
+          ? 'bg-accent text-brand-ink border-brand-ink/20'
+          : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08]'
+      }`}
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
-        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0C0B12]">
+        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
       )}
@@ -768,6 +785,7 @@ const StakdShell: React.FC = () => {
   const wasPausedModalOpenRef = useRef(false);
   const [setupWizardOpen, setSetupWizardOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const desktopBellRef = useRef<HTMLButtonElement | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
   const toastedAutoDeductIdsRef = useRef<Set<string>>(new Set());
@@ -985,8 +1003,28 @@ const StakdShell: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [togglePrivacyMode]);
 
+  // Preload Quick Entry, Details Drawer, Activity, and Wallets chunks during idle time for 0ms click feel
+  useEffect(() => {
+    if (!user || dataLoading) return;
+    const run = () => {
+      prefetchQuickEntry();
+      prefetchTabChunk('transactions');
+      prefetchTabChunk('accounts');
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run, {timeout: 1800});
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(run, 900);
+    return () => window.clearTimeout(timer);
+  }, [user, dataLoading]);
+
   const handleOpenSpaceSwitcher = useCallback(() => setSpaceSwitcherOpen(true), []);
-  const handleOpenNotifications = useCallback(() => setNotificationsOpen(true), []);
+  const handleOpenNotifications = useCallback(() => setNotificationsOpen((v) => !v), []);
   const handleOpenTrackMoreModal = useCallback(() => setTrackMoreOpen(true), []);
   const handleOpenCsvImport = useCallback(() => setCsvImportOpen(true), []);
   const handleOpenSetupWizard = useCallback(() => setSetupWizardOpen(true), []);
@@ -1109,7 +1147,7 @@ const StakdShell: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8F8FC] dark:bg-[#0B0B0D] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <StakdMark className="h-11 w-11" />
           <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1124,7 +1162,7 @@ const StakdShell: React.FC = () => {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#F7F7FA] dark:bg-[#0C0B12] flex items-center justify-center">
+          <div className="min-h-screen bg-[#F8F8FC] dark:bg-[#0B0B0D] flex items-center justify-center">
             <StakdMark className="h-11 w-11" />
           </div>
         }
@@ -1189,7 +1227,7 @@ const StakdShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#F8F8FC] dark:bg-[#0C0B12] text-[#1E1D26] dark:text-[#F2F1FA]">
+    <div className="min-h-[100dvh] bg-[#F8F8FC] dark:bg-[#0B0B0D] text-[#1E1D26] dark:text-[#F4F4F6]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
@@ -1212,6 +1250,7 @@ const StakdShell: React.FC = () => {
         userSubtitle="Settings"
         onNavigate={navigateTo}
         onPrefetchTab={prefetchTabChunk}
+        onPrefetchQuickEntry={prefetchQuickEntry}
         onOpenQuickEntry={openQuickEntry}
         onOpenSpaceSwitcher={handleOpenSpaceSwitcher}
         onToggleTheme={handleToggleTheme}
@@ -1294,7 +1333,11 @@ const StakdShell: React.FC = () => {
             }`}
           >
             <DesktopPrivacyButton />
-            <DesktopBellButton onOpen={handleOpenNotifications} />
+            <DesktopBellButton
+              buttonRef={desktopBellRef}
+              open={notificationsOpen}
+              onToggle={handleOpenNotifications}
+            />
           </div>
 
           {/* Pending Shared Space Invite Banner */}
@@ -1588,7 +1631,7 @@ const StakdShell: React.FC = () => {
                     className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                       !togetherSpace
                         ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
                     <User className="h-3.5 w-3.5 shrink-0" />
@@ -1608,7 +1651,7 @@ const StakdShell: React.FC = () => {
                         className={`inline-flex min-h-[42px] max-w-[220px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                           isSelected
                             ? 'border-brand-ink bg-accent text-brand-ink'
-                            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
                         }`}
                       >
                         <Users className="h-3.5 w-3.5 shrink-0" />
@@ -1639,7 +1682,7 @@ const StakdShell: React.FC = () => {
                     className={`min-h-[50px] flex items-center justify-between gap-1.5 sm:gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
                       active
                         ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                        : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                        : 'bg-[#F7F7FA] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -1687,7 +1730,7 @@ const StakdShell: React.FC = () => {
                       className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
                         active
                           ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                          : 'bg-[#F7F7FA] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                          : 'bg-[#F7F7FA] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
@@ -1703,7 +1746,7 @@ const StakdShell: React.FC = () => {
                   setMobileMoreOpen(false);
                   setTrackMoreOpen(true);
                 }}
-                className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3.5 text-sm font-medium text-brand-ink transition"
+                className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-sm font-medium text-brand-ink transition"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add Portfolio, Cards, Loans, Insurance or Forex</span>
@@ -1717,7 +1760,7 @@ const StakdShell: React.FC = () => {
               <button
                 type="button"
                 onClick={handleToggleTheme}
-                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
+                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -1731,7 +1774,7 @@ const StakdShell: React.FC = () => {
                 className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-medium transition ${
                   activeTab === 'settings'
                     ? 'bg-accent text-brand-ink'
-                    : 'bg-[#F7F7FA] dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
+                    : 'bg-[#F7F7FA] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
                 }`}
               >
                 <Settings className="h-4 w-4" />
@@ -1762,7 +1805,7 @@ const StakdShell: React.FC = () => {
             className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
               !togetherSpace
                 ? 'border-brand-ink bg-accent text-brand-ink'
-                : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+                : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9]'
             }`}
           >
             <span className="flex items-center gap-3 min-w-0">
@@ -1791,7 +1834,7 @@ const StakdShell: React.FC = () => {
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
                       ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-[#111820] dark:text-[#F1F5F9]'
+                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -1812,7 +1855,7 @@ const StakdShell: React.FC = () => {
                 setSpaceSwitcherOpen(false);
                 navigateTo('settings');
               }}
-              className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C192B] transition"
+              className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C1C21] transition"
             >
               <Settings className="h-3.5 w-3.5" />
               {spaces.length > 0 ? 'Manage spaces & invites' : 'Create or join a shared space'}
@@ -1951,7 +1994,7 @@ const StakdShell: React.FC = () => {
               exit={{opacity: 0, y: -10, scale: 0.95}}
               transition={FLUID_SPRINGS.disclosure}
               style={{transformOrigin: 'top center'}}
-              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#14121F]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >
               <Compass className="h-4 w-4 text-brand-ink shrink-0" />
               <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">
@@ -2015,13 +2058,12 @@ const StakdShell: React.FC = () => {
           />
         </LazyModalGate>
 
-        <LazyModalGate open={notificationsOpen}>
-          <NotificationsSheet
-            open={notificationsOpen}
-            onClose={() => setNotificationsOpen(false)}
-            onNavigate={navigateTo}
-          />
-        </LazyModalGate>
+        <NotificationsSheet
+          open={notificationsOpen}
+          desktopAnchorRef={desktopBellRef}
+          onClose={() => setNotificationsOpen(false)}
+          onNavigate={navigateTo}
+        />
 
         <OfflineIndicator />
       </div>

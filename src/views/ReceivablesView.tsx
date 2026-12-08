@@ -543,7 +543,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Marco, Jules, Mom"
               value={personName}
               onChange={(e) => setPersonName(e.target.value)}
-              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -557,7 +557,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. BGC dinner split, Grab ride, concert ticket"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -575,7 +575,7 @@ export const ReceivablesView: React.FC = () => {
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
               />
             </div>
             <div>
@@ -600,7 +600,7 @@ export const ReceivablesView: React.FC = () => {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
               />
             </div>
             <div>
@@ -611,7 +611,7 @@ export const ReceivablesView: React.FC = () => {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
               />
             </div>
           </div>
@@ -626,7 +626,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Paying via GCash on payday"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
             />
           </div>
 

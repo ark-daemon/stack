@@ -100,9 +100,9 @@ function useIsDesktopViewport(): boolean {
   return isDesktop;
 }
 
-const TOASTER_OFFSET = {bottom: 20} as const;
+const TOASTER_OFFSET = {top: 16} as const;
 const TOASTER_MOBILE_OFFSET = {top: 64, left: 16, right: 16} as const;
-const TOASTER_STYLE = {zIndex: 60} as const;
+const TOASTER_STYLE = {zIndex: 9990, pointerEvents: 'none'} as const;
 const TOASTER_OPTIONS = {
   unstyled: true,
   classNames: {
@@ -112,6 +112,7 @@ const TOASTER_OPTIONS = {
 
 export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const isDesktop = useIsDesktopViewport();
+  void isDesktop;
 
   const dismissToast = useCallback(() => {
     sonnerToast.dismiss();
@@ -123,7 +124,7 @@ export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children})
     if (tone === 'success') triggerHaptic('success');
     else if (tone === 'danger') triggerHaptic('warning');
 
-    const duration = options?.durationMs ?? (options?.onAction ? 4800 : 3200);
+    const duration = options?.durationMs ?? (options?.onAction ? 4500 : 2800);
 
     sonnerToast.custom(
       (toastId) => (
@@ -148,7 +149,7 @@ export const ToastProvider: React.FC<{children: React.ReactNode}> = ({children})
     <ToastContext.Provider value={value}>
       {children}
       <Toaster
-        position={isDesktop ? 'bottom-center' : 'top-center'}
+        position="top-center"
         expand={false}
         visibleToasts={3}
         gap={8}

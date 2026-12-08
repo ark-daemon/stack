@@ -266,7 +266,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                     setError('');
                     setShowEditor(true);
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New routine</span>
@@ -315,7 +315,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         type="button"
                         onClick={() => loadTemplateIntoEditor(routine, false)}
                         aria-label={`Edit ${routine.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -323,7 +323,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         type="button"
                         onClick={() => void handleDeleteRoutine(routine)}
                         aria-label={`Delete ${routine.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -347,7 +347,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 key={tpl.id}
                 type="button"
                 onClick={() => loadTemplateIntoEditor(tpl, true)}
-                className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] p-2.5 text-left hover:border-brand-ink/45 hover:bg-[#E6E6FA]/50 dark:hover:bg-[#21203B]/70 transition"
+                className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-2.5 text-left hover:border-brand-ink/45 hover:bg-[#E6E6FA]/50 dark:hover:bg-[#21203B]/70 transition"
               >
                 <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   {tpl.name}
@@ -364,7 +364,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
         {showEditor && (
           <form
             onSubmit={handleSave}
-            className="rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC]/75 dark:bg-[#0F0D18]/80 p-3.5 sm:p-4 space-y-3.5"
+            className="rounded-2xl border border-[#DDD7F2] dark:border-[#2C2744] bg-[#F8F7FC]/75 dark:bg-[#0E0E11]/80 p-3.5 sm:p-4 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -401,7 +401,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. To Office (Normal)"
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -432,7 +432,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
               {legs.map((leg, idx) => (
                 <div
                   key={leg.id}
-                  className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] p-2.5 space-y-2"
+                  className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] p-2.5 space-y-2"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -447,7 +447,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                       }
                       placeholder={`Stop ${idx + 1} (e.g. Jeep, MRT, Coffee)`}
                       aria-label={`Leg ${idx + 1} label`}
-                      className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                      className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
                     />
                     <input
                       type="number"
@@ -464,7 +464,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                       }
                       placeholder="0.00"
                       aria-label={`Leg ${idx + 1} amount`}
-                      className="w-24 shrink-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                      className="w-24 shrink-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
                     />
                     {legs.length > 1 && (
                       <button
@@ -510,7 +510,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                     />
                   </div>
 
-                  <div className="flex items-center gap-1.5 rounded-xl bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 rounded-xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
                     <Hash className="h-3 w-3 shrink-0 text-[#738291]" />
                     <input
                       type="text"

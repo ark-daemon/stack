@@ -242,7 +242,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           data-account-card={acc.id}
           className="surface-card rounded-2xl overflow-hidden transition"
         >
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1B182A] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21] transition">
             <button
               type="button"
               onClick={() => {
@@ -316,7 +316,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 type="button"
                 onClick={() => openEditAccount(acc)}
                 aria-label={`Edit ${acc.name}`}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink transition"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink transition"
               >
                 <Edit3 className="h-3.5 w-3.5" />
               </button>
@@ -325,7 +325,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
           {/* Expandable Pockets + Recent Activity Drawer inside Compact Card */}
           {isExpanded && (
-            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0F0D18]/85 px-3.5 py-3 space-y-3">
+            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0E0E11]/85 px-3.5 py-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
                   Spendable:{' '}
@@ -338,7 +338,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openReconcileAccount(acc)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-2 text-[11px] font-semibold text-brand-ink"
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-[11px] font-semibold text-brand-ink"
                     >
                       <Scale className="h-3 w-3" />
                       Update balance
@@ -364,7 +364,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {accPockets.map((pocket) => (
                     <div
                       key={pocket.id}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#14121F] px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#141417] px-2.5 py-1.5 text-xs"
                     >
                       <span className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
                         {pocket.name}
@@ -377,7 +377,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                            className="rounded-lg bg-[#F1F0F6] dark:bg-[#231F36] px-2 py-0.5 text-[10px] font-semibold text-brand-ink"
+                            className="rounded-lg bg-[#F1F0F6] dark:bg-[#242429] px-2 py-0.5 text-[10px] font-semibold text-brand-ink"
                           >
                             Move
                           </button>
@@ -460,7 +460,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {togetherSpace && acc.scope !== 'together' && (
                     <span
                       title={`Private — hidden from ${togetherSpace.name}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1E1B2E] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
                       <span>Private</span>
@@ -498,7 +498,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openReconcileAccount(acc)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
                     aria-label={`Update balance for ${acc.name}`}
                   >
                     <Scale className="h-3.5 w-3.5" />
@@ -508,7 +508,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditAccount(acc)}
-                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                     aria-label={`Edit ${acc.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -664,7 +664,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#14121F] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
+                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
                             >
                               <ArrowLeftRight className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                               Move
@@ -672,7 +672,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'details')}
-                              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C192B] transition"
+                              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] transition"
                               aria-label={`Edit ${pocket.name}`}
                             >
                               <Edit3 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -681,7 +681,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         </div>
 
                         {pocket.targetAmount > 0 && (
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
                             <div
                               className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
                               style={{transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`}}
@@ -791,7 +791,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {togetherSpace && (
                     <span
                       title={`Private — hidden from ${togetherSpace.name}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1E1B2E] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
                       <span>Private</span>
@@ -813,7 +813,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onClick={() => onNavigate('credit_cards')}
                 aria-label={`Manage ${card.name} in Credit Cards`}
                 title="Manage in Credit Cards"
-                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
               >
                 <ArrowUpRight className="h-4 w-4" />
               </button>
@@ -862,7 +862,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
           {/* Credit utilization bar */}
           <div className="mt-3.5 space-y-1.5">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
               <div
                 className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   util > 70
@@ -892,7 +892,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
 
         {/* Footer: recent activity + quick Pay shortcut */}
-        <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/70 px-5 sm:px-6 py-2.5">
+        <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/70 px-5 sm:px-6 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -1045,7 +1045,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 aria-pressed={layoutMode === 'list'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
                   layoutMode === 'list'
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -1058,7 +1058,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 aria-pressed={layoutMode === 'cards'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
                   layoutMode === 'cards'
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -1086,7 +1086,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   aria-pressed={density === opt.id}
                   className={`inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
                     density === opt.id
-                      ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -1101,7 +1101,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenTransfer()}
-                className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] active:scale-[0.98] transition whitespace-nowrap"
+                className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] active:scale-[0.98] transition whitespace-nowrap"
               >
                 <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
                 Transfer

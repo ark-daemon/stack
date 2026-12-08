@@ -438,7 +438,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
           >
             Cancel
           </button>
@@ -452,7 +452,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           <button
             type="button"
             onClick={() => setStep('upload')}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Choose another file
@@ -479,7 +479,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           <button
             type="button"
             onClick={() => setStep('map')}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Matching
@@ -506,7 +506,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
           >
             Close
           </button>
@@ -541,7 +541,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       <div className="space-y-5">
         {/* Compact 3-Step Indicator */}
         {(step === 'upload' || step === 'map' || step === 'preview') && (
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F3F9] dark:bg-[#0F0D18] p-1 border border-[#15102A]/[0.05] dark:border-white/[0.06]">
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F3F9] dark:bg-[#0E0E11] p-1 border border-[#15102A]/[0.05] dark:border-white/[0.06]">
             {[
               {id: 'upload', num: 1, label: 'Upload File'},
               {id: 'map', num: 2, label: 'Match Columns'},
@@ -556,7 +556,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   key={item.id}
                   className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] sm:text-xs font-medium transition ${
                     isActive
-                      ? 'bg-white dark:bg-[#1C192B] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      ? 'bg-white dark:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                       : isPast
                         ? 'text-brand-ink'
                         : 'text-[#738291] dark:text-[#6E7E8F]'
@@ -568,7 +568,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                         : isActive
                           ? 'bg-[#D6D6FF] dark:bg-[#34325D] text-[#34364A] dark:text-[#ECEBFF]'
-                          : 'bg-[#E2E0EC]/70 dark:bg-[#262338] text-[#738291] dark:text-[#8A99A8]'
+                          : 'bg-[#E2E0EC]/70 dark:bg-[#242429] text-[#738291] dark:text-[#8A99A8]'
                     }`}
                   >
                     {isPast ? <Check className="h-2.5 w-2.5" /> : item.num}
@@ -618,7 +618,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               className={`rounded-3xl border-2 border-dashed p-6 sm:p-10 text-center cursor-pointer transition ${
                 dragActive
                   ? 'border-brand-ink bg-[#E6E6FA]/50 dark:bg-[#21203B]/50'
-                  : 'border-[#D4D0E5] dark:border-[#332E4A] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/60 hover:bg-[#F3F1FC] dark:hover:bg-[#171426]'
+                  : 'border-[#D4D0E5] dark:border-[#332E4A] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/60 hover:bg-[#F3F1FC] dark:hover:bg-[#171426]'
               }`}
             >
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
@@ -647,7 +647,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 {CSV_APP_PRESETS.map((p) => (
                   <span
                     key={p.id}
-                    className="inline-flex items-center rounded-xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F] px-2.5 py-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex items-center rounded-xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#141417] px-2.5 py-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     {p.shortLabel}
                   </span>
@@ -724,7 +724,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   Most apps use one Amount column; YNAB and bank exports often split Outflow &amp; Inflow.
                 </p>
               </div>
-              <div className="inline-flex rounded-xl bg-[#F4F3F9] dark:bg-[#0F0D18] p-1 border border-[#15102A]/[0.06] dark:border-white/[0.06] shrink-0">
+              <div className="inline-flex rounded-xl bg-[#F4F3F9] dark:bg-[#0E0E11] p-1 border border-[#15102A]/[0.06] dark:border-white/[0.06] shrink-0">
                 {[
                   {id: 'single' as const, label: 'Single Amount'},
                   {id: 'split' as const, label: 'Outflow / Inflow'},
@@ -735,7 +735,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     onClick={() => setAmountMode(opt.id)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                       amountMode === opt.id
-                        ? 'bg-white dark:bg-[#1C192B] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'bg-white dark:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -934,7 +934,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <label className="mb-1 block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                       Default Space Visibility
                     </label>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white dark:bg-[#14121F] p-1 border border-[#E2E0EC] dark:border-[#262338]">
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white dark:bg-[#141417] p-1 border border-[#E2E0EC] dark:border-[#26262C]">
                       {[
                         {id: 'mine' as const, label: 'Mine (Private)'},
                         {id: 'together' as const, label: togetherSpace.name},
@@ -1000,7 +1000,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 {Object.entries(preview.totalsByCurrency).map(([ccy, totals]) => (
                   <div
                     key={ccy}
-                    className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#14121F] px-3 py-1.5"
+                    className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#141417] px-3 py-1.5"
                   >
                     <span className="font-semibold text-[#111820] dark:text-[#F1F5F9]">{ccy}</span>
                     {totals.expense > 0 && (
@@ -1127,7 +1127,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
             {/* Filter Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[#F4F3F9] dark:bg-[#0F0D18] p-1 border border-[#15102A]/[0.05] dark:border-white/[0.06]">
+              <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[#F4F3F9] dark:bg-[#0E0E11] p-1 border border-[#15102A]/[0.05] dark:border-white/[0.06]">
                 {[
                   {id: 'all' as const, label: `All (${preview.rows.length})`},
                   {id: 'ready' as const, label: `Ready (${preview.readyCount})`},
@@ -1140,7 +1140,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     onClick={() => setPreviewFilter(tab.id)}
                     className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tabular-nums transition ${
                       previewFilter === tab.id
-                        ? 'bg-white dark:bg-[#1C192B] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'bg-white dark:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -1159,7 +1159,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
             <div className="hidden sm:block rounded-2xl border border-[#15102A]/[0.08] dark:border-white/[0.08] overflow-hidden">
               <div className="max-h-72 overflow-y-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 z-10 bg-[#F4F3F9] dark:bg-[#0F0D18] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                  <thead className="sticky top-0 z-10 bg-[#F4F3F9] dark:bg-[#0E0E11] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
                     <tr>
                       <th className="py-2.5 px-3 w-8">Use</th>
                       <th className="py-2.5 px-2.5">Date</th>
@@ -1181,7 +1181,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                             row.status === 'error'
                               ? 'bg-[#FCEEEF]/50 dark:bg-[#32171D]/40'
                               : included
-                                ? 'bg-white dark:bg-[#14121F]'
+                                ? 'bg-white dark:bg-[#141417]'
                                 : 'bg-[#F9F8FC] dark:bg-[#110F1B] opacity-70'
                           }`}
                         >
@@ -1278,7 +1278,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     className={`rounded-2xl border p-3 ${
                       row.status === 'error'
                         ? 'border-[#C84050]/25 bg-[#FCEEEF]/60 dark:bg-[#32171D]/40'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#14121F]'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#141417]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1370,7 +1370,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               aria-valuenow={progressPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="mx-auto h-2 max-w-md rounded-full bg-[#E2E0EC]/80 dark:bg-[#262338] overflow-hidden"
+              className="mx-auto h-2 max-w-md rounded-full bg-[#E2E0EC]/80 dark:bg-[#242429] overflow-hidden"
             >
               <div
                 className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-200"

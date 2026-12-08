@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/onboarding.test.ts src/lib/routines.test.ts src/lib/paydaySplit.test.ts src/lib/recurring.test.ts src/lib/supabaseStore.test.ts src/lib/triggerOrigin.test.ts src/lib/format.test.ts src/lib/quickEntry.test.ts src/lib/autoCategorize.test.ts src/lib/deviceDetect.test.ts src/lib/financeMetrics.test.ts src/lib/csvImport.test.ts src/lib/googleIdentity.test.ts"
+    "test": "tsx --test src/lib/onboarding.test.ts src/lib/routines.test.ts src/lib/paydaySplit.test.ts src/lib/recurring.test.ts src/lib/supabaseStore.test.ts src/lib/triggerOrigin.test.ts src/lib/format.test.ts src/lib/quickEntry.test.ts src/lib/autoCategorize.test.ts src/lib/deviceDetect.test.ts src/lib/financeMetrics.test.ts src/lib/csvImport.test.ts src/lib/googleIdentity.test.ts src/lib/desktopPolish.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",

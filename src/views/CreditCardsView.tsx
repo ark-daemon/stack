@@ -301,7 +301,7 @@ export const CreditCardsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openModal(card)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                     aria-label={`Edit ${card.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -371,7 +371,7 @@ export const CreditCardsView: React.FC = () => {
                       />
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C192B]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
                     <div
                       className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                         rawPct >= 50
@@ -389,7 +389,7 @@ export const CreditCardsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openActionSheet(card, 'charge')}
-                    className="flex-1 min-h-[44px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                   >
                     + Log Charge
                   </button>
@@ -434,7 +434,7 @@ export const CreditCardsView: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     Cancel
                   </button>
@@ -475,7 +475,7 @@ export const CreditCardsView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. BPI Amore Cashback"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -488,7 +488,7 @@ export const CreditCardsView: React.FC = () => {
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
                 placeholder="e.g. BPI, UnionBank, BDO"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -507,7 +507,7 @@ export const CreditCardsView: React.FC = () => {
                 required
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -523,7 +523,7 @@ export const CreditCardsView: React.FC = () => {
                 required
                 value={statementBalance}
                 onChange={(e) => setStatementBalance(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -555,7 +555,7 @@ export const CreditCardsView: React.FC = () => {
                 max="31"
                 value={statementDay}
                 onChange={(e) => setStatementDay(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -569,7 +569,7 @@ export const CreditCardsView: React.FC = () => {
                 max="31"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -584,7 +584,7 @@ export const CreditCardsView: React.FC = () => {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Auto-debit, cashback perks"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </form>
@@ -629,7 +629,7 @@ export const CreditCardsView: React.FC = () => {
               value={actionAmount}
               onChange={(e) => setActionAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             {actionMode === 'pay' && actionCard && actionCard.statementBalance > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -650,7 +650,7 @@ export const CreditCardsView: React.FC = () => {
                   onClick={() =>
                     setActionAmount(String(Math.round(actionCard.statementBalance * 50) / 100))
                   }
-                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                 >
                   50%
                 </button>
@@ -661,7 +661,7 @@ export const CreditCardsView: React.FC = () => {
                       String(Math.max(500, Math.round(actionCard.statementBalance * 0.05)))
                     )
                   }
-                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                  className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                 >
                   Est. Min Due
                 </button>
@@ -682,7 +682,7 @@ export const CreditCardsView: React.FC = () => {
                   value={actionMerchant}
                   onChange={(e) => setActionMerchant(e.target.value)}
                   placeholder="e.g. Power Mac, Landers, Uniqlo"
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
               <div>

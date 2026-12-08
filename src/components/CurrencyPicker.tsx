@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, ChevronDown, Search, X} from './icons';
+import {CurrencyFlag} from './CurrencyFlag';
 import {FloatingPopover} from './FloatingPopover';
 import {
   buildQuickPickCurrencies,
@@ -72,7 +73,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
       className="p-2.5 space-y-2"
     >
       {/* Multi-field instant search */}
-      <div className="flex items-center gap-2 rounded-xl border border-[#ECEBF5] dark:border-[#262338] bg-[#F8F8FC] dark:bg-[#0F0D18] px-2.5 py-1.5 focus-within:border-brand-ink">
+      <div className="flex items-center gap-2 rounded-xl border border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 py-1.5 focus-within:border-brand-ink">
         <Search className="h-3.5 w-3.5 shrink-0 text-[#6E6C7A] dark:text-[#9B97B0]" />
         <input
           ref={searchRef}
@@ -105,20 +106,19 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
           </p>
           <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             {DOLLAR_CURRENCIES.map((code) => {
-              const item = getCurrencyPickerItem(code);
               const active = value === code;
               return (
                 <button
                   key={`amb_${code}`}
                   type="button"
                   onClick={() => handleSelect(code)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
                     active
                       ? 'border-brand-ink bg-primary text-primary-foreground'
-                      : 'border-[#ECEBF5] dark:border-[#262338] bg-[#F8F8FC] dark:bg-[#19162B] text-[#1E1D26] dark:text-[#F2F1FA] hover:border-brand-ink/45'
+                      : 'border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#141417] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
                   }`}
                 >
-                  <span aria-hidden="true">{item.flag}</span>
+                  <CurrencyFlag code={code} size="sm" />
                   <span>{code}</span>
                 </button>
               );
@@ -143,15 +143,13 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                   type="button"
                   onClick={() => handleSelect(code)}
                   title={`${item.code} · ${item.name}`}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
                     active
                       ? 'border-brand-ink bg-accent text-brand-ink'
-                      : 'border-[#ECEBF5] dark:border-[#262338] bg-[#F8F8FC] dark:bg-[#19162B] text-[#1E1D26] dark:text-[#F2F1FA] hover:border-brand-ink/45'
+                      : 'border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#141417] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
                   }`}
                 >
-                  <span aria-hidden="true" className="text-xs leading-none">
-                    {item.flag}
-                  </span>
+                  <CurrencyFlag code={item.code} size="sm" />
                   <span>{item.code}</span>
                 </button>
               );
@@ -183,13 +181,11 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                 className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
                   active
                     ? 'bg-accent text-brand-ink'
-                    : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F8F8FC] dark:hover:bg-[#1E1A30]'
+                    : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F8F8FC] dark:hover:bg-[#1C1C21]'
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span aria-hidden="true" className="text-base leading-none shrink-0">
-                    {item.flag}
-                  </span>
+                  <CurrencyFlag code={item.code} size="md" />
                   <span className="min-w-0 truncate text-xs">
                     <span className="font-semibold tabular-nums">{item.code}</span>
                     <span className="mx-1 opacity-45">·</span>
@@ -261,14 +257,12 @@ export const CurrencyPicker: React.FC<CurrencyPickerProps> = ({
         }}
         className={`w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-sm transition disabled:opacity-60 ${
           open
-            ? 'border-brand-ink bg-white dark:bg-[#14121F] ring-2 ring-brand-ink/20'
-            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+            ? 'border-brand-ink bg-white dark:bg-[#141417] ring-2 ring-brand-ink/20'
+            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
         } ${className}`}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <span aria-hidden="true" className="text-base leading-none shrink-0">
-            {selected.flag}
-          </span>
+          <CurrencyFlag code={selected.code} size="md" />
           {compactTrigger ? (
             <span className="font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate">
               {selected.code}

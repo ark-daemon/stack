@@ -106,7 +106,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
         className={`w-full min-h-[46px] flex items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-left transition disabled:opacity-60 ${
           open
             ? 'border-brand-ink bg-[#F5F4FD] dark:bg-[#1B1830] ring-2 ring-brand-ink/15'
-            : 'border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] hover:border-brand-ink/40'
+            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
         }`}
       >
         <span className="flex items-center gap-2.5 min-w-0">
@@ -139,7 +139,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
             exit={{opacity: 0, y: -4}}
             transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
           >
-            <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-white dark:bg-[#100E1B] p-2.5 sm:p-3 space-y-2.5 shadow-sm">
+            <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#111114] p-2.5 sm:p-3 space-y-2.5 shadow-sm">
               {/* Top Controls: Icons Search + Icons/Emoji Tabs */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 {tab === 'icons' ? (
@@ -152,7 +152,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                       placeholder="Search icons..."
                       aria-label="Search icons"
                       enterKeyHint="search"
-                      className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#161326] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141417] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
                     />
                     {search && (
                       <button
@@ -186,7 +186,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                     }}
                     className={`min-h-[30px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                       tab === 'icons'
-                        ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -202,7 +202,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                     }}
                     className={`min-h-[30px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                       tab === 'emoji'
-                        ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -236,7 +236,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                                 className={`flex min-h-[38px] items-center justify-center rounded-xl border transition ${
                                   active
                                     ? 'border-brand-ink bg-accent text-brand-ink'
-                                    : 'border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B]'
+                                    : 'border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
                                 }`}
                               >
                                 <CategoryIcon icon={opt.key} className="h-4 w-4" />
@@ -251,7 +251,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               ) : (
                 <Suspense
                   fallback={
-                    <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-[#ECEBF5] dark:border-[#262338] bg-[#F8F8FC] dark:bg-[#141222] text-xs font-medium text-[#6E6C7A] dark:text-[#9B97B0]">
+                    <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#141222] text-xs font-medium text-[#6E6C7A] dark:text-[#9B97B0]">
                       Loading emoji catalog…
                     </div>
                   }

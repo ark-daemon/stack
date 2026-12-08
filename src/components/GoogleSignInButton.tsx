@@ -218,7 +218,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           data-google-fallback-btn
           disabled={disabled || fallbackBusy}
           onClick={() => void handleFallbackClick()}
-          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] dark:border-white/[0.16] bg-white dark:bg-[#1E1B2E] px-5 text-sm font-semibold text-[#1F1F2B] dark:text-[#F3F2FA] shadow-xs hover:bg-[#F8F7FC] dark:hover:bg-[#26223A] disabled:opacity-60 transition"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] dark:border-white/[0.16] bg-white dark:bg-[#1C1C21] px-5 text-sm font-semibold text-[#1F1F2B] dark:text-[#F3F2FA] shadow-xs hover:bg-[#F8F7FC] dark:hover:bg-[#26223A] disabled:opacity-60 transition"
         >
           {fallbackBusy ? (
             <>
@@ -252,7 +252,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         {status === 'loading' && !verifying && (
           <div
             aria-hidden="true"
-            className="shimmer-block absolute inset-0 h-[44px] rounded-full border border-[#E2E0EC] dark:border-[#262338]"
+            className="shimmer-block absolute inset-0 h-[44px] rounded-full border border-[#E2E0EC] dark:border-[#26262C]"
           />
         )}
 

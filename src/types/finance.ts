@@ -414,11 +414,14 @@ export interface CreditCard {
   updatedAt?: Timestamp;
 }
 
+export type LoanKind = 'installment' | 'revolving' | 'short_term';
+
 export interface Loan {
   id: string;
   ownerId: string;
   name: string;
   provider: string;
+  loanKind?: LoanKind;
   remainingBalance: number;
   monthlyInstallment: number;
   remainingMonths: number;
@@ -428,6 +431,8 @@ export interface Loan {
   secondDueDay?: number;
   currency: CurrencyCode;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -1395,23 +1400,163 @@ export const INSTITUTION_DIRECTORY: InstitutionDirectoryItem[] = [
   },
 ];
 
-export const OLA_LOAN_PRESETS: {
+export interface OlaLoanPreset {
   name: string;
   provider: string;
+  loanKind: LoanKind;
+  paymentFrequency: LoanPaymentFrequency;
+  defaultMonths: number;
   typicalFeePct: number;
-}[] = [
-  {name: 'GLoan', provider: 'GCash', typicalFeePct: 2.59},
-  {name: 'GGives', provider: 'GCash', typicalFeePct: 2.99},
-  {name: 'GCredit', provider: 'GCash', typicalFeePct: 3.99},
-  {name: 'Maya Credit', provider: 'Maya', typicalFeePct: 3.99},
-  {name: 'SPayLater', provider: 'Shopee', typicalFeePct: 3.5},
-  {name: 'SLoan', provider: 'Shopee', typicalFeePct: 3.95},
-  {name: 'Billease', provider: 'Billease', typicalFeePct: 3.49},
-  {name: 'Tala', provider: 'Tala', typicalFeePct: 4.5},
-  {name: 'Home Credit', provider: 'Home Credit', typicalFeePct: 2.9},
-  {name: 'Atome', provider: 'Atome', typicalFeePct: 2.5},
-  {name: 'JuanHand', provider: 'JuanHand', typicalFeePct: 4.9},
-  {name: 'LazPayLater', provider: 'Lazada', typicalFeePct: 3.5},
+  termsHint: string;
+}
+
+export const OLA_LOAN_PRESETS: OlaLoanPreset[] = [
+  {
+    name: 'GLoan',
+    provider: 'GCash',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 6,
+    typicalFeePct: 2.59,
+    termsHint: 'Monthly · 6–12 mos · 1.59%–6.99%/mo + 3%–5% upfront fee',
+  },
+  {
+    name: 'GGives',
+    provider: 'GCash',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 6,
+    typicalFeePct: 2.99,
+    termsHint: 'Monthly · 6–12 mos · 0%–5.49%/mo',
+  },
+  {
+    name: 'GCredit',
+    provider: 'GCash',
+    loanKind: 'revolving',
+    paymentFrequency: 'monthly',
+    defaultMonths: 0,
+    typicalFeePct: 5.0,
+    termsHint: 'Revolving Credit Line · 45-day cycle · 5%–7%/mo prorated daily',
+  },
+  {
+    name: 'Maya Easy Credit',
+    provider: 'Maya',
+    loanKind: 'revolving',
+    paymentFrequency: 'monthly',
+    defaultMonths: 0,
+    typicalFeePct: 3.99,
+    termsHint: 'Revolving Credit Line · 30-day cycle · 3.99% service fee + DST',
+  },
+  {
+    name: 'SPayLater',
+    provider: 'Shopee',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 3,
+    typicalFeePct: 2.5,
+    termsHint: 'Monthly (1/3/6/12 mos) · 0%–5%/mo + processing fee',
+  },
+  {
+    name: 'SLoan',
+    provider: 'Shopee',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 6,
+    typicalFeePct: 3.5,
+    termsHint: 'Monthly · 3–12 mos · typical 3.5%/mo',
+  },
+  {
+    name: 'LazPayLater',
+    provider: 'Lazada/CIMB',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 3,
+    typicalFeePct: 2.5,
+    termsHint: 'Monthly (1/3/6/9/12 mos) · 1%–5%/mo + DST',
+  },
+  {
+    name: 'BillEase',
+    provider: 'BillEase',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 6,
+    typicalFeePct: 3.49,
+    termsHint: 'Monthly or 2×/mo · typical 3.49%/mo',
+  },
+  {
+    name: 'Atome',
+    provider: 'Atome',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 3,
+    typicalFeePct: 0,
+    termsHint: '3-month BNPL default · 0% interest (₱300 late fee)',
+  },
+  {
+    name: 'Tala',
+    provider: 'Tala',
+    loanKind: 'short_term',
+    paymentFrequency: 'monthly',
+    defaultMonths: 2,
+    typicalFeePct: 12.0,
+    termsHint: 'Short-term (30–61 days) · ~0.43%/day (~12%/mo)',
+  },
+  {
+    name: 'Home Credit',
+    provider: 'Home Credit',
+    loanKind: 'installment',
+    paymentFrequency: 'monthly',
+    defaultMonths: 12,
+    typicalFeePct: 3.0,
+    termsHint: 'Monthly · 6–24 mos · typical 3.0%/mo',
+  },
+  {
+    name: 'JuanHand',
+    provider: 'JuanHand',
+    loanKind: 'short_term',
+    paymentFrequency: 'monthly',
+    defaultMonths: 3,
+    typicalFeePct: 4.5,
+    termsHint: 'Short-term (1–3 mos) · editable monthly rate',
+  },
+];
+
+export interface InsuranceProviderPreset {
+  provider: string;
+  defaultPolicyName: string;
+  policyType: InsurancePolicyType;
+  group: 'Life / VUL' | 'HMO' | 'Car / Non-Life';
+  defaultCycle: BillingCycle;
+}
+
+export const PH_INSURANCE_PRESETS: InsuranceProviderPreset[] = [
+  // Life / VUL
+  {provider: 'Sun Life', defaultPolicyName: 'Sun Life VUL / Term', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'Pru Life UK', defaultPolicyName: 'Pru Life UK VUL', policyType: 'life', group: 'Life / VUL', defaultCycle: 'monthly'},
+  {provider: 'FWD', defaultPolicyName: 'FWD Life / Health', policyType: 'life', group: 'Life / VUL', defaultCycle: 'monthly'},
+  {provider: 'Allianz PNB Life', defaultPolicyName: 'Allianz PNB Life', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'AXA Philippines', defaultPolicyName: 'AXA Life / Health', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'Insular Life (InLife)', defaultPolicyName: 'InLife Protection', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'BDO Life', defaultPolicyName: 'BDO Life Plan', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'BPI AIA', defaultPolicyName: 'BPI AIA Life', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'Manulife', defaultPolicyName: 'Manulife Plan', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'AIA Philippines', defaultPolicyName: 'AIA Critical Protect', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  {provider: 'Singlife', defaultPolicyName: 'Singlife Protect', policyType: 'life', group: 'Life / VUL', defaultCycle: 'monthly'},
+  {provider: 'Cocolife', defaultPolicyName: 'Cocolife Plan', policyType: 'life', group: 'Life / VUL', defaultCycle: 'quarterly'},
+  // HMO
+  {provider: 'Maxicare', defaultPolicyName: 'Maxicare HMO', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  {provider: 'Intellicare', defaultPolicyName: 'Intellicare HMO', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  {provider: 'MediCard', defaultPolicyName: 'MediCard HMO', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  {provider: 'iCare', defaultPolicyName: 'iCare HMO', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  {provider: 'PhilCare', defaultPolicyName: 'PhilCare HMO', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  {provider: 'Pacific Cross', defaultPolicyName: 'Pacific Cross Medical', policyType: 'health', group: 'HMO', defaultCycle: 'yearly'},
+  // Car / Non-Life
+  {provider: 'Pioneer', defaultPolicyName: 'Pioneer Auto / Non-Life', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
+  {provider: 'PGA', defaultPolicyName: 'PGA Comprehensive Car', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
+  {provider: 'Malayan', defaultPolicyName: 'Malayan Auto / Home', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
+  {provider: 'Standard Insurance', defaultPolicyName: 'Standard Auto Insurance', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
+  {provider: 'Stronghold', defaultPolicyName: 'Stronghold CTPL / Auto', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
+  {provider: 'BPI/MS', defaultPolicyName: 'BPI/MS Motor / Non-Life', policyType: 'auto', group: 'Car / Non-Life', defaultCycle: 'yearly'},
 ];
 
 export const TRACK_MODULES: {

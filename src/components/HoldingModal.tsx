@@ -422,7 +422,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition whitespace-nowrap ${
                     active
                       ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                      : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
                   <AssetClassIcon assetClass={cls} className="h-3.5 w-3.5 shrink-0" />
@@ -470,7 +470,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                                   ? 'e.g. Coffee Shop Equity'
                                   : 'e.g. Asset Name'
               }
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -499,7 +499,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                       ? 'BTC / SOL'
                       : 'Optional'
               }
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>
@@ -528,7 +528,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 value={customInstitution}
                 onChange={(e) => setCustomInstitution(e.target.value)}
                 placeholder="Enter custom broker, bank, or wallet"
-                className="mt-2 w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none transition"
+                className="mt-2 w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none transition"
               />
             )}
           </div>
@@ -560,7 +560,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 }}
                 className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
                   entryMode === 'units'
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -575,7 +575,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 }}
                 className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
                   entryMode === 'lump_sum'
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -616,7 +616,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={quantity}
                   onChange={(e) => handleQuantityChange(e.target.value)}
                   placeholder="e.g. 10 or 0.05"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -637,7 +637,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
@@ -659,7 +659,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={avgBuyPrice}
                   onChange={(e) => handleAvgBuyChange(e.target.value)}
                   placeholder="Auto-syncs total cost"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -679,7 +679,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={costBasis}
                   onChange={(e) => handleCostBasisChange(e.target.value)}
                   placeholder="Auto-syncs avg price"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
@@ -709,7 +709,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
@@ -735,7 +735,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     value={costBasis}
                     onChange={(e) => handleCostBasisChange(e.target.value)}
                     placeholder="Defaults to current value"
-                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               </div>
@@ -744,7 +744,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         )}
 
         {/* Live Valuation & Unrealized P&L Preview */}
-        <div className="rounded-2xl bg-[#F1F0F6]/85 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-1.5">
+        <div className="rounded-2xl bg-[#F1F0F6]/85 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
               {assetClass === 'debt' ? 'Net Worth Deduction' : 'Current Position Value'}
@@ -794,7 +794,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
         {/* Already Owned Toggle (New Positions Only) */}
         {!editing && assetClass !== 'debt' && (
-          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0F0D18] p-3.5 space-y-3">
+          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -814,7 +814,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   setAlreadyOwned((prev) => !prev);
                 }}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                  alreadyOwned ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#312D46]'
+                  alreadyOwned ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                 }`}
               >
                 <span
@@ -880,7 +880,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     onClick={() => setLiquidityTierOverride(tier === inferredTier ? null : tier)}
                     className={`min-h-[36px] rounded-xl text-xs font-medium transition ${
                       active
-                        ? 'bg-white dark:bg-[#262338] text-brand-ink shadow-xs'
+                        ? 'bg-white dark:bg-[#242429] text-brand-ink shadow-xs'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
@@ -911,7 +911,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 value={apr}
                 onChange={(e) => setApr(e.target.value)}
                 placeholder={assetClass === 'govt_savings' ? '7.05' : '5.50'}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           )}
@@ -930,7 +930,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Maturity date, thesis, or target allocation"
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>

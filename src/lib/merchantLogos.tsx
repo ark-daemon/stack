@@ -229,7 +229,7 @@ export function getMerchantCdnLogoUrl(domain?: string): string | null {
   }
   const logoDevKey = env?.VITE_LOGO_DEV_KEY?.trim();
   if (logoDevKey) {
-    return `https://img.logo.dev/${encodeURIComponent(domain)}?token=${encodeURIComponent(logoDevKey)}&size=64&format=png`;
+    return `https://img.logo.dev/${encodeURIComponent(domain)}?token=${encodeURIComponent(logoDevKey)}&size=128&format=png`;
   }
   return null;
 }

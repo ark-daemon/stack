@@ -59,14 +59,14 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
           return (
             <div
               key={mod.key}
-              className="flex items-start justify-between gap-3 rounded-2xl bg-[#F1F0F6]/75 dark:bg-[#0F0D18] border border-[#15102A]/[0.05] dark:border-white/[0.06] p-4"
+              className="flex items-start justify-between gap-3 rounded-2xl bg-[#F1F0F6]/75 dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] p-4"
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div
                   className={`mt-0.5 icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                     isActive
                       ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'bg-white dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      : 'bg-white dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
                   <Icon className="h-5 w-5" weight="duotone" />
@@ -106,7 +106,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                 className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition ${
                   isActive
                     ? 'btn-primary'
-                    : 'bg-white dark:bg-[#1C192B] border border-[#E2E0EC] dark:border-[#262338] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#262338]'
+                    : 'bg-white dark:bg-[#1C1C21] border border-[#E2E0EC] dark:border-[#26262C] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#242429]'
                 }`}
               >
                 {isActive && <Check className="h-3.5 w-3.5" />}

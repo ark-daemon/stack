@@ -147,7 +147,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               onClick={() => handleScopeChange('default')}
               className={`min-h-[42px] rounded-xl px-3 text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 scope === 'default'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -158,7 +158,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               onClick={() => handleScopeChange('month')}
               className={`min-h-[42px] rounded-xl px-3 text-xs sm:text-sm font-medium transition truncate ${
                 scope === 'month'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -181,7 +181,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               }}
               className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 mode === 'fixed'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -196,7 +196,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               }}
               className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 mode === 'percent'
-                  ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -226,7 +226,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               value={valueInput}
               onChange={(e) => setValueInput(e.target.value)}
               placeholder={mode === 'percent' ? '25' : '2000'}
-              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition ${
+              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition ${
                 mode === 'fixed' ? 'pl-11 pr-4' : 'pl-4 pr-11'
               }`}
             />
@@ -249,7 +249,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                     className={`min-h-[40px] rounded-xl text-xs font-medium tabular-nums transition ${
                       active
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/40'
-                        : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                        : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
                     {pct}%
@@ -261,7 +261,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
         </div>
 
         {/* Live Month Preview */}
-        <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0F0D18] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2 text-xs sm:text-sm">
+        <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2 text-xs sm:text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
               {monthLabel} Goal
@@ -318,7 +318,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               type="button"
               disabled={saving}
               onClick={handleResetToDefault}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition whitespace-nowrap"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
             >
               <RotateCcw className="h-4 w-4" />
               Reset to Default

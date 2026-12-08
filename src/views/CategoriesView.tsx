@@ -316,8 +316,8 @@ export const CategoriesView: React.FC = () => {
           isDragTarget
             ? 'bg-accent/55 ring-1 ring-inset ring-brand-ink/40'
             : isDraggingThis
-              ? 'opacity-45 bg-[#F8F7FC] dark:bg-[#1C192B]'
-              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+              ? 'opacity-45 bg-[#F8F7FC] dark:bg-[#1C1C21]'
+              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -401,7 +401,7 @@ export const CategoriesView: React.FC = () => {
                 disabled={index === 0}
                 onClick={() => moveCategoryByOffset(cat.id, -1, groupItems)}
                 aria-label={`Move ${cat.name} up`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>
@@ -410,7 +410,7 @@ export const CategoriesView: React.FC = () => {
                 disabled={index === groupItems.length - 1}
                 onClick={() => moveCategoryByOffset(cat.id, 1, groupItems)}
                 aria-label={`Move ${cat.name} down`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
               >
                 <ArrowDown className="h-3.5 w-3.5" />
               </button>
@@ -425,7 +425,7 @@ export const CategoriesView: React.FC = () => {
               setCatModalOpen(true);
             }}
             aria-label={`Edit ${cat.name}`}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-white dark:hover:bg-[#231F36] hover:text-brand-ink transition"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink transition"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -471,7 +471,7 @@ export const CategoriesView: React.FC = () => {
                 setEditingGroup(null);
                 setGroupModalOpen(true);
               }}
-              className="surface-card flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B] transition"
+              className="surface-card flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
             >
               <FolderPlus className="h-4 w-4 shrink-0" />
               Add Group
@@ -511,7 +511,7 @@ export const CategoriesView: React.FC = () => {
                 }}
                 className={`min-h-[32px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
                   typeFilter === tab.id
-                    ? 'bg-white dark:bg-[#262338] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -663,7 +663,7 @@ export const CategoriesView: React.FC = () => {
                         >
                           {group.name}
                         </span>
-                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#231F36] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#242429] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
                           {items.length}
                         </span>
                       </div>
@@ -690,7 +690,7 @@ export const CategoriesView: React.FC = () => {
                           disabled={idx === 0}
                           onClick={() => moveGroupByOffset(group.id, -1)}
                           aria-label={`Move ${group.name} group up`}
-                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
@@ -699,7 +699,7 @@ export const CategoriesView: React.FC = () => {
                           disabled={idx === groupedSections.sections.length - 1}
                           onClick={() => moveGroupByOffset(group.id, 1)}
                           aria-label={`Move ${group.name} group down`}
-                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
@@ -716,7 +716,7 @@ export const CategoriesView: React.FC = () => {
                       }}
                       title="Add category to group"
                       aria-label={`Add category to ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -729,7 +729,7 @@ export const CategoriesView: React.FC = () => {
                       }}
                       title="Edit group"
                       aria-label={`Edit ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -738,7 +738,7 @@ export const CategoriesView: React.FC = () => {
                       type="button"
                       onClick={() => toggleExpand(group.id)}
                       aria-label={isExpanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#231F36] transition"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
                     >
                       <ChevronDown
                         className={`h-4 w-4 transition-transform duration-150 ${
@@ -778,7 +778,7 @@ export const CategoriesView: React.FC = () => {
                   <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     Other Categories
                   </span>
-                  <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#231F36] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                  <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#242429] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
                     {groupedSections.ungrouped.length}
                   </span>
                 </div>

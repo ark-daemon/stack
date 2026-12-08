@@ -303,6 +303,7 @@ export interface CreditCardInput {
 export interface LoanInput {
   name: string;
   provider: string;
+  loanKind?: 'installment' | 'revolving' | 'short_term';
   remainingBalance: number;
   monthlyInstallment: number;
   remainingMonths: number;
@@ -312,6 +313,8 @@ export interface LoanInput {
   secondDueDay?: number;
   currency: CurrencyCode;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
 }
 
 export interface ReceivableInput {
@@ -519,6 +522,17 @@ interface FinanceContextValue {
   ) => Promise<void>;
   deleteRecurringItem: (item: RecurringItem) => Promise<void>;
   markRecurringPaid: (item: RecurringItem, accountOverride?: Account) => Promise<Transaction | null>;
+  revertRecurringPayment: (
+    item: RecurringItem,
+    previousSnapshot: {
+      nextDueDate: string;
+      completedPayments: number;
+      completedTotalAmount: number;
+      status: 'active' | 'paused';
+      lastPaidDate?: string;
+    },
+    loggedTx?: Transaction | null
+  ) => Promise<void>;
   autoDeductedNotices: AutoDeductNotice[];
   dismissAutoDeductedNotice: (id: string) => void;
   saveGoal: (
@@ -707,6 +721,7 @@ const FINANCE_ACTION_KEYS: (keyof FinanceActionsContextValue)[] = [
   'saveRecurringItem',
   'deleteRecurringItem',
   'markRecurringPaid',
+  'revertRecurringPayment',
   'dismissAutoDeductedNotice',
   'saveGoal',
   'deleteGoal',
@@ -1468,7 +1483,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
-    const activeHeaderColor = effectiveTheme === 'dark' ? '#12101D' : '#FFFFFF';
+    const activeHeaderColor = effectiveTheme === 'dark' ? '#0B0B0D' : '#FFFFFF';
     const themeMetas = Array.from(
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     );
@@ -1480,7 +1495,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     } else if (themePreference === 'system') {
       // Restore OS-aware scheme colors when following system preference
       for (const meta of themeMetas) {
-        if (meta.media.includes('dark')) meta.content = '#12101D';
+        if (meta.media.includes('dark')) meta.content = '#0B0B0D';
         else if (meta.media.includes('light')) meta.content = '#FFFFFF';
         else meta.content = activeHeaderColor;
       }
@@ -3046,7 +3061,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user]
+    [user, togetherSpace?.id]
   );
 
   const transferPocketFunds = useCallback(
@@ -4395,6 +4410,42 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, togetherSpace, accounts, creditCards, profile?.displayName, fxRates]
   );
 
+  const revertRecurringPayment = useCallback(
+    async (
+      item: RecurringItem,
+      previousSnapshot: {
+        nextDueDate: string;
+        completedPayments: number;
+        completedTotalAmount: number;
+        status: 'active' | 'paused';
+        lastPaidDate?: string;
+      },
+      loggedTx?: Transaction | null
+    ) => {
+      if (!user) return;
+      const isShared = item.scope === 'together' && Boolean(togetherSpace);
+      const recRef = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'recurringItems', item.id)
+        : doc(db, 'users', user.uid, 'recurringItems', item.id);
+      try {
+        await updateDoc(recRef, {
+          nextDueDate: previousSnapshot.nextDueDate,
+          completedPayments: previousSnapshot.completedPayments,
+          completedTotalAmount: previousSnapshot.completedTotalAmount,
+          status: previousSnapshot.status,
+          lastPaidDate: previousSnapshot.lastPaidDate ?? '',
+          updatedAt: serverTimestamp(),
+        });
+        if (loggedTx) {
+          await deleteTransaction(loggedTx);
+        }
+      } catch (error) {
+        handleCloudError(error, OperationType.WRITE, `recurringItems/${item.id}/revert`);
+      }
+    },
+    [user, togetherSpace, deleteTransaction]
+  );
+
   // Auto-deduct runner: automatically logs due recurring items set to paymentHandling === 'auto'
   useEffect(() => {
     if (!user || dataLoading || (ALLOW_DEMO_FIXTURE && Boolean(breakUiMode))) return;
@@ -4801,7 +4852,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user]
+    [user, togetherSpace?.id]
   );
 
   const deleteCreditCard = useCallback(
@@ -4969,9 +5020,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const docId = existingId || makeSafeDocId('loan');
       const path = `users/${user.uid}/loans/${docId}`;
       const ref = doc(db, 'users', user.uid, 'loans', docId);
+      const resolvedScope: 'mine' | 'together' =
+        input.scope === 'together' && (input.spaceId || togetherSpace?.id) ? 'together' : 'mine';
+      const resolvedSpaceId =
+        resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
         provider: clampString(input.provider || '', 60),
+        loanKind: input.loanKind ?? 'installment',
         remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
         monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
         remainingMonths: Math.round(clampNumber(input.remainingMonths, 0, 600)),
@@ -4983,6 +5039,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           : {secondDueDay: 0}),
         currency: input.currency,
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        scope: resolvedScope,
+        ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {spaceId: ''}),
       };
 
       try {
@@ -5004,7 +5062,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user]
+    [user, togetherSpace?.id]
   );
 
   const deleteLoan = useCallback(
@@ -5307,7 +5365,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user]
+    [user, togetherSpace?.id]
   );
 
   const deleteInsurancePolicy = useCallback(
@@ -5420,7 +5478,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       }
     },
-    [user]
+    [user, togetherSpace?.id]
   );
 
   const deleteForexPosition = useCallback(
@@ -6757,6 +6815,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
+      revertRecurringPayment,
       autoDeductedNotices,
       dismissAutoDeductedNotice,
       saveGoal,
@@ -6880,6 +6939,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
+      revertRecurringPayment,
       autoDeductedNotices,
       dismissAutoDeductedNotice,
       saveGoal,
@@ -7195,11 +7255,16 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       },
       saveLoan: async (input, existingId) => {
         const docId = existingId || makeSafeDocId('loan');
+        const resolvedScope: 'mine' | 'together' =
+          input.scope === 'together' && (input.spaceId || chosenSpaceId) ? 'together' : 'mine';
+        const resolvedSpaceId =
+          resolvedScope === 'together' ? input.spaceId || chosenSpaceId : undefined;
         const nextLoan: Loan = {
           id: docId,
           ownerId: devFixture.user.uid,
           name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
           provider: clampString(input.provider || '', 60),
+          loanKind: input.loanKind ?? 'installment',
           remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
           monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
           remainingMonths: Math.round(clampNumber(input.remainingMonths, 0, 600)),
@@ -7211,6 +7276,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             : {}),
           currency: input.currency,
           note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+          scope: resolvedScope,
+          ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
         };
         if (existingId) {
           setDevLoansOverride(effectiveLoans.map((l) => (l.id === existingId ? nextLoan : l)));
@@ -7301,6 +7368,42 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           );
         }
         return loggedTx;
+      },
+      revertRecurringPayment: async (item, previousSnapshot, loggedTx) => {
+        setDevRecurringOverride((prev) =>
+          (prev ?? devFixture.recurringItems).map((r) =>
+            r.id === item.id
+              ? {
+                  ...r,
+                  nextDueDate: previousSnapshot.nextDueDate,
+                  completedPayments: previousSnapshot.completedPayments,
+                  completedTotalAmount: previousSnapshot.completedTotalAmount,
+                  status: previousSnapshot.status,
+                  lastPaidDate: previousSnapshot.lastPaidDate ?? '',
+                }
+              : r
+          )
+        );
+        if (loggedTx) {
+          setDevTransactionsOverride((prev) =>
+            (prev ?? devFixture.transactions).filter((t) => t.id !== loggedTx.id)
+          );
+          if (loggedTx.accountId) {
+            setDevAccountsOverride((prev) =>
+              (prev ?? devFixture.accounts).map((a) => {
+                if (a.id !== loggedTx.accountId) return a;
+                const delta = convertAmount(
+                  loggedTx.amount,
+                  loggedTx.currency ?? effectiveDevCurrency,
+                  a.currency,
+                  fxRates
+                );
+                const rev = loggedTx.type === 'income' ? -delta : delta;
+                return {...a, balance: Math.round((a.balance + rev) * 100) / 100};
+              })
+            );
+          }
+        }
       },
       saveAccount: async (input, existingId) => {
         const list = [...effectiveAccounts];

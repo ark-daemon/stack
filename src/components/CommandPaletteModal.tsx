@@ -447,7 +447,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       <motion.div
         ref={panelRef}
         style={panelStyle}
-        className="w-full sm:max-w-xl max-h-[85dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#14121F] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet"
+        className="w-full sm:max-w-xl max-h-[85dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -465,7 +465,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/75 focus-within:border-brand-ink/40 transition-colors px-4 py-3 shrink-0">
+        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/75 focus-within:border-brand-ink/40 transition-colors px-4 py-3 shrink-0">
           <Search className="h-4.5 w-4.5 shrink-0 text-[#4E5D6C] dark:text-[#9AA8B6]" />
           <input
             ref={inputRef}
@@ -480,7 +480,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
             aria-label="Close command palette"
           >
             <X className="h-4.5 w-4.5" />
@@ -515,7 +515,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     className={`flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
                       active
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-[#111820] dark:text-[#F1F5F9]'
-                        : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C192B]'
+                        : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -526,7 +526,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                           className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                             active
                               ? 'bg-white dark:bg-[#2B2A4D] text-brand-ink'
-                              : 'bg-[#F1F0F6] dark:bg-[#1C192B] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                              : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]'
                           }`}
                         >
                           {item.icon}
@@ -553,7 +553,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           )}
         </div>
 
-        <div className="hidden lg:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0F0D18]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
+        <div className="hidden lg:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
           <span>↑↓ Navigate · Enter to select · N New Entry · H Privacy</span>
           <span className="tabular-nums">ESC</span>
         </div>

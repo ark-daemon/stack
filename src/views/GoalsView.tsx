@@ -271,7 +271,7 @@ export const GoalsView: React.FC = () => {
               }}
               className={`relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap transition-colors duration-150 ${
                 active
-                  ? 'bg-white dark:bg-[#262338] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -395,7 +395,7 @@ export const GoalsView: React.FC = () => {
                         />
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C192B] overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21] overflow-hidden">
                       <motion.div
                         className={`h-full w-full rounded-full origin-left ${tone.bar}`}
                         initial={false}
@@ -467,7 +467,7 @@ export const GoalsView: React.FC = () => {
                       onClick={(e) => handleQuickStatus(goal, 'completed', e)}
                       title="Mark completed"
                       aria-label={`Mark ${goal.name} completed`}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
+                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                     </button>
@@ -476,7 +476,7 @@ export const GoalsView: React.FC = () => {
                       onClick={(e) => handleQuickStatus(goal, 'archived', e)}
                       title="Archive goal"
                       aria-label={`Archive ${goal.name}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
                     >
                       <Archive className="h-4 w-4" />
                     </button>
@@ -530,7 +530,7 @@ export const GoalsView: React.FC = () => {
               value={contribAmount}
               onChange={(e) => setContribAmount(e.target.value)}
               placeholder="2500"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
             {contributingGoal && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -539,7 +539,7 @@ export const GoalsView: React.FC = () => {
                     key={preset}
                     type="button"
                     onClick={() => setContribAmount(String(preset))}
-                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] transition"
+                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                   >
                     +{preset.toLocaleString()}
                   </button>

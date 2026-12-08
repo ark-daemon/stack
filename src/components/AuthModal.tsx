@@ -152,7 +152,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ref={panelRef}
         data-sheet-panel
         style={panelStyle}
-        className="w-full sm:max-w-[420px] max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-[#15102A]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#14121F] text-[#111820] dark:text-[#F1F5F9] glass-sheet overflow-hidden"
+        className="w-full sm:max-w-[420px] max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-[#15102A]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] glass-sheet overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle & top close bar */}
@@ -177,7 +177,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close sign-in modal"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[#514E66] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[#514E66] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
           >
             <X className="h-5 w-5" />
           </button>
@@ -228,7 +228,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             /* Magic Link Sent Confirmation State */
             <div
               data-magic-link-sent
-              className="mt-6 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] p-5 text-center space-y-3.5"
+              className="mt-6 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-5 text-center space-y-3.5"
             >
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E4F6EE] dark:bg-[#143428] text-[#1F7A5A] dark:text-[#4ADEA8]">
                 <CheckCircle2 className="h-6 w-6" weight="duotone" />
@@ -339,7 +339,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       }}
                       disabled={sendingLink}
                       placeholder="you@example.com"
-                      className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] dark:placeholder:text-[#5E697A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                      className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] dark:placeholder:text-[#5E697A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                     />
                   </div>
                 </div>

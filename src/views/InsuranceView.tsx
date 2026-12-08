@@ -7,14 +7,23 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
   LIMITS,
+  PH_INSURANCE_PRESETS,
   type BillingCycle,
   type CurrencyCode,
   type InsurancePolicy,
   type InsurancePolicyType,
+  type InsuranceProviderPreset,
 } from '../types/finance';
+
+const INSURANCE_PRESET_GROUPS: InsuranceProviderPreset['group'][] = [
+  'Life / VUL',
+  'HMO',
+  'Car / Non-Life',
+];
 
 const POLICY_LABELS: Record<InsurancePolicyType, string> = {
   life: 'Life & Term',
@@ -62,6 +71,8 @@ export const InsuranceView: React.FC = () => {
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [renewalDate, setRenewalDate] = useState(getTodayISO());
   const [polCurrency, setPolCurrency] = useState<CurrencyCode>(currency);
+  const [presetGroupTab, setPresetGroupTab] =
+    useState<InsuranceProviderPreset['group']>('Life / VUL');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -261,41 +272,49 @@ export const InsuranceView: React.FC = () => {
                 className="surface-card rounded-[28px] p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3
-                      dir="auto"
-                      title={pol.name}
-                      className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
-                    >
-                      {pol.name}
-                    </h3>
-                    <div
-                      title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
-                        isOverdue ? 'Overdue · ' : 'Renews '
-                      }${formatShortDate(pol.renewalDate)}`}
-                      className="flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] min-w-0"
-                    >
-                      <span className="truncate min-w-0">
-                        {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
-                      </span>
-                      <span aria-hidden="true" className="hidden sm:inline shrink-0">
-                        ·
-                      </span>
-                      {isOverdue ? (
-                        <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A]">
-                          Overdue · {formatShortDate(pol.renewalDate)}
+                  <div className="flex items-start gap-3 min-w-0">
+                    <AccountLogo
+                      name={pol.provider || pol.name}
+                      institution={pol.provider}
+                      size="md"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <h3
+                        dir="auto"
+                        title={pol.name}
+                        className="truncate text-base font-semibold text-[#111820] dark:text-[#F4F4F6]"
+                      >
+                        {pol.name}
+                      </h3>
+                      <div
+                        title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
+                          isOverdue ? 'Overdue · ' : 'Renews '
+                        }${formatShortDate(pol.renewalDate)}`}
+                        className="flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9A9AA3] min-w-0"
+                      >
+                        <span className="truncate min-w-0">
+                          {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
                         </span>
-                      ) : (
-                        <span className="shrink-0 tabular-nums">
-                          Renews {formatShortDate(pol.renewalDate)}
+                        <span aria-hidden="true" className="hidden sm:inline shrink-0">
+                          ·
                         </span>
-                      )}
+                        {isOverdue ? (
+                          <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A]">
+                            Overdue · {formatShortDate(pol.renewalDate)}
+                          </span>
+                        ) : (
+                          <span className="shrink-0 tabular-nums">
+                            Renews {formatShortDate(pol.renewalDate)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => openModal(pol)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C192B] transition"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                     aria-label={`Edit ${pol.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -376,7 +395,7 @@ export const InsuranceView: React.FC = () => {
                       setPayingPolicy(pol);
                       setPayAccountId(ownedAccounts[0]?.id ?? '');
                     }}
-                    className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C192B] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#262338] disabled:opacity-40 transition"
+                    className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] disabled:opacity-40 transition"
                   >
                     Log Premium
                   </button>
@@ -392,8 +411,66 @@ export const InsuranceView: React.FC = () => {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Policy' : 'Add Insurance Policy'}
+        subtitle={!editing ? 'Pick a Philippine insurer or HMO preset, or enter custom details' : undefined}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {!editing && (
+            <div className="space-y-2.5" data-insurance-presets>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                  PH Insurance &amp; HMO Presets
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1">
+                {INSURANCE_PRESET_GROUPS.map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    data-insurance-group={grp}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setPresetGroupTab(grp);
+                    }}
+                    className={`min-h-[34px] rounded-xl px-2 text-xs font-semibold transition ${
+                      presetGroupTab === grp
+                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                    }`}
+                  >
+                    {grp}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {PH_INSURANCE_PRESETS.filter((p) => p.group === presetGroupTab).map((p) => {
+                  const selected = provider.toLowerCase() === p.provider.toLowerCase();
+                  return (
+                    <button
+                      key={p.provider}
+                      type="button"
+                      data-insurance-preset={p.provider}
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setProvider(p.provider);
+                        setName(p.defaultPolicyName);
+                        setPolicyType(p.policyType);
+                        setCycle(p.defaultCycle);
+                      }}
+                      className={`min-h-[38px] flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                        selected
+                          ? 'border-brand-ink bg-primary text-primary-foreground'
+                          : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
+                      }`}
+                    >
+                      <AccountLogo name={p.provider} institution={p.provider} size="xs" />
+                      <span className="truncate">{p.provider}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -406,7 +483,7 @@ export const InsuranceView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Health & Critical Illness"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -419,7 +496,7 @@ export const InsuranceView: React.FC = () => {
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 placeholder="e.g. AIA, Sun Life, Maxicare"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -471,7 +548,7 @@ export const InsuranceView: React.FC = () => {
                 required
                 value={coverageAmount}
                 onChange={(e) => setCoverageAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -487,7 +564,7 @@ export const InsuranceView: React.FC = () => {
                 required
                 value={premiumAmount}
                 onChange={(e) => setPremiumAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -526,7 +603,7 @@ export const InsuranceView: React.FC = () => {
                 maxLength={LIMITS.SHORT_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#262338] bg-[#F8F7FC] dark:bg-[#0F0D18] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -552,7 +629,7 @@ export const InsuranceView: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#262338] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     Cancel
                   </button>

@@ -34,12 +34,14 @@ import {
   type PushStatus,
 } from '../lib/pushNotifications';
 import type {NavTab, RecurringItem} from '../types/finance';
+import {FloatingPopover} from './FloatingPopover';
 import {SheetModal} from './SheetModal';
 
 interface NotificationsSheetProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (tab: NavTab) => void;
+  desktopAnchorRef?: React.RefObject<HTMLElement | null>;
 }
 
 import {useNotificationAlertCount} from '../lib/notificationAlerts';
@@ -49,6 +51,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
   open,
   onClose,
   onNavigate,
+  desktopAnchorRef,
 }) => {
   const {
     user,
@@ -187,6 +190,19 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     }
   };
 
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const totalAlerts =
     autoDeductedNotices.length +
     dueRecurring.length +
@@ -195,18 +211,13 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     lowAccounts.length +
     hotBudgets.length;
 
-  return (
-    <SheetModal
-      open={open}
-      onClose={onClose}
-      title="Notifications"
-      subtitle={
-        totalAlerts > 0
-          ? `${totalAlerts} active ${totalAlerts === 1 ? 'reminder' : 'reminders'} across bills, loans & budgets`
-          : 'You are all caught up'
-      }
-    >
-      <div className="space-y-3.5">
+  const subtitleText =
+    totalAlerts > 0
+      ? `${totalAlerts} active ${totalAlerts === 1 ? 'reminder' : 'reminders'} across bills, loans & budgets`
+      : 'You are all caught up';
+
+  const bodyContent = (
+    <div className="space-y-3.5">
         {/* Outside-App Push Notification Prompt */}
         {pushStatus && pushStatus.permission !== 'granted' && (
           <div className="rounded-2xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#231B42] p-3.5 space-y-2">
@@ -250,7 +261,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
               {autoDeductedNotices.map((notice) => (
                 <div
                   key={notice.id}
-                  className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                  className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
@@ -291,7 +302,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                 return (
                   <div
                     key={`${item.scope ?? 'mine'}_${item.id}`}
-                    className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                    className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
@@ -345,7 +356,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     onClose();
                     onNavigate('loans');
                   }}
-                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
+                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
@@ -375,7 +386,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     onClose();
                     onNavigate('credit_cards');
                   }}
-                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
+                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FCEEEF] dark:bg-[#3A1E24] text-[#C84050] dark:text-[#F87D8A]">
@@ -415,7 +426,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     onClose();
                     onNavigate('accounts');
                   }}
-                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
+                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]">
@@ -455,7 +466,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     onClose();
                     onNavigate('budget');
                   }}
-                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0F0D18] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
+                  className="w-full rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -504,11 +515,58 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
             onClose();
             onNavigate('settings');
           }}
-          className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#262338] text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C192B] transition"
+          className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C1C21] transition"
         >
           Manage Notification Settings
         </button>
       </div>
+  );
+
+  if (isDesktop && desktopAnchorRef) {
+    return (
+      <FloatingPopover
+        open={open}
+        anchorRef={desktopAnchorRef}
+        onClose={onClose}
+        align="right"
+        minWidth={376}
+        maxWidth={408}
+        offset={10}
+        className="p-0"
+      >
+        <div
+          data-notifications-popover
+          className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07]"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
+              Notifications
+            </h2>
+            <p className="text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+              {subtitleText}
+            </p>
+          </div>
+          {totalAlerts > 0 && (
+            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
+              {totalAlerts}
+            </span>
+          )}
+        </div>
+        <div className="max-h-[min(70vh,520px)] overflow-y-auto overscroll-contain p-3.5">
+          {bodyContent}
+        </div>
+      </FloatingPopover>
+    );
+  }
+
+  return (
+    <SheetModal
+      open={open}
+      onClose={onClose}
+      title="Notifications"
+      subtitle={subtitleText}
+    >
+      {bodyContent}
     </SheetModal>
   );
 };
