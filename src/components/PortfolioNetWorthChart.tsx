@@ -1,12 +1,13 @@
 import React, {useMemo, useRef} from 'react';
 import {
-  EChartsLineChart,
+  EChartsAreaChart,
   type ChartConfig,
-} from '@/components/evilcharts/charts/echarts-line-chart';
+} from '@/components/evilcharts/charts/echarts-area-chart';
 import {
   buildAxisTooltipOption,
   buildYAxisOption,
   CHART_FONT_FAMILY,
+  shouldAnimateChart,
 } from '../lib/chartHelpers';
 import {formatCurrency} from '../lib/format';
 import type {CurrencyCode} from '../types/finance';
@@ -35,7 +36,6 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
     chartSeries,
     startValue,
     yDomain,
-    isPositive,
     isDark,
     currency,
     privacyMode,
@@ -57,16 +57,14 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
       () => ({
         baseline: {
           label: 'Start',
-          colors: {light: ['#D8D5E6'], dark: ['#2D2942']},
+          colors: {light: ['#D8D5E6'], dark: ['#2E2E38']},
         },
         netWorth: {
           label: 'Net Worth',
-          colors: isPositive
-            ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
-            : {light: ['#C84050'], dark: ['#F87D8A']},
+          colors: {light: ['#6D56D8'], dark: ['#C4B5FD']},
         },
       }),
-      [isPositive]
+      []
     );
 
     const portfolioChartOptions = useMemo(
@@ -80,6 +78,7 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
           tickFormatter: (v) =>
             formatCurrency(Number(v ?? 0), currency, {
               compact: true,
+              compactDecimals: Math.abs(Number(v ?? 0)) >= 1_000_000 ? 2 : 1,
               masked: privacyRef.current,
             }),
         }),
@@ -87,13 +86,7 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
           isDark,
           ignoreSeriesKeys: ['baseline'],
           colorMap: {
-            netWorth: isPositive
-              ? isDark
-                ? '#4ADEA8'
-                : '#1F7A5A'
-              : isDark
-                ? '#F87D8A'
-                : '#C84050',
+            netWorth: isDark ? '#C4B5FD' : '#6D56D8',
           },
           formatTitle: (axisVal, idx) => chartSeries[idx]?.fullLabel ?? axisVal,
           formatValue: (val) => formatCurrency(val, currency, {masked: privacyRef.current}),
@@ -109,34 +102,41 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
           },
         }),
       }),
-      [isDark, yDomain, isPositive, currency, chartSeries, isDailyWindow]
+      [isDark, yDomain, currency, chartSeries, isDailyWindow]
     );
 
     return (
-      <EChartsLineChart
+      <EChartsAreaChart
         data={chartData}
         config={netWorthConfig}
         xDataKey="label"
         curveType="monotone"
+        animation={shouldAnimateChart()}
         className="h-full w-full"
         chartOptions={portfolioChartOptions}
       >
-        <EChartsLineChart.Grid />
-        <EChartsLineChart.XAxis dataKey="label" hideDots />
-        <EChartsLineChart.YAxis hideDots />
-        <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
-        <EChartsLineChart.Line
+        <EChartsAreaChart.Grid />
+        <EChartsAreaChart.XAxis dataKey="label" hideDots />
+        <EChartsAreaChart.YAxis hideDots />
+        <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+        <EChartsAreaChart.Area
           dataKey="baseline"
+          variant="none"
           strokeVariant="dashed"
           strokeWidth={1.25}
         />
-        <EChartsLineChart.Line dataKey="netWorth" strokeVariant="solid" strokeWidth={2.75}>
+        <EChartsAreaChart.Area
+          dataKey="netWorth"
+          variant="gradient"
+          strokeVariant="solid"
+          strokeWidth={2.75}
+        >
           {chartData.length <= 16 ? (
-            <EChartsLineChart.Dot variant="colored-border" />
+            <EChartsAreaChart.Dot variant="colored-border" />
           ) : null}
-          <EChartsLineChart.ActiveDot variant="border" />
-        </EChartsLineChart.Line>
-      </EChartsLineChart>
+          <EChartsAreaChart.ActiveDot variant="border" />
+        </EChartsAreaChart.Area>
+      </EChartsAreaChart>
     );
   }
 );

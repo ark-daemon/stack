@@ -221,6 +221,9 @@ export interface Account {
   currency: CurrencyCode;
   balance: number;
   lowBalanceThreshold?: number | null;
+  excludeFromSafeToSpend?: boolean;
+  archived?: boolean;
+  archivedAt?: Timestamp;
   institution: string;
   color: CategoryColor;
   note: string;
@@ -294,7 +297,12 @@ export interface Transaction {
   cashbackAccountId?: string;
   cashbackAccountName?: string;
   isReconciliation?: boolean;
+  isBalanceAdjustment?: boolean;
   currency?: CurrencyCode;
+  fxRateAtTx?: number;
+  baseCurrencyAtTx?: CurrencyCode;
+  baseAmountSnapshot?: number;
+  fxRateSource?: 'live' | 'manual' | 'implied';
   tags?: string[];
   loggedByName?: string;
   scope?: 'mine' | 'together';
@@ -816,6 +824,38 @@ export const ACCOUNT_PRESETS: AccountPreset[] = [
     accountType: 'cash',
     color: 'slate',
     keywords: ['cash', 'wallet'],
+  },
+  {
+    id: 'beep',
+    name: 'Beep Card',
+    institution: 'AF Payments (LRT / MRT / Bus)',
+    accountType: 'stored_value',
+    color: 'indigo',
+    keywords: ['beep', 'mrt', 'lrt', 'carousel', 'p2p', 'transit'],
+  },
+  {
+    id: 'autosweep',
+    name: 'Autosweep RFID',
+    institution: 'San Miguel Tollways (SLEX / Skyway)',
+    accountType: 'stored_value',
+    color: 'emerald',
+    keywords: ['autosweep', 'slex', 'skyway', 'naiax', 'tplex', 'rfid', 'toll'],
+  },
+  {
+    id: 'easytrip',
+    name: 'Easytrip RFID',
+    institution: 'Metro Pacific Tollways (NLEX / CALAX)',
+    accountType: 'stored_value',
+    color: 'sky',
+    keywords: ['easytrip', 'nlex', 'sctex', 'calax', 'cavitex', 'rfid', 'toll'],
+  },
+  {
+    id: 'stored_value_generic',
+    name: 'Stored Value / Load Card',
+    institution: 'Prepaid / Load Card',
+    accountType: 'stored_value',
+    color: 'plum',
+    keywords: ['stored value', 'prepaid', 'load card', 'rfid', 'transit', 'toll'],
   },
 ];
 
@@ -1398,6 +1438,15 @@ export const INSTITUTION_DIRECTORY: InstitutionDirectoryItem[] = [
     color: 'violet',
     keywords: ['ez-link', 'ezlink', 'simplygo', 'singapore', 'mrt'],
   },
+  {
+    id: 'stored_value_generic',
+    name: 'Stored Value / Load Card',
+    institution: 'Prepaid / Load Card',
+    group: 'Transit & Toll Cards',
+    accountType: 'stored_value',
+    color: 'plum',
+    keywords: ['stored value', 'prepaid', 'load card', 'rfid', 'transit', 'toll'],
+  },
 ];
 
 export interface OlaLoanPreset {
@@ -1809,8 +1858,8 @@ export const CATEGORY_COLOR_META: Record<
     label: 'Plum',
     bg: 'bg-[#F5EEF8] dark:bg-[#2E1F36]',
     text: 'text-[#81499E] dark:text-[#CFA0E8]',
-    bar: 'bg-[#8E56AC] dark:bg-[#B884D4]',
-    hex: '#8E56AC',
+    bar: 'bg-[#9E7CC2] dark:bg-[#B884D4]',
+    hex: '#9E7CC2',
   },
   coral: {
     label: 'Coral',
@@ -1837,8 +1886,8 @@ export const CATEGORY_COLOR_META: Record<
     label: 'Violet',
     bg: 'bg-[#F1EDFD] dark:bg-[#241E3F]',
     text: 'text-[#6646C4] dark:text-[#B9A4FA]',
-    bar: 'bg-[#7353D4] dark:bg-[#9E87F0]',
-    hex: '#7353D4',
+    bar: 'bg-[#8B7BE0] dark:bg-[#A896F4]',
+    hex: '#8B7BE0',
   },
   magenta: {
     label: 'Magenta',

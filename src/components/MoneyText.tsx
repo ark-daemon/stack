@@ -69,9 +69,10 @@ export interface MoneyTextProps {
 export const MoneyText: React.FC<MoneyTextProps> = React.memo(
   ({value, muteCents = true, className = ''}) => {
     const {sign, symbol, whole, fraction} = splitMoneyParts(value);
+    const displaySign = sign === '-' ? '−' : sign;
     return (
       <span className={`tabular-nums ${className}`}>
-        {sign}
+        {displaySign && <span className="money-sign">{displaySign}</span>}
         {symbol && <span className="money-symbol">{symbol}</span>}
         {whole}
         {fraction && (muteCents ? <span className="money-cents">{fraction}</span> : fraction)}

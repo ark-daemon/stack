@@ -513,9 +513,11 @@ export function useFluidSheet({
     };
   }, [stopAnimations]);
 
-  // Direct-manipulation Pointer Events drag handlers (1:1 tracking, rubber-band, momentum projection)
+  // Direct-manipulation Pointer Events drag handlers for mouse/pen (touch is handled natively
+  // on panelRef with `{ passive: false }` so iOS WebKit never hijacks vertical drags).
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'touch') return;
       if (!shouldAcceptDragPointerDown(dragStateRef.current.pointerId, enableDrag, prefersReducedMotion())) {
         return;
       }
@@ -658,26 +660,37 @@ export function useFluidSheet({
           ? FLUID_SPRINGS.momentumBounce
           : FLUID_SPRINGS.gentleSettle;
 
+        const ySnap = animate(y, 0, {...springConfig, velocity: vy});
+        const xSnap = animate(x, 0, FLUID_SPRINGS.gentleSettle);
+        const scaleSnap = animate(scale, 1, FLUID_SPRINGS.gentleSettle);
         controlsRef.current = [
-          animate(x, 0, FLUID_SPRINGS.gentleSettle),
-          animate(y, 0, {...springConfig, velocity: vy}),
-          animate(scale, 1, FLUID_SPRINGS.gentleSettle),
+          xSnap,
+          ySnap,
+          scaleSnap,
           animate(opacity, 1, {duration: 0.16}),
           animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
         ];
+        void Promise.all([xSnap.finished, ySnap.finished, scaleSnap.finished]).then(() => {
+          const panelEl = panelRef.current;
+          if (panelEl && panelEl.isConnected && !isExitingRef.current && !panelEl.dataset.dragging) {
+            panelEl.style.transform = 'none';
+          }
+        });
       }
     },
     [x, y, scale, opacity, backdropProgress, setDraggingAttr]
   );
 
-  // Native iOS pull-down-to-dismiss directly from scrollBodyRef when scrollTop <= 0.
-  // Allows normal vertical scrolling when scrolled down, and hands off 1:1 to sheet drag
-  // when pulling downward from the top of the sheet body.
+  // Native iOS/Android touch swipe-to-dismiss on the entire panel:
+  // - Dragging `[data-sheet-handle]` captures downward drags & upward rubber-banding reliably
+  //   with `{ passive: false }` so iOS Safari never steals the gesture or fires `pointercancel`.
+  // - Dragging inside `[data-sheet-body]` performs smart scroll handoff when `scrollTop <= 1`.
   useEffect(() => {
-    const el = scrollBodyRef.current;
-    if (!rendered || !open || !enableDrag || !el) return;
+    const panelEl = panelRef.current;
+    if (!rendered || !open || !enableDrag || !panelEl) return;
 
     let activeTouchId: number | null = null;
+    let startedOnHandle = false;
     let startX = 0;
     let startY = 0;
     let startPanelY = 0;
@@ -694,30 +707,53 @@ export function useFluidSheet({
       return null;
     };
 
+    const getScrollTop = (): number => scrollBodyRef.current?.scrollTop ?? 0;
+
     const onTouchStart = (e: TouchEvent) => {
-      if (prefersReducedMotion() || e.touches.length !== 1) return;
-      if (el.scrollTop > 1) return;
-      const target = e.target;
-      if (
-        target instanceof Element &&
-        target.closest('input, textarea, select, [data-no-sheet-drag]')
-      ) {
+      if (prefersReducedMotion() || e.touches.length !== 1) {
+        if (activeTouchId !== null && e.touches.length > 1) {
+          cancelled = true;
+        }
         return;
       }
+      const target = e.target;
+      const inHandle =
+        target instanceof Element && Boolean(target.closest('[data-sheet-handle]'));
+
+      if (inHandle) {
+        // Never swallow taps on header close button or inputs
+        if (target instanceof Element && target.closest('button, a, input, select, textarea')) {
+          return;
+        }
+      } else {
+        if (getScrollTop() > 1) return;
+        if (
+          target instanceof Element &&
+          target.closest('input, textarea, select, [data-no-sheet-drag]')
+        ) {
+          return;
+        }
+      }
+
       const t = e.touches[0];
       activeTouchId = t.identifier;
+      startedOnHandle = inHandle;
       startX = t.clientX;
       startY = t.clientY;
       startPanelY = y.get();
-      panelHeight = panelRef.current?.getBoundingClientRect().height || 420;
+      panelHeight = panelEl.getBoundingClientRect().height || 420;
       committed = false;
       cancelled = false;
       crossedDismiss = false;
-      tracker.reset(t.clientX, t.clientY, performance.now());
+      tracker.reset(t.clientX, t.clientY, e.timeStamp || performance.now());
     };
 
     const onTouchMove = (e: TouchEvent) => {
       if (activeTouchId === null || cancelled) return;
+      if (e.touches.length > 1) {
+        cancelled = true;
+        return;
+      }
       const t = findTouch(e.touches, activeTouchId);
       if (!t) return;
 
@@ -725,9 +761,15 @@ export function useFluidSheet({
       const dy = t.clientY - startY;
 
       if (!committed) {
-        if (Math.hypot(dx, dy) < 8) return;
-        // Only hijack when pulling clearly downward while scrolled at top
-        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || el.scrollTop > 1) {
+        if (Math.hypot(dx, dy) < 9) return;
+        // Ignore horizontal swipes (e.g., horizontal chip carousels inside the sheet)
+        if (Math.abs(dx) > Math.abs(dy)) {
+          cancelled = true;
+          activeTouchId = null;
+          return;
+        }
+        // Outside the handle, only hijack when pulling downward from scrollTop <= 1
+        if (!startedOnHandle && (dy <= 0 || getScrollTop() > 1)) {
           cancelled = true;
           activeTouchId = null;
           return;
@@ -742,38 +784,75 @@ export function useFluidSheet({
       if (e.cancelable) {
         e.preventDefault();
       }
-      tracker.add(t.clientX, t.clientY, performance.now());
-      const rawY = Math.max(0, startPanelY + dy);
-      y.set(rawY);
-      scale.set(1 - Math.min(0.035, rawY / 3200));
-      backdropProgress.set(clamp(1 - rawY / Math.max(260, panelHeight * 0.85), 0, 1));
+      tracker.add(t.clientX, t.clientY, e.timeStamp || performance.now());
 
-      const threshold = Math.min(90, panelHeight * 0.22);
-      const nowCrossed = rawY >= threshold;
-      if (nowCrossed !== crossedDismiss) {
-        crossedDismiss = nowCrossed;
-        triggerHaptic('selection');
+      const rawY = startPanelY + dy;
+      if (rawY < 0) {
+        // Apple soft-boundary rubber-banding when pulling upward past rest
+        const resistedY = rubberband(rawY, panelHeight, 0.38);
+        y.set(resistedY);
+        scale.set(1 + Math.min(0.01, Math.abs(resistedY) / 2600));
+        backdropProgress.set(1);
+      } else {
+        y.set(rawY);
+        scale.set(1 - Math.min(0.032, rawY / 3200));
+        backdropProgress.set(clamp(1 - rawY / Math.max(260, panelHeight * 0.85), 0, 1));
+
+        const threshold = Math.min(120, panelHeight * 0.3);
+        const nowCrossed = rawY >= threshold;
+        if (nowCrossed !== crossedDismiss) {
+          crossedDismiss = nowCrossed;
+          triggerHaptic('selection');
+        }
       }
     };
 
-    const onTouchEnd = () => {
+    const snapBack = (vy: number, currentY: number) => {
+      const hasMomentum = Math.abs(vy) > 180 || currentY < -8;
+      const springConfig = hasMomentum
+        ? FLUID_SPRINGS.momentumBounce
+        : FLUID_SPRINGS.gentleSettle;
+      const xSnap = animate(x, 0, FLUID_SPRINGS.gentleSettle);
+      const ySnap = animate(y, 0, {...springConfig, velocity: vy});
+      const scaleSnap = animate(scale, 1, FLUID_SPRINGS.gentleSettle);
+      controlsRef.current = [
+        xSnap,
+        ySnap,
+        scaleSnap,
+        animate(opacity, 1, {duration: 0.16}),
+        animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
+      ];
+      void Promise.all([xSnap.finished, ySnap.finished, scaleSnap.finished]).then(() => {
+        if (panelEl.isConnected && !isExitingRef.current && !panelEl.dataset.dragging) {
+          panelEl.style.transform = 'none';
+        }
+      });
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
       if (activeTouchId === null) return;
       const wasCommitted = committed;
       activeTouchId = null;
       committed = false;
       cancelled = false;
+      startedOnHandle = false;
       setDraggingAttr(false);
       if (!wasCommitted) return;
 
-      const {vy} = tracker.getVelocity(performance.now());
       const currentY = y.get();
+      if (e.type === 'touchcancel') {
+        snapBack(0, currentY);
+        return;
+      }
+
+      const {vy} = tracker.getVelocity(e.timeStamp || performance.now());
       const projectedY = currentY + project(vy, 0.995);
-      const dismissDistance = Math.min(90, panelHeight * 0.22);
-      const dismissProjected = Math.min(125, panelHeight * 0.28);
+      const dismissDistance = Math.min(120, panelHeight * 0.3);
+      const dismissProjected = Math.min(150, panelHeight * 0.34);
       const shouldDismiss =
         currentY > 12 &&
         vy > -220 &&
-        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 380);
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy >= 450);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;
@@ -795,31 +874,50 @@ export function useFluidSheet({
           }
         });
       } else {
-        const hasMomentum = Math.abs(vy) > 180;
-        const springConfig = hasMomentum
-          ? FLUID_SPRINGS.momentumBounce
-          : FLUID_SPRINGS.gentleSettle;
-        controlsRef.current = [
-          animate(x, 0, FLUID_SPRINGS.gentleSettle),
-          animate(y, 0, {...springConfig, velocity: vy}),
-          animate(scale, 1, FLUID_SPRINGS.gentleSettle),
-          animate(opacity, 1, {duration: 0.16}),
-          animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
-        ];
+        snapBack(vy, currentY);
       }
     };
 
-    el.addEventListener('touchstart', onTouchStart, {passive: true});
-    el.addEventListener('touchmove', onTouchMove, {passive: false});
-    el.addEventListener('touchend', onTouchEnd, {passive: true});
-    el.addEventListener('touchcancel', onTouchEnd, {passive: true});
+    panelEl.addEventListener('touchstart', onTouchStart, {passive: true});
+    panelEl.addEventListener('touchmove', onTouchMove, {passive: false});
+    panelEl.addEventListener('touchend', onTouchEnd, {passive: true});
+    panelEl.addEventListener('touchcancel', onTouchEnd, {passive: true});
     return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchEnd);
+      panelEl.removeEventListener('touchstart', onTouchStart);
+      panelEl.removeEventListener('touchmove', onTouchMove);
+      panelEl.removeEventListener('touchend', onTouchEnd);
+      panelEl.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [rendered, open, enableDrag, stopAnimations, x, y, scale, opacity, backdropProgress, setDraggingAttr]);
+
+  // Keep mobile bottom sheets clear of the iOS / Android software keyboard via visualViewport
+  useEffect(() => {
+    if (!rendered || !open || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      const panelEl = panelRef.current;
+      if (!panelEl) return;
+      if (window.innerWidth >= 640) {
+        panelEl.style.maxHeight = '';
+        return;
+      }
+      const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      if (keyboardHeight > 80) {
+        panelEl.style.maxHeight = `${Math.max(280, Math.floor(vv.height - 16))}px`;
+      } else {
+        panelEl.style.maxHeight = '';
+      }
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+      const panelEl = panelRef.current;
+      if (panelEl) panelEl.style.maxHeight = '';
+    };
+  }, [rendered, open]);
 
   return {
     rendered,

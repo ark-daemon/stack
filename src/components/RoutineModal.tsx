@@ -11,6 +11,7 @@ import {
 } from './icons';
 import {CategoryIcon} from './CategoryIcon';
 import {IconPicker} from './IconPicker';
+import {MoneyText} from './MoneyText';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {useFinance} from '../context/FinanceContext';
@@ -58,6 +59,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
     saveRoutinePreset,
     deleteRoutinePreset,
     logRoutinePreset,
+    deleteTransaction,
   } = useFinance();
   const {showToast} = useToast();
 
@@ -212,13 +214,30 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
     setRunningId(routine.id);
     try {
       const res = await logRoutinePreset(routine);
+      if (res.count <= 0) {
+        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        return;
+      }
       triggerHaptic('success');
+      const spaceLabel = res.spaceName ? ` to ${res.spaceName}` : '';
       showToast(
-        `Logged ${routine.name} (${res.count} ${res.count === 1 ? 'item' : 'items'} · ${formatCurrency(
+        `Logged ${routine.name}${spaceLabel} (${res.count} ${res.count === 1 ? 'item' : 'items'} · ${formatCurrency(
           res.total,
           currency
         )})`,
-        {tone: 'success'}
+        {
+          tone: 'success',
+          durationMs: 4800,
+          actionLabel: res.createdTransactions?.length ? 'Undo' : undefined,
+          onAction: res.createdTransactions?.length
+            ? async () => {
+                for (const created of res.createdTransactions!) {
+                  await deleteTransaction(created);
+                }
+                showToast(`Undid ${routine.name}`, {tone: 'default'});
+              }
+            : undefined,
+        }
       );
       if (onLogged) onLogged();
       else onClose();
@@ -243,10 +262,10 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
       open={open}
       onClose={onClose}
       maxWidthClass="sm:max-w-lg"
-      title="One-Tap Multi-Leg Routines"
+      title="1-Tap Routines"
       subtitle="Bundle repeat stops like Tricycle + Jeep + MRT or Fuel + Toll into a single tap"
     >
-      <div className="space-y-5">
+      <div className="space-y-5 pb-4">
         {/* Saved Routines List */}
         {savedRoutines.length > 0 && (
           <div className="space-y-2.5">
@@ -293,10 +312,13 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                           {routine.name}
                         </p>
-                        <p className="truncate text-xs tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                        <p className="truncate text-xs tabular-nums text-[#4E5D6C] dark:text-[#9A9AA3]">
                           {routine.legs.length} {routine.legs.length === 1 ? 'leg' : 'legs'} ·{' '}
-                          {formatCurrency(total, currency, {masked: privacyMode})} ·{' '}
-                          {routine.legs.map((l) => l.label).join(' + ')}
+                          <MoneyText
+                            value={formatCurrency(total, currency, {masked: privacyMode})}
+                            muteCents={false}
+                          />{' '}
+                          · {routine.legs.map((l) => l.label).join(' + ')}
                         </p>
                       </div>
                     </div>
@@ -306,7 +328,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         type="button"
                         disabled={runningId !== null}
                         onClick={() => void handleRunRoutine(routine)}
-                        className="btn-primary inline-flex min-h-[34px] items-center gap-1 rounded-xl px-3 text-xs font-semibold disabled:opacity-60 whitespace-nowrap"
+                        className="btn-card-action inline-flex min-h-[34px] items-center gap-1 rounded-xl px-3 text-xs font-semibold whitespace-nowrap"
                       >
                         <Play className="h-3 w-3" weight="fill" />
                         <span>{runningId === routine.id ? 'Logging…' : 'Log now'}</span>
@@ -352,8 +374,9 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   {tpl.name}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                  {tpl.legs.length} legs · {formatCurrency(getRoutineTotal(tpl), currency)}
+                <p className="mt-0.5 truncate text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9A9AA3]">
+                  {tpl.legs.length} legs ·{' '}
+                  <MoneyText value={formatCurrency(getRoutineTotal(tpl), currency)} muteCents={false} />
                 </p>
               </button>
             ))}
@@ -401,7 +424,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. To Office (Normal)"
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
+                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -447,31 +470,39 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                       }
                       placeholder={`Stop ${idx + 1} (e.g. Jeep, MRT, Coffee)`}
                       aria-label={`Leg ${idx + 1} label`}
-                      className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                      className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3 text-xs font-medium text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none"
                     />
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={leg.amount}
-                      onChange={(e) =>
-                        setLegs((prev) =>
-                          prev.map((item) =>
-                            item.id === leg.id ? {...item, amount: e.target.value} : item
+                    <div className="relative w-28 shrink-0">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-normal text-[#6E6C7A] dark:text-[#9A9AA3]"
+                      >
+                        {currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : currency}
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        value={leg.amount}
+                        onChange={(e) =>
+                          setLegs((prev) =>
+                            prev.map((item) =>
+                              item.id === leg.id ? {...item, amount: e.target.value} : item
+                            )
                           )
-                        )
-                      }
-                      placeholder="0.00"
-                      aria-label={`Leg ${idx + 1} amount`}
-                      className="w-24 shrink-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
-                    />
+                        }
+                        placeholder="0.00"
+                        aria-label={`Leg ${idx + 1} amount`}
+                        className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] pl-7 pr-2.5 text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none"
+                      />
+                    </div>
                     {legs.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setLegs((prev) => prev.filter((item) => item.id !== leg.id))}
                         aria-label={`Remove leg ${idx + 1}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:text-[#C84050] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#A4A4AE] hover:text-[#C84050] dark:hover:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -523,7 +554,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         )
                       }
                       placeholder="Optional #tags (e.g. #commute #late-tax)"
-                      className="flex-1 min-w-0 bg-transparent text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6] placeholder:text-[#738291] focus:outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-[11px] text-[#4E5D6C] dark:text-[#C5C3D4] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -537,18 +568,17 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
             )}
 
             <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
+              <div className="text-xs text-[#4E5D6C] dark:text-[#9A9AA3] tabular-nums">
                 Total per tap:{' '}
-                <span className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  {formatCurrency(draftTotal, currency)}
+                <span className="font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                  <MoneyText value={formatCurrency(draftTotal, currency)} />
                 </span>
               </div>
               <button
                 type="submit"
                 disabled={saving}
-                className="btn-primary min-h-[42px] inline-flex items-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold disabled:opacity-60"
+                className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold"
               >
-                <Check className="h-4 w-4" />
                 <span>{saving ? 'Saving…' : 'Save Routine'}</span>
               </button>
             </div>

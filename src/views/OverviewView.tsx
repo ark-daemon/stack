@@ -53,7 +53,7 @@ const HeroLiveMoney: React.FC<{
       }}
       title={privacyMode ? 'Click to show balances' : 'Click to hide balances'}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      className="no-press mt-0.5 block text-left money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-[#F4F4F6] rounded-xl cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none"
+      className="no-press mt-0.5 block text-left money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-[#F7F6FC] rounded-xl cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none"
     >
       <MoneyText value={formatted} />
     </button>
@@ -115,6 +115,7 @@ import {isPaydayWindow} from '../lib/paydaySplit';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {getRoutineTotal} from '../lib/routines';
+import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
 import {
   formatCurrency,
   formatDayHeading,
@@ -190,6 +191,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     theme,
     showSafeToSpend,
     paydaySchedule,
+    fxRates,
     convertToBase,
   } = useFinanceUI();
   const {
@@ -257,7 +259,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const liquidWallets = useMemo(() => {
     return accounts
-      .filter((a) => resolveAccountLiquidityTier(a) === 'liquid')
+      .filter((a) => !a.archived && resolveAccountLiquidityTier(a) === 'liquid')
       .map((acc) => {
         const extraPockets = acc.scope !== 'together' ? accountPocketsMap.get(acc.id) ?? 0 : 0;
         const totalInNative = acc.balance + extraPockets;
@@ -278,6 +280,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () =>
       accounts.some(
         (acc) =>
+          !acc.archived &&
           acc.accountType === 'stored_value' &&
           (!user || acc.ownerId === user.uid) &&
           isAccountLowBalance(acc)
@@ -288,7 +291,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const lowBalanceAccounts = useMemo(
     () =>
       accounts.filter(
-        (acc) => (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc)
+        (acc) => !acc.archived && (!user || acc.ownerId === user.uid) && isAccountLowBalance(acc)
       ),
     [accounts, user]
   );
@@ -352,7 +355,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const monthlyCashflow = new Map<string, number>();
     for (const tx of transactions) {
       if (isExcludedFromCashflow(tx)) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       const signed = tx.type === 'income' ? amt : -amt;
       monthlyCashflow.set(tx.monthKey, (monthlyCashflow.get(tx.monthKey) ?? 0) + signed);
     }
@@ -371,7 +374,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       month: formatMonthLabel(mk, true),
       netWorth: Math.round(values[idx] * 100) / 100,
     }));
-  }, [snapshots, transactions, netWorth, convertToBase, currency]);
+  }, [snapshots, transactions, netWorth, fxRates, currency]);
 
   const netWorthDelta = useMemo(() => {
     if (trendData.length < 2) return null;
@@ -423,7 +426,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     let expenses = 0;
     for (const t of transactions) {
       if (t.monthKey !== selectedMonth || isExcludedFromCashflow(t)) continue;
-      const amt = convertToBase(t.amount, t.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(t, currency, fxRates);
       if (t.type === 'income') income += amt;
       else if (t.type === 'expense') expenses += amt;
     }
@@ -431,7 +434,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const savingsRate = income > 0 ? (net / income) * 100 : 0;
     const cashback = computeCashbackSummary(transactions, convertToBase, currency, selectedMonth);
     return {income, expenses, net, savingsRate, cashback};
-  }, [transactions, selectedMonth, convertToBase, currency]);
+  }, [transactions, selectedMonth, convertToBase, fxRates, currency]);
 
   const dailySpend14d = useMemo(() => {
     const byDate = new Map<string, number>();
@@ -439,7 +442,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     for (const tx of transactions) {
       if (tx.type !== 'expense' || isExcludedFromCashflow(tx)) continue;
       if (tx.date < startISO || tx.date > todayISO) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + amt);
     }
     const days: {iso: string; shortLabel: string; amount: number; isToday: boolean}[] = [];
@@ -456,7 +459,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const max14d = Math.max(1, ...days.map((d) => d.amount));
     const avgPerDay = total14d / 14;
     return {days, total14d, max14d, avgPerDay};
-  }, [transactions, todayISO, convertToBase, currency, dateFormat]);
+  }, [transactions, todayISO, fxRates, currency, dateFormat]);
 
   // Recent Activity: Respects wallet tap-to-filter & groups strictly by calendar day
   const activeFilterAccount = useMemo(
@@ -471,7 +474,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const cmp = (a: Transaction, b: Transaction) => {
       const d = b.date.localeCompare(a.date);
       if (d !== 0) return d;
-      return (b.time || '').localeCompare(a.time || '');
+      const t = (b.time || '').localeCompare(a.time || '');
+      if (t !== 0) return t;
+      const ca = typeof a.createdAt === 'string' ? a.createdAt : '';
+      const cb = typeof b.createdAt === 'string' ? b.createdAt : '';
+      return cb.localeCompare(ca);
     };
     for (const tx of transactions) {
       if (filterAccountId && tx.accountId !== filterAccountId && tx.toAccountId !== filterAccountId) {
@@ -504,10 +511,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return {totalCount, groups: Array.from(byDate.values())};
   }, [transactions, filterAccountId, todayISO, yesterdayISO, dateFormat]);
 
-  // Check Balance state helpers
+  // Set Actual Balance state helpers
+  const activePersonalAccounts = useMemo(
+    () => personalAccounts.filter((a) => !a.archived),
+    [personalAccounts]
+  );
+
   const selectedCheckInAccount = useMemo(
-    () => personalAccounts.find((a) => a.id === checkInAccountId) ?? personalAccounts[0] ?? null,
-    [personalAccounts, checkInAccountId]
+    () =>
+      activePersonalAccounts.find((a) => a.id === checkInAccountId) ??
+      activePersonalAccounts[0] ??
+      null,
+    [activePersonalAccounts, checkInAccountId]
   );
 
   const checkInPocketsTotal = useMemo(() => {
@@ -534,7 +549,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   const openCheckInModal = (account?: Account) => {
-    const target = account ?? personalAccounts[0];
+    const target = account ?? activePersonalAccounts[0];
     if (!target) {
       onNavigate('accounts');
       return;
@@ -625,11 +640,24 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const handleRunRoutine = (routine: RoutinePreset) => {
     triggerHaptic('impact');
-    const total = getRoutineTotal(routine);
-    void logRoutinePreset(routine).then(({count, createdTransactions}) => {
-      if (count <= 0) return;
+    void logRoutinePreset(routine).then(({count, total, createdTransactions, spaceName}) => {
+      if (count <= 0) {
+        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        return;
+      }
+      if (
+        filterAccountId &&
+        createdTransactions?.length &&
+        !createdTransactions.some((t) => t.accountId === filterAccountId)
+      ) {
+        setFilterAccountId(null);
+      }
+      const spaceLabel = spaceName ? ` to ${spaceName}` : '';
       showToast(
-        `Logged ${routine.name} (${formatCurrency(total, currency)})`,
+        `Logged ${routine.name}${spaceLabel} (${count} ${count === 1 ? 'item' : 'items'} · ${formatCurrency(
+          total,
+          currency
+        )})`,
         {
           tone: 'success',
           durationMs: 4800,
@@ -737,7 +765,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     <section
       className={`surface-card ${
         compactMobile ? 'rounded-[22px] p-4' : 'rounded-[28px] p-5 sm:p-6'
-      } flex flex-col justify-between h-full`}
+      } flex flex-col justify-between`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -748,14 +776,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
               {activePulseDay.shortLabel}: <LiveMoney amount={activePulseDay.amount} currency={currency} />
             </span>
-          ) : (
+          ) : monthSummary.income > 0 ? (
             <span
               data-pulse-period-pill
               className="rounded-full bg-[#E9F8F1] dark:bg-[#143025] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]"
             >
-              {monthSummary.income > 0
-                ? `${Math.max(0, Math.round(monthSummary.savingsRate))}% kept`
-                : formatShortMonthYear(selectedMonth)}
+              {Math.max(0, Math.round(monthSummary.savingsRate))}% kept
+            </span>
+          ) : (
+            <span
+              data-pulse-period-pill
+              className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink"
+            >
+              {formatShortMonthYear(selectedMonth)}
             </span>
           )}
         </div>
@@ -795,10 +828,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span
                 className={`w-full h-full origin-bottom rounded-t-lg rounded-b-sm transition-[transform,background-color] duration-150 ${
                   active
-                    ? 'bg-brand-ink'
+                    ? 'bg-[#8F83E8] dark:bg-[#D5CFFF]'
                     : day.amount > 0
-                      ? 'bg-primary/75 dark:bg-[#2E2752] group-hover:bg-primary'
-                      : 'bg-[#ECEBF5] dark:bg-[#1E1B2F]'
+                      ? 'bg-[#D5CFFF] dark:bg-[#3A3458] group-hover:bg-[#BEB5FA] dark:group-hover:bg-[#534A7C]'
+                      : 'bg-[#ECEBF5] dark:bg-[#1E1E24]'
                 }`}
                 style={{transform: `scaleY(${Math.max(0.08, pct / 100)})`}}
               />
@@ -807,11 +840,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         })}
       </div>
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-[#76728C] dark:text-[#8E89A8] pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+      <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-[#76728C] dark:text-[#9A9AA3] pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
         <span className="tabular-nums">
           In{' '}
-          <strong className="text-[#187954] dark:text-[#6EE7B7]">
-            <LiveMoney amount={monthSummary.income} currency={currency} compact prefix="+" />
+          <strong
+            className={
+              monthSummary.income > 0
+                ? 'text-[#187954] dark:text-[#6EE7B7]'
+                : 'text-[#514E66] dark:text-[#C5C3D2]'
+            }
+          >
+            <LiveMoney
+              amount={monthSummary.income}
+              currency={currency}
+              compact
+              prefix={monthSummary.income > 0 ? '+' : ''}
+            />
           </strong>
         </span>
         {monthSummary.cashback.total > 0 ? (
@@ -902,11 +946,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </AnimatePresence>
 
       {/* TOP BENTO ROW: Single Lilac Hero Card (60% Desktop) + 14-Day Spending Pulse (40% Desktop) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* SINGLE SOFT LILAC HERO CARD */}
         <div
           data-overview-hero-card
-          className="lg:col-span-7 surface-hero rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F2F1FA] flex flex-col justify-between"
+          className="lg:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between"
         >
           <div>
             {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
@@ -914,7 +958,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Hero balance view"
-                className="inline-flex rounded-full bg-white/80 dark:bg-white/[0.08] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-white/[0.08]"
+                className="inline-flex rounded-full bg-white/80 dark:bg-[#110F1A] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-[rgba(196,181,253,0.16)]"
               >
                 <button
                   type="button"
@@ -926,8 +970,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                   className={`rounded-full px-3 py-1 transition-colors ${
                     heroMode === 'cash'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-[#5A5775] dark:text-white/75'
+                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#D5CFFF] dark:text-[#18142B]'
+                      : 'text-[#5A5775] dark:text-[#A9A1C9] dark:hover:text-[#E6E2FA]'
                   }`}
                 >
                   Ready Cash
@@ -944,8 +988,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                   className={`rounded-full px-3 py-1 transition-colors ${
                     heroMode === 'networth'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-[#5A5775] dark:text-white/75'
+                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#D5CFFF] dark:text-[#18142B]'
+                      : 'text-[#5A5775] dark:text-[#A9A1C9] dark:hover:text-[#E6E2FA]'
                   }`}
                 >
                   Net Worth
@@ -956,10 +1000,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('portfolio')}
-                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 dark:bg-white/[0.09] px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
-                    netWorthDelta.diff >= 0
-                      ? 'text-[#187954] dark:text-[#6EE7B7]'
-                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                  title="Net worth change vs. last month"
+                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 dark:border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                    netWorthDelta.diff === 0
+                      ? 'text-[#514E66] dark:bg-[#211D30] dark:border-[rgba(196,181,253,0.16)] dark:text-[#B5AED4]'
+                      : netWorthDelta.diff > 0
+                        ? 'text-cf-pos dark:bg-[var(--cf-pos-soft)] dark:border-current/20 dark:hover:brightness-110'
+                        : 'text-cf-neg dark:bg-[var(--cf-neg-soft)] dark:border-current/20 dark:hover:brightness-110'
                   }`}
                 >
                   {netWorthDelta.diff >= 0 ? (
@@ -968,13 +1015,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <TrendingDown className="h-3.5 w-3.5" />
                   )}
                   <span>{formatPercent(netWorthDelta.pct, true)}</span>
+                  <span className="hidden sm:inline font-normal opacity-80">vs last mo</span>
                 </button>
               )}
             </div>
 
             {/* Main Balance */}
             <div className="mt-3.5 sm:mt-4">
-              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-white/65">
+              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#A9A1C9]">
                 {heroMode === 'cash'
                   ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                   : 'Cash + investments minus liabilities'}
@@ -984,9 +1032,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             {/* Solid Net Worth mini chart when switched to Net Worth mode */}
             {heroMode === 'networth' && (
-              <div className="mt-3 rounded-2xl bg-white/78 dark:bg-white/[0.06] border border-brand-ink/[0.1] dark:border-white/[0.08] p-3 space-y-2">
+              <div className="mt-3 rounded-2xl bg-white/78 dark:bg-[#201C2F] border border-brand-ink/[0.1] dark:border-[rgba(196,181,253,0.14)] p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-[#514E66] dark:text-white/75">
+                  <span className="font-semibold text-[#514E66] dark:text-[#B5AED4]">
                     6-Month Net Worth
                   </span>
                   <button
@@ -1016,21 +1064,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
                   isShortfall
-                    ? 'bg-[#FFF0F2] dark:bg-[#321720] border-[#E04F5F]/30 text-[#9B2233] dark:text-[#FDA4AF]'
-                    : 'bg-white/82 dark:bg-white/[0.08] border-brand-ink/[0.12] dark:border-white/[0.1]'
+                    ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.12)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.28)] text-[#9B2233] dark:text-[#FCA5A5]'
+                    : 'bg-white/82 dark:bg-[#201C2F] border-brand-ink/[0.12] dark:border-[rgba(196,181,253,0.15)]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <Sparkles
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        isShortfall ? 'text-[#C84050] dark:text-[#FDA4AF]' : 'text-brand-ink'
+                        isShortfall ? 'text-cf-neg' : 'text-brand-ink'
                       }`}
                     />
-                    <span className="font-medium opacity-85">
+                    <span className="font-medium text-[#3B3654] dark:text-[#B5AED4]">
                       {isShortfall ? 'Shortfall' : 'Safe to Spend'}
                     </span>
-                    <strong className="tabular-nums font-semibold text-[#1E1D26] dark:text-white">
+                    <strong className="tabular-nums font-semibold text-[#1E1D26] dark:text-[#F7F6FC]">
                       <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
                     </strong>
                   </span>
@@ -1054,13 +1102,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
                 {isShortfall && (
                   <div className="mt-2 space-y-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F8D4DA] dark:bg-[#4B1D29]">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F8D4DA] dark:bg-[rgba(242,109,99,0.22)]">
                       <div
-                        className="h-full rounded-full bg-[#C84050] dark:bg-[#F87D8A]"
+                        className="h-full rounded-full bg-cf-neg"
                         style={{width: `${shortfallProgressPct}%`}}
                       />
                     </div>
-                    <p className="text-[11px] opacity-85">
+                    <p className="text-[11px] opacity-90">
                       Bills before payday exceed liquid cash by{' '}
                       <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />.
                     </p>
@@ -1068,7 +1116,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 )}
 
                 {safeMathOpen && (
-                  <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#514E66] dark:text-[#C4C0DB] tabular-nums">
+                  <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-[rgba(196,181,253,0.12)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#514E66] dark:text-[#A9A1C9] tabular-nums">
                     <span>
                       Ready cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
                     </span>
@@ -1084,7 +1132,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           {/* Hero Footer: Collapsible `X Wallets` Accordion + Check balance + Split Payday */}
-          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-white/[0.1]">
+          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-[rgba(196,181,253,0.12)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
@@ -1093,7 +1141,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   triggerHaptic('selection');
                   setWalletsOpen((v) => !v);
                 }}
-                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 dark:bg-white/[0.1] px-3 text-xs font-semibold text-[#34364A] dark:text-white hover:bg-white dark:hover:bg-white/[0.15] transition"
+                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.28)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8] transition"
               >
                 <Wallet className="h-3.5 w-3.5 text-brand-ink" />
                 <span>
@@ -1116,7 +1164,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenPaydaySplit}
-                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-white/[0.09] px-3 text-xs font-semibold text-[#34364A] dark:text-white transition"
+                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.28)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8] transition"
                   >
                     Split Payday
                   </button>
@@ -1124,7 +1172,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openCheckInModal()}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-white/[0.12] px-3 text-xs font-semibold text-brand-ink transition"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(155,135,245,0.16)] dark:border dark:border-[rgba(196,181,253,0.28)] dark:hover:bg-[rgba(155,135,245,0.24)] px-3 text-xs font-semibold text-brand-ink dark:text-[#DDD4FF] transition"
                 >
                   <Scale className="h-3.5 w-3.5" />
                   <span>Check balance</span>
@@ -1144,7 +1192,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 >
                   <div className="pt-3 space-y-2.5">
                     {pinnedWallets.length === 0 ? (
-                      <p className="text-xs text-[#54526E] dark:text-white/70">
+                      <p className="text-xs text-[#54526E] dark:text-[#A9A1C9]">
                         No liquid wallets yet. Add your first bank or e-wallet in Wallets.
                       </p>
                     ) : (
@@ -1162,8 +1210,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                               }}
                               className={`flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
                                 selected
-                                  ? 'bg-white dark:bg-[#2A234D] ring-2 ring-brand-ink'
-                                  : 'bg-white/85 dark:bg-[#19152B] hover:bg-white dark:hover:bg-[#221D3A]'
+                                  ? 'bg-white dark:bg-[rgba(155,135,245,0.22)] ring-2 ring-brand-ink'
+                                  : 'bg-white/85 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.14)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.26)]'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
@@ -1175,7 +1223,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   color={account.color}
                                   size="xs"
                                 />
-                                <span className="text-[11px] sm:text-xs font-semibold truncate text-[#141224] dark:text-white">
+                                <span className="text-[11px] sm:text-xs font-semibold truncate text-[#141224] dark:text-[#F7F6FC]">
                                   {account.name}
                                 </span>
                                 {isLow && (
@@ -1185,7 +1233,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   />
                                 )}
                               </div>
-                              <span className="text-[11px] sm:text-xs font-bold tabular-nums shrink-0 text-[#141224] dark:text-white">
+                              <span className="text-[11px] sm:text-xs font-bold tabular-nums shrink-0 text-[#141224] dark:text-[#F7F6FC]">
                                 <LiveMoney amount={totalInNative} currency={account.currency} whole />
                               </span>
                             </button>
@@ -1199,7 +1247,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         <button
                           type="button"
                           onClick={onOpenPaydaySplit}
-                          className="sm:hidden inline-flex min-h-[34px] items-center justify-center rounded-xl bg-white/85 dark:bg-white/[0.1] px-3 text-xs font-semibold text-[#34364A] dark:text-white"
+                          className="sm:hidden inline-flex min-h-[34px] items-center justify-center rounded-xl bg-white/85 dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8]"
                         >
                           Split Payday
                         </button>
@@ -1502,7 +1550,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   isReconciliation
                                     ? 'text-[#6E6C7A] dark:text-[#A39EB8]'
                                     : isIncome
-                                      ? 'text-[#1F7A5A] dark:text-[#6EE7B7]'
+                                      ? 'text-cf-pos'
                                       : 'text-[#1E1D26] dark:text-[#F2F1FA]'
                                 }`}
                               >
@@ -1535,9 +1583,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                 type="button"
                                 onClick={(e) => void handleLogAgain(e, tx)}
                                 disabled={duplicatingTxId === tx.id}
-                                aria-label={`Log ${tx.merchant} again`}
-                                title="Log again for today"
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] hover:bg-white dark:hover:bg-[#14121F] hover:text-brand-ink transition"
+                                aria-label={`Duplicate ${tx.merchant} for today`}
+                                title="Duplicate for today"
+                                className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] dark:text-[#9A9AA3] hover:bg-accent hover:text-brand-ink transition"
                               >
                                 <Copy className="h-3.5 w-3.5" />
                               </button>
@@ -1694,19 +1742,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
       <div className="lg:hidden">{renderSpendingPulseCard(true)}</div>
 
-      {/* Check Balance Modal */}
+      {/* Set Actual Balance Modal */}
       <SheetModal
         open={checkInOpen && Boolean(selectedCheckInAccount)}
         onClose={() => setCheckInOpen(false)}
-        title="Check balance"
-        subtitle="Match what your bank app shows right now"
+        title="Set Actual Balance"
+        subtitle="Snap your wallet to what your bank, e-wallet, or card shows right now"
         maxWidthClass="sm:max-w-md"
       >
         {selectedCheckInAccount && (
           <form onSubmit={handleSaveCheckIn} className="space-y-4">
-            {personalAccounts.length > 1 && (
+            {activePersonalAccounts.length > 1 && (
               <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                {personalAccounts.map((acc) => {
+                {activePersonalAccounts.map((acc) => {
                   const isSelected = acc.id === selectedCheckInAccount.id;
                   return (
                     <button
@@ -1797,8 +1845,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <span
                       className={`font-semibold tabular-nums ${
                         checkInPreview.delta > 0
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                          : 'text-[#C84050] dark:text-[#F87D8A]'
+                          ? 'text-cf-pos'
+                          : 'text-cf-neg'
                       }`}
                     >
                       {checkInPreview.delta > 0 ? '+' : '−'}

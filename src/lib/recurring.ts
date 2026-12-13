@@ -111,7 +111,7 @@ export function isRecurringPaidForCycle(
  * should appear in the Recurring calendar for a given YYYY-MM monthKey.
  */
 export function getRecurringMonthDays(
-  item: Pick<RecurringItem, 'cadence' | 'nextDueDate' | 'status'>,
+  item: Pick<RecurringItem, 'cadence' | 'nextDueDate' | 'status' | 'lastPaidDate'>,
   monthKey: string
 ): number[] {
   if (item.status !== 'active') return [];
@@ -123,6 +123,20 @@ export function getRecurringMonthDays(
   const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
   const [dueY, dueM, dueD] = item.nextDueDate.split('-').map(Number);
   if (!dueY || !dueM || !dueD) return [];
+
+  const dueMonthKey = item.nextDueDate.slice(0, 7);
+  const clampedDueD = Math.min(dueD, daysInMonth);
+
+  // Do not project future-scheduled bills backward into months before their nextDueDate,
+  // unless they were already marked paid during this exact calendar month.
+  if (monthKey < dueMonthKey) {
+    if (item.lastPaidDate?.startsWith(monthKey)) {
+      const paidDay = Number(item.lastPaidDate.slice(8, 10));
+      const d = dueD >= 1 && dueD <= daysInMonth ? dueD : Math.min(paidDay || 1, daysInMonth);
+      return [d];
+    }
+    return [];
+  }
 
   if (item.cadence === 'daily') {
     const monthStartISO = `${monthKey}-01`;
@@ -136,25 +150,53 @@ export function getRecurringMonthDays(
     return days;
   }
 
+  if (item.cadence === 'weekly' || item.cadence === 'biweekly') {
+    const stepDays = item.cadence === 'weekly' ? 7 : 14;
+    const cur = new Date(dueY, dueM - 1, dueD);
+    const monthStart = new Date(year, monthIdx, 1);
+    const monthEnd = new Date(year, monthIdx, daysInMonth);
+    const days: number[] = [];
+    let guard = 0;
+    while (cur <= monthEnd && guard < 400) {
+      if (cur >= monthStart) {
+        days.push(cur.getDate());
+      }
+      cur.setDate(cur.getDate() + stepDays);
+      guard += 1;
+    }
+    return days;
+  }
+
   if (item.nextDueDate.startsWith(monthKey)) {
     if (item.cadence === 'twice_monthly') {
       const other = dueD <= 15 ? Math.min(daysInMonth, dueD + 15) : Math.max(1, dueD - 15);
-      return Array.from(new Set([dueD, other]))
+      return Array.from(new Set([clampedDueD, other]))
         .filter((d) => d >= 1 && d <= daysInMonth)
         .sort((a, b) => a - b);
     }
-    return dueD >= 1 && dueD <= daysInMonth ? [dueD] : [];
+    return clampedDueD >= 1 && clampedDueD <= daysInMonth ? [clampedDueD] : [];
   }
 
-  if (item.cadence === 'twice_monthly' && dueD >= 1 && dueD <= daysInMonth) {
-    const other = dueD <= 15 ? Math.min(daysInMonth, dueD + 15) : Math.max(1, dueD - 15);
-    return Array.from(new Set([dueD, other]))
+  if (item.cadence === 'twice_monthly') {
+    const other = clampedDueD <= 15 ? Math.min(daysInMonth, clampedDueD + 15) : Math.max(1, clampedDueD - 15);
+    return Array.from(new Set([clampedDueD, other]))
       .filter((d) => d >= 1 && d <= daysInMonth)
       .sort((a, b) => a - b);
   }
 
-  if (item.cadence === 'monthly' && dueD >= 1 && dueD <= daysInMonth) {
-    return [dueD];
+  if (item.cadence === 'monthly') {
+    return [clampedDueD];
+  }
+
+  if (item.cadence === 'quarterly') {
+    const monthDiff = (year - dueY) * 12 + (monthIdx + 1 - dueM);
+    if (monthDiff >= 0 && monthDiff % 3 === 0) {
+      return [clampedDueD];
+    }
+  }
+
+  if (item.cadence === 'yearly' && monthIdx + 1 === dueM) {
+    return [clampedDueD];
   }
 
   return [];

@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Bell,
   BellRing,
   CheckCircle2,
@@ -8,9 +9,9 @@ import {
   Landmark,
   Repeat,
   RotateCcw,
-  Wallet,
   Zap,
 } from './icons';
+import {MoneyText} from './MoneyText';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {
@@ -220,18 +221,18 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     <div className="space-y-3.5">
         {/* Outside-App Push Notification Prompt */}
         {pushStatus && pushStatus.permission !== 'granted' && (
-          <div className="rounded-2xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#231B42] p-3.5 space-y-2">
+          <div className="rounded-2xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#1E1C2B] p-3.5 space-y-2.5">
             <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#17112E] text-brand-ink">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#2A2640] text-brand-ink">
                 <BellRing className="h-4 w-4" weight="duotone" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                <p className="text-xs font-semibold text-[#111820] dark:text-[#F4F4F6]">
                   {pushStatus.needsIosHomeScreen
                     ? 'Get iPhone Lock-Screen Alerts'
                     : 'Enable Outside-App Alerts'}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#4E5D6C] dark:text-[#A39EB8]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#4E5D6C] dark:text-[#C5C3D4]">
                   {pushStatus.needsIosHomeScreen
                     ? 'On iPhone, tap Safari Share → Add to Home Screen first. Then open stakd from your home screen to turn on native-style alerts.'
                     : 'Turn on device notifications so bills, 2×/month loans, and low-balance alerts ping you outside the app.'}
@@ -267,9 +268,16 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
                       {notice.title}
                     </p>
-                    <p className="text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
-                      Auto-logged · {notice.type === 'income' ? '+' : '−'}
-                      {formatCurrency(notice.amount, notice.currency, {masked: privacyMode})}
+                    <p className="text-[11px] text-[#4E5D6C] dark:text-[#9A9AA3] tabular-nums">
+                      Auto-logged ·{' '}
+                      <MoneyText
+                        value={`${notice.type === 'income' ? '+' : '−'}${formatCurrency(
+                          notice.amount,
+                          notice.currency,
+                          {masked: privacyMode}
+                        )}`}
+                        muteCents={false}
+                      />
                     </p>
                   </div>
                   <button
@@ -318,9 +326,12 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                         <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
                           {item.title}
                         </p>
-                        <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] tabular-nums truncate">
+                        <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] tabular-nums truncate">
                           {overdue ? 'Overdue' : formatRelativeDate(item.nextDueDate)} ({formatShortDate(item.nextDueDate)}) ·{' '}
-                          {formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                          <MoneyText
+                            value={formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                            muteCents={false}
+                          />
                         </p>
                       </div>
                     </div>
@@ -328,7 +339,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                       type="button"
                       disabled={payingId === item.id}
                       onClick={() => void handlePayNow(item)}
-                      className="btn-primary inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold disabled:opacity-50"
+                      className="btn-card-action inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {payingId === item.id ? '…' : item.type === 'income' ? 'Log' : 'Mark Paid'}
@@ -373,7 +384,10 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     </div>
                   </div>
                   <span className="text-xs font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A] shrink-0">
-                    {formatCurrency(loan.monthlyInstallment, loan.currency, {masked: privacyMode})}
+                    <MoneyText
+                      value={formatCurrency(loan.monthlyInstallment, loan.currency, {masked: privacyMode})}
+                      muteCents={false}
+                    />
                   </span>
                 </button>
               ))}
@@ -402,7 +416,10 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     </div>
                   </div>
                   <span className="text-xs font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A] shrink-0">
-                    {formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
+                    <MoneyText
+                      value={formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
+                      muteCents={false}
+                    />
                   </span>
                 </button>
               ))}
@@ -436,13 +453,20 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                       <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
                         {acc.name} is running low
                       </p>
-                      <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] tabular-nums">
-                        Alert threshold: {formatCurrency(acc.lowBalanceThreshold ?? 0, acc.currency, {masked: privacyMode})}
+                      <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] tabular-nums">
+                        Alert threshold:{' '}
+                        <MoneyText
+                          value={formatCurrency(acc.lowBalanceThreshold ?? 0, acc.currency, {masked: privacyMode})}
+                          muteCents={false}
+                        />
                       </p>
                     </div>
                   </div>
                   <span className="text-xs font-semibold tabular-nums text-[#B87318] dark:text-[#F0B95B] shrink-0">
-                    {formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}
+                    <MoneyText
+                      value={formatCurrency(acc.balance, acc.currency, {masked: privacyMode})}
+                      muteCents={false}
+                    />
                   </span>
                 </button>
               ))}
@@ -479,16 +503,23 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                       <AlertCircle className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                      <p className="text-xs font-semibold text-[#111820] dark:text-[#F4F4F6] truncate">
                         {cat.name} at {pct}% of limit
                       </p>
-                      <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] tabular-nums">
-                        {formatCurrency(spent, currency, {masked: privacyMode})} of{' '}
-                        {formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}
+                      <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] tabular-nums">
+                        <MoneyText
+                          value={formatCurrency(spent, currency, {masked: privacyMode})}
+                          muteCents={false}
+                        />{' '}
+                        of{' '}
+                        <MoneyText
+                          value={formatCurrency(cat.monthlyLimit, currency, {masked: privacyMode})}
+                          muteCents={false}
+                        />
                       </p>
                     </div>
                   </div>
-                  <Wallet className="h-3.5 w-3.5 text-[#738291] shrink-0" />
+                  <ArrowRight className="h-3.5 w-3.5 text-[#738291] dark:text-[#9A9AA3] shrink-0" />
                 </button>
               ))}
             </div>

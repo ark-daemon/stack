@@ -33,6 +33,7 @@ const NativeEmojiPicker: React.FC<NativeEmojiPickerProps> = ({
         searchPlaceholder="Search emojis..."
         autoFocusSearch={false}
         lazyLoadEmojis={true}
+        skinTonesDisabled={true}
         previewConfig={{showPreview: false}}
         width="100%"
         height={height}

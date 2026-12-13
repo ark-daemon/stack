@@ -1228,7 +1228,13 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
             />
           </>
         ) : (
-          renderBrandSvg(brand, uid)
+          <>
+            {renderBrandSvg(brand, uid)}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.06] dark:ring-white/[0.14]"
+            />
+          </>
         )}
       </span>
     );

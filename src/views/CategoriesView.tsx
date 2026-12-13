@@ -16,6 +16,7 @@ import {MoneyText} from '../components/MoneyText';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
+import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
 import {formatCurrency, getCurrentMonthKey} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -31,7 +32,7 @@ export const CategoriesView: React.FC = () => {
     transactions,
     currency,
     privacyMode,
-    convertToBase,
+    fxRates,
     seedStarterCategories,
     reorderCategoryGroups,
     reorderCategories,
@@ -81,15 +82,17 @@ export const CategoriesView: React.FC = () => {
     }
   };
 
-  const spentThisMonthByCategory = useMemo(() => {
+  const {spentThisMonthByCategory, countThisMonthByCategory} = useMemo(() => {
     const map = new Map<string, number>();
+    const counts = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.monthKey !== currentMonth || isExcludedFromCashflow(tx)) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       map.set(tx.categoryId, (map.get(tx.categoryId) ?? 0) + amt);
+      counts.set(tx.categoryId, (counts.get(tx.categoryId) ?? 0) + 1);
     }
-    return map;
-  }, [transactions, currentMonth, convertToBase, currency]);
+    return {spentThisMonthByCategory: map, countThisMonthByCategory: counts};
+  }, [transactions, currentMonth, fxRates, currency]);
 
   const orderedAllGroups = useMemo(
     () =>
@@ -270,6 +273,7 @@ export const CategoriesView: React.FC = () => {
   ) => {
     const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
     const spent = spentThisMonthByCategory.get(cat.id) ?? 0;
+    const txCount = countThisMonthByCategory.get(cat.id) ?? 0;
     const isIncome = cat.categoryType === 'income';
     const isDraggingThis = draggingCat?.id === cat.id;
     const isDragTarget =
@@ -321,7 +325,7 @@ export const CategoriesView: React.FC = () => {
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          {groupItems.length > 1 && (
+          {groupItems.length > 1 ? (
             <span
               role="button"
               tabIndex={0}
@@ -341,6 +345,8 @@ export const CategoriesView: React.FC = () => {
             >
               <GripVertical className="h-3.5 w-3.5" />
             </span>
+          ) : (
+            <span className="h-7 w-6 shrink-0" aria-hidden="true" />
           )}
 
           <button
@@ -366,9 +372,9 @@ export const CategoriesView: React.FC = () => {
               >
                 {cat.name}
               </p>
-              <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+              <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#9A9AA3]">
                 {isIncome ? (
-                  'Income'
+                  txCount > 0 ? `${txCount} ${txCount === 1 ? 'entry' : 'entries'} this month` : 'No entries this month'
                 ) : cat.monthlyLimit > 0 ? (
                   <>
                     Limit{' '}
@@ -377,9 +383,12 @@ export const CategoriesView: React.FC = () => {
                         compact: cat.monthlyLimit >= 100_000,
                         masked: privacyMode,
                       })}
+                      muteCents={false}
                     />
                     /mo
                   </>
+                ) : txCount > 0 ? (
+                  `${txCount} ${txCount === 1 ? 'entry' : 'entries'} this month`
                 ) : (
                   'No limit'
                 )}
@@ -390,8 +399,8 @@ export const CategoriesView: React.FC = () => {
 
         <div className="flex items-center gap-1 shrink-0">
           {spent > 0 && (
-            <span className="text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6] mr-1">
-              <MoneyText value={formatCurrency(spent, currency, {masked: privacyMode})} />
+            <span className="min-w-[84px] text-right text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#C5C5CE] mr-1">
+              <MoneyText value={formatCurrency(spent, currency, {masked: privacyMode})} muteCents={false} />
             </span>
           )}
           {groupItems.length > 1 && (
@@ -494,7 +503,7 @@ export const CategoriesView: React.FC = () => {
 
         {/* Standardized left-aligned filter tabs + Expand/Collapse all */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="surface-recessed inline-flex rounded-2xl p-1">
+          <div className="surface-recessed filter-track-compact inline-flex rounded-2xl p-1">
             {(
               [
                 {id: 'all', label: 'All'},
@@ -511,7 +520,7 @@ export const CategoriesView: React.FC = () => {
                 }}
                 className={`min-h-[32px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
                   typeFilter === tab.id
-                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -524,7 +533,7 @@ export const CategoriesView: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleExpandAll}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-brand-ink hover:bg-accent/60 transition"
+              className="inline-flex min-h-[34px] lg:min-h-[30px] lg:h-[30px] items-center gap-1.5 rounded-xl lg:rounded-full px-3 text-xs font-semibold text-brand-ink hover:bg-accent/60 transition"
             >
               <span>{anyExpanded ? 'Collapse all' : 'Expand all'}</span>
             </button>
@@ -672,19 +681,20 @@ export const CategoriesView: React.FC = () => {
 
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     {group.groupType === 'expense' && totalLimit > 0 && (
-                      <span className="hidden sm:inline text-xs tabular-nums text-[#738291] dark:text-[#8A99A8] mr-1">
+                      <span className="hidden sm:inline min-w-[100px] text-right text-xs tabular-nums text-[#738291] dark:text-[#9A9AA3] mr-1">
                         <MoneyText
                           value={formatCurrency(totalLimit, currency, {
                             compact: totalLimit >= 100_000,
                             masked: privacyMode,
                           })}
+                          muteCents={false}
                         />
                         /mo
                       </span>
                     )}
 
                     {groupedSections.sections.length > 1 && (
-                      <div className="flex items-center">
+                      <div className="hidden sm:flex items-center">
                         <button
                           type="button"
                           disabled={idx === 0}

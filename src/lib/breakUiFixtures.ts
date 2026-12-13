@@ -5,6 +5,7 @@ import {
 } from './format';
 import {
   buildHistoricalSnapshots,
+  resolveSeedTransactionDate,
   SAMPLE_ACCOUNTS,
   SAMPLE_CATEGORIES,
   SAMPLE_CATEGORY_GROUPS,
@@ -248,6 +249,26 @@ function buildDemoFixture(): BreakUiFixture {
   const categories: BudgetCategory[] = SAMPLE_CATEGORIES.map((c) => ({...c, ownerId: uid}));
 
   const todayISO = getTodayISO();
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const formatHHMM = (mins: number) => {
+    const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.floor(mins)));
+    return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+  };
+  const firstTodayTime =
+    nowMins >= 12 * 60 + 40
+      ? '09:18'
+      : nowMins >= 120
+        ? formatHHMM(nowMins - 90)
+        : formatHHMM(Math.max(0, nowMins - 15));
+  const secondTodayTime =
+    nowMins >= 12 * 60 + 40
+      ? '12:35'
+      : nowMins >= 120
+        ? formatHHMM(nowMins - 30)
+        : formatHHMM(Math.max(1, nowMins - 5));
+  const seedCreatedEarlierIso = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+  const seedCreatedOlderIso = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
   const todayDemoTransactions: Transaction[] = [
     {
       id: 'tx_demo_today_coffee',
@@ -256,20 +277,21 @@ function buildDemoFixture(): BreakUiFixture {
       amount: 245,
       cashback: 4.9,
       cashbackAccountId: 'acc_gotyme',
-      cashbackAccountName: 'GoTyme Savings',
+      cashbackAccountName: 'GoTyme Bank',
       categoryId: 'cat_coffee',
       categoryName: 'Coffee & Snacks',
       merchant: 'Pickup Coffee',
       note: 'Iced spanish latte via QR Ph (2% rebate)',
       date: todayISO,
-      time: '09:18',
+      time: firstTodayTime,
       monthKey: curMonth,
       accountId: 'acc_gotyme',
-      accountName: 'GoTyme Savings',
+      accountName: 'GoTyme Bank',
       currency: 'PHP',
       tags: ['coffee'],
       loggedByName: 'Alex Santos',
       scope: 'mine',
+      createdAt: seedCreatedOlderIso,
     },
     {
       id: 'tx_demo_today_lunch',
@@ -278,20 +300,21 @@ function buildDemoFixture(): BreakUiFixture {
       amount: 485,
       cashback: 14.55,
       cashbackAccountId: 'acc_gcash',
-      cashbackAccountName: 'GCash Wallet',
+      cashbackAccountName: 'GCash',
       categoryId: 'cat_groceries',
       categoryName: 'Food & Groceries',
       merchant: 'GrabFood',
       note: 'Lunch bowl + delivery',
       date: todayISO,
-      time: '12:35',
+      time: secondTodayTime,
       monthKey: curMonth,
       accountId: 'acc_gcash',
-      accountName: 'GCash Wallet',
+      accountName: 'GCash',
       currency: 'PHP',
       tags: ['lunch'],
       loggedByName: 'Alex Santos',
       scope: 'mine',
+      createdAt: seedCreatedEarlierIso,
     },
     {
       id: 'tx_demo_prev_coffee',
@@ -300,7 +323,7 @@ function buildDemoFixture(): BreakUiFixture {
       amount: 215,
       cashback: 4.3,
       cashbackAccountId: 'acc_gotyme',
-      cashbackAccountName: 'GoTyme Savings',
+      cashbackAccountName: 'GoTyme Bank',
       categoryId: 'cat_coffee',
       categoryName: 'Coffee & Snacks',
       merchant: 'Pickup Coffee',
@@ -309,7 +332,7 @@ function buildDemoFixture(): BreakUiFixture {
       time: '08:50',
       monthKey: isoWithDayOffset(-2).slice(0, 7),
       accountId: 'acc_gotyme',
-      accountName: 'GoTyme Savings',
+      accountName: 'GoTyme Bank',
       currency: 'PHP',
       tags: ['coffee'],
       loggedByName: 'Alex Santos',
@@ -320,7 +343,7 @@ function buildDemoFixture(): BreakUiFixture {
   const personalTransactions: Transaction[] = [
     ...todayDemoTransactions,
     ...SAMPLE_TRANSACTIONS.map((tx, idx) => {
-      const date = isoInMonth(curMonth, tx.dayOffset);
+      const date = resolveSeedTransactionDate(tx.dayOffset, todayISO);
       return {
         id: tx.id,
         ownerId: uid,
@@ -339,7 +362,7 @@ function buildDemoFixture(): BreakUiFixture {
         note: tx.note,
         date,
         time: idx % 2 === 0 ? '14:15' : '18:40',
-        monthKey: curMonth,
+        monthKey: date.slice(0, 7),
         accountId: tx.accountId,
         accountName: tx.accountName,
         toAccountId: tx.toAccountId,
@@ -354,6 +377,7 @@ function buildDemoFixture(): BreakUiFixture {
     }),
   ];
 
+  const sharedTxDate = isoWithDayOffset(-1);
   const sharedTransactions: Transaction[] = [
     {
       id: 'tx_shared_groceries',
@@ -364,8 +388,9 @@ function buildDemoFixture(): BreakUiFixture {
       categoryName: 'Food & Groceries',
       merchant: 'S&R Membership Shopping',
       note: 'Shared household pantry',
-      date: isoWithDayOffset(-1),
-      monthKey: curMonth,
+      date: sharedTxDate,
+      time: '17:20',
+      monthKey: sharedTxDate.slice(0, 7),
       accountId: 'acc_shared_house',
       accountName: 'Shared BPI Bills',
       currency: 'PHP',
@@ -377,9 +402,11 @@ function buildDemoFixture(): BreakUiFixture {
     },
   ];
 
-  const transactions = [...personalTransactions, ...sharedTransactions].sort((a, b) =>
-    b.date.localeCompare(a.date)
-  );
+  const transactions = [...personalTransactions, ...sharedTransactions].sort((a, b) => {
+    const d = b.date.localeCompare(a.date);
+    if (d !== 0) return d;
+    return (b.time || '').localeCompare(a.time || '');
+  });
 
   const recurringItems: RecurringItem[] = SAMPLE_RECURRING.map((r, idx) => ({
     id: r.id,

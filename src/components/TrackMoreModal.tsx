@@ -105,7 +105,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                 onClick={() => void toggleModule(mod.key)}
                 className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition ${
                   isActive
-                    ? 'btn-primary'
+                    ? 'btn-card-action'
                     : 'bg-white dark:bg-[#1C1C21] border border-[#E2E0EC] dark:border-[#26262C] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#242429]'
                 }`}
               >
@@ -116,6 +116,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
           );
         })}
       </div>
+      <div className="h-3" aria-hidden="true" />
     </SheetModal>
   );
 };

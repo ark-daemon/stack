@@ -57,6 +57,7 @@ interface RecurringViewProps {
 export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutines}) => {
   const {
     profile,
+    categories,
     recurringItems,
     paydaySchedule,
     currency,
@@ -274,18 +275,27 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
     }
   };
 
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
   const renderRow = (item: RecurringItem) => {
     const isPaidCycle = isRecurringPaidForCycle(item, todayISO);
     const overdue = !isPaidCycle && item.status === 'active' && item.nextDueDate < todayISO;
     const isIncome = item.type === 'income';
+    const matchedCat = categoryMap.get(item.categoryId);
+    const shortDue = formatShortDate(item.nextDueDate);
+    const relDue = formatRelativeDate(item.nextDueDate);
+    const dueLabel = relDue === shortDue ? `Due ${shortDue}` : `Due ${shortDue} (${relDue})`;
     const rowMeta = [
       RECURRING_CADENCE_META[item.cadence].shortLabel,
       item.paymentHandling === 'auto' ? 'Auto-deduct' : 'Manual',
       isPaidCycle
-        ? `Paid ${formatShortDate(item.lastPaidDate || todayISO)} · Next due ${formatShortDate(item.nextDueDate)}`
+        ? `Paid ${formatShortDate(item.lastPaidDate || todayISO)} · Next due ${shortDue}`
         : overdue
-          ? `Overdue (${formatShortDate(item.nextDueDate)})`
-          : `Due ${formatShortDate(item.nextDueDate)} (${formatRelativeDate(item.nextDueDate)})`,
+          ? `Overdue (${shortDue})`
+          : dueLabel,
       item.endCondition === 'payments' && item.maxPayments
         ? `${item.completedPayments ?? 0}/${item.maxPayments} paid`
         : item.endCondition === 'until_date' && item.endDate
@@ -346,6 +356,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             >
               {item.status === 'paused' ? (
                 <PauseCircle className="h-4.5 w-4.5" />
+              ) : matchedCat ? (
+                <CategoryIcon icon={matchedCat.icon} className="h-4.5 w-4.5" />
               ) : (
                 <Repeat className="h-4.5 w-4.5" />
               )}
@@ -428,10 +440,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Bills &amp; Routines
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
               Scheduled bills, subscriptions, and 1-tap daily routines
             </p>
           </div>
@@ -444,7 +456,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
               >
                 <Plus className="h-4 w-4 shrink-0" />
-                Manage Routines
+                New Routine
               </button>
             ) : (
               <button
@@ -456,7 +468,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
               >
                 <Plus className="h-4 w-4 shrink-0" />
-                Add Recurring
+                Add Bill
               </button>
             )}
           </div>
@@ -467,7 +479,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           <div
             role="tablist"
             aria-label="Bills and routines view"
-            className="inline-flex rounded-2xl surface-recessed p-1 gap-1"
+            className="inline-flex rounded-2xl surface-recessed filter-track-compact p-1 gap-1"
           >
             <button
               type="button"
@@ -479,8 +491,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               }}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'bills'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  ? 'seg-pill-active'
+                  : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
@@ -496,8 +508,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               }}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'routines'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  ? 'seg-pill-active'
+                  : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -507,7 +519,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
 
           {sectionTab === 'bills' && (
             <>
-              <div className="inline-flex rounded-2xl surface-recessed p-1 gap-1">
+              <div className="inline-flex rounded-2xl surface-recessed filter-track-compact p-1 gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -516,8 +528,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   }}
                   className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
                     viewMode === 'list'
-                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      ? 'seg-pill-active'
+                      : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                   }`}
                 >
                   <List className="h-3.5 w-3.5" />
@@ -531,8 +543,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   }}
                   className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors ${
                     viewMode === 'calendar'
-                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      ? 'seg-pill-active'
+                      : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                   }`}
                 >
                   <CalendarIcon className="h-3.5 w-3.5" />
@@ -722,7 +734,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Monthly Bills Run Rate</p>
+          <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Monthly Bills Run Rate</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
             className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate"
@@ -970,7 +982,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                       onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
                       aria-label={`View items for ${formatMonthLabel(monthKey, true)} ${cell.day}`}
                       className={`hidden sm:inline-block tabular-nums text-[11px] font-medium text-left hover:underline ${
-                        isSelected || isToday ? 'text-brand-ink font-semibold' : 'text-[#738291] dark:text-[#6E7E8F]'
+                        isSelected || isToday ? 'text-brand-ink font-semibold' : 'text-[#5A586E] dark:text-[#B4B4BE]'
                       }`}
                     >
                       {cell.day}
@@ -981,18 +993,28 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                         <button
                           key={`${item.scope ?? 'mine'}_${item.id}`}
                           type="button"
-                          title={item.title}
+                          title={`${item.title} · ${formatCurrency(item.amount, item.currency, {masked: privacyMode})}`}
                           onClick={() => {
                             setEditing(item);
                             setModalOpen(true);
                           }}
-                          className={`truncate rounded-lg px-1.5 py-0.5 text-left text-[10px] font-medium ${
+                          className={`flex items-center justify-between gap-1 rounded-lg px-1.5 py-0.5 text-left text-[10px] font-medium ${
                             item.type === 'income'
-                              ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'bg-[#F2F0FE] dark:bg-[#231E3E] text-[#1E1D26] dark:text-[#E5E3F5]'
+                              ? 'bg-[#E2F4EC] dark:bg-[#132C23] text-[#17684B] dark:text-[#4ADEA8]'
+                              : 'bg-[#E7E2FF] dark:bg-[#D5CFFF]/[0.14] text-[#2B2166] dark:text-[#E2DCFF] border border-[#D4CBFF]/70 dark:border-[#D5CFFF]/20'
                           }`}
                         >
-                          {item.title}
+                          <span className="truncate">{item.title}</span>
+                          <span className="shrink-0 tabular-nums opacity-85">
+                            <MoneyText
+                              value={formatCurrency(item.amount, item.currency, {
+                                compact: item.amount >= 1000,
+                                whole: item.amount < 1000,
+                                masked: privacyMode,
+                              })}
+                              muteCents={false}
+                            />
+                          </span>
                         </button>
                       ))}
                       {cell.items.length > 2 && (

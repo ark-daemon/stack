@@ -28,6 +28,7 @@ import {
   Plus,
   RefreshCw,
   Scale,
+  Share,
   Coins,
   ShieldCheck,
   SlidersHorizontal,
@@ -47,7 +48,6 @@ import {
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
-import {AccentSpectrumPicker} from '../components/AccentSpectrumPicker';
 import {CurrencyPicker} from '../components/CurrencyPicker';
 import {DatePicker} from '../components/DatePicker';
 import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
@@ -57,16 +57,12 @@ const LegalCenterModal = lazy(() =>
   import('../components/LegalCenterModal').then((m) => ({default: m.LegalCenterModal}))
 );
 import {PWAInstallButton} from '../components/PWAInstallButton';
+import {useCashflowPalette, type CashflowPalette} from '../lib/cashflowPalette';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {isSpaceInviteExpired, useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
-import {
-  ACCENT_PRESETS,
-  DEFAULT_ACCENT_HEX,
-  normalizeHexColor,
-} from '../lib/accentTheme';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
@@ -98,9 +94,21 @@ import {
   disableDevicePushNotifications,
   enableDevicePushNotifications,
   getPushStatus,
+  loadDailyReminderPref,
+  readLocalDailyReminderPref,
+  saveDailyReminderPref,
+  sendDailyReminderPreviewNotification,
   sendLocalSystemNotification,
   type PushStatus,
 } from '../lib/pushNotifications';
+import {
+  REMINDER_TIME_OPTIONS,
+  detectBrowserTimezone,
+  formatReminderTime,
+  parseReminderSlotValue,
+  toReminderSlotValue,
+  type ReminderPreference,
+} from '../lib/reminderSchedule';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
   APP_STAGE_LABEL,
@@ -241,7 +249,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     themePreference,
     privacyMode,
     showSafeToSpend,
-    accentColor,
     paydaySchedule,
     activeModules,
     togglePrivacyMode,
@@ -259,11 +266,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     signOutUser,
   } = useFinance();
   const {showToast} = useToast();
+  const [cashflowPalette, setCashflowPalette] = useCashflowPalette();
   const prefersReduced = useReducedMotion();
 
   const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
   const [openPersonalSection, setOpenPersonalSection] = useState<PersonalSectionKey | null>(null);
-  const [customAccentOpen, setCustomAccentOpen] = useState<boolean>(false);
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -276,6 +283,107 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       active = false;
     };
   }, []);
+
+  const [dailyReminder, setDailyReminder] = useState<ReminderPreference>(() =>
+    readLocalDailyReminderPref()
+  );
+  const [dailyReminderBusy, setDailyReminderBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadDailyReminderPref(user?.uid).then((pref) => {
+      if (active) setDailyReminder(pref);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
+  const handleToggleDailyReminder = async () => {
+    if (dailyReminderBusy || pushStatus?.needsIosHomeScreen) return;
+    triggerHaptic('selection');
+    setDailyReminderBusy(true);
+    try {
+      const tz = detectBrowserTimezone();
+      if (!dailyReminder.enabled) {
+        const res = await enableDevicePushNotifications(user?.uid);
+        const nextStatus = await getPushStatus();
+        setPushStatus(nextStatus);
+        if (!res.ok) {
+          triggerHaptic('warning');
+          showToast(res.reason || 'Could not enable daily log reminders.', {tone: 'danger'});
+          return;
+        }
+        const nextPref: ReminderPreference = {
+          ...dailyReminder,
+          enabled: true,
+          timezone: tz,
+        };
+        setDailyReminder(nextPref);
+        await saveDailyReminderPref(user?.uid, nextPref);
+        if (!notifPrefs.pushEnabled) {
+          await updatePreferences({
+            notificationPrefs: {
+              ...profile?.notificationPrefs,
+              pushEnabled: true,
+            },
+          });
+        }
+        triggerHaptic('success');
+        showToast(
+          `Daily log reminder on for ${formatReminderTime(nextPref.reminderHour, nextPref.reminderMinute)}`,
+          {tone: 'success'}
+        );
+      } else {
+        const nextPref: ReminderPreference = {
+          ...dailyReminder,
+          enabled: false,
+          timezone: tz,
+        };
+        setDailyReminder(nextPref);
+        await saveDailyReminderPref(user?.uid, nextPref);
+        await disableDevicePushNotifications(user?.uid);
+        if (notifPrefs.pushEnabled) {
+          await updatePreferences({
+            notificationPrefs: {
+              ...profile?.notificationPrefs,
+              pushEnabled: false,
+            },
+          });
+        }
+        const nextStatus = await getPushStatus();
+        setPushStatus(nextStatus);
+        showToast('Daily log reminder paused.');
+      }
+    } finally {
+      setDailyReminderBusy(false);
+    }
+  };
+
+  const handleChangeDailyReminderTime = async (slotValue: string) => {
+    const {hour, minute} = parseReminderSlotValue(slotValue);
+    const nextPref: ReminderPreference = {
+      ...dailyReminder,
+      reminderHour: hour,
+      reminderMinute: minute,
+      timezone: detectBrowserTimezone(),
+    };
+    setDailyReminder(nextPref);
+    triggerHaptic('selection');
+    await saveDailyReminderPref(user?.uid, nextPref);
+    showToast(`Daily reminder time set to ${formatReminderTime(hour, minute)}`, {tone: 'success'});
+  };
+
+  const handleSendDailyReminderPreview = async () => {
+    const ok = await sendDailyReminderPreviewNotification();
+    if (ok) {
+      triggerHaptic('success');
+      showToast('Preview notification sent to your device.', {tone: 'success'});
+    } else {
+      triggerHaptic('warning');
+      showToast('Allow browser notifications first to preview the reminder.');
+    }
+  };
 
   const notifPrefs: Required<NotificationPrefs> = {
     billsDue: profile?.notificationPrefs?.billsDue !== false,
@@ -339,7 +447,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleDisableDevicePush = async () => {
     setPushBusy(true);
     try {
-      await disableDevicePushNotifications();
+      await disableDevicePushNotifications(user?.uid);
       await updatePreferences({
         notificationPrefs: {
           ...profile?.notificationPrefs,
@@ -429,7 +537,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setRenamingSpace(false);
     setRenameValue(togetherSpace?.name ?? '');
     setConfirmLeaveSpace(false);
-  }, [togetherSpace?.id, togetherSpace?.name]);
+    if (!togetherSpace?.inviteExpiresAt) {
+      setManageInviteExpiry('never');
+    } else {
+      const diffMs = new Date(togetherSpace.inviteExpiresAt).getTime() - Date.now();
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+      if (diffDays <= 2) setManageInviteExpiry('24h');
+      else if (diffDays <= 14) setManageInviteExpiry('7d');
+      else setManageInviteExpiry('30d');
+    }
+  }, [togetherSpace?.id, togetherSpace?.name, togetherSpace?.inviteExpiresAt]);
 
   const hapticsEnabled = useSyncExternalStore(
     subscribeHapticsEnabled,
@@ -522,7 +639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [accounts, exportSpaceFilter]);
 
   const exportTransactions = useMemo(() => {
-    if (settingsTab !== 'personal' || openPersonalSection !== 'data') return [];
+    if (settingsTab !== 'personal') return [];
     const {start, end} = resolvedExportBounds;
     return transactions.filter((tx) => {
       if (exportSpaceFilter === 'mine' && tx.scope === 'together') return false;
@@ -531,7 +648,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (end && tx.date > end) return false;
       return true;
     });
-  }, [settingsTab, openPersonalSection, transactions, resolvedExportBounds, exportSpaceFilter]);
+  }, [settingsTab, transactions, resolvedExportBounds, exportSpaceFilter]);
 
   const scheduleExportReset = () => {
     if (exportResetTimerRef.current !== null) {
@@ -723,20 +840,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleRegenerateInvite = async () => {
+  const handleRegenerateInvite = async (expiryOverride?: InviteExpiryPreset) => {
     if (!togetherSpace) return;
+    const targetExpiry = expiryOverride ?? manageInviteExpiry;
     setBusyAction('invite');
     try {
-      const res = await regenerateSpaceInvite(togetherSpace.id, manageInviteExpiry);
+      const res = await regenerateSpaceInvite(togetherSpace.id, targetExpiry);
       if (res.ok) {
         triggerHaptic('success');
         const label =
-          manageInviteExpiry === 'never'
-            ? 'New invite link generated (never expires).'
-            : `New invite link generated (expires in ${
-                manageInviteExpiry === '24h'
+          targetExpiry === 'never'
+            ? 'Invite link updated (never expires).'
+            : `Invite link updated (expires in ${
+                targetExpiry === '24h'
                   ? '24 hours'
-                  : manageInviteExpiry === '7d'
+                  : targetExpiry === '7d'
                     ? '7 days'
                     : '30 days'
               }).`;
@@ -849,11 +967,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!inviteUrl) return;
     try {
       await navigator.clipboard.writeText(inviteUrl);
+      triggerHaptic('selection');
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2200);
     } catch {
       flashNotice('Copy manually from the invite box below.');
     }
+  };
+
+  const shareInviteLink = async () => {
+    if (!inviteUrl || !togetherSpace) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Join "${togetherSpace.name}" on stakd`,
+          text: `Track shared expenses together in "${togetherSpace.name}" on stakd.`,
+          url: inviteUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as {name?: string})?.name === 'AbortError') return;
+      }
+    }
+    await copyInviteLink();
   };
 
   const handleSeedSample = async () => {
@@ -885,11 +1021,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div data-settings-view className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 pb-8">
-      <div className="lg:text-center">
-        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div>
+        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F4F4F6]">
           Settings
         </h1>
-        <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+        <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
           Manage shared spaces, device alerts, preferences, and date-range backups
         </p>
       </div>
@@ -910,14 +1046,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
           className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'spaces'
-              ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              ? 'seg-pill-active'
+              : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate">
             <Users className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
             <span className="truncate tabular-nums">
-              Spaces{spaces.length > 0 ? ` (${spaces.length})` : ''}
+              Shared Spaces{spaces.length > 0 ? ` (${spaces.length})` : ''}
             </span>
           </span>
         </button>
@@ -931,8 +1067,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
           className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'personal'
-              ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              ? 'seg-pill-active'
+              : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
@@ -950,8 +1086,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
           className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
             settingsTab === 'tutorial'
-              ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-              : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              ? 'seg-pill-active'
+              : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
@@ -1174,26 +1310,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Invite Link with Expiration, Regenerate, and Revoke */}
+              {/* Invite Link Share Card with Accurate Expiration, Copy, Share, Regenerate & Revoke */}
               {spaceMembers.length < LIMITS.MAX_SPACE_MEMBERS && (
                 <div
                   data-space-invite-card
-                  className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+                  className="rounded-2xl bg-[#F8F7FC] dark:bg-[#101013] border border-[#15102A]/[0.08] dark:border-white/[0.08] p-4 sm:p-5 space-y-3.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="break-words text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                      Invite People to {togetherSpace.name}
-                    </p>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold text-[#1E1D26] dark:text-[#F4F4F6]">
+                        Invite Link for {togetherSpace.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
+                        {inviteIsRevoked
+                          ? 'This invite link is disabled. Generate a fresh link whenever you want to invite someone.'
+                          : inviteIsExpired
+                            ? 'This invite link has expired. Regenerate a new link to invite members.'
+                            : 'Share this link so members can join this space. Your personal accounts always stay private.'}
+                      </p>
+                    </div>
                     <span
                       data-invite-status-pill
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                         inviteIsRevoked || inviteIsExpired
                           ? 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
                           : togetherSpace.inviteExpiresAt
-                            ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
+                            ? 'bg-accent text-brand-ink'
                             : 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
                       }`}
                     >
+                      <Clock className="h-3 w-3 shrink-0" />
                       {inviteIsRevoked
                         ? 'Revoked'
                         : inviteIsExpired
@@ -1206,87 +1352,110 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {inviteIsRevoked
-                      ? 'This invite link is disabled. Generate a new link whenever you want to invite someone.'
-                      : inviteIsExpired
-                        ? 'This invite link has expired. Regenerate a fresh link to invite new members.'
-                        : 'Anyone with this link can join this shared space before it expires. Your personal accounts stay private.'}
-                  </p>
-
                   {inviteIsUsable && (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        aria-label="Space invite link"
-                        value={inviteUrl}
-                        className="w-full sm:flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 tabular-nums text-xs text-[#111820] dark:text-[#F1F5F9]"
-                      />
-                      <button
-                        type="button"
-                        onClick={copyInviteLink}
-                        className="btn-primary relative inline-flex min-h-[42px] min-w-[108px] w-full sm:w-auto shrink-0 items-center justify-center rounded-xl px-4 text-xs font-medium"
-                      >
-                        <span className="btn-label-stack">
-                          <span data-hidden={copiedLink ? 'true' : undefined}>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Link</span>
+                    <div className="rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.09] bg-white dark:bg-[#141417] p-2.5 space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          aria-label="Space invite link"
+                          value={inviteUrl}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="w-full min-w-0 bg-transparent px-1.5 font-mono text-xs text-[#1E1D26] dark:text-[#E5E5EC] focus:outline-none truncate"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.07]">
+                        <button
+                          type="button"
+                          data-copy-invite-btn
+                          onClick={copyInviteLink}
+                          className="btn-primary relative inline-flex min-h-[38px] flex-1 sm:flex-none min-w-[116px] items-center justify-center rounded-xl px-4 text-xs font-semibold"
+                        >
+                          <span className="btn-label-stack">
+                            <span data-hidden={copiedLink ? 'true' : undefined}>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy Link</span>
+                            </span>
+                            <span data-hidden={!copiedLink ? 'true' : undefined}>
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Copied ✓</span>
+                            </span>
                           </span>
-                          <span data-hidden={!copiedLink ? 'true' : undefined}>
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Copied</span>
-                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-share-invite-btn
+                          onClick={() => void shareInviteLink()}
+                          className="inline-flex min-h-[38px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#1B1B20] px-3.5 text-xs font-semibold text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/40 transition"
+                        >
+                          <Share className="h-3.5 w-3.5 text-brand-ink" />
+                          <span>Share</span>
+                        </button>
+                        <span className="ml-auto hidden sm:inline tabular-nums text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3]">
+                          Code: <strong className="font-mono font-semibold text-[#1E1D26] dark:text-[#F4F4F6]">{togetherSpace.inviteCode}</strong>
                         </span>
-                      </button>
+                      </div>
                     </div>
                   )}
 
                   {isOwnerOfActiveSpace && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <div className="w-40">
-                        <SelectDropdown
-                          ariaLabel="Invite link expiration"
-                          value={manageInviteExpiry}
-                          onChange={(val) => setManageInviteExpiry(val as InviteExpiryPreset)}
-                          options={[
-                            {value: '24h', label: 'Expires in 24 hours'},
-                            {value: '7d', label: 'Expires in 7 days'},
-                            {value: '30d', label: 'Expires in 30 days'},
-                            {value: 'never', label: 'Never expires'},
-                          ]}
-                          menuMinWidth={180}
-                          className="min-h-[38px] text-xs"
-                        />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
+                          Link Expiry
+                        </span>
+                        <div className="w-40">
+                          <SelectDropdown
+                            ariaLabel="Invite link expiration"
+                            value={manageInviteExpiry}
+                            onChange={(val) => {
+                              const next = val as InviteExpiryPreset;
+                              setManageInviteExpiry(next);
+                              void handleRegenerateInvite(next);
+                            }}
+                            options={[
+                              {value: '24h', label: 'Expires in 24 hours'},
+                              {value: '7d', label: 'Expires in 7 days'},
+                              {value: '30d', label: 'Expires in 30 days'},
+                              {value: 'never', label: 'Never expires'},
+                            ]}
+                            menuMinWidth={180}
+                            className="min-h-[34px] text-xs"
+                          />
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        data-regenerate-invite-btn
-                        disabled={busyAction === 'invite'}
-                        onClick={() => void handleRegenerateInvite()}
-                        className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5 text-brand-ink" />
-                        <span>{inviteIsRevoked ? 'Generate New Link' : 'Regenerate Link'}</span>
-                      </button>
-                      {!inviteIsRevoked && (
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          data-revoke-invite-btn
+                          data-regenerate-invite-btn
                           disabled={busyAction === 'invite'}
-                          onClick={() => void handleRevokeInvite()}
-                          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-3 text-xs font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] disabled:opacity-50 transition"
+                          onClick={() => void handleRegenerateInvite()}
+                          className="min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-brand-ink disabled:opacity-50 transition"
                         >
-                          <X className="h-3.5 w-3.5" />
-                          <span>Revoke Link</span>
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>{inviteIsRevoked ? 'Generate Link' : 'Regenerate'}</span>
                         </button>
-                      )}
+                        {!inviteIsRevoked && (
+                          <button
+                            type="button"
+                            data-revoke-invite-btn
+                            disabled={busyAction === 'invite'}
+                            onClick={() => void handleRevokeInvite()}
+                            className="min-h-[34px] inline-flex items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] disabled:opacity-50 transition"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            <span>Revoke</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
                   {inviteIsUsable && (
-                    <p className="tabular-nums text-[11px] text-[#738291] dark:text-[#6E7E8F] break-all">
-                      Space ID: {togetherSpace.id} · Invite Code: {togetherSpace.inviteCode}
+                    <p className="sm:hidden tabular-nums text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3] flex flex-wrap items-center gap-x-1.5">
+                      <span className="break-all">Space ID: {togetherSpace.id}</span>
+                      <span>·</span>
+                      <span className="whitespace-nowrap">Invite Code: {togetherSpace.inviteCode}</span>
                     </p>
                   )}
                 </div>
@@ -1377,13 +1546,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     enterKeyHint="go"
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                    placeholder="Code (if manual)"
-                    className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 tabular-nums text-xs uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    placeholder="Manual Code (Optional)"
+                    className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 tabular-nums text-xs uppercase text-[#111820] dark:text-[#F4F4F6] placeholder:normal-case placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                   <button
                     type="submit"
                     disabled={busyAction === 'space' || !joinInput.trim()}
-                    className="shrink-0 min-h-[42px] rounded-xl bg-[#111820] dark:bg-[#F1F5F9] px-4 text-xs font-medium text-white dark:text-[#0C0C0E] disabled:opacity-40 transition"
+                    className="btn-primary shrink-0 min-h-[42px] rounded-xl px-4 text-xs font-semibold transition"
                   >
                     Join
                   </button>
@@ -1446,7 +1615,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   (profile?.nameConfirmed !== false &&
                     displayName.trim() === (profile?.displayName || '').trim())
                 }
-                className="btn-primary min-h-[40px] sm:min-h-[44px] w-full sm:w-auto rounded-xl sm:rounded-2xl px-4 text-xs sm:text-sm font-medium disabled:opacity-50 whitespace-nowrap inline-flex items-center justify-center"
+                className="btn-primary min-h-[40px] sm:min-h-[44px] w-full sm:w-auto rounded-xl sm:rounded-2xl px-4 text-xs sm:text-sm font-medium whitespace-nowrap inline-flex items-center justify-center"
               >
                 <span className="btn-label-stack">
                   <span data-hidden={busyAction === 'name' ? 'true' : undefined}>Save Name</span>
@@ -1457,32 +1626,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
-                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">Appearance</p>
-                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F4F4F6]">Appearance</p>
+                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
                   {themePreference === 'system'
-                    ? `Matches device (${theme === 'dark' ? 'Dark' : 'Light'})`
-                    : 'Crisp White light or Matte Near-Black dark'}
+                    ? `Matches device (${theme === 'dark' ? 'Matte Black' : 'Cool Soft'})`
+                    : 'Cool Soft light or Matte Black dark'}
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-68">
+              <div
+                data-appearance-control
+                className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-68"
+              >
                 {(
                   [
-                    {key: 'system', label: 'System', Icon: Monitor},
                     {key: 'light', label: 'Light', Icon: Sun},
+                    {key: 'system', label: 'System', Icon: Monitor},
                     {key: 'dark', label: 'Dark', Icon: Moon},
                   ] as const
                 ).map(({key, label, Icon}) => (
                   <button
                     key={key}
                     type="button"
+                    data-appearance-option={key}
+                    aria-pressed={themePreference === key}
                     onClick={() => {
                       if (themePreference !== key) triggerHaptic('selection');
                       updatePreferences({theme: key});
                     }}
                     className={`relative min-h-[36px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
                       themePreference === key
-                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        ? 'seg-pill-active'
+                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                     }`}
                   >
                     <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
@@ -1494,105 +1668,68 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Accent Color Swatches + Custom Color Picker / Hex Input */}
-            <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
-                    Accent Color
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    Pick a preset tone or choose your own custom hex color
-                  </p>
-                </div>
-                {accentColor !== DEFAULT_ACCENT_HEX && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      void updatePreferences({accentColor: DEFAULT_ACCENT_HEX});
-                    }}
-                    className="text-xs font-medium text-brand-ink hover:underline"
-                  >
-                    Reset to Soft Lilac
-                  </button>
-                )}
+            {/* Cashflow Colors (Green & Red vs Blue & Orange) */}
+            <div
+              data-cashflow-colors-section
+              className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            >
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F4F4F6]">
+                  Cashflow Colors
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
+                  Colors for income, expenses, and chart trends
+                </p>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {ACCENT_PRESETS.map((preset) => {
-                  const selected = accentColor.toUpperCase() === preset.hex.toUpperCase();
+              <div
+                role="group"
+                aria-label="Cashflow Colors"
+                className="grid grid-cols-2 gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-64 shrink-0"
+              >
+                {(
+                  [
+                    {
+                      key: 'green-red' as CashflowPalette,
+                      label: 'Green & Red',
+                      posDot: 'bg-[#0F8A70] dark:bg-[#2EC9A6]',
+                      negDot: 'bg-[#D64545] dark:bg-[#F26D63]',
+                    },
+                    {
+                      key: 'blue-orange' as CashflowPalette,
+                      label: 'Blue & Orange',
+                      posDot: 'bg-[#0284C7] dark:bg-[#38BDF8]',
+                      negDot: 'bg-[#EA580C] dark:bg-[#FB923C]',
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const selected = cashflowPalette === opt.key;
                   return (
                     <button
-                      key={preset.id}
+                      key={opt.key}
                       type="button"
-                      title={preset.label}
-                      aria-label={`Accent ${preset.label}`}
+                      data-cashflow-palette-option={opt.key}
+                      aria-pressed={selected}
                       onClick={() => {
-                        triggerHaptic('selection');
-                        setCustomAccentOpen(false);
-                        void updatePreferences({accentColor: preset.hex});
+                        if (!selected) triggerHaptic('selection');
+                        setCashflowPalette(opt.key);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
+                      className={`relative min-h-[36px] inline-flex items-center justify-center rounded-xl px-2 text-xs font-medium transition-colors duration-150 ${
                         selected
-                          ? 'border-brand-ink bg-accent text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] text-[#4E5D6C] dark:text-[#9A9AA3] hover:border-brand-ink/40'
+                          ? 'seg-pill-active'
+                          : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                       }`}
                     >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
-                        style={{backgroundColor: preset.hex}}
-                      />
-                      <span>{preset.label}</span>
+                      <span className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                          <span className={`h-2 w-2 rounded-full ${opt.posDot}`} />
+                          <span className={`h-2 w-2 rounded-full ${opt.negDot}`} />
+                        </span>
+                        <span>{opt.label}</span>
+                      </span>
                     </button>
                   );
                 })}
-
-                {(() => {
-                  const isCustomHex = !ACCENT_PRESETS.some(
-                    (p) => p.hex.toUpperCase() === normalizeHexColor(accentColor)
-                  );
-                  return (
-                    <button
-                      type="button"
-                      data-custom-accent-toggle
-                      aria-expanded={customAccentOpen}
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setCustomAccentOpen((v) => !v);
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
-                        customAccentOpen || isCustomHex
-                          ? 'border-brand-ink bg-accent text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] text-[#4E5D6C] dark:text-[#9A9AA3] hover:border-brand-ink/40'
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
-                        style={
-                          isCustomHex
-                            ? {backgroundColor: normalizeHexColor(accentColor)}
-                            : {
-                                background:
-                                  'conic-gradient(#FF4D4D, #FFD24D, #4DE08D, #4DB8FF, #A36BFF, #FF4DB8, #FF4D4D)',
-                              }
-                        }
-                      />
-                      <span>Custom</span>
-                    </button>
-                  );
-                })()}
               </div>
-
-              {customAccentOpen && (
-                <AccentSpectrumPicker
-                  value={accentColor}
-                  isDark={theme === 'dark'}
-                  onCommit={(hex) => {
-                    void updatePreferences({accentColor: hex});
-                  }}
-                />
-              )}
             </div>
 
             <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1623,8 +1760,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
                     Date Format
                   </p>
-                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    Updates dates immediately across Home, Activity, Recurring, Insights, Portfolio &amp; exports
+                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
+                    Updates dates immediately across Overview, Activity, Bills &amp; Routines, Insights, Portfolio &amp; exports
                   </p>
                 </div>
                 <span className="rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
@@ -1670,22 +1807,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
+                role="switch"
+                aria-checked={privacyMode}
+                aria-label="Toggle Privacy Mode"
                 onClick={() => {
                   triggerHaptic('selection');
                   void togglePrivacyMode();
                 }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 py-2.5 text-left hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
               >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    Privacy Mode
-                  </p>
-                  <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
-                    {privacyMode ? 'Balances masked as •••••' : 'Balances visible'}
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="shrink-0 text-brand-ink">
+                    {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                      Privacy Mode
+                    </p>
+                    <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] truncate">
+                      {privacyMode ? 'Balances masked as ••••' : 'Balances visible'}
+                    </p>
+                  </div>
                 </div>
-                <span className="shrink-0 text-brand-ink">
-                  {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    privacyMode
+                      ? 'bg-[#6355D8] dark:bg-[#D5CFFF]'
+                      : 'bg-[#D5D3E3] dark:bg-[#2E2E36]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                      privacyMode ? 'translate-x-4.5' : 'translate-x-0.5'
+                    }`}
+                  />
                 </span>
               </button>
 
@@ -1695,26 +1851,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 aria-checked={hapticsEnabled}
                 aria-label="Toggle haptic feedback"
                 onClick={handleToggleHaptics}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
-                  hapticsEnabled
-                    ? 'border-brand-ink/30 bg-[#EFEBFD]/70 dark:bg-[#241B47]/70'
-                    : 'border-[#E2E0EC] dark:border-[#26262C] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
-                }`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
               >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    Haptics
-                  </p>
-                  <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
-                    {!hapticsSupported
-                      ? 'Not supported here'
-                      : hapticsEnabled
-                        ? 'Subtle tap feedback on'
-                        : 'Tap feedback off'}
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="shrink-0 text-brand-ink">
+                    {hapticsEnabled ? <Vibrate className="h-4 w-4" /> : <VibrateOff className="h-4 w-4 text-[#738291] dark:text-[#9A9AA3]" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                      Haptics
+                    </p>
+                    <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] truncate">
+                      {!hapticsSupported
+                        ? 'Not supported here'
+                        : hapticsEnabled
+                          ? 'Subtle tap feedback on'
+                          : 'Tap feedback off'}
+                    </p>
+                  </div>
                 </div>
-                <span className="shrink-0 text-brand-ink">
-                  {hapticsEnabled ? <Vibrate className="h-4 w-4" /> : <VibrateOff className="h-4 w-4 text-[#738291]" />}
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    hapticsEnabled
+                      ? 'bg-[#6355D8] dark:bg-[#D5CFFF]'
+                      : 'bg-[#D5D3E3] dark:bg-[#2E2E36]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                      hapticsEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                    }`}
+                  />
                 </span>
               </button>
             </div>
@@ -1727,20 +1895,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             subtitle={
               pushStatus?.needsIosHomeScreen
                 ? 'Add to Home Screen on iPhone for outside-app alerts'
-                : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
-                  ? `Outside-app alerts active · ${enabledNotifCount}/5 reminder types on`
-                  : `In-app Bell active · ${enabledNotifCount}/5 reminder types on`
+                : dailyReminder.enabled
+                  ? `Daily check-in at ${formatReminderTime(dailyReminder.reminderHour, dailyReminder.reminderMinute)} · ${enabledNotifCount}/5 alerts on`
+                  : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
+                    ? `Outside-app alerts active · ${enabledNotifCount}/5 reminder types on`
+                    : `In-app Bell active · ${enabledNotifCount}/5 reminder types on`
             }
-            icon={pushStatus?.permission === 'granted' && notifPrefs.pushEnabled ? BellRing : Bell}
+            icon={
+              dailyReminder.enabled || (pushStatus?.permission === 'granted' && notifPrefs.pushEnabled)
+                ? BellRing
+                : Bell
+            }
             badge={
               pushStatus?.needsIosHomeScreen
                 ? 'iPhone Setup'
-                : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
-                  ? 'Push On'
-                  : 'In-App'
+                : dailyReminder.enabled
+                  ? formatReminderTime(dailyReminder.reminderHour, dailyReminder.reminderMinute)
+                  : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
+                    ? 'Push On'
+                    : 'In-App'
             }
             badgeTone={
-              pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
+              dailyReminder.enabled || (pushStatus?.permission === 'granted' && notifPrefs.pushEnabled)
                 ? 'success'
                 : pushStatus?.needsIosHomeScreen
                   ? 'brand'
@@ -1749,6 +1925,109 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             open={openPersonalSection === 'notifications'}
             onToggle={togglePersonalSection}
           >
+            {/* Smart Daily Log Reminder */}
+            <div
+              data-daily-reminder-card
+              className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                      Daily log reminder
+                    </p>
+                    <p className="mt-0.5 text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3] leading-relaxed">
+                      Gentle nudge if you haven&apos;t logged anything yet today
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  data-daily-reminder-toggle
+                  aria-label="Daily log reminder"
+                  aria-checked={dailyReminder.enabled}
+                  disabled={
+                    dailyReminderBusy ||
+                    Boolean(pushStatus?.needsIosHomeScreen) ||
+                    pushStatus?.permission === 'denied'
+                  }
+                  onClick={() => void handleToggleDailyReminder()}
+                  className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center justify-start rounded-full p-0.5 transition-colors duration-200 disabled:opacity-45 ${
+                    dailyReminder.enabled ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
+                  }`}
+                >
+                  <span
+                    className={`h-4 w-4 rounded-full bg-white dark:bg-[#0C0C0E] shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      dailyReminder.enabled ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {pushStatus?.needsIosHomeScreen ? (
+                <p className="rounded-xl bg-[#EFEBFD]/70 dark:bg-[#1E1A30] px-3 py-2 text-[11px] text-[#3B2A85] dark:text-[#D5C9FF] leading-relaxed">
+                  Add Stakd to your Home Screen first to turn on iPhone reminders
+                </p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        Reminder time
+                      </p>
+                      <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
+                        {dailyReminder.timezone} · Auto-skips if you already logged today
+                      </p>
+                    </div>
+                    <div className="w-[132px] shrink-0">
+                      <SelectDropdown
+                        value={toReminderSlotValue(
+                          dailyReminder.reminderHour,
+                          dailyReminder.reminderMinute
+                        )}
+                        onChange={(val) => void handleChangeDailyReminderTime(val)}
+                        options={REMINDER_TIME_OPTIONS}
+                        ariaLabel="Daily log reminder time"
+                        align="right"
+                        className="min-h-[38px] text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {pushStatus?.permission === 'denied' && (
+                    <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#2D161C] px-3 py-2 text-[11px] text-[#B43848] dark:text-[#FCA5B0] leading-relaxed">
+                      Notifications are blocked in your browser or iOS Settings. Allow Notifications for stakd there to turn this on.
+                    </p>
+                  )}
+
+                  {import.meta.env.DEV && pushStatus && !pushStatus.hasVapidKey && (
+                    <p className="rounded-xl border border-dashed border-[#D6D2EA] dark:border-white/[0.12] px-3 py-2 text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3] leading-relaxed">
+                      Dev hint: add <code className="font-mono text-[10px]">VITE_VAPID_PUBLIC_KEY</code> in{' '}
+                      <code className="font-mono text-[10px]">.env</code> to enable background server push while closed.
+                    </p>
+                  )}
+
+                  {dailyReminder.enabled && (
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        data-daily-reminder-preview
+                        onClick={() => void handleSendDailyReminderPreview()}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#2C2C35] bg-white dark:bg-[#141417] px-3 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
+                      >
+                        <BellRing className="h-3.5 w-3.5" />
+                        Send test preview
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
             {/* Device Push Status Card */}
             <div className="rounded-2xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F7F4FF] dark:bg-[#181230] p-3.5 space-y-2.5">
               <div className="flex items-start gap-2.5">
@@ -1816,7 +2095,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 [
                   {
                     key: 'billsDue',
-                    label: 'Recurring bills due soon',
+                    label: 'Scheduled bills due soon',
                     desc: 'Reminders 3 days before and on bill due dates',
                   },
                   {
@@ -1880,7 +2159,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* 3. Payday, Routines & Modules */}
           <SettingsAccordionCard
             id="workflow"
-            title="Home Display, Payday & Modules"
+            title="Overview Display, Payday & Modules"
             subtitle={`${formatPaydayScheduleLabel(paydaySchedule)} · ${activeModules.length} optional ${
               activeModules.length === 1 ? 'module' : 'modules'
             } on`}
@@ -2563,7 +2842,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
                 <ul className="list-disc pl-4 space-y-1 leading-relaxed">
                   <li>All personal wallets, savings pockets, and reconciliation history</li>
-                  <li>All transactions, recurring bills, 1-tap routines, and category groups</li>
+                  <li>All transactions, scheduled bills, 1-tap routines, and category groups</li>
                   <li>All budgets, savings goals, portfolio positions, and Track More records</li>
                   <li>Your membership in shared spaces (and any spaces you solely own)</li>
                 </ul>
@@ -2647,8 +2926,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <h2 className="text-base sm:text-xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
                 Master Stakd in 2 minutes
               </h2>
-              <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                Explore the 5 quick guides below or launch the live spotlight tour across Home, Wallets, Activity, Bills &amp; Routines, and the More hub.
+              <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3] leading-relaxed">
+                Explore the 5 quick guides below or launch the live spotlight tour across Overview, Wallets, Activity, Bills &amp; Routines, and the More hub.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch gap-2 shrink-0">
@@ -2656,7 +2935,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onStartTour()}
-                  className="btn-primary min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl px-4 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#4D3EB0] hover:bg-[#3F319A] text-white dark:bg-[#D5CFFF] dark:hover:bg-[#E2DCFF] dark:text-[#181626] px-4 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   <span>Start Spotlight Tour ({LIVE_TOUR_STEPS.length})</span>
@@ -2666,7 +2945,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenSetupWizard}
-                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white/80 dark:bg-[#1C1830] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#262040] transition whitespace-nowrap"
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white/80 dark:bg-[#0D0D11] px-4 text-xs font-semibold text-[#111820] dark:text-[#F4F4F6] hover:bg-[#F1F0F6] dark:hover:bg-[rgba(155,135,245,0.12)] dark:hover:border-[rgba(196,181,253,0.28)] transition whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-brand-ink" />
                   <span>Run Setup Wizard</span>
@@ -2682,12 +2961,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {
                   id: 'navigating',
                   title: '1. Navigating Stakd',
-                  subtitle: 'Desktop left sidebar, Pocket Deck Home, mobile dock & More hub',
+                  subtitle: 'Desktop left sidebar, Overview, mobile dock & More hub',
                   icon: Wallet,
                   bullets: [
                     'Desktop left sidebar: Jump in one click to Core pages (Overview, Wallets, Activity, Bills & Routines), Plan & Tools (Budget, Goals, Owed to You, Insights, Categories), and enabled Track More modules, or click Customize to hide and reorder tools.',
-                    'Home hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets ▾ drawer to filter recent activity by any bank or e-wallet.',
-                    'Mobile dock & More hub: On phones, switch between Home, Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
+                    'Overview hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets drawer to filter recent activity by any bank or e-wallet.',
+                    'Mobile dock & More hub: On phones, switch between Overview, Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
                   ],
                 },
                 {
@@ -2715,12 +2994,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {
                   id: 'customizing',
                   title: '4. Customizing Stakd',
-                  subtitle: 'Safe to Spend, Privacy Eye, custom accents, date formats & Track More',
+                  subtitle: 'Safe to Spend, Privacy Eye, date formats & Track More',
                   icon: SlidersHorizontal,
                   bullets: [
                     'Safe to Spend & Privacy Eye: Turn Safe to Spend on or off in Settings → Personal → Payday, Routines & Modules, and tap the top-bar Eye icon anytime (or press H) to mask balances as •••• while commuting.',
-                    'Personal style: Pick a custom hex Accent Color, switch between 4 Date Formats, customize category icons or emojis, and drag-and-drop category order.',
-                    'Track More modules: Turn Portfolio, Credit Cards, Loans & OLA, Insurance, and Forex on or off anytime via More → Track More without ever losing saved data.',
+                    'Personal style: Switch between Light, System, and Matte Black Dark mode, pick from 4 Date Formats, customize category icons or emojis, and drag-and-drop category order.',
+                    'Track More modules: Turn Portfolio, Credit Cards, Loans & OLA, Insurance, and Forex on or off anytime via Manage or More → Track More without ever losing saved data.',
                   ],
                 },
                 {

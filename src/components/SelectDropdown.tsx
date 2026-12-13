@@ -24,7 +24,7 @@ export interface SelectOptionGroup {
   options: SelectOption[];
 }
 
-export type SelectDropdownVariant = 'field' | 'toolbar' | 'sidebar' | 'compact' | 'inline';
+export type SelectDropdownVariant = 'field' | 'toolbar' | 'sidebar' | 'compact' | 'inline' | 'ghost';
 
 export interface SelectDropdownProps {
   value: string;
@@ -253,7 +253,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
   const triggerStyles = (() => {
     switch (variant) {
       case 'toolbar':
-        return `min-h-[40px] rounded-xl border px-3 text-[13px] ${
+        return `filter-pill-compact min-h-[40px] rounded-xl border px-3 text-[13px] ${
           open
             ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9]'
             : active
@@ -279,6 +279,12 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
           open
             ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
             : 'bg-transparent text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+        }`;
+      case 'ghost':
+        return `filter-pill-compact min-h-[36px] rounded-xl border px-2.5 text-xs ${
+          open || active
+            ? 'border-brand-ink/25 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.16)] text-brand-ink'
+            : 'border-transparent bg-transparent text-[#3B3948] dark:text-[#C4C4CC] hover:bg-[#F2F0FE]/75 dark:hover:bg-white/[0.06] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
         }`;
       case 'field':
       default:
@@ -310,6 +316,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel}
+        data-active={active ? 'true' : undefined}
         className={`flex items-center justify-between gap-2 text-left transition outline-none disabled:opacity-55 disabled:cursor-not-allowed ${triggerStyles} ${className}`}
       >
         <span className="flex items-center gap-2 min-w-0 flex-1">

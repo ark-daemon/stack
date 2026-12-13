@@ -179,11 +179,11 @@ const MODULE_NAV_META: Record<
 };
 
 const PAGE_TITLES: Record<NavTab, string> = {
-  overview: 'Home',
+  overview: 'Overview',
   portfolio: 'Wallets',
   investments: 'Portfolio',
   accounts: 'Wallets',
-  budget: 'Monthly Budget',
+  budget: 'Budget',
   goals: 'Goals',
   receivables: 'Owed to You',
   transactions: 'Activity',
@@ -215,7 +215,7 @@ const SECONDARY_MOBILE_TABS = new Set<NavTab>([
 const PLAN_AND_TOOLS_ITEMS: {key: NavTab; label: string; icon: AppIcon}[] = [
   {key: 'budget', label: 'Budget', icon: SlidersHorizontal},
   {key: 'goals', label: 'Goals', icon: Target},
-  {key: 'recurring', label: 'Recurring', icon: Repeat},
+  {key: 'recurring', label: 'Bills & Routines', icon: Repeat},
   {key: 'receivables', label: 'Owed to You', icon: Banknote},
   {key: 'insights', label: 'Insights', icon: BarChart3},
   {key: 'categories', label: 'Categories', icon: Tag},
@@ -606,7 +606,7 @@ const DesktopBellButton: React.FC<{
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
-        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
+        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
       )}
@@ -651,7 +651,7 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
-        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C84050] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F7F7FA] dark:ring-[#0C0B12]">
+        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-1 text-[9px] font-semibold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
       )}
@@ -806,6 +806,37 @@ const StakdShell: React.FC = () => {
     }
     const timer = window.setTimeout(warm, 800);
     return () => window.clearTimeout(timer);
+  }, [user]);
+
+  // Open Quick Entry automatically when launched from a Daily Log Reminder notification (`/?quick-log=1`)
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('quick-log') === '1') {
+      params.delete('quick-log');
+      const nextSearch = params.toString();
+      const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      try {
+        window.history.replaceState({}, '', cleanUrl);
+      } catch {
+        // ignore history errors in restricted environments
+      }
+      setQuickEntryInstant(false);
+      setQuickEntryOpen(true);
+    }
+
+    if (!('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as {type?: string} | null;
+      if (data?.type === 'STAKD_OPEN_QUICK_LOG') {
+        setQuickEntryInstant(false);
+        setQuickEntryOpen(true);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
   }, [user]);
 
   useEffect(() => {
@@ -1094,8 +1125,22 @@ const StakdShell: React.FC = () => {
     setTxModalOpen(true);
   }, []);
 
+  const [quickEntryTransferPreset, setQuickEntryTransferPreset] = useState<{
+    toAccountId?: string;
+    currency?: CurrencyCode;
+  } | null>(null);
+
   const openTransferModal = useCallback(
     (preset?: {toAccountId?: string; amount?: number; currency?: CurrencyCode}) => {
+      if (preset?.toAccountId) {
+        setQuickEntryTransferPreset({
+          toAccountId: preset.toAccountId,
+          currency: preset.currency,
+        });
+        setQuickEntryInstant(false);
+        setQuickEntryOpen(true);
+        return;
+      }
       setEditingTx(null);
       setDefaultTxType('transfer');
       setDefaultTxToAccountId(preset?.toAccountId);
@@ -1284,10 +1329,13 @@ const StakdShell: React.FC = () => {
                     if (activeTab !== 'overview') navigateTo('overview');
                     else window.scrollTo({top: 0, behavior: 'smooth'});
                   }}
-                  aria-label="Go to Home"
-                  className="flex items-center gap-2 shrink-0 active:opacity-80"
+                  aria-label="Go to Overview"
+                  className="flex items-center gap-1.5 shrink-0 active:opacity-80"
                 >
                   <StakdMark className="h-7 w-7 shrink-0" />
+                  <span className="text-[9px] font-medium lowercase tracking-[0.04em] text-[#7A778C] dark:text-[#8E8C9B]">
+                    beta
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1297,7 +1345,7 @@ const StakdShell: React.FC = () => {
                     setSpaceSwitcherOpen(true);
                   }}
                   aria-label="Switch space"
-                  className="glass-pill-chip inline-flex min-h-[30px] max-w-[164px] items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
+                  className="glass-pill-chip inline-flex min-h-[30px] max-w-[196px] items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
                 >
                   {togetherSpace ? (
                     <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
@@ -1325,12 +1373,12 @@ const StakdShell: React.FC = () => {
           tabIndex={-1}
           className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none"
         >
-          {/* Desktop Top-Right Utility Slot: Privacy Eye + Notifications Bell */}
+          {/* Desktop Top-Right Utility Slot: Privacy Eye + Notifications Bell (aligned with view container) */}
           <div
             data-desktop-header-utilities
             className={`hidden lg:flex items-center justify-end gap-1 ${
-              activeTab === 'overview' ? '-mb-9 relative z-20' : 'mb-2'
-            }`}
+              activeTab === 'settings' ? 'max-w-3xl mx-auto ' : ''
+            }${activeTab === 'overview' ? '-mb-9 relative z-20' : 'mb-2'}`}
           >
             <DesktopPrivacyButton />
             <DesktopBellButton
@@ -1518,7 +1566,7 @@ const StakdShell: React.FC = () => {
                   aria-current={item.active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
                     item.active
-                      ? 'bg-accent text-brand-ink'
+                      ? 'bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
                       : 'text-[#5A6978] dark:text-[#A99EC9]'
                   }`}
                 >
@@ -1542,10 +1590,10 @@ const StakdShell: React.FC = () => {
               }}
               aria-expanded={mobileMoreOpen}
               aria-label="More"
-              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
                 isMobileMoreTabActive
-                  ? 'bg-accent text-brand-ink'
-                  : 'text-[#5A6978] dark:text-[#A99EC9]'
+                  ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                  : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
               }`}
             >
               <span className="relative z-10 flex items-center justify-center">
@@ -1580,16 +1628,16 @@ const StakdShell: React.FC = () => {
         open={mobileMoreOpen}
         onClose={() => setMobileMoreOpen(false)}
         title="Plan & Tools"
-        subtitle={`${APP_STAGE_LABEL} · USD/PHP ₱${usdToPhp.toFixed(2)}${togetherSpace ? ` · ${togetherSpace.name}` : ' · Personal'}`}
+        subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)} · ${togetherSpace ? togetherSpace.name : 'Personal'}`}
         maxWidthClass="sm:max-w-xl"
       >
         {mobileMoreOpen && (
         <div className="space-y-4">
-          {/* Active Shared Space Switcher (Always includes Personal (Just Me) first!) */}
+          {/* Active Space Switcher (Always includes Personal (Just Me) first!) */}
           {spaces.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
-                Active Shared Space
+              <p className="text-xs font-medium text-[#738291] dark:text-[#9A9AA3]">
+                Active Space
               </p>
               {spaces.length > 3 ? (
                 <SelectDropdown
@@ -1681,8 +1729,8 @@ const StakdShell: React.FC = () => {
                     }}
                     className={`min-h-[50px] flex items-center justify-between gap-1.5 sm:gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
                       active
-                        ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                        : 'bg-[#F7F7FA] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                        ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                        : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -1729,8 +1777,8 @@ const StakdShell: React.FC = () => {
                       }}
                       className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
                         active
-                          ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                          : 'bg-[#F7F7FA] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.05] dark:border-white/[0.06]'
+                          ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                          : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
@@ -1869,7 +1917,12 @@ const StakdShell: React.FC = () => {
           <QuickEntryModal
             open={quickEntryOpen}
             instant={quickEntryInstant}
-            onClose={() => setQuickEntryOpen(false)}
+            defaultTransferToAccountId={quickEntryTransferPreset?.toAccountId}
+            defaultCurrency={quickEntryTransferPreset?.currency}
+            onClose={() => {
+              setQuickEntryOpen(false);
+              setQuickEntryTransferPreset(null);
+            }}
             onOpenManualForm={openManualTransaction}
             onOpenManageRoutines={() => {
               setQuickEntryOpen(false);

@@ -543,9 +543,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
         {(step === 'upload' || step === 'map' || step === 'preview') && (
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F3F9] dark:bg-[#0E0E11] p-1 border border-[#15102A]/[0.05] dark:border-white/[0.06]">
             {[
-              {id: 'upload', num: 1, label: 'Upload File'},
-              {id: 'map', num: 2, label: 'Match Columns'},
-              {id: 'preview', num: 3, label: 'Preview & Save'},
+              {id: 'upload', num: 1, label: 'Upload'},
+              {id: 'map', num: 2, label: 'Match'},
+              {id: 'preview', num: 3, label: 'Preview'},
             ].map((item) => {
               const currentIdx = step === 'upload' ? 0 : step === 'map' ? 1 : 2;
               const itemIdx = item.num - 1;
@@ -628,7 +628,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 Drop your CSV file here, or tap to browse
               </p>
               <p className="mt-1 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Supports `.csv` or `.tsv` files up to 5 MB ({MAX_IMPORT_ROWS.toLocaleString()} rows per import)
+                Supports .csv or .tsv files up to 5 MB ({MAX_IMPORT_ROWS.toLocaleString()} rows per import)
               </p>
             </div>
 

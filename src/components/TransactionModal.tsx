@@ -30,7 +30,14 @@ import {
   getCurrentTimeHHMM,
   getTodayISO,
 } from '../lib/format';
-import {convertAmount} from '../lib/fx';
+import {convertAmount, getPairRate} from '../lib/fx';
+import {
+  buildHistoricalFxSnapshot,
+  isBalanceAdjustmentTransaction,
+  resolveTransactionBaseAmount,
+  type FxRateSource,
+} from '../lib/ledgerEngine';
+import {roundMoney} from '../lib/moneyMath';
 import {triggerHaptic} from '../lib/haptics';
 import {evaluateAmountExpression, hasMathOperator} from '../lib/quickEntry';
 import {findMatchingRecurringItem} from '../lib/recurring';
@@ -101,6 +108,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     convertToBase,
     saveTransaction,
     deleteTransaction,
+    restoreTransaction,
     saveCategory,
   } = useFinance();
   const {showToast} = useToast();
@@ -115,6 +123,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [toAccountId, setToAccountId] = useState('');
   const [receivedAmount, setReceivedAmount] = useState('');
   const [transferFee, setTransferFee] = useState('');
+  const [fxRateInput, setFxRateInput] = useState('');
+  const [fxBaseBilledInput, setFxBaseBilledInput] = useState('');
+  const [fxOverrideSource, setFxOverrideSource] = useState<FxRateSource>('live');
   const [expenseFee, setExpenseFee] = useState('');
   const [showExpenseFee, setShowExpenseFee] = useState(false);
   const [cashbackRaw, setCashbackRaw] = useState('');
@@ -257,41 +268,51 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       })),
     []
   );
+  const selectableActiveAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (a) =>
+          !a.archived ||
+          (editing && (a.id === editing.accountId || a.id === editing.toAccountId))
+      ),
+    [accounts, editing]
+  );
+
   const fromAccountGroups = useMemo(
     () =>
       buildAccountSelectGroups({
-        accounts,
+        accounts: selectableActiveAccounts,
         creditCards,
         togetherSpaceName: togetherSpace?.name,
         emptyOptionLabel: 'Select source account',
       }),
-    [accounts, creditCards, togetherSpace?.name]
+    [selectableActiveAccounts, creditCards, togetherSpace?.name]
   );
   const toAccountGroups = useMemo(
     () =>
       buildAccountSelectGroups({
-        accounts,
+        accounts: selectableActiveAccounts,
         creditCards,
         togetherSpaceName: togetherSpace?.name,
         excludeId: accountId,
         emptyOptionLabel: 'Select destination account',
       }),
-    [accounts, creditCards, togetherSpace?.name, accountId]
+    [selectableActiveAccounts, creditCards, togetherSpace?.name, accountId]
   );
   const linkedAccountGroups = useMemo(
     () =>
       buildAccountSelectGroups({
-        accounts,
+        accounts: selectableActiveAccounts,
         creditCards,
         togetherSpaceName: togetherSpace?.name,
         emptyOptionLabel: 'No linked account',
       }),
-    [accounts, creditCards, togetherSpace?.name]
+    [selectableActiveAccounts, creditCards, togetherSpace?.name]
   );
 
   const allSelectableAccounts = useMemo(
     () => [
-      ...accounts.map((a) => ({
+      ...selectableActiveAccounts.map((a) => ({
         id: a.id,
         name: a.name,
         currency: a.currency,
@@ -304,7 +325,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         isCreditCard: true,
       })),
     ],
-    [accounts, creditCards]
+    [selectableActiveAccounts, creditCards]
   );
 
   const fromAccount = allSelectableAccounts.find((a) => a.id === accountId);
@@ -333,6 +354,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setToAccountId(editing.toAccountId ?? '');
       setReceivedAmount(editing.toAmount ? String(editing.toAmount) : '');
       setTransferFee(editing.transferFee && editing.transferFee > 0 ? String(editing.transferFee) : '');
+      if (
+        (editing.currency ?? currency) !== currency &&
+        typeof editing.baseAmountSnapshot === 'number' &&
+        editing.baseAmountSnapshot > 0
+      ) {
+        setFxBaseBilledInput(String(editing.baseAmountSnapshot));
+        setFxRateInput(editing.fxRateAtTx ? String(editing.fxRateAtTx) : '');
+        setFxOverrideSource(editing.fxRateSource ?? 'implied');
+      } else {
+        setFxRateInput('');
+        setFxBaseBilledInput('');
+        setFxOverrideSource('live');
+      }
       const hasFee = Boolean(editing.fee && editing.fee > 0);
       setExpenseFee(hasFee ? String(editing.fee) : '');
       setShowExpenseFee(hasFee);
@@ -367,6 +401,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setToAccountId(fallbackTo);
       setReceivedAmount('');
       setTransferFee('');
+      setFxRateInput('');
+      setFxBaseBilledInput('');
+      setFxOverrideSource('live');
       setExpenseFee('');
       setShowExpenseFee(false);
       setCashbackRaw('');
@@ -402,6 +439,55 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     defaultAmount,
     defaultCurrency,
     togetherSpace,
+  ]);
+
+  const isForeignTx = txCurrency !== currency;
+  const liveFxRate = useMemo(() => {
+    if (!isForeignTx) return 1;
+    const r = getPairRate(txCurrency, currency, fxRates);
+    return Number.isFinite(r) && r > 0 ? Math.round(r * 1_000_000) / 1_000_000 : 1;
+  }, [isForeignTx, txCurrency, currency, fxRates]);
+
+  const resolvedFxSnapshot = useMemo(() => {
+    if (!isForeignTx || evaluatedAmount <= 0) return null;
+    const manualBase = parseFloat(fxBaseBilledInput);
+    const manualRate = parseFloat(fxRateInput);
+    if (fxOverrideSource === 'implied' && Number.isFinite(manualBase) && manualBase > 0) {
+      return buildHistoricalFxSnapshot({
+        amount: evaluatedAmount,
+        txCurrency,
+        baseCurrency: currency,
+        fxRates,
+        manualBaseAmount: manualBase,
+        fxRateSource: 'implied',
+      });
+    }
+    if (fxOverrideSource === 'manual' && Number.isFinite(manualRate) && manualRate > 0) {
+      return buildHistoricalFxSnapshot({
+        amount: evaluatedAmount,
+        txCurrency,
+        baseCurrency: currency,
+        fxRates,
+        manualFxRate: manualRate,
+        fxRateSource: 'manual',
+      });
+    }
+    return buildHistoricalFxSnapshot({
+      amount: evaluatedAmount,
+      txCurrency,
+      baseCurrency: currency,
+      fxRates,
+      fxRateSource: 'live',
+    });
+  }, [
+    isForeignTx,
+    evaluatedAmount,
+    txCurrency,
+    currency,
+    fxRates,
+    fxRateInput,
+    fxBaseBilledInput,
+    fxOverrideSource,
   ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -463,6 +549,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           type,
           amount: numericAmount,
           currency: txCurrency,
+          ...(resolvedFxSnapshot
+            ? {
+                fxRateAtTx: resolvedFxSnapshot.fxRateAtTx,
+                baseCurrencyAtTx: resolvedFxSnapshot.baseCurrencyAtTx,
+                baseAmountSnapshot: resolvedFxSnapshot.baseAmountSnapshot,
+                fxRateSource: resolvedFxSnapshot.fxRateSource,
+              }
+            : {}),
           categoryId:
             type === 'transfer'
               ? 'transfer'
@@ -501,6 +595,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           cashbackAccountName:
             type === 'expense' && parsedCashback > 0 ? cbTargetAcc?.name : undefined,
           isReconciliation: editing?.isReconciliation,
+          isBalanceAdjustment: editing?.isBalanceAdjustment,
           tags: parsedTags,
           scope: editing ? editing.scope ?? 'mine' : scope,
           recurringCadence: type !== 'transfer' && isRecurring ? cadence : undefined,
@@ -559,34 +654,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       onClose();
       showToast(`Deleted "${deleted.merchant}"`, {
         tone: 'danger',
-        durationMs: 5200,
+        durationMs: 5000,
         actionLabel: 'Undo',
         onAction: async () => {
-          await saveTransaction({
-            type: deleted.type,
-            amount: deleted.amount,
-            currency: deleted.currency ?? currency,
-            categoryId: deleted.categoryId,
-            categoryName: deleted.categoryName,
-            merchant: deleted.merchant,
-            note: deleted.note,
-            date: deleted.date,
-            accountId: deleted.accountId,
-            accountName: deleted.accountName,
-            toAccountId: deleted.toAccountId,
-            toAccountName: deleted.toAccountName,
-            toAmount: deleted.toAmount,
-            toCurrency: deleted.toCurrency,
-            transferFee: deleted.transferFee,
-            fee: deleted.fee,
-            cashback: deleted.cashback,
-            cashbackAccountId: deleted.cashbackAccountId,
-            cashbackAccountName: deleted.cashbackAccountName,
-            time: deleted.time,
-            isReconciliation: deleted.isReconciliation,
-            tags: deleted.tags,
-            scope: deleted.scope ?? 'mine',
-          });
+          await restoreTransaction(deleted);
           showToast('Transaction restored', {tone: 'success'});
         },
       });
@@ -857,7 +928,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </p>
             {detailCurrency !== currency && (
               <p className="mt-1 text-xs tabular-nums text-[#738291] dark:text-[#8E9EAE]">
-                ≈ {formatCurrency(convertAmount(editing.amount, detailCurrency, currency, fxRates), currency)}
+                ≈{' '}
+                {formatCurrency(
+                  resolveTransactionBaseAmount(editing, currency, fxRates),
+                  currency
+                )}
+                {editing.fxRateAtTx ? ` · Locked @ ${editing.fxRateAtTx}` : ''}
               </p>
             )}
           </div>
@@ -869,7 +945,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 Type
               </span>
               <span className="font-semibold capitalize text-[#111820] dark:text-[#F1F5F9]">
-                {editing.isReconciliation ? 'Balance Adjustment' : editing.type}
+                {isBalanceAdjustmentTransaction(editing) ? 'Balance Adjustment' : editing.type}
               </span>
             </div>
 
@@ -1066,7 +1142,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               key={option}
               type="button"
-              disabled={isReadOnlyMemberTx || Boolean(editing && editing.type !== option)}
+              disabled={
+                isReadOnlyMemberTx ||
+                Boolean(editing && isBalanceAdjustmentTransaction(editing) && editing.type !== option)
+              }
               onClick={() => {
                 triggerHaptic('selection');
                 setType(option);
@@ -1174,7 +1253,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <SelectDropdown
               disabled={isReadOnlyMemberTx}
               value={txCurrency}
-              onChange={(val) => setTxCurrency(val as CurrencyCode)}
+              onChange={(val) => {
+                setTxCurrency(val as CurrencyCode);
+                setFxRateInput('');
+                setFxBaseBilledInput('');
+                setFxOverrideSource('live');
+              }}
               options={currencyOptions}
               align="right"
               menuMinWidth={240}
@@ -1184,6 +1268,112 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             />
           </div>
         </div>
+
+        {isForeignTx && evaluatedAmount > 0 && resolvedFxSnapshot && (
+          <div
+            data-tx-fx-card
+            className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Locked Historical FX ({txCurrency} → {currency})
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  ≈ {formatCurrency(resolvedFxSnapshot.baseAmountSnapshot ?? 0, currency)}
+                </span>
+                {!isReadOnlyMemberTx && fxOverrideSource !== 'live' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFxRateInput('');
+                      setFxBaseBilledInput('');
+                      setFxOverrideSource('live');
+                    }}
+                    className="text-[11px] font-medium text-brand-ink hover:underline"
+                  >
+                    Reset live
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label
+                  htmlFor="tx-fx-rate"
+                  className="block text-[11px] font-medium text-[#738291] dark:text-[#8E9EAE] mb-1"
+                >
+                  FX Rate (1 {txCurrency} = {currency})
+                </label>
+                <input
+                  id="tx-fx-rate"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  disabled={isReadOnlyMemberTx}
+                  value={
+                    fxOverrideSource === 'manual'
+                      ? fxRateInput
+                      : String(resolvedFxSnapshot.fxRateAtTx ?? liveFxRate)
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFxRateInput(val);
+                    const num = parseFloat(val);
+                    if (Number.isFinite(num) && num > 0) {
+                      setFxOverrideSource('manual');
+                      setFxBaseBilledInput(String(roundMoney(evaluatedAmount * num)));
+                    } else {
+                      setFxOverrideSource('live');
+                      setFxBaseBilledInput('');
+                    }
+                  }}
+                  className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="tx-fx-base-billed"
+                  className="block text-[11px] font-medium text-[#738291] dark:text-[#8E9EAE] mb-1"
+                >
+                  Exact {currency} billed
+                </label>
+                <input
+                  id="tx-fx-base-billed"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  disabled={isReadOnlyMemberTx}
+                  value={
+                    fxOverrideSource === 'implied'
+                      ? fxBaseBilledInput
+                      : String(resolvedFxSnapshot.baseAmountSnapshot ?? '')
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFxBaseBilledInput(val);
+                    const num = parseFloat(val);
+                    if (Number.isFinite(num) && num > 0 && evaluatedAmount > 0) {
+                      setFxOverrideSource('implied');
+                      setFxRateInput(
+                        String(Math.round((num / evaluatedAmount) * 1_000_000) / 1_000_000)
+                      );
+                    } else {
+                      setFxOverrideSource('live');
+                      setFxRateInput('');
+                    }
+                  }}
+                  className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+              Locked to this entry so future exchange-rate changes will not shift past months.
+            </p>
+          </div>
+        )}
 
         {type === 'expense' && !editing?.isReconciliation && (
           <div className="space-y-2">

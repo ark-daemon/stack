@@ -77,11 +77,11 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         } flex flex-col bg-white dark:bg-[#1B1B20] border-[#15102A]/[0.075] dark:border-white/[0.09] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 1:1 Pointer-captured drag-to-dismiss zone with rubber-banding & momentum projection */}
+        {/* 1:1 Pointer & native touch drag-to-dismiss zone with >=44px hit target */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md ${
+          className={`shrink-0 min-h-[44px] select-none touch-none bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -117,14 +117,22 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           </div>
         </div>
 
-        <div
-          ref={scrollBodyRef}
-          data-sheet-body
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
-            footer ? '' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
-          }`}
-        >
-          {children}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <div
+            ref={scrollBodyRef}
+            data-sheet-body
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
+              footer ? 'pb-6' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
+            }`}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white/90 dark:from-[#1B1B20]/90 to-transparent"
+            />
+          )}
         </div>
 
         {footer && (

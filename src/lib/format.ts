@@ -135,7 +135,7 @@ export function formatAppDate(
 export function formatCurrency(
   value: number,
   currency: CurrencyCode = 'PHP',
-  opts?: {compact?: boolean; signed?: boolean; masked?: boolean; whole?: boolean}
+  opts?: {compact?: boolean; compactDecimals?: number; signed?: boolean; masked?: boolean; whole?: boolean}
 ): string {
   if (opts?.masked) {
     return '••••';
@@ -143,7 +143,7 @@ export function formatCurrency(
   const safeVal = Number.isFinite(value) ? value : 0;
   const meta = CURRENCIES.find((c) => c.code === currency);
   const zeroDec = Boolean((meta && 'zeroDecimal' in meta && meta.zeroDecimal) || opts?.whole);
-  const maxDecimals = zeroDec ? 0 : opts?.compact ? 1 : 2;
+  const maxDecimals = zeroDec ? 0 : opts?.compact ? (opts?.compactDecimals ?? 1) : 2;
   const minDecimals = zeroDec ? 0 : opts?.compact ? 0 : 2;
 
   let formatted: string;
@@ -298,7 +298,7 @@ export function formatMonthLabel(monthKey: string, short = false): string {
   const date = new Date(Number(yStr), Number(mStr) - 1, 1);
   return new Intl.DateTimeFormat('en-US', {
     month: short ? 'short' : 'long',
-    year: short ? '2-digit' : 'numeric',
+    year: 'numeric',
   }).format(date);
 }
 
@@ -446,12 +446,12 @@ export function getGreeting(now = new Date(), opts?: {isPayday?: boolean}): stri
 }
 
 const AVATAR_PALETTE = [
-  'bg-[#CCCCFF] text-[#141224]',
-  'bg-[#4A63B8] text-white',
-  'bg-[#B86E2E] text-white',
-  'bg-[#A4486A] text-white',
-  'bg-[#2C7B88] text-white',
-  'bg-[#6D55A8] text-white',
+  'bg-[#E6E2FF] text-[#2B2166] dark:bg-[#2A2644] dark:text-[#DDD8FF]',
+  'bg-[#DDE7FF] text-[#223B7A] dark:bg-[#1E2A45] dark:text-[#B9D0FF]',
+  'bg-[#E2E4EC] text-[#353746] dark:bg-[#25262E] dark:text-[#D8DAE6]',
+  'bg-[#F3DFEA] text-[#6B2D52] dark:bg-[#35202E] dark:text-[#F0BBD8]',
+  'bg-[#D8F0EA] text-[#1A5A4E] dark:bg-[#18332E] dark:text-[#9BE3D2]',
+  'bg-[#EBE5FA] text-[#453478] dark:bg-[#2A2242] dark:text-[#D9CEFA]',
 ];
 
 export function getAvatarColorClass(seed?: string): string {

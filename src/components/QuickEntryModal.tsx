@@ -49,11 +49,14 @@ import {
   advanceDateByCadence,
   formatCurrency,
   formatLongDate,
+  formatShortDate,
   getCurrentTimeHHMM,
   getTodayISO,
   shiftIsoDate,
 } from '../lib/format';
-import {convertAmount} from '../lib/fx';
+import {convertAmount, getPairRate} from '../lib/fx';
+import {buildHistoricalFxSnapshot, type FxRateSource} from '../lib/ledgerEngine';
+import {addMoney, roundMoney} from '../lib/moneyMath';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
   formatHoursOfWork,
@@ -89,6 +92,8 @@ interface QuickEntryModalProps {
   open: boolean;
   instant?: boolean;
   defaultScope?: 'mine' | 'together';
+  defaultTransferToAccountId?: string;
+  defaultCurrency?: CurrencyCode;
   onClose: () => void;
   onOpenManualForm?: () => void;
   onOpenManageRoutines?: () => void;
@@ -187,6 +192,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   open,
   instant = false,
   defaultScope = 'mine',
+  defaultTransferToAccountId,
+  defaultCurrency,
   onClose,
   onOpenManualForm,
   onOpenManageRoutines,
@@ -222,6 +229,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [toAccountIdOverride, setToAccountIdOverride] = useState<string | null>(null);
   const [receivedAmountOverride, setReceivedAmountOverride] = useState<string>('');
   const [transferFeeRaw, setTransferFeeRaw] = useState<string>('');
+  const [fxRateInput, setFxRateInput] = useState<string>('');
+  const [fxBaseBilledInput, setFxBaseBilledInput] = useState<string>('');
+  const [fxOverrideSource, setFxOverrideSource] = useState<FxRateSource>('live');
   const [expenseFeeRaw, setExpenseFeeRaw] = useState<string>('');
   const [cashbackMode, setCashbackMode] = useState<'percent' | 'fixed'>('percent');
   const [cashbackRaw, setCashbackRaw] = useState<string>('');
@@ -380,14 +390,32 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     }
   }, [activePopover]);
 
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
+
   const allAccountOptions = useMemo(
-    () => buildAccountOptions(accounts, creditCards),
-    [accounts, creditCards]
+    () => buildAccountOptions(activeAccounts, creditCards),
+    [activeAccounts, creditCards]
   );
+
+  // Apply 1-tap Reload / Transfer prefill when opened from a stored-value wallet card
+  useEffect(() => {
+    if (!open || !defaultTransferToAccountId) return;
+    setTypeOverride('transfer');
+    setToAccountIdOverride(defaultTransferToAccountId);
+    if (defaultCurrency) {
+      setCurrencyOverride(defaultCurrency);
+    }
+    const candidateSource = activeAccounts.find(
+      (a) => a.id !== defaultTransferToAccountId && a.accountType !== 'stored_value'
+    ) ?? activeAccounts.find((a) => a.id !== defaultTransferToAccountId);
+    if (candidateSource) {
+      setAccountIdOverride(candidateSource.id);
+    }
+  }, [open, defaultTransferToAccountId, defaultCurrency, activeAccounts]);
 
   const accountBalanceById = useMemo(() => {
     const map = new Map<string, {balance: number; currency: CurrencyCode; isCreditCard: boolean}>();
-    for (const acc of accounts) {
+    for (const acc of activeAccounts) {
       map.set(acc.id, {balance: acc.balance, currency: acc.currency, isCreditCard: false});
     }
     for (const card of creditCards) {
@@ -398,11 +426,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       });
     }
     return map;
-  }, [accounts, creditCards]);
+  }, [activeAccounts, creditCards]);
 
   const parsed = useMemo(
-    () => parseQuickEntry(rawInput, accounts, categories, currency, creditCards, transactions),
-    [rawInput, accounts, categories, currency, creditCards, transactions]
+    () => parseQuickEntry(rawInput, activeAccounts, categories, currency, creditCards, transactions),
+    [rawInput, activeAccounts, categories, currency, creditCards, transactions]
   );
 
   // Sync live typed currency tokens automatically while still honoring manual dropdown overrides
@@ -505,6 +533,62 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     }
     return allAccountOptions.find((a) => a.id !== effectiveFromAccount?.id);
   }, [toAccountIdOverride, allAccountOptions, parsed.matchedToAccount, effectiveFromAccount]);
+
+  const isForeignCurrency = effectiveCurrency !== currency;
+  const liveFxRateToBase = useMemo(() => {
+    if (!isForeignCurrency) return 1;
+    const r = getPairRate(effectiveCurrency, currency, fxRates);
+    return Number.isFinite(r) && r > 0 ? Math.round(r * 1_000_000) / 1_000_000 : 1;
+  }, [isForeignCurrency, effectiveCurrency, currency, fxRates]);
+
+  // Reset custom FX overrides when switching currencies
+  useEffect(() => {
+    setFxRateInput('');
+    setFxBaseBilledInput('');
+    setFxOverrideSource('live');
+  }, [effectiveCurrency]);
+
+  const resolvedHistoricalFx = useMemo(() => {
+    if (!isForeignCurrency || parsed.amount <= 0) return null;
+    const manualBase = parseFloat(fxBaseBilledInput);
+    const manualRate = parseFloat(fxRateInput);
+    if (fxOverrideSource === 'implied' && Number.isFinite(manualBase) && manualBase > 0) {
+      return buildHistoricalFxSnapshot({
+        amount: parsed.amount,
+        txCurrency: effectiveCurrency,
+        baseCurrency: currency,
+        fxRates,
+        manualBaseAmount: manualBase,
+        fxRateSource: 'implied',
+      });
+    }
+    if (fxOverrideSource === 'manual' && Number.isFinite(manualRate) && manualRate > 0) {
+      return buildHistoricalFxSnapshot({
+        amount: parsed.amount,
+        txCurrency: effectiveCurrency,
+        baseCurrency: currency,
+        fxRates,
+        manualFxRate: manualRate,
+        fxRateSource: 'manual',
+      });
+    }
+    return buildHistoricalFxSnapshot({
+      amount: parsed.amount,
+      txCurrency: effectiveCurrency,
+      baseCurrency: currency,
+      fxRates,
+      fxRateSource: 'live',
+    });
+  }, [
+    isForeignCurrency,
+    parsed.amount,
+    effectiveCurrency,
+    currency,
+    fxRates,
+    fxRateInput,
+    fxBaseBilledInput,
+    fxOverrideSource,
+  ]);
 
   const parsedTransferFee = useMemo(() => {
     if (effectiveType !== 'transfer') return 0;
@@ -834,10 +918,15 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     setRunningRoutineId(routine.id);
     try {
       const res = await logRoutinePreset(routine, {date: effectiveDate, scope});
+      if (res.count <= 0) {
+        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        return;
+      }
       const createdTxs = res.createdTransactions ?? [];
       triggerHaptic('success');
+      const spaceLabel = res.spaceName ? ` to ${res.spaceName}` : '';
       showToast(
-        `Logged ${routine.name} (${formatCurrency(res.total, currency)})`,
+        `Logged ${routine.name}${spaceLabel} (${formatCurrency(res.total, currency)})`,
         createdTxs.length > 0
           ? {
               tone: 'success',
@@ -960,6 +1049,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       type: effectiveType,
       amount: parsed.amount,
       currency: effectiveCurrency,
+      ...(resolvedHistoricalFx
+        ? {
+            fxRateAtTx: resolvedHistoricalFx.fxRateAtTx,
+            baseCurrencyAtTx: resolvedHistoricalFx.baseCurrencyAtTx,
+            baseAmountSnapshot: resolvedHistoricalFx.baseAmountSnapshot,
+            fxRateSource: resolvedHistoricalFx.fxRateSource,
+          }
+        : {}),
       categoryId:
         effectiveType === 'transfer'
           ? 'transfer'
@@ -1038,6 +1135,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setNoteInput('');
       setExtraTagsRaw('');
       setTransferFeeRaw('');
+      setFxRateInput('');
+      setFxBaseBilledInput('');
+      setFxOverrideSource('live');
       setExpenseFeeRaw('');
       setCashbackRaw('');
       setCashbackAccountId('');
@@ -1060,19 +1160,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const todayISO = getTodayISO();
   const yesterdayISO = shiftIsoDate(todayISO, -1);
-  const dateDisplayLabel =
-    effectiveDate === todayISO
-      ? 'Today'
-      : effectiveDate === yesterdayISO
-        ? 'Yesterday'
-        : formatLongDate(effectiveDate);
+  const dateDisplayLabel = formatShortDate(effectiveDate);
 
   const placeholderText =
     effectiveType === 'income'
       ? '+58k payroll bpi · +12k freelance'
       : effectiveType === 'transfer'
         ? '3k transfer bpi to gotyme'
-        : '245 coffee gotyme · 145+85 lunch · baht 105 snacks';
+        : '245 coffee · 145+85 lunch';
 
   const baseActionVerb =
     effectiveType === 'income'
@@ -1658,6 +1753,66 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   </div>
                 )}
 
+                {/* Transfer / Reload Fee (First-class PH InstaPay / RFID reload flow) */}
+                <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="qe-transfer-fee-inline"
+                      className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    >
+                      Transfer / Reload Fee ({currencyMeta?.symbol ?? effectiveCurrency})
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {(['0', '10', '15', '25'] as const).map((presetFee) => {
+                        const isActive =
+                          (presetFee === '0' && !transferFeeRaw) || transferFeeRaw === presetFee;
+                        return (
+                          <button
+                            key={presetFee}
+                            type="button"
+                            onClick={() => {
+                              triggerHaptic('selection');
+                              setTransferFeeRaw(presetFee === '0' ? '' : presetFee);
+                            }}
+                            className={`h-6 rounded-lg px-2 text-[11px] font-semibold tabular-nums transition ${
+                              isActive
+                                ? 'bg-accent text-brand-ink'
+                                : 'bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6] border border-[#E2E0EC] dark:border-[#26262C]'
+                            }`}
+                          >
+                            {presetFee === '0' ? 'Free' : `+${currencyMeta?.symbol ?? ''}${presetFee}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="qe-transfer-fee-inline"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={transferFeeRaw}
+                      onChange={(e) => setTransferFeeRaw(e.target.value)}
+                      placeholder="0 (optional InstaPay / load fee)"
+                      className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                    />
+                  </div>
+                  {parsed.valid && parsedTransferFee > 0 && effectiveFromAccount && (
+                    <p className="text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      Deducts{' '}
+                      <strong className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        {formatCurrency(addMoney(parsed.amount, parsedTransferFee), effectiveCurrency)}
+                      </strong>{' '}
+                      from {effectiveFromAccount.name} · Credits{' '}
+                      <strong className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                        {formatCurrency(finalTransferCreditAmount, effectiveToAccount?.currency ?? effectiveCurrency)}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+
                 {/* Date selector for Transfer */}
                 <div className="min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-1.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1852,6 +2007,109 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     />
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* LOCKED HISTORICAL FX PREVIEW & OVERRIDE (Shown automatically for foreign currencies) */}
+            {isForeignCurrency && parsed.valid && resolvedHistoricalFx && (
+              <div
+                data-qe-fx-card
+                className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Locked FX ({effectiveCurrency} → {currency})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                      ≈ {formatCurrency(resolvedHistoricalFx.baseAmountSnapshot ?? 0, currency)}
+                    </span>
+                    {fxOverrideSource !== 'live' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFxRateInput('');
+                          setFxBaseBilledInput('');
+                          setFxOverrideSource('live');
+                        }}
+                        className="text-[11px] font-medium text-brand-ink hover:underline"
+                      >
+                        Reset live
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="qe-fx-rate"
+                      className="block text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] mb-1"
+                    >
+                      Rate (1 {effectiveCurrency} = {currency})
+                    </label>
+                    <input
+                      id="qe-fx-rate"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={
+                        fxOverrideSource === 'manual'
+                          ? fxRateInput
+                          : String(resolvedHistoricalFx.fxRateAtTx ?? liveFxRateToBase)
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFxRateInput(val);
+                        const num = parseFloat(val);
+                        if (Number.isFinite(num) && num > 0) {
+                          setFxOverrideSource('manual');
+                          setFxBaseBilledInput(String(roundMoney(parsed.amount * num)));
+                        } else {
+                          setFxOverrideSource('live');
+                          setFxBaseBilledInput('');
+                        }
+                      }}
+                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="qe-fx-base-billed"
+                      className="block text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] mb-1"
+                    >
+                      Exact {currency} billed
+                    </label>
+                    <input
+                      id="qe-fx-base-billed"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={
+                        fxOverrideSource === 'implied'
+                          ? fxBaseBilledInput
+                          : String(resolvedHistoricalFx.baseAmountSnapshot ?? '')
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFxBaseBilledInput(val);
+                        const num = parseFloat(val);
+                        if (Number.isFinite(num) && num > 0 && parsed.amount > 0) {
+                          setFxOverrideSource('implied');
+                          setFxRateInput(String(Math.round((num / parsed.amount) * 1_000_000) / 1_000_000));
+                        } else {
+                          setFxOverrideSource('live');
+                          setFxRateInput('');
+                        }
+                      }}
+                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-[#738291] dark:text-[#8A99A8]">
+                  Saved on this entry so future FX moves never shift past months.
+                </p>
               </div>
             )}
 
@@ -2275,7 +2533,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 onPointerDown={(e) => e.preventDefault()}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={simplifyMathInInput}
-                className="h-9 rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-40 active:scale-[0.95] transition"
+                className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C] active:scale-[0.95] transition"
               >
                 =
               </button>
@@ -2304,11 +2562,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 <span
                   aria-hidden="true"
                   className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150 ${
-                    keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
+                    keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#3A3A44]'
                   }`}
                 >
                   <span
-                    className={`inline-block h-3 w-3 rounded-full bg-white dark:bg-[#141224] transition-transform duration-150 ${
+                    className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ${
                       keepOpenAfterSave ? 'translate-x-3' : 'translate-x-0'
                     }`}
                   />

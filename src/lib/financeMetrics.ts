@@ -9,6 +9,11 @@ import {
   type Transaction,
   type UserProfile,
 } from '../types/finance';
+import {
+  isAccountExcludedFromSafeToSpend,
+  isBalanceAdjustmentTransaction,
+} from './ledgerEngine';
+import {addMoney, roundMoney, subMoney, sumMoney} from './moneyMath';
 
 export const DEFAULT_PAYDAY_SCHEDULE: PaydaySchedule = {preset: '15_30'};
 export const DEFAULT_WORK_HOURS_PER_MONTH = 160;
@@ -99,22 +104,25 @@ const LOCKED_INSTRUMENT_REGEX =
   /\bmp2\b|pag-?ibig|time\s*deposit|fixed\s*deposit|\btd\b|\brtb\b|treasury|bond|retirement|pension|\bsss\b|\bgsis\b|insurance|cash\s*value|locked|trust\s*fund/i;
 
 export function isExcludedFromCashflow(
-  tx: Pick<Transaction, 'type' | 'isReconciliation'>
+  tx: Pick<Transaction, 'type' | 'isReconciliation' | 'isBalanceAdjustment'>
 ): boolean {
-  return tx.type === 'transfer' || Boolean(tx.isReconciliation);
+  return tx.type === 'transfer' || isBalanceAdjustmentTransaction(tx);
 }
 
 export function getTransactionSourceDeduction(
   tx: Pick<Transaction, 'type' | 'amount' | 'fee' | 'transferFee'>
 ): number {
-  const base = Number.isFinite(tx.amount) && tx.amount > 0 ? tx.amount : 0;
+  const base = Number.isFinite(tx.amount) && tx.amount > 0 ? roundMoney(tx.amount) : 0;
   if (tx.type === 'transfer') {
-    const fee = tx.transferFee && Number.isFinite(tx.transferFee) && tx.transferFee > 0 ? tx.transferFee : 0;
-    return base + fee;
+    const fee =
+      tx.transferFee && Number.isFinite(tx.transferFee) && tx.transferFee > 0
+        ? roundMoney(tx.transferFee)
+        : 0;
+    return addMoney(base, fee);
   }
   if (tx.type === 'expense') {
-    const fee = tx.fee && Number.isFinite(tx.fee) && tx.fee > 0 ? tx.fee : 0;
-    return base + fee;
+    const fee = tx.fee && Number.isFinite(tx.fee) && tx.fee > 0 ? roundMoney(tx.fee) : 0;
+    return addMoney(base, fee);
   }
   return base;
 }
@@ -132,23 +140,26 @@ export interface CashbackSummary {
 }
 
 export function computeCashbackSummary(
-  transactions: Pick<Transaction, 'type' | 'cashback' | 'currency' | 'monthKey' | 'isReconciliation'>[],
+  transactions: Pick<
+    Transaction,
+    'type' | 'cashback' | 'currency' | 'monthKey' | 'isReconciliation' | 'isBalanceAdjustment'
+  >[],
   convertToBase: (amount: number, from: CurrencyCode) => number,
   baseCurrency: CurrencyCode,
   monthKey?: string
 ): CashbackSummary {
-  let total = 0;
+  const totals: number[] = [];
   let count = 0;
   for (const tx of transactions) {
     if (isExcludedFromCashflow(tx)) continue;
     if (monthKey && tx.monthKey !== monthKey) continue;
     const cb = getTransactionCashback(tx);
     if (cb <= 0) continue;
-    total += convertToBase(cb, tx.currency ?? baseCurrency);
+    totals.push(convertToBase(cb, tx.currency ?? baseCurrency));
     count += 1;
   }
   return {
-    total: Math.round(total * 100) / 100,
+    total: sumMoney(totals),
     count,
   };
 }
@@ -166,7 +177,16 @@ export interface MerchantHistorySummary {
 export function computeMerchantHistory(
   transactions: Pick<
     Transaction,
-    'type' | 'amount' | 'currency' | 'merchant' | 'date' | 'isReconciliation'
+    | 'type'
+    | 'amount'
+    | 'currency'
+    | 'merchant'
+    | 'date'
+    | 'isReconciliation'
+    | 'isBalanceAdjustment'
+    | 'baseAmountSnapshot'
+    | 'baseCurrencyAtTx'
+    | 'fxRateAtTx'
   >[],
   merchant: string,
   convertToBase: (amount: number, from: CurrencyCode) => number,
@@ -188,33 +208,43 @@ export function computeMerchantHistory(
   }
 
   let count = 0;
-  let totalBase = 0;
+  const allBaseAmounts: number[] = [];
   let ytdCount = 0;
-  let ytdBase = 0;
+  const ytdBaseAmounts: number[] = [];
   let lastDate: string | null = null;
 
   for (const tx of transactions) {
     if (isExcludedFromCashflow(tx)) continue;
     if ((tx.merchant || '').trim().toLowerCase() !== normalized) continue;
-    const baseAmt = convertToBase(tx.amount, tx.currency ?? baseCurrency);
+    const txCurr = tx.currency ?? baseCurrency;
+    const baseAmt =
+      txCurr !== baseCurrency &&
+      typeof tx.baseAmountSnapshot === 'number' &&
+      Number.isFinite(tx.baseAmountSnapshot) &&
+      (!tx.baseCurrencyAtTx || tx.baseCurrencyAtTx === baseCurrency)
+        ? roundMoney(tx.baseAmountSnapshot)
+        : convertToBase(tx.amount, txCurr);
     count += 1;
-    totalBase += baseAmt;
+    allBaseAmounts.push(baseAmt);
     if (yearPrefix && tx.date.startsWith(yearPrefix)) {
       ytdCount += 1;
-      ytdBase += baseAmt;
+      ytdBaseAmounts.push(baseAmt);
     }
     if (!lastDate || tx.date > lastDate) {
       lastDate = tx.date;
     }
   }
 
+  const totalBase = sumMoney(allBaseAmounts);
+  const ytdBase = sumMoney(ytdBaseAmounts);
+
   return {
     merchant: cleanMerchant,
     count,
-    totalBase: Math.round(totalBase * 100) / 100,
+    totalBase,
     ytdCount,
-    ytdBase: Math.round(ytdBase * 100) / 100,
-    averageBase: count > 0 ? Math.round((totalBase / count) * 100) / 100 : 0,
+    ytdBase,
+    averageBase: count > 0 ? roundMoney(totalBase / count) : 0,
     lastDate,
   };
 }
@@ -463,6 +493,7 @@ export function computeSafeToSpend(params: {
 
   for (const acc of accounts) {
     if (resolveAccountLiquidityTier(acc) !== 'liquid') continue;
+    if (isAccountExcludedFromSafeToSpend(acc)) continue;
     const amountBase = convertToBase(acc.balance, acc.currency);
     liquidSources.push({
       id: `acc_${acc.id}`,
@@ -503,9 +534,9 @@ export function computeSafeToSpend(params: {
     }))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-  const liquidTotal = Math.round(liquidSources.reduce((s, r) => s + r.amountBase, 0) * 100) / 100;
-  const billsTotal = Math.round(upcomingBills.reduce((s, r) => s + r.amountBase, 0) * 100) / 100;
-  const safeToSpend = Math.round((liquidTotal - billsTotal) * 100) / 100;
+  const liquidTotal = sumMoney(liquidSources.map((r) => r.amountBase));
+  const billsTotal = sumMoney(upcomingBills.map((r) => r.amountBase));
+  const safeToSpend = subMoney(liquidTotal, billsTotal);
 
   return {
     safeToSpend,
@@ -527,21 +558,17 @@ export interface BalanceReconciliationPreview {
   nextSpendableBalance: number;
 }
 
-function roundMoney2(n: number): number {
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
-}
-
 export function computeAccountReconciliation(params: {
   spendableBalance: number;
   pocketsTotal: number;
   actualTotal: number;
 }): BalanceReconciliationPreview {
-  const spendableBalance = roundMoney2(params.spendableBalance);
-  const pocketsTotal = Math.max(0, roundMoney2(params.pocketsTotal));
-  const recordedTotal = roundMoney2(spendableBalance + pocketsTotal);
-  const actualTotal = roundMoney2(params.actualTotal);
-  const delta = roundMoney2(actualTotal - recordedTotal);
-  const nextSpendableBalance = roundMoney2(spendableBalance + delta);
+  const spendableBalance = roundMoney(params.spendableBalance);
+  const pocketsTotal = Math.max(0, roundMoney(params.pocketsTotal));
+  const recordedTotal = addMoney(spendableBalance, pocketsTotal);
+  const actualTotal = roundMoney(params.actualTotal);
+  const delta = subMoney(actualTotal, recordedTotal);
+  const nextSpendableBalance = addMoney(spendableBalance, delta);
   return {
     spendableBalance,
     pocketsTotal,

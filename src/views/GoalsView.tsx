@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Archive, CheckCircle2, Plus, Target} from '../components/icons';
+import {Archive, CheckCircle2, Pencil, Plus, Target} from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency, AnimatedPercent} from '../components/AnimatedNumber';
@@ -16,6 +16,7 @@ import {formatCurrency, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   CATEGORY_COLOR_META,
+  CURRENCIES,
   LIMITS,
   type Goal,
   type GoalStatus,
@@ -211,10 +212,10 @@ export const GoalsView: React.FC = () => {
       {/* Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Saved (Active)</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Saved (Active)</p>
           <p
             title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
-            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-cf-pos"
           >
             <span className="sm:hidden">
               <MoneyText
@@ -257,7 +258,7 @@ export const GoalsView: React.FC = () => {
       </div>
 
       {/* Status Tabs */}
-      <div className="surface-recessed grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-2xl p-1">
+      <div className="surface-recessed filter-track-compact grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-2xl p-1">
         {(['active', 'completed', 'archived'] as const).map((status) => {
           const count = scopedGoals.filter((g) => g.status === status).length;
           const active = tab === status;
@@ -271,7 +272,7 @@ export const GoalsView: React.FC = () => {
               }}
               className={`relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap transition-colors duration-150 ${
                 active
-                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -376,9 +377,17 @@ export const GoalsView: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                      {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
+                      </span>
+                      <span
+                        title={`Edit ${goal.name}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] dark:text-[#9A9AA3] group-hover:text-brand-ink transition"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
                   </div>
 
                   <div>
@@ -388,10 +397,11 @@ export const GoalsView: React.FC = () => {
                           value={formatCurrency(goal.currentAmount, goal.currency, {masked: privacyMode})}
                         />
                       </span>
-                      <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                      <span className="text-xs tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3]">
                         of{' '}
                         <MoneyText
                           value={formatCurrency(goal.targetAmount, goal.currency, {masked: privacyMode})}
+                          muteCents={false}
                         />
                       </span>
                     </div>
@@ -407,12 +417,13 @@ export const GoalsView: React.FC = () => {
                         }
                       />
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
                       <AnimatePresence mode="popLayout" initial={false}>
                         {remaining > 0 ? (
                           <span key="remaining" className="tabular-nums">
                             <MoneyText
                               value={formatCurrency(remaining, goal.currency, {masked: privacyMode})}
+                              muteCents={false}
                             />{' '}
                             remaining
                           </span>
@@ -444,6 +455,7 @@ export const GoalsView: React.FC = () => {
                                 compact: true,
                                 masked: privacyMode,
                               })}
+                              muteCents={false}
                             />
                             /mo pace
                           </span>
@@ -458,25 +470,26 @@ export const GoalsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="btn-primary flex-1 min-h-[44px] rounded-2xl text-xs font-semibold transition"
+                      className="btn-card-action flex-1 min-h-[42px] rounded-xl text-xs font-semibold transition"
                     >
                       + Contribute
                     </button>
                     <button
                       type="button"
                       onClick={(e) => handleQuickStatus(goal, 'completed', e)}
-                      title="Mark completed"
-                      aria-label={`Mark ${goal.name} completed`}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-brand-ink transition"
+                      title="Mark complete"
+                      aria-label={`Mark ${goal.name} complete`}
+                      className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#1F7A5A] dark:hover:text-[#4ADEA8] transition"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">Done</span>
                     </button>
                     <button
                       type="button"
                       onClick={(e) => handleQuickStatus(goal, 'archived', e)}
                       title="Archive goal"
                       aria-label={`Archive ${goal.name}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+                      className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
                     >
                       <Archive className="h-4 w-4" />
                     </button>
@@ -520,18 +533,23 @@ export const GoalsView: React.FC = () => {
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Contribution Amount ({contributingGoal?.currency ?? currency})
             </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0.01"
-              max={LIMITS.AMOUNT_MAX}
-              required
-              value={contribAmount}
-              onChange={(e) => setContribAmount(e.target.value)}
-              placeholder="2500"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-lg text-[#738291] dark:text-[#8E8E9A]">
+                {CURRENCIES.find((c) => c.code === (contributingGoal?.currency ?? currency))?.symbol ?? '₱'}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.01"
+                max={LIMITS.AMOUNT_MAX}
+                required
+                value={contribAmount}
+                onChange={(e) => setContribAmount(e.target.value)}
+                placeholder="2500"
+                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              />
+            </div>
             {contributingGoal && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {[500, 1000, 5000].map((preset) => (
@@ -559,11 +577,14 @@ export const GoalsView: React.FC = () => {
                     className="min-h-[34px] rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] px-3 text-xs font-medium text-brand-ink hover:opacity-90 transition"
                   >
                     Remaining (
-                    {formatCurrency(
-                      contributingGoal.targetAmount - contributingGoal.currentAmount,
-                      contributingGoal.currency,
-                      {compact: true, masked: privacyMode}
-                    )}
+                    <MoneyText
+                      value={formatCurrency(
+                        contributingGoal.targetAmount - contributingGoal.currentAmount,
+                        contributingGoal.currency,
+                        {compact: true, masked: privacyMode}
+                      )}
+                      muteCents={false}
+                    />
                     )
                   </button>
                 )}

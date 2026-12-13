@@ -30,7 +30,7 @@ import {
 import {StakdMark} from './StakdMark';
 import {FloatingPopover} from './FloatingPopover';
 import {useFinanceLedger} from '../context/FinanceContext';
-import {getAvatarColorClass, getInitials} from '../lib/format';
+import {getInitials} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import type {NavTab, TogetherSpace, TrackModuleKey} from '../types/finance';
 
@@ -265,8 +265,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   const navItemClass = (active: boolean) =>
     `no-press w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-120 ${
       active
-        ? 'bg-primary text-primary-foreground dark:bg-[#242429] dark:text-[#DDD8FF]'
-        : 'text-[#4A4858] dark:text-[#B4AFCC] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06] hover:text-[#1E1D26] dark:hover:text-[#F3F2FA]'
+        ? 'bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
+        : 'text-[#4A4858] dark:text-[#B0AEB9] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6]'
     }`;
 
   return (
@@ -281,11 +281,19 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           <button
             type="button"
             onClick={() => onNavigate('overview')}
-            className="flex items-center gap-2 shrink-0 text-left rounded-xl focus-visible:outline-none"
+            className="flex items-center gap-2.5 shrink-0 text-left rounded-xl focus-visible:outline-none"
           >
             <StakdMark className="h-7 w-7 shrink-0" />
-            <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
-              stakd
+            <span className="flex flex-col leading-none">
+              <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F4F4F6]">
+                stakd
+              </span>
+              <span
+                data-brand-beta-tag
+                className="mt-0.5 text-[10px] font-medium lowercase tracking-[0.04em] text-[#7A778C] dark:text-[#8E8C9B]"
+              >
+                beta
+              </span>
             </span>
           </button>
         </div>
@@ -382,7 +390,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 triggerHaptic('selection');
                 setCustomizeOpen((v) => !v);
               }}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#8E89A8] hover:text-brand-ink dark:hover:text-[#D4D4FC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
             >
               Customize
             </button>
@@ -439,7 +447,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 triggerHaptic('selection');
                 onOpenTrackMore();
               }}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#8E89A8] hover:text-brand-ink dark:hover:text-[#D4D4FC] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
             >
               Manage
             </button>
@@ -498,15 +506,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             aria-label={`Open Settings for ${userDisplayName}`}
             className={`no-press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors ${
               activeTab === 'settings'
-                ? 'bg-primary text-primary-foreground dark:bg-[#242429] dark:text-[#DDD8FF]'
-                : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.06]'
+                ? 'bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
+                : 'text-[#1E1D26] dark:text-[#F4F4F6] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05]'
             }`}
           >
             <span
               aria-hidden="true"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(
-                userDisplayName
-              )}`}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold bg-[#EAE6FF] text-[#3B3080] dark:bg-[#252336] dark:text-[#DDD8FF] border border-brand-ink/10 dark:border-white/[0.08]"
             >
               {getInitials(userDisplayName)}
             </span>

@@ -48,7 +48,7 @@ const StakdToastCard: React.FC<StakdToastCardProps> = ({
   };
 
   return (
-    <div className="pointer-events-auto glass-toast select-none flex w-[min(calc(100vw-2rem),356px)] sm:w-[356px] items-center justify-between gap-2.5 rounded-2xl border border-[#15102A]/[0.09] dark:border-white/[0.11] text-[#111820] dark:text-[#F1F5F9] pl-3.5 pr-2 py-2.5">
+    <div className="pointer-events-auto glass-toast select-none flex w-[min(calc(100vw-2rem),410px)] sm:w-auto sm:min-w-[340px] sm:max-w-[440px] items-center justify-between gap-3 rounded-2xl border border-[#15102A]/[0.09] dark:border-white/[0.1] text-[#1E1D26] dark:text-[#F4F4F6] pl-4 pr-2 py-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {tone === 'danger' ? (
           <Info className="h-4 w-4 shrink-0 text-[#C84050] dark:text-[#F87D8A]" />
@@ -56,7 +56,7 @@ const StakdToastCard: React.FC<StakdToastCardProps> = ({
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]" />
         )}
 
-        <span className="text-xs sm:text-[13px] font-medium truncate">{message}</span>
+        <span className="text-[13px] font-medium truncate">{message}</span>
       </div>
 
       <div className="flex shrink-0 items-center gap-1">

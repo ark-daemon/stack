@@ -5,6 +5,7 @@ import {
   getRoutineTotal,
   getStarterRoutineTemplates,
 } from './routines';
+import {resolveSeedTransactionDate, SAMPLE_TRANSACTIONS} from './seedData';
 import type {Account, BudgetCategory, RoutinePreset} from '../types/finance';
 
 const TEST_CATEGORIES: BudgetCategory[] = [
@@ -121,4 +122,92 @@ test('buildRoutineTransactions builds per-leg drafts and filters non-positive le
   assert.deepEqual(result.drafts[0].tags, ['commute']);
   assert.equal(result.drafts[0].note, 'Routine: To Office (Normal)');
   assert.equal(result.drafts[1].accountId, 'acc_beep');
+});
+
+test('buildRoutineTransactions falls back cleanly to first owned active liquid wallet when leg accountId is missing', () => {
+  const accountsWithNonLiquidFirst: Account[] = [
+    {
+      id: 'broker_col',
+      ownerId: 'demo_alex',
+      name: 'COL Financial',
+      preset: 'col',
+      accountType: 'stocks',
+      liquidityTier: 'marketable',
+      currency: 'PHP',
+      balance: 50000,
+      institution: 'COL Financial',
+      color: 'indigo',
+      note: '',
+      scope: 'mine',
+    },
+    {
+      id: 'acc_shared_house',
+      ownerId: 'demo_sam',
+      name: 'Shared BPI Bills',
+      preset: 'bpi',
+      accountType: 'bank',
+      currency: 'PHP',
+      balance: 28400,
+      institution: 'BPI',
+      color: 'indigo',
+      note: '',
+      scope: 'together',
+      spaceId: 'space_demo_household',
+    },
+    ...TEST_ACCOUNTS.map((a) => ({...a, ownerId: 'demo_alex', scope: 'mine' as const})),
+  ];
+
+  const routine: RoutinePreset = {
+    id: 'rtn_commute_missing_leg',
+    name: 'Workday Commute',
+    icon: 'bus',
+    color: 'indigo',
+    legs: [
+      {
+        id: 'l1',
+        label: 'MRT-3 Beep tap',
+        amount: 28,
+        categoryId: 'cat_commute',
+        accountId: 'acc_nonexistent_beep',
+      },
+      {
+        id: 'l2',
+        label: 'Angkas ride',
+        amount: 117,
+        categoryId: 'cat_commute',
+        accountId: 'acc_gcash',
+      },
+    ],
+  };
+
+  const result = buildRoutineTransactions({
+    routine,
+    categories: TEST_CATEGORIES,
+    accounts: accountsWithNonLiquidFirst,
+    defaultCurrency: 'PHP',
+    date: '2026-12-13',
+    scope: 'together',
+    ownerId: 'demo_alex',
+    spaceId: 'space_demo_household',
+  });
+
+  assert.equal(result.drafts.length, 2);
+  assert.equal(result.drafts[0].accountId, 'acc_cash');
+  assert.equal(result.drafts[0].accountName, 'Cash Wallet');
+  assert.equal(result.drafts[0].scope, 'together');
+  assert.equal(result.drafts[0].spaceId, 'space_demo_household');
+  assert.equal(result.drafts[1].accountId, 'acc_gcash');
+});
+
+test('resolveSeedTransactionDate clamps sample transaction dates <= today across any day of month', () => {
+  for (const today of ['2026-12-01', '2026-12-05', '2026-12-12', '2026-12-13', '2026-12-25']) {
+    for (const tx of SAMPLE_TRANSACTIONS) {
+      const resolved = resolveSeedTransactionDate(tx.dayOffset, today);
+      assert.equal(
+        resolved <= today,
+        true,
+        `Expected ${resolved} <= ${today} for dayOffset=${tx.dayOffset}`
+      );
+    }
+  }
 });

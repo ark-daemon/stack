@@ -1,50 +1,69 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  computeAccentPalette,
-  contrastRatio,
-  hexToHsv,
-  hsvToHex,
+  DEFAULT_ACCENT_HEX,
+  getInitialAccentColor,
+  normalizeHexColor,
 } from './accentTheme';
-import {isRecurringPaidForCycle, rewindDateByCadence} from './recurring';
+import {formatCurrency, formatMonthLabel} from './format';
+import {
+  getRecurringMonthDays,
+  isRecurringPaidForCycle,
+  rewindDateByCadence,
+} from './recurring';
 import {OLA_LOAN_PRESETS, PH_INSURANCE_PRESETS} from '../types/finance';
 
-describe('accentTheme spectrum math & WCAG contrast', () => {
-  it('round-trips HSV and Hex cleanly across the spectrum', () => {
-    for (const hex of ['#FF0000', '#00B894', '#3B82F6', '#D5CFFF', '#F59E0B', '#EC4899']) {
-      const hsv = hexToHsv(hex);
-      const back = hsvToHex(hsv.h, hsv.s, hsv.v);
-      assert.equal(back, hex);
-    }
+describe('locked Soft Lilac brand & unambiguous date formatting', () => {
+  it('locks the global accent color permanently to Soft Lilac', () => {
+    assert.equal(DEFAULT_ACCENT_HEX, '#D5CFFF');
+    assert.equal(getInitialAccentColor(), '#D5CFFF');
+    assert.equal(normalizeHexColor('invalid'), '#D5CFFF');
+    assert.equal(normalizeHexColor('#d5cfff'), '#D5CFFF');
   });
 
-  it('produces WCAG-readable contrast in both light and dark modes for arbitrary spectrum colors', () => {
-    const samples = ['#111827', '#FDE047', '#00C896', '#2563EB', '#E11D48', '#A855F7', '#F97316'];
-    for (const hex of samples) {
-      const light = computeAccentPalette(hex, false);
-      assert.ok(
-        contrastRatio(light.primary, light.primaryForeground) >= 4.5,
-        `Light primary contrast failed for ${hex}`
-      );
-      assert.ok(
-        contrastRatio(light.brandInk, '#FFFFFF') >= 4.5,
-        `Light brandInk contrast failed for ${hex}`
-      );
+  it('formats short month labels with full 4-digit years instead of ambiguous Mon 26', () => {
+    assert.equal(formatMonthLabel('2026-12', true), 'Dec 2026');
+    assert.equal(formatMonthLabel('2026-07', true), 'Jul 2026');
+    assert.equal(formatMonthLabel('2026-12', false), 'December 2026');
+  });
 
-      const dark = computeAccentPalette(hex, true);
-      assert.ok(
-        contrastRatio(dark.primary, dark.primaryForeground) >= 4.5,
-        `Dark primary contrast failed for ${hex}`
-      );
-      assert.ok(
-        contrastRatio(dark.brandInk, '#141417') >= 4.5,
-        `Dark brandInk contrast failed for ${hex}`
-      );
-    }
+  it('supports configurable compact precision for Net Worth millions', () => {
+    assert.equal(
+      formatCurrency(1_150_000, 'PHP', {compact: true, compactDecimals: 2}),
+      '₱1.15M'
+    );
   });
 });
 
-describe('recurring paid-cycle guard & rewind', () => {
+describe('recurring paid-cycle guard, calendar sync & rewind', () => {
+  it('does not project future-scheduled bills backward into earlier calendar months', () => {
+    assert.deepEqual(
+      getRecurringMonthDays(
+        {status: 'active', cadence: 'monthly', nextDueDate: '2027-03-20'},
+        '2026-12'
+      ),
+      []
+    );
+    assert.deepEqual(
+      getRecurringMonthDays(
+        {status: 'active', cadence: 'monthly', nextDueDate: '2027-03-20'},
+        '2027-03'
+      ),
+      [20]
+    );
+    assert.deepEqual(
+      getRecurringMonthDays(
+        {
+          status: 'active',
+          cadence: 'monthly',
+          nextDueDate: '2027-01-20',
+          lastPaidDate: '2026-12-20',
+        },
+        '2026-12'
+      ),
+      [20]
+    );
+  });
   it('identifies bills already paid in the current month cycle', () => {
     assert.equal(
       isRecurringPaidForCycle(

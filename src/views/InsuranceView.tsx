@@ -10,6 +10,7 @@ import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
+  CURRENCIES,
   LIMITS,
   PH_INSURANCE_PRESETS,
   type BillingCycle,
@@ -181,24 +182,29 @@ export const InsuranceView: React.FC = () => {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+          <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
             Total Coverage ({currency})
           </p>
           <p
-            className="mt-2 text-lg sm:text-3xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-2 text-lg sm:text-2xl xl:text-[26px] font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
             title={privacyMode ? undefined : formatCurrency(summary.totalCoverage, currency)}
           >
-            <MoneyText
-              value={formatCurrency(summary.totalCoverage, currency, {
-                compact: true,
-                masked: privacyMode,
-              })}
-            />
+            <span className="sm:hidden">
+              <MoneyText
+                value={formatCurrency(summary.totalCoverage, currency, {
+                  compact: true,
+                  masked: privacyMode,
+                })}
+              />
+            </span>
+            <span className="hidden sm:inline">
+              <MoneyText value={formatCurrency(summary.totalCoverage, currency, {masked: privacyMode})} />
+            </span>
           </p>
         </div>
 
         <div className="surface-card rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+          <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
             Monthly Equivalent
           </p>
           <p
@@ -220,7 +226,7 @@ export const InsuranceView: React.FC = () => {
         </div>
 
         <div className="col-span-2 sm:col-span-1 surface-card rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+          <p className="text-xs font-medium text-[#738291] dark:text-[#8A99A8]">
             Annual Run Rate
           </p>
           <p
@@ -323,7 +329,7 @@ export const InsuranceView: React.FC = () => {
 
                 <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Coverage</p>
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Coverage</p>
                     <p
                       className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                       title={
@@ -335,7 +341,7 @@ export const InsuranceView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(pol.coverageAmount, pol.currency, {
-                            compact: true,
+                            compact: Math.abs(pol.coverageAmount) >= 1_000_000,
                             masked: privacyMode,
                           })}
                         />
@@ -350,7 +356,7 @@ export const InsuranceView: React.FC = () => {
                     </p>
                   </div>
                   <div className="min-w-0 text-left sm:text-right">
-                    <p className="text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Premium</p>
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Premium</p>
                     <p
                       className="text-xs sm:text-sm font-medium tabular-nums text-brand-ink"
                       title={
@@ -362,7 +368,7 @@ export const InsuranceView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(pol.premiumAmount, pol.currency, {
-                            compact: true,
+                            compact: Math.abs(pol.premiumAmount) >= 1_000_000,
                             masked: privacyMode,
                           })}
                         />
@@ -412,8 +418,57 @@ export const InsuranceView: React.FC = () => {
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Policy' : 'Add Insurance Policy'}
         subtitle={!editing ? 'Pick a Philippine insurer or HMO preset, or enter custom details' : undefined}
+        footer={
+          <div className="flex flex-wrap items-center gap-3">
+            {editing && (
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteInsurancePolicy(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
+            )}
+            <button
+              type="submit"
+              form="insurance-policy-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Policy' : 'Add Policy'}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-4">
+        <form id="insurance-policy-form" onSubmit={handleSave} className="space-y-4">
           {!editing && (
             <div className="space-y-2.5" data-insurance-presets>
               <div className="flex items-center justify-between gap-2">
@@ -433,7 +488,7 @@ export const InsuranceView: React.FC = () => {
                     }}
                     className={`min-h-[34px] rounded-xl px-2 text-xs font-semibold transition ${
                       presetGroupTab === grp
-                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                     }`}
                   >
@@ -539,33 +594,45 @@ export const InsuranceView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Coverage
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.UNIT_PRICE_MAX}
-                required
-                value={coverageAmount}
-                onChange={(e) => setCoverageAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.UNIT_PRICE_MAX}
+                  required
+                  placeholder="1000000"
+                  value={coverageAmount}
+                  onChange={(e) => setCoverageAmount(e.target.value)}
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Premium
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
-                required
-                value={premiumAmount}
-                onChange={(e) => setPremiumAmount(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.AMOUNT_MAX}
+                  required
+                  placeholder="2500"
+                  value={premiumAmount}
+                  onChange={(e) => setPremiumAmount(e.target.value)}
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -608,52 +675,6 @@ export const InsuranceView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            {editing && (
-              confirmDelete ? (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
-                      setSaving(true);
-                      await deleteInsurancePolicy(editing.id);
-                      setSaving(false);
-                      setModalOpen(false);
-                    }}
-                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
-                  >
-                    Confirm Delete
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setConfirmDelete(true)}
-                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete
-                </button>
-              )
-            )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : editing ? 'Save Policy' : 'Add Policy'}
-            </button>
-          </div>
         </form>
       </SheetModal>
 

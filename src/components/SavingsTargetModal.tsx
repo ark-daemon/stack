@@ -8,6 +8,7 @@ import {
   type SavingsTarget,
   type SavingsTargetMode,
 } from '../types/finance';
+import {MoneyText} from './MoneyText';
 import {SheetModal} from './SheetModal';
 
 interface SavingsTargetModalProps {
@@ -147,7 +148,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               onClick={() => handleScopeChange('default')}
               className={`min-h-[42px] rounded-xl px-3 text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 scope === 'default'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -158,7 +159,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               onClick={() => handleScopeChange('month')}
               className={`min-h-[42px] rounded-xl px-3 text-xs sm:text-sm font-medium transition truncate ${
                 scope === 'month'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -181,7 +182,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               }}
               className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 mode === 'fixed'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -196,7 +197,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               }}
               className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-medium transition whitespace-nowrap ${
                 mode === 'percent'
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -267,9 +268,11 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               {monthLabel} Goal
             </span>
             <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-              {mode === 'percent' && monthIncome <= 0
-                ? `${validNumeric}% of income`
-                : formatCurrency(resolvedAmount, currency)}
+              {mode === 'percent' && monthIncome <= 0 ? (
+                `${validNumeric}% of income`
+              ) : (
+                <MoneyText value={formatCurrency(resolvedAmount, currency)} muteCents={false} />
+              )}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -283,7 +286,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                   : 'text-[#C84050] dark:text-[#F87D8A]'
               }`}
             >
-              {formatCurrency(currentNetSaved, currency, {signed: true})}
+              <MoneyText value={formatCurrency(currentNetSaved, currency, {signed: true})} muteCents={false} />
             </span>
           </div>
           {resolvedAmount > 0 && (
@@ -298,9 +301,14 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                     : 'text-[#B87318] dark:text-[#F0B95B]'
                 }`}
               >
-                {previewDiff >= 0
-                  ? `+${formatCurrency(previewDiff, currency)}`
-                  : formatCurrency(Math.abs(previewDiff), currency)}
+                <MoneyText
+                  value={
+                    previewDiff >= 0
+                      ? `+${formatCurrency(previewDiff, currency)}`
+                      : formatCurrency(Math.abs(previewDiff), currency)
+                  }
+                  muteCents={false}
+                />
               </span>
             </div>
           )}

@@ -166,8 +166,8 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                     )}
                   </div>
                 ) : (
-                  <span className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9B97B0] px-1">
-                    Full Unicode catalog · Native OS emojis
+                  <span className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3] px-1">
+                    Search any emoji
                   </span>
                 )}
 
@@ -186,7 +186,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                     }}
                     className={`min-h-[30px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                       tab === 'icons'
-                        ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
@@ -202,7 +202,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                     }}
                     className={`min-h-[30px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                       tab === 'emoji'
-                        ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >

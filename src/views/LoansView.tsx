@@ -11,6 +11,7 @@ import {getLoanMonthlyInstallment, getNextLoanDueDate} from '../lib/financeMetri
 import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
+  CURRENCIES,
   LIMITS,
   OLA_LOAN_PRESETS,
   type CurrencyCode,
@@ -261,35 +262,40 @@ export const LoansView: React.FC = () => {
             ariaLabel="Filter loans by space"
             className="min-h-[38px] rounded-2xl text-xs"
           />
-          <div className="grid grid-cols-2 sm:inline-flex rounded-2xl surface-recessed p-1">
-            <button
-              type="button"
-              onClick={() => {
-                if (sortMode !== 'fee') triggerHaptic('selection');
-                setSortMode('fee');
-              }}
-              className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
-                sortMode === 'fee'
-                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-              }`}
-            >
-              <span className="relative z-10">Sort: Fee %</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (sortMode !== 'due') triggerHaptic('selection');
-                setSortMode('due');
-              }}
-              className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
-                sortMode === 'due'
-                  ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-              }`}
-            >
-              <span className="relative z-10">Sort: Next Due</span>
-            </button>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="hidden sm:inline text-xs font-medium text-[#738291] dark:text-[#9A9AA3]">
+              Sort
+            </span>
+            <div className="grid grid-cols-2 sm:inline-flex flex-1 rounded-2xl surface-recessed filter-track-compact p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (sortMode !== 'fee') triggerHaptic('selection');
+                  setSortMode('fee');
+                }}
+                className={`relative min-h-[34px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                  sortMode === 'fee'
+                    ? 'seg-pill-active'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                <span className="relative z-10">Fee %</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (sortMode !== 'due') triggerHaptic('selection');
+                  setSortMode('due');
+                }}
+                className={`relative min-h-[34px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                  sortMode === 'due'
+                    ? 'seg-pill-active'
+                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                }`}
+              >
+                <span className="relative z-10">Next Due</span>
+              </button>
+            </div>
           </div>
 
           <button
@@ -308,7 +314,7 @@ export const LoansView: React.FC = () => {
         <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
             <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+              <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
                 Remaining Debt ({currency})
               </p>
               <p
@@ -318,7 +324,7 @@ export const LoansView: React.FC = () => {
                 <span className="sm:hidden">
                   <MoneyText
                     value={formatCurrency(summary.totalRemaining, currency, {
-                      compact: true,
+                      compact: Math.abs(summary.totalRemaining) >= 1_000_000,
                       masked: privacyMode,
                     })}
                   />
@@ -328,32 +334,33 @@ export const LoansView: React.FC = () => {
                 </span>
               </p>
               <p
-                className="mt-1 text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]"
+                className="mt-1 text-xs tabular-nums text-[#544A86]/80 dark:text-[#9A9AA3]"
                 title={privacyMode ? undefined : formatCurrency(summary.totalMonthly, currency)}
               >
-                Monthly due:{' '}
+                Monthly Due:{' '}
                 <span className="sm:hidden">
                   <MoneyText
                     value={formatCurrency(summary.totalMonthly, currency, {
-                      compact: true,
+                      compact: Math.abs(summary.totalMonthly) >= 1_000_000,
                       masked: privacyMode,
                     })}
+                    muteCents={false}
                   />
                 </span>
                 <span className="hidden sm:inline">
-                  <MoneyText value={formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})} />
+                  <MoneyText value={formatCurrency(summary.totalMonthly, currency, {masked: privacyMode})} muteCents={false} />
                 </span>
               </p>
             </div>
 
-            <div className="md:col-span-2 min-w-0 rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4">
+            <div className="md:col-span-2 min-w-0 rounded-2xl bg-white/75 dark:bg-[#0D0D11] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
                   Extra Monthly Payoff Simulator (Highest Fee First)
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-brand-ink">
-                  <MoneyText value={`+${formatCurrency(extraMonthly, currency, {masked: privacyMode})}`} />
+                  <MoneyText value={`+${formatCurrency(extraMonthly, currency, {masked: privacyMode})}`} muteCents={false} />
                   /mo
                 </span>
               </div>
@@ -365,7 +372,7 @@ export const LoansView: React.FC = () => {
                 step={500}
                 value={extraMonthly}
                 onChange={(e) => setExtraMonthly(Number(e.target.value))}
-                className="mt-3 w-full accent-brand-ink"
+                className="mt-3 w-full accent-[#8B7BE0] dark:accent-[#D5CFFF]"
               />
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -375,7 +382,7 @@ export const LoansView: React.FC = () => {
                     {summary.fastCapped ? '120+ mo' : `${summary.fastMonths} mo`}
                   </strong>
                   {!summary.fastCapped && summary.baselineMonths > summary.fastMonths && (
-                    <span className="tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                    <span className="tabular-nums font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]">
                       {' '}
                       ({summary.baselineMonths - summary.fastMonths} mo faster)
                     </span>
@@ -392,10 +399,11 @@ export const LoansView: React.FC = () => {
                           compact: true,
                           masked: privacyMode,
                         })}
+                        muteCents={false}
                       />
                     </span>
                     <span className="hidden sm:inline">
-                      <MoneyText value={formatCurrency(summary.feeSaved, currency, {masked: privacyMode})} />
+                      <MoneyText value={formatCurrency(summary.feeSaved, currency, {masked: privacyMode})} muteCents={false} />
                     </span>
                   </strong>
                 </span>
@@ -513,7 +521,7 @@ export const LoansView: React.FC = () => {
 
                 <div className="mt-3 sm:mt-4 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">Remaining</p>
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Remaining</p>
                     <p
                       className="text-lg sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                       title={
@@ -525,7 +533,7 @@ export const LoansView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(loan.remainingBalance, loan.currency, {
-                            compact: true,
+                            compact: Math.abs(loan.remainingBalance) >= 1_000_000,
                             masked: privacyMode,
                           })}
                         />
@@ -540,11 +548,11 @@ export const LoansView: React.FC = () => {
                     </p>
                   </div>
                   <div className="min-w-0 text-left sm:text-right">
-                    <p className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#738291] dark:text-[#9A9AA3]">
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">
                       {isRevolving ? 'Min / Statement' : isTwiceMonthly ? 'Per Payment' : 'Installment'}
                     </p>
                     <p
-                      className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#9A9AA3]"
+                      className="text-xs sm:text-sm font-medium tabular-nums text-[#4E5D6C] dark:text-[#B4B4BE]"
                       title={
                         privacyMode
                           ? undefined
@@ -554,9 +562,10 @@ export const LoansView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(loan.monthlyInstallment, loan.currency, {
-                            compact: true,
+                            compact: Math.abs(loan.monthlyInstallment) >= 1_000_000,
                             masked: privacyMode,
                           })}
+                          muteCents={false}
                         />
                       </span>
                       <span className="hidden sm:inline">
@@ -564,6 +573,7 @@ export const LoansView: React.FC = () => {
                           value={formatCurrency(loan.monthlyInstallment, loan.currency, {
                             masked: privacyMode,
                           })}
+                          muteCents={false}
                         />
                       </span>
                       {isRevolving
@@ -571,12 +581,13 @@ export const LoansView: React.FC = () => {
                         : `${isTwiceMonthly ? '/pay' : '/mo'} · ${loan.remainingMonths} mo left`}
                     </p>
                     {isTwiceMonthly && (
-                      <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
+                      <p className="text-[10px] tabular-nums text-[#738291] dark:text-[#9A9AA3]">
                         <MoneyText
                           value={formatCurrency(monthlyTotal, loan.currency, {
                             compact: true,
                             masked: privacyMode,
                           })}
+                          muteCents={false}
                         />
                         /mo total
                       </p>
@@ -593,7 +604,7 @@ export const LoansView: React.FC = () => {
                       <p
                         dir="auto"
                         title={loan.note}
-                        className="truncate text-[11px] text-[#738291] dark:text-[#6E7E8F]"
+                        className="truncate text-[11px] text-[#738291] dark:text-[#9A9AA3]"
                       >
                         {loan.note}
                       </p>
@@ -608,7 +619,7 @@ export const LoansView: React.FC = () => {
                       setPayAmount(String(loan.monthlyInstallment || loan.remainingBalance));
                       setPayAccountId(ownedAccounts[0]?.id ?? '');
                     }}
-                    className="btn-primary shrink-0 min-h-[38px] sm:min-h-[42px] rounded-xl px-3.5 sm:px-4 text-xs font-medium disabled:opacity-40"
+                    className="btn-card-action shrink-0 min-h-[38px] sm:min-h-[40px] rounded-xl px-3.5 sm:px-4 text-xs font-semibold"
                   >
                     {loan.remainingBalance <= 0 ? 'Paid Off' : 'Log Payment'}
                   </button>
@@ -686,7 +697,7 @@ export const LoansView: React.FC = () => {
                   Typical terms, adjust to match your in-app offer
                 </p>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" data-ola-presets-grid>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-ola-presets-grid>
                 {OLA_LOAN_PRESETS.map((p) => (
                   <button
                     key={p.name}
@@ -702,7 +713,7 @@ export const LoansView: React.FC = () => {
                       setMonthlyFeePercent(String(p.typicalFeePct));
                       setSelectedPresetHint(p.termsHint);
                     }}
-                    className={`min-h-[38px] flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                    className={`min-h-[34px] flex items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-[11px] font-medium transition ${
                       name === p.name
                         ? 'border-brand-ink bg-primary text-primary-foreground'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
@@ -797,7 +808,7 @@ export const LoansView: React.FC = () => {
                     }}
                     className={`min-h-[36px] rounded-xl text-xs font-semibold transition ${
                       loanKind === opt.key
-                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                     }`}
                   >
@@ -821,7 +832,7 @@ export const LoansView: React.FC = () => {
                     }}
                     className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
                       paymentFrequency === 'monthly'
-                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                     }`}
                   >
@@ -835,7 +846,7 @@ export const LoansView: React.FC = () => {
                     }}
                     className={`min-h-[38px] rounded-xl text-xs font-semibold transition ${
                       paymentFrequency === 'twice_monthly'
-                        ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F4F4F6]'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
                     }`}
                   >
@@ -851,17 +862,23 @@ export const LoansView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Balance Left
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
-                required
-                value={remainingBalance}
-                onChange={(e) => setRemainingBalance(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === loanCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.AMOUNT_MAX}
+                  required
+                  placeholder="15000"
+                  value={remainingBalance}
+                  onChange={(e) => setRemainingBalance(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1.5">
@@ -871,17 +888,23 @@ export const LoansView: React.FC = () => {
                     ? 'Per Payment Due'
                     : 'Monthly Due'}
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
-                required
-                value={monthlyInstallment}
-                onChange={(e) => setMonthlyInstallment(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === loanCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.AMOUNT_MAX}
+                  required
+                  placeholder="2500"
+                  value={monthlyInstallment}
+                  onChange={(e) => setMonthlyInstallment(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
               {paymentFrequency === 'twice_monthly' && parseFloat(monthlyInstallment) > 0 && (
                 <p className="mt-1 text-[10px] tabular-nums text-brand-ink">
                   ≈ {formatCurrency(parseFloat(monthlyInstallment) * 2, loanCurrency)}/month
@@ -932,18 +955,24 @@ export const LoansView: React.FC = () => {
             )}
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                Monthly Fee %
+                Monthly Fee
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                max="100"
-                value={monthlyFeePercent}
-                onChange={(e) => setMonthlyFeePercent(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  placeholder="2.59"
+                  value={monthlyFeePercent}
+                  onChange={(e) => setMonthlyFeePercent(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-3.5 pr-8 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#738291] dark:text-[#8E8E9A]">
+                  %
+                </span>
+              </div>
             </div>
             <div className={paymentFrequency === 'twice_monthly' ? '' : 'col-span-2 sm:col-span-1'}>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -1014,17 +1043,23 @@ export const LoansView: React.FC = () => {
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Payment Amount ({payLoan?.currency ?? currency})
             </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0.01"
-              max={LIMITS.AMOUNT_MAX}
-              required
-              value={payAmount}
-              onChange={(e) => setPayAmount(e.target.value)}
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-lg text-[#738291] dark:text-[#8E8E9A]">
+                {CURRENCIES.find((c) => c.code === (payLoan?.currency ?? currency))?.symbol ?? '₱'}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.01"
+                max={LIMITS.AMOUNT_MAX}
+                required
+                placeholder="0.00"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              />
+            </div>
             {payLoan && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {payLoan.monthlyInstallment > 0 && (

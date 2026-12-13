@@ -368,11 +368,9 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
       >
         <span className="btn-label-stack">
           <span data-hidden={savingPlan ? 'true' : undefined}>
-            <Check className="h-4 w-4 text-brand-ink" />
             <span>Save Plan</span>
           </span>
           <span data-hidden={!savingPlan ? 'true' : undefined}>
-            <Check className="h-4 w-4 text-brand-ink" />
             <span>Saving…</span>
           </span>
         </span>
@@ -382,7 +380,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         type="button"
         disabled={!canRun}
         onClick={() => void handleRunSplit()}
-        className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-50"
+        className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold"
       >
         <span className="btn-label-stack">
           <span data-hidden={running ? 'true' : undefined}>
@@ -467,7 +465,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
               <div>
                 <label
                   htmlFor="payday-net-amount"
-                  className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
                   Net Pay ({activeCurrency})
                 </label>
@@ -491,7 +489,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
               </div>
 
               <div>
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                <span className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                   Receiving Account
                 </span>
                 <SelectDropdown
@@ -503,7 +501,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
               </div>
 
               <div>
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                <span className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                   Payday Date
                 </span>
                 <DatePicker value={date} onChange={setDate} variant="field" ariaLabel="Payday Date" />
@@ -512,7 +510,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
               <div>
                 <label
                   htmlFor="payday-income-title"
-                  className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
                   Income Label
                 </label>

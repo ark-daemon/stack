@@ -20,6 +20,7 @@ import {
   type InvestmentPlatformGroup,
 } from '../lib/investmentPlatforms';
 import {CurrencyPicker} from './CurrencyPicker';
+import {MoneyText} from './MoneyText';
 import {
   ASSET_CLASS_META,
   CURRENCIES,
@@ -398,15 +399,38 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
       title={editing ? 'Edit Position' : 'Add Portfolio Position'}
       subtitle="Tracks cost basis, live P&L, and Net Worth automatically"
       maxWidthClass="sm:max-w-xl"
+      footer={
+        <div className="flex items-center gap-3">
+          {editing && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleDelete}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </button>
+          )}
+          <button
+            type="submit"
+            form="holding-editor-form"
+            disabled={saving}
+            className="btn-primary flex-1 min-h-[44px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="holding-editor-form" onSubmit={handleSubmit} className="space-y-4">
         {/* 10 Real-World Asset Classes */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <label className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
               Asset Class
             </label>
-            <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F] truncate">
+            <span className="text-[11px] text-[#738291] dark:text-[#9A9AA3] truncate">
               {meta.description}
             </span>
           </div>
@@ -549,8 +573,8 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
         {/* Input Mode Toggle (Units x Price vs Lump Sum Value) */}
         {assetClass !== 'debt' && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl surface-recessed p-1 gap-1">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="grid grid-cols-2 flex-1 rounded-xl surface-recessed p-1 gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -558,9 +582,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   setEntryMode('units');
                   if (quantity === '1' && !editing) setQuantity('');
                 }}
-                className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
+                className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
                   entryMode === 'units'
-                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -573,9 +597,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   setEntryMode('lump_sum');
                   setQuantity('1');
                 }}
-                className={`min-h-[32px] rounded-lg px-3 text-xs font-semibold transition ${
+                className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
                   entryMode === 'lump_sum'
-                    ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                    ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                 }`}
               >
@@ -589,7 +613,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 value={spaceVal}
                 onChange={setSpaceVal}
                 ariaLabel="Position space"
-                className="min-h-[36px] rounded-xl text-xs"
+                className="min-h-[38px] rounded-xl text-xs shrink-0"
               />
             )}
           </div>
@@ -616,7 +640,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={quantity}
                   onChange={(e) => handleQuantityChange(e.target.value)}
                   placeholder="e.g. 10 or 0.05"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -625,20 +649,25 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   htmlFor="pos-unit-price"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Current Price ({currencySymbol})
+                  Current Price
                 </label>
-                <input
-                  id="pos-unit-price"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  required
-                  value={unitPrice}
-                  onChange={(e) => setUnitPrice(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    id="pos-unit-price"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    required
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  />
+                </div>
               </div>
             </div>
 
@@ -648,19 +677,24 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   htmlFor="pos-avg-buy"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Avg Buy Price ({currencySymbol})
+                  Avg Buy Price
                 </label>
-                <input
-                  id="pos-avg-buy"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={avgBuyPrice}
-                  onChange={(e) => handleAvgBuyChange(e.target.value)}
-                  placeholder="Auto-syncs total cost"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    id="pos-avg-buy"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={avgBuyPrice}
+                    onChange={(e) => handleAvgBuyChange(e.target.value)}
+                    placeholder="Auto-syncs cost"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  />
+                </div>
               </div>
 
               <div>
@@ -668,19 +702,24 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   htmlFor="pos-cost-basis"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Total Cost Basis ({currencySymbol})
+                  Total Cost Basis
                 </label>
-                <input
-                  id="pos-cost-basis"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={costBasis}
-                  onChange={(e) => handleCostBasisChange(e.target.value)}
-                  placeholder="Auto-syncs avg price"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    id="pos-cost-basis"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={costBasis}
+                    onChange={(e) => handleCostBasisChange(e.target.value)}
+                    placeholder="Auto-syncs avg"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -757,12 +796,13 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     : 'text-[#111820] dark:text-[#F1F5F9]'
                 }`}
               >
-                {assetClass === 'debt' ? '−' : ''}
-                {formatCurrency(computedValueNative, holdingCurrency)}
+                <MoneyText
+                  value={`${assetClass === 'debt' ? '−' : ''}${formatCurrency(computedValueNative, holdingCurrency)}`}
+                />
               </span>
               {showCurrencyConversion && (
-                <span className="ml-1.5 text-xs text-[#738291] dark:text-[#8A99A8]">
-                  (≈ {formatCurrency(computedValueBase, baseCurrency)})
+                <span className="ml-1.5 text-xs text-[#738291] dark:text-[#9A9AA3]">
+                  (≈ <MoneyText value={formatCurrency(computedValueBase, baseCurrency)} muteCents={false} />)
                 </span>
               )}
             </div>
@@ -770,22 +810,31 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
           {unrealizedPnlNative !== null && unrealizedPnlPct !== null && (
             <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#111820]/[0.05] dark:border-white/[0.05]">
-              <span className="text-xs text-[#738291] dark:text-[#8A99A8]">Unrealized P&amp;L</span>
+              <span className="text-xs text-[#738291] dark:text-[#9A9AA3]">Unrealized P&amp;L</span>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
-                  unrealizedPnlNative >= 0
-                    ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                    : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                  Math.abs(unrealizedPnlNative) < 0.005
+                    ? 'bg-[#EAE9F4] dark:bg-[#222229] text-[#4E5D6C] dark:text-[#B4B4BE]'
+                    : unrealizedPnlNative > 0
+                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
                 }`}
               >
-                {unrealizedPnlNative >= 0 ? (
-                  <TrendingUp className="h-3.5 w-3.5" />
-                ) : (
-                  <TrendingDown className="h-3.5 w-3.5" />
+                {Math.abs(unrealizedPnlNative) >= 0.005 && (
+                  unrealizedPnlNative > 0 ? (
+                    <TrendingUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <TrendingDown className="h-3.5 w-3.5" />
+                  )
                 )}
                 <span>
-                  {formatCurrency(unrealizedPnlNative, holdingCurrency, {signed: true})} (
-                  {formatPercent(unrealizedPnlPct, true)})
+                  <MoneyText
+                    value={formatCurrency(unrealizedPnlNative, holdingCurrency, {
+                      signed: Math.abs(unrealizedPnlNative) >= 0.005,
+                    })}
+                    muteCents={false}
+                  />{' '}
+                  ({formatPercent(unrealizedPnlPct, Math.abs(unrealizedPnlPct) >= 0.05)})
                 </span>
               </span>
             </div>
@@ -814,7 +863,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   setAlreadyOwned((prev) => !prev);
                 }}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                  alreadyOwned ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
+                  alreadyOwned ? 'bg-[#8B7BE0] dark:bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
                 }`}
               >
                 <span
@@ -880,7 +929,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     onClick={() => setLiquidityTierOverride(tier === inferredTier ? null : tier)}
                     className={`min-h-[36px] rounded-xl text-xs font-medium transition ${
                       active
-                        ? 'bg-white dark:bg-[#242429] text-brand-ink shadow-xs'
+                        ? 'seg-pill-active'
                         : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
@@ -940,27 +989,6 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             {error}
           </p>
         )}
-
-        <div className="flex items-center gap-3 pt-2">
-          {editing && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleDelete}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-primary flex-1 min-h-[44px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
-          </button>
-        </div>
       </form>
     </SheetModal>
   );

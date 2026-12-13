@@ -56,10 +56,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const {
     currency,
     pockets,
+    transactions,
     togetherSpace,
     investmentsEnabled,
     saveAccount,
     reconcileAccountBalance,
+    archiveAccount,
     deleteAccount,
   } = useFinance();
   const {showToast} = useToast();
@@ -73,6 +75,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [accCurrency, setAccCurrency] = useState<CurrencyCode>(currency);
   const [balance, setBalance] = useState('');
   const [lowBalanceThreshold, setLowBalanceThreshold] = useState('');
+  const [excludeFromSafeToSpend, setExcludeFromSafeToSpend] = useState(false);
+  const [deleteGuardOpen, setDeleteGuardOpen] = useState(false);
   const [color, setColor] = useState<CategoryColor>('teal');
   const [note, setNote] = useState('');
   const [scope, setScope] = useState<'mine' | 'together'>('mine');
@@ -134,6 +138,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (!open) return;
     setError('');
     setDirectoryOpen(false);
+    setDeleteGuardOpen(false);
     if (editing) {
       setMode(initialMode);
       setPreset(editing.preset || 'custom');
@@ -147,6 +152,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         typeof editing.lowBalanceThreshold === 'number' && editing.lowBalanceThreshold > 0
           ? String(editing.lowBalanceThreshold)
           : ''
+      );
+      setExcludeFromSafeToSpend(
+        typeof editing.excludeFromSafeToSpend === 'boolean'
+          ? editing.excludeFromSafeToSpend
+          : editing.accountType === 'stored_value'
       );
       setColor(editing.color);
       setNote(editing.note);
@@ -163,6 +173,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setAccCurrency(currency);
       setBalance('');
       setLowBalanceThreshold('');
+      setExcludeFromSafeToSpend(false);
       setColor('teal');
       setNote('');
       setScope(defaultScope === 'together' && togetherSpace ? 'together' : 'mine');
@@ -180,6 +191,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
     setInstitution(item.institution);
     setAccountType(item.accountType);
+    setExcludeFromSafeToSpend(item.accountType === 'stored_value');
     setColor(item.color);
     if (!editing && !lowBalanceThreshold.trim()) {
       if (item.id === 'beep' || item.id === 'filipay' || item.id === 'suica' || item.id === 'ezlink') {
@@ -198,7 +210,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setName(found.name);
     setInstitution(found.institution);
     setAccountType(found.accountType);
+    setExcludeFromSafeToSpend(found.accountType === 'stored_value');
     setColor(found.color);
+    if (!editing && !lowBalanceThreshold.trim()) {
+      if (presetId === 'beep') setLowBalanceThreshold('100');
+      else if (presetId === 'autosweep' || presetId === 'easytrip') setLowBalanceThreshold('500');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -232,6 +249,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           currency: accCurrency,
           balance: numBal,
           lowBalanceThreshold: parsedThreshold,
+          excludeFromSafeToSpend,
           institution: institution.trim(),
           color,
           note: note.trim(),
@@ -307,11 +325,43 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
-  const handleDelete = async () => {
+  const linkedTxCount = useMemo(
+    () =>
+      editing
+        ? transactions.filter((t) => t.accountId === editing.id || t.toAccountId === editing.id)
+            .length
+        : 0,
+    [editing, transactions]
+  );
+
+  const handleArchiveToggle = async () => {
     if (!editing) return;
     setSaving(true);
     try {
+      const nextArchived = !editing.archived;
+      await archiveAccount(editing, nextArchived);
+      showToast(
+        nextArchived
+          ? `Archived ${editing.name}. Past Activity & Insights history stays intact.`
+          : `Restored ${editing.name} to active wallets.`,
+        {tone: 'success'}
+      );
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteClick = async () => {
+    if (!editing) return;
+    if (linkedTxCount > 0 && !deleteGuardOpen) {
+      setDeleteGuardOpen(true);
+      return;
+    }
+    setSaving(true);
+    try {
       await deleteAccount(editing);
+      showToast(`Deleted ${editing.name}`, {tone: 'danger'});
       onClose();
     } finally {
       setSaving(false);
@@ -325,14 +375,48 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       title={
         editing
           ? mode === 'reconcile'
-            ? 'Update Balance'
+            ? 'Set Actual Balance'
             : 'Edit Account'
           : 'Add Account or E-Wallet'
       }
       subtitle={
         editing && mode === 'reconcile'
-          ? 'Update your balance without skewing income or spending charts'
+          ? 'Snap this wallet to what your bank, e-wallet, or card shows right now'
           : 'Pick a quick preset, search global & PH banks, or type any custom institution'
+      }
+      footer={
+        editing && mode === 'reconcile' ? (
+          <button
+            type="submit"
+            form="account-reconcile-form"
+            disabled={saving || reconcileDelta === null || Math.abs(reconcileDelta) < 0.005}
+            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+          >
+            {saving ? 'Saving…' : 'Set Actual Balance'}
+          </button>
+        ) : (
+          <div className="flex items-center gap-2.5">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDeleteClick}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-3.5 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              form="account-details-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Account' : 'Add Account'}
+            </button>
+          </div>
+        )
       }
     >
       {editing && (
@@ -340,7 +424,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           {(
             [
               {key: 'details', label: 'Edit Details'},
-              {key: 'reconcile', label: 'Update Balance'},
+              {key: 'reconcile', label: 'Set Actual Balance'},
             ] as const
           ).map((tab) => (
             <button
@@ -363,7 +447,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       )}
 
       {editing && mode === 'reconcile' ? (
-        <form onSubmit={handleReconcileSubmit} className="space-y-4">
+        <form id="account-reconcile-form" onSubmit={handleReconcileSubmit} className="space-y-4">
           <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -475,22 +559,74 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          {error && (
+          {editing && deleteGuardOpen && (
+          <div className="rounded-2xl border border-[#C84050]/30 dark:border-[#F87D8A]/30 bg-[#FCEEEF]/70 dark:bg-[#2C151B]/70 p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold text-[#9E2A3A] dark:text-[#FCA5B0]">
+              This wallet has {linkedTxCount} recorded{' '}
+              {linkedTxCount === 1 ? 'transaction' : 'transactions'}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[#5C3A41] dark:text-[#D8BCC2]">
+              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Insights history intact.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleArchiveToggle}
+                className="btn-primary min-h-[36px] rounded-xl px-3.5 text-xs font-semibold"
+              >
+                Archive Wallet (Recommended)
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDeleteClick}
+                className="min-h-[36px] rounded-xl border border-[#C84050]/35 px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3B1821]"
+              >
+                Delete Permanently
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteGuardOpen(false)}
+                className="min-h-[36px] rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {editing && !deleteGuardOpen && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                {editing.archived ? 'Wallet is archived' : 'Archive wallet'}
+              </p>
+              <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+                {editing.archived
+                  ? 'Hidden from quick pickers and active totals.'
+                  : 'Hides from pickers while preserving transaction history.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleArchiveToggle}
+              className="shrink-0 rounded-xl border border-[#E2E0EC] dark:border-[#2C2C35] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
+            >
+              {editing.archived ? 'Restore' : 'Archive'}
+            </button>
+          </div>
+        )}
+
+        {error && (
             <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
               {error}
             </p>
           )}
-
-          <button
-            type="submit"
-            disabled={saving || reconcileDelta === null || Math.abs(reconcileDelta) < 0.005}
-            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-50"
-          >
-            {saving ? 'Updating…' : 'Update Balance'}
-          </button>
         </form>
       ) : (
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="account-details-form" onSubmit={handleSubmit} className="space-y-4">
         {/* Live Logo Preview */}
         {(() => {
           const detectedBrand = resolveAccountBrand({name, institution, preset, accountType});
@@ -617,7 +753,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </label>
           <SelectDropdown
             value={accountType}
-            onChange={(val) => setAccountType(val as AccountType)}
+            onChange={(val) => {
+              const nextType = val as AccountType;
+              setAccountType(nextType);
+              if (nextType === 'stored_value') {
+                setExcludeFromSafeToSpend(true);
+              } else if (accountType === 'stored_value') {
+                setExcludeFromSafeToSpend(false);
+              }
+            }}
             options={visibleAccountTypeOptions}
             ariaLabel="Account Type"
           />
@@ -700,27 +844,60 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </div>
 
         {activeLiquidityTier === 'liquid' && (
-          <div>
-            <label
-              htmlFor="account-low-balance-threshold"
-              className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
-            >
-              Low-balance alert (optional)
-            </label>
-            <input
-              id="account-low-balance-threshold"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              value={lowBalanceThreshold}
-              onChange={(e) => setLowBalanceThreshold(e.target.value)}
-              placeholder="e.g. 100 (optional)"
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
-            <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-              Highlights this card and shows a reload reminder when its balance drops at or below this amount.
-            </p>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                  Count in Safe to Spend
+                </p>
+                <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+                  {excludeFromSafeToSpend
+                    ? 'Excluded from Safe to Spend (still counted in Net Worth).'
+                    : 'Included in your Ready Cash Safe to Spend buffer.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!excludeFromSafeToSpend}
+                aria-label="Count in Safe to Spend"
+                onClick={() => setExcludeFromSafeToSpend((prev) => !prev)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  !excludeFromSafeToSpend
+                    ? 'bg-[#6355D8] dark:bg-[#A78BFA]'
+                    : 'bg-[#D6D4E4] dark:bg-[#2C2C35]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white transition-transform ${
+                    !excludeFromSafeToSpend ? 'translate-x-5.5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="account-low-balance-threshold"
+                className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+              >
+                Low-balance alert (optional)
+              </label>
+              <input
+                id="account-low-balance-threshold"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={lowBalanceThreshold}
+                onChange={(e) => setLowBalanceThreshold(e.target.value)}
+                placeholder="e.g. 100 (optional)"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              />
+              <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                Highlights this card and shows a reload reminder when its balance drops at or below this amount.
+              </p>
+            </div>
           </div>
         )}
 
@@ -764,32 +941,71 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           />
         </div>
 
+        {editing && deleteGuardOpen && (
+          <div className="rounded-2xl border border-[#C84050]/30 dark:border-[#F87D8A]/30 bg-[#FCEEEF]/70 dark:bg-[#2C151B]/70 p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold text-[#9E2A3A] dark:text-[#FCA5B0]">
+              This wallet has {linkedTxCount} recorded{' '}
+              {linkedTxCount === 1 ? 'transaction' : 'transactions'}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[#5C3A41] dark:text-[#D8BCC2]">
+              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Insights history intact.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleArchiveToggle}
+                className="btn-primary min-h-[36px] rounded-xl px-3.5 text-xs font-semibold"
+              >
+                Archive Wallet (Recommended)
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDeleteClick}
+                className="min-h-[36px] rounded-xl border border-[#C84050]/35 px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3B1821]"
+              >
+                Delete Permanently
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteGuardOpen(false)}
+                className="min-h-[36px] rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {editing && !deleteGuardOpen && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                {editing.archived ? 'Wallet is archived' : 'Archive wallet'}
+              </p>
+              <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+                {editing.archived
+                  ? 'Hidden from quick pickers and active totals.'
+                  : 'Hides from pickers while preserving transaction history.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleArchiveToggle}
+              className="shrink-0 rounded-xl border border-[#E2E0EC] dark:border-[#2C2C35] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
+            >
+              {editing.archived ? 'Restore' : 'Archive'}
+            </button>
+          </div>
+        )}
+
         {error && (
           <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
             {error}
           </p>
         )}
-
-        <div className="flex items-center gap-3 pt-2">
-          {editing && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleDelete}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : editing ? 'Save Account' : 'Add Account'}
-          </button>
-        </div>
       </form>
       )}
 

@@ -1,6 +1,18 @@
 export const CHART_FONT_FAMILY =
   '"Figtree Variable", -apple-system, BlinkMacSystemFont, sans-serif';
 
+/**
+ * Disables ECharts' 1,000ms linear intro sweep on mobile/touch viewports so
+ * lines, areas, and donuts render 100% complete on first paint without mid-draw clipping.
+ */
+export function shouldAnimateChart(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 768) return false;
+  if (window.matchMedia?.('(pointer: coarse)').matches) return false;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  return true;
+}
+
 function escapeTooltipHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -168,9 +180,9 @@ export function buildAxisTooltipOption(opts: BuildAxisTooltipOptions) {
       const footer = formatFooter?.(dataIndex);
       const footerToneClass =
         footer?.tone === 'positive'
-          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+          ? 'text-cf-pos'
           : footer?.tone === 'negative'
-            ? 'text-[#C84050] dark:text-[#F87D8A]'
+            ? 'text-cf-neg'
             : titleColorClass;
 
       const footerHtml = footer
@@ -274,13 +286,13 @@ export function buildYAxisOption(opts: BuildYAxisOptions) {
     splitLine: {
       show: true,
       lineStyle: {
-        color: isDark ? '#262338' : '#E2E0EC',
+        color: isDark ? '#27272F' : '#E2E0EC',
         type: [3, 3] as [number, number],
-        opacity: 0.75,
+        opacity: isDark ? 0.85 : 0.75,
       },
     },
     axisLabel: {
-      color: isDark ? '#8A99A8' : '#738291',
+      color: isDark ? '#A4A4B0' : '#738291',
       fontFamily: CHART_FONT_FAMILY,
       fontSize: 10,
       margin: 8,

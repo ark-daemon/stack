@@ -128,7 +128,13 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
       setCadence('monthly');
       setNextDueDate(getTodayISO());
       const defaultExpenseCat =
-        categories.find((c) => c.categoryType !== 'income') ?? categories[0];
+        categories.find(
+          (c) =>
+            c.categoryType !== 'income' &&
+            /housing|bills|utilities|rent/i.test(`${c.id} ${c.name}`)
+        ) ??
+        categories.find((c) => c.categoryType !== 'income') ??
+        categories[0];
       setCategoryId(defaultExpenseCat?.id ?? 'general');
       setAccountId(accounts[0]?.id ?? '');
       setStatus('active');
@@ -214,14 +220,39 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
     <SheetModal
       open={open}
       onClose={onClose}
-      title={editing ? 'Edit Recurring Item' : 'New Recurring Bill or Income'}
+      title={editing ? 'Edit Scheduled Bill' : 'New Scheduled Bill'}
       subtitle={
         isReadOnly
           ? `Added by ${editing?.loggedByName || 'Member'} · View only`
           : 'Track subscriptions, rent, utilities, and scheduled paychecks'
       }
+      footer={
+        !isReadOnly ? (
+          <div className="flex items-center gap-3">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDelete}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              form="recurring-modal-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Bill'}
+            </button>
+          </div>
+        ) : undefined
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form id="recurring-modal-form" onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
           {(['expense', 'income'] as const).map((opt) => (
             <button
@@ -231,7 +262,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               onClick={() => setType(opt)}
               className={`min-h-[40px] rounded-xl text-sm font-medium transition ${
                 type === opt
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -584,29 +615,6 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
             {error}
           </p>
-        )}
-
-        {!isReadOnly && (
-          <div className="flex items-center gap-3 pt-2">
-            {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleDelete}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Recurring'}
-            </button>
-          </div>
         )}
       </form>
     </SheetModal>

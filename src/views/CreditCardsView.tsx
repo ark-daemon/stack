@@ -7,7 +7,7 @@ import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {formatCurrency} from '../lib/format';
 import {buildCategorySelectOptions, buildCurrencyOptions} from '../lib/selectOptions';
-import {LIMITS, type CreditCard, type CurrencyCode} from '../types/finance';
+import {CURRENCIES, LIMITS, type CreditCard, type CurrencyCode} from '../types/finance';
 
 export const CreditCardsView: React.FC = () => {
   const {
@@ -176,17 +176,21 @@ export const CreditCardsView: React.FC = () => {
       {/* Summary strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
+          <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
             Statement Due ({currency})
           </p>
           <p
-            className="mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className={`mt-2 text-lg sm:text-3xl font-semibold tracking-[-0.025em] tabular-nums ${
+              summary.totalBalance > 0
+                ? 'text-cf-neg'
+                : 'text-[#111820] dark:text-[#F1F5F9]'
+            }`}
             title={privacyMode ? undefined : formatCurrency(summary.totalBalance, currency)}
           >
             <span className="sm:hidden">
               <MoneyText
                 value={formatCurrency(summary.totalBalance, currency, {
-                  compact: true,
+                  compact: Math.abs(summary.totalBalance) >= 1_000_000,
                   masked: privacyMode,
                 })}
               />
@@ -208,7 +212,7 @@ export const CreditCardsView: React.FC = () => {
             <span className="sm:hidden">
               <MoneyText
                 value={formatCurrency(summary.totalLimit, currency, {
-                  compact: true,
+                  compact: Math.abs(summary.totalLimit) >= 1_000_000,
                   masked: privacyMode,
                 })}
               />
@@ -310,11 +314,15 @@ export const CreditCardsView: React.FC = () => {
 
                 <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
-                      Statement Balance
+                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
+                      Statement Due
                     </p>
                     <p
-                      className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                      className={`text-xl sm:text-2xl font-semibold tabular-nums ${
+                        card.statementBalance > 0
+                          ? 'text-[#C84050] dark:text-[#F87D8A]'
+                          : 'text-[#111820] dark:text-[#F1F5F9]'
+                      }`}
                       title={
                         privacyMode
                           ? undefined
@@ -324,7 +332,7 @@ export const CreditCardsView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(card.statementBalance, card.currency, {
-                            compact: true,
+                            compact: Math.abs(card.statementBalance) >= 1_000_000,
                             masked: privacyMode,
                           })}
                         />
@@ -349,7 +357,7 @@ export const CreditCardsView: React.FC = () => {
                       <span className="sm:hidden">
                         <MoneyText
                           value={formatCurrency(available, card.currency, {
-                            compact: true,
+                            compact: Math.abs(available) >= 1_000_000,
                             masked: privacyMode,
                           })}
                         />
@@ -368,6 +376,7 @@ export const CreditCardsView: React.FC = () => {
                       {privacyMode ? '••%' : `${rawPct}%`} of{' '}
                       <MoneyText
                         value={formatCurrency(card.creditLimit, card.currency, {masked: privacyMode})}
+                        muteCents={false}
                       />
                     </span>
                   </div>
@@ -385,18 +394,24 @@ export const CreditCardsView: React.FC = () => {
                   </div>
                 </div>
 
+                {card.note && (
+                  <p className="mt-2.5 break-words text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
+                    {card.note}
+                  </p>
+                )}
+
                 <div className="mt-4 flex items-center gap-2 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06]">
                   <button
                     type="button"
                     onClick={() => openActionSheet(card, 'charge')}
-                    className="flex-1 min-h-[44px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
+                    className="flex-1 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                   >
                     + Log Charge
                   </button>
                   <button
                     type="button"
                     onClick={() => openActionSheet(card, 'pay')}
-                    className="btn-primary flex-1 min-h-[44px] rounded-xl text-xs font-medium transition"
+                    className="btn-card-action flex-1 min-h-[42px] rounded-xl text-xs font-semibold transition"
                   >
                     Pay Statement
                   </button>
@@ -498,33 +513,45 @@ export const CreditCardsView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Credit Limit
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
-                required
-                value={creditLimit}
-                onChange={(e) => setCreditLimit(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === cardCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.AMOUNT_MAX}
+                  required
+                  placeholder="100000"
+                  value={creditLimit}
+                  onChange={(e) => setCreditLimit(e.target.value)}
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Statement Due
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
-                required
-                value={statementBalance}
-                onChange={(e) => setStatementBalance(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === cardCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  max={LIMITS.AMOUNT_MAX}
+                  required
+                  placeholder="0"
+                  value={statementBalance}
+                  onChange={(e) => setStatementBalance(e.target.value)}
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -619,18 +646,23 @@ export const CreditCardsView: React.FC = () => {
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Amount ({actionCard?.currency ?? currency})
             </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0.01"
-              max={LIMITS.AMOUNT_MAX}
-              required
-              value={actionAmount}
-              onChange={(e) => setActionAmount(e.target.value)}
-              placeholder="0.00"
-              className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-lg text-[#738291] dark:text-[#8E8E9A]">
+                {CURRENCIES.find((c) => c.code === (actionCard?.currency ?? currency))?.symbol ?? '₱'}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.01"
+                max={LIMITS.AMOUNT_MAX}
+                required
+                value={actionAmount}
+                onChange={(e) => setActionAmount(e.target.value)}
+                placeholder="0.00"
+                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              />
+            </div>
             {actionMode === 'pay' && actionCard && actionCard.statementBalance > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <button

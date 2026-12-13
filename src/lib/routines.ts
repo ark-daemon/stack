@@ -7,6 +7,7 @@ import type {
   RoutinePreset,
   TransactionType,
 } from '../types/finance';
+import {resolveAccountLiquidityTier} from './financeMetrics';
 
 export const MAX_ROUTINES = 12;
 export const MAX_ROUTINE_LEGS = 6;
@@ -168,6 +169,7 @@ export function buildRoutineTransactions(params: {
   defaultCurrency: CurrencyCode;
   date: string;
   scope?: 'mine' | 'together';
+  ownerId?: string;
   spaceId?: string;
   memberIds?: string[];
   loggedByName?: string;
@@ -182,6 +184,7 @@ export function buildRoutineTransactions(params: {
     defaultCurrency,
     date,
     scope = 'mine',
+    ownerId,
     spaceId,
     memberIds,
     loggedByName,
@@ -189,8 +192,20 @@ export function buildRoutineTransactions(params: {
 
   const fallbackCategory =
     categories.find((c) => c.categoryType !== 'income') ?? categories[0];
+
+  const isLiquidWallet = (acc: Account) =>
+    resolveAccountLiquidityTier(acc) === 'liquid';
+  const matchesScope = (acc: Account) =>
+    scope === 'together' ? acc.scope === 'together' : acc.scope !== 'together';
+  const isOwned = (acc: Account) => !ownerId || !acc.ownerId || acc.ownerId === ownerId;
+
   const fallbackAccount =
-    accounts.find((a) => (scope === 'together' ? a.scope === 'together' : a.scope !== 'together')) ??
+    accounts.find((a) => isLiquidWallet(a) && isOwned(a) && matchesScope(a)) ??
+    accounts.find((a) => isLiquidWallet(a) && isOwned(a)) ??
+    accounts.find((a) => isLiquidWallet(a) && matchesScope(a)) ??
+    accounts.find((a) => isLiquidWallet(a)) ??
+    accounts.find((a) => isOwned(a) && matchesScope(a)) ??
+    accounts.find((a) => matchesScope(a)) ??
     accounts[0];
 
   const drafts: RoutineTransactionDraft[] = [];

@@ -1,4 +1,6 @@
 import React, {useMemo, useRef, useState} from 'react';
+import * as echarts from 'echarts/core';
+import {VisualMapComponent} from 'echarts/components';
 import {
   EChartsAreaChart,
   type ChartConfig,
@@ -9,18 +11,23 @@ import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-char
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
 import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo, resolveMerchantBrand} from '../components/MerchantLogo';
+import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
+
+echarts.use([VisualMapComponent]);
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {computeCashbackSummary, isExcludedFromCashflow} from '../lib/financeMetrics';
+import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
 import {
   buildAxisTooltipOption,
   buildPieTooltipOption,
   buildYAxisOption,
   CHART_FONT_FAMILY,
+  shouldAnimateChart,
 } from '../lib/chartHelpers';
+import {getCashflowHex, useCashflowPalette} from '../lib/cashflowPalette';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
   formatCurrency,
@@ -69,10 +76,10 @@ function daysBetweenISO(startISO: string, endISO: string): number {
   return Math.max(1, Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24)) + 1);
 }
 
-function enumerateDaysISO(startISO: string, endISO: string): string[] {
+function enumerateDaysISO(startISO: string, endISO: string, maxDays = 400): string[] {
   const out: string[] = [];
   let cur = startISO;
-  for (let i = 0; i < 60 && cur <= endISO; i++) {
+  for (let i = 0; i < maxDays && cur <= endISO; i++) {
     out.push(cur);
     cur = shiftDaysISO(cur, 1);
   }
@@ -111,6 +118,7 @@ export const InsightsView: React.FC = () => {
     theme,
     privacyMode,
     spaceMembers,
+    fxRates,
     convertToBase,
   } = useFinance();
 
@@ -177,7 +185,7 @@ export const InsightsView: React.FC = () => {
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
     );
     return [
-      {value: 'all', label: 'All #Tags'},
+      {value: 'all', label: 'All Tags'},
       ...sorted.map(([tag, count]) => ({
         value: tag,
         label: `#${tag}`,
@@ -217,6 +225,12 @@ export const InsightsView: React.FC = () => {
     return filteredTx.filter((t) => t.categoryName === selectedCategory);
   }, [filteredTx, selectedCategory]);
 
+  const categoryById = useMemo(() => {
+    const map = new Map<string, (typeof categories)[number]>();
+    categories.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [categories]);
+
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
     categories.forEach((c) => map.set(c.name, CATEGORY_COLOR_META[c.color].hex));
@@ -228,26 +242,45 @@ export const InsightsView: React.FC = () => {
     [filteredTx, convertToBase, currency]
   );
 
-  // 1. Spending Over Time (Cumulative curve across filtered dates)
-  const cumulativeSpendingData = useMemo(() => {
+  // 1. Spending Over Time (True proportional daily calendar scale across active range)
+  const {cumulativeSpendingData, activeSpendingDays} = useMemo(() => {
     const byDate = new Map<string, number>();
     for (const tx of categoryScopedTx) {
       if (tx.type !== 'expense') continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + amt);
     }
     const sortedDates = Array.from(byDate.keys()).sort();
+    if (sortedDates.length === 0) {
+      return {cumulativeSpendingData: [], activeSpendingDays: 0};
+    }
+    if (sortedDates.length === 1) {
+      const onlyDate = sortedDates[0];
+      const total = Math.round((byDate.get(onlyDate) ?? 0) * 100) / 100;
+      return {
+        activeSpendingDays: 1,
+        cumulativeSpendingData: [
+          {iso: onlyDate, date: formatShortDate(onlyDate, dateFormat), dayTotal: total, total},
+        ],
+      };
+    }
+    const startISO = sortedDates[0];
+    const lastTxISO = sortedDates[sortedDates.length - 1];
+    const endISO = lastTxISO;
+    const allDays = enumerateDaysISO(startISO, endISO, 400);
     let running = 0;
-    return sortedDates.map((d) => {
-      running += byDate.get(d) ?? 0;
+    const series = allDays.map((d) => {
+      const dayTotal = byDate.get(d) ?? 0;
+      running += dayTotal;
       return {
         iso: d,
         date: formatShortDate(d, dateFormat),
-        dayTotal: Math.round((byDate.get(d) ?? 0) * 100) / 100,
+        dayTotal: Math.round(dayTotal * 100) / 100,
         total: Math.round(running * 100) / 100,
       };
     });
-  }, [categoryScopedTx, convertToBase, currency, dateFormat]);
+    return {cumulativeSpendingData: series, activeSpendingDays: sortedDates.length};
+  }, [categoryScopedTx, fxRates, currency, dateFormat]);
 
   const scopedTotalSpend = useMemo(
     () =>
@@ -263,7 +296,7 @@ export const InsightsView: React.FC = () => {
     let totalSpend = 0;
     for (const tx of filteredTx) {
       if (tx.type !== 'expense') continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       totals.set(tx.categoryName, (totals.get(tx.categoryName) ?? 0) + amt);
       totalSpend += amt;
     }
@@ -277,16 +310,16 @@ export const InsightsView: React.FC = () => {
       .sort((a, b) => b.value - a.value)
       .map((row, idx) => ({...row, key: `cat_${idx}`}));
     return {rows, totalSpend};
-  }, [filteredTx, convertToBase, currency, categoryColorMap]);
+  }, [filteredTx, fxRates, currency, categoryColorMap]);
 
   // 3. Top Merchants (respects interactive Donut selection too!)
   const topMerchants = useMemo(() => {
-    const map = new Map<string, {amount: number; count: number}>();
+    const map = new Map<string, {amount: number; count: number; categoryId: string}>();
     let totalSpend = 0;
     for (const tx of categoryScopedTx) {
       if (tx.type !== 'expense') continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
-      const cur = map.get(tx.merchant) ?? {amount: 0, count: 0};
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
+      const cur = map.get(tx.merchant) ?? {amount: 0, count: 0, categoryId: tx.categoryId};
       cur.amount += amt;
       cur.count += 1;
       map.set(tx.merchant, cur);
@@ -295,6 +328,7 @@ export const InsightsView: React.FC = () => {
     const sorted = Array.from(map.entries())
       .map(([merchant, stats]) => ({
         merchant,
+        categoryId: stats.categoryId,
         amount: Math.round(stats.amount * 100) / 100,
         count: stats.count,
         share: totalSpend > 0 ? (stats.amount / totalSpend) * 100 : 0,
@@ -303,14 +337,14 @@ export const InsightsView: React.FC = () => {
       .slice(0, 5);
     const top3Share = sorted.slice(0, 3).reduce((s, r) => s + r.share, 0);
     return {rows: sorted, top3Share};
-  }, [categoryScopedTx, convertToBase, currency]);
+  }, [categoryScopedTx, fxRates, currency]);
 
   // 4, 5, 6. Period series: Income vs Expenses, Net Cash Flow, Savings Rate (single O(N) Map pass)
   const monthlySeries = useMemo(() => {
     const totalsByBucket = new Map<string, {income: number; expenses: number}>();
     for (const tx of filteredTx) {
       const bucketKey = useDailyBuckets ? tx.date : tx.monthKey;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       const bucket = totalsByBucket.get(bucketKey) ?? {income: 0, expenses: 0};
       if (tx.type === 'income') bucket.income += amt;
       else if (tx.type === 'expense') bucket.expenses += amt;
@@ -324,7 +358,12 @@ export const InsightsView: React.FC = () => {
         const income = bucket?.income ?? 0;
         const expenses = bucket?.expenses ?? 0;
         const net = income - expenses;
-        const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
+        const savingsRate =
+          income > 0
+            ? Math.max(-100, Math.min(100, (net / income) * 100))
+            : expenses > 0
+              ? -100
+              : 0;
         return {
           month: formatShortDate(dayISO, dateFormat),
           income: Math.round(income * 100) / 100,
@@ -340,7 +379,12 @@ export const InsightsView: React.FC = () => {
       const income = bucket?.income ?? 0;
       const expenses = bucket?.expenses ?? 0;
       const net = income - expenses;
-      const savingsRate = income > 0 ? Math.max(-100, Math.min(100, (net / income) * 100)) : 0;
+      const savingsRate =
+        income > 0
+          ? Math.max(-100, Math.min(100, (net / income) * 100))
+          : expenses > 0
+            ? -100
+            : 0;
       return {
         month: formatMonthLabel(mk, true),
         income: Math.round(income * 100) / 100,
@@ -349,7 +393,7 @@ export const InsightsView: React.FC = () => {
         savingsRate: Math.round(savingsRate * 10) / 10,
       };
     });
-  }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, convertToBase, currency, dateFormat]);
+  }, [useDailyBuckets, rangeStartISO, rangeEndISO, monthKeys, filteredTx, fxRates, currency, dateFormat]);
 
   const periodNetSummary = useMemo(() => {
     let income = 0;
@@ -379,7 +423,7 @@ export const InsightsView: React.FC = () => {
       if (scopeFilter === 'together' && tx.scope !== 'together') continue;
       if (memberFilter !== 'all' && tx.ownerId !== memberFilter) continue;
       if (accountFilter !== 'all' && tx.accountId !== accountFilter) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       monthSpentByCatId.set(tx.categoryId, (monthSpentByCatId.get(tx.categoryId) ?? 0) + amt);
     }
 
@@ -442,16 +486,16 @@ export const InsightsView: React.FC = () => {
     accountFilter,
     categories,
     categoryGroups,
-    convertToBase,
+    fxRates,
     currency,
   ]);
 
-  // 8. Tag Leaderboard
+  // 8. Tag Leaderboard (expenses only to match "Top #tags by spend")
   const tagLeaderboard = useMemo(() => {
     const map = new Map<string, {amount: number; count: number}>();
     for (const tx of categoryScopedTx) {
-      if (!tx.tags || tx.tags.length === 0) continue;
-      const amt = convertToBase(tx.amount, tx.currency ?? currency);
+      if (tx.type !== 'expense' || !tx.tags || tx.tags.length === 0) continue;
+      const amt = resolveTransactionBaseAmount(tx, currency, fxRates);
       for (const raw of tx.tags) {
         const tag = raw.replace(/^#/, '').trim().toLowerCase();
         if (!tag) continue;
@@ -465,18 +509,22 @@ export const InsightsView: React.FC = () => {
       .map(([tag, stats]) => ({tag, ...stats}))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 6);
-  }, [categoryScopedTx, convertToBase, currency]);
+  }, [categoryScopedTx, fxRates, currency]);
 
   const isDark = theme === 'dark';
+  const [cashflowPalette] = useCashflowPalette();
+  const cfLight = useMemo(() => getCashflowHex(false, cashflowPalette), [cashflowPalette]);
+  const cfDark = useMemo(() => getCashflowHex(true, cashflowPalette), [cashflowPalette]);
+  const cfActive = isDark ? cfDark : cfLight;
 
   const spendingConfig = useMemo<ChartConfig>(
     () => ({
       total: {
         label: 'Total Spent',
-        colors: {light: ['#C84050'], dark: ['#F87D8A']},
+        colors: {light: [cfLight.neg], dark: [cfDark.neg]},
       },
     }),
-    []
+    [cfLight.neg, cfDark.neg]
   );
 
   const privacyModeRef = useRef(privacyMode);
@@ -488,11 +536,11 @@ export const InsightsView: React.FC = () => {
       grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       tooltip: buildAxisTooltipOption({
         isDark,
-        colorMap: {total: isDark ? '#F87D8A' : '#C84050'},
+        colorMap: {total: cfActive.neg},
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, currency]
+    [isDark, currency, cfActive.neg]
   );
 
   const categoryConfig = useMemo<ChartConfig>(() => {
@@ -525,10 +573,10 @@ export const InsightsView: React.FC = () => {
 
   const incomeExpenseConfig = useMemo<ChartConfig>(
     () => ({
-      income: {label: 'Income', colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']}},
-      expenses: {label: 'Expenses', colors: {light: ['#C84050'], dark: ['#F87D8A']}},
+      income: {label: 'Income', colors: {light: [cfLight.pos], dark: [cfDark.pos]}},
+      expenses: {label: 'Expenses', colors: {light: [cfLight.neg], dark: [cfDark.neg]}},
     }),
-    []
+    [cfLight.pos, cfLight.neg, cfDark.pos, cfDark.neg]
   );
 
   const incomeExpenseOptions = useMemo(
@@ -539,13 +587,13 @@ export const InsightsView: React.FC = () => {
         isDark,
         showCursor: false,
         colorMap: {
-          income: isDark ? '#4ADEA8' : '#1F7A5A',
-          expenses: isDark ? '#F87D8A' : '#C84050',
+          income: cfActive.pos,
+          expenses: cfActive.neg,
         },
         formatValue: (val) => formatCurrency(val, currency, {masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, currency]
+    [isDark, currency, cfActive.pos, cfActive.neg]
   );
 
   const netCashflowData = useMemo(
@@ -559,34 +607,33 @@ export const InsightsView: React.FC = () => {
       zero: {label: 'Zero', colors: {light: ['#9AA8B6'], dark: ['#52506A']}},
       net: {
         label: 'Net Cash Flow',
-        colors: isPositiveNet
-          ? {light: ['#1F7A5A'], dark: ['#4ADEA8']}
-          : {light: ['#C84050'], dark: ['#F87D8A']},
+        colors: {light: [cfLight.pos], dark: [cfDark.pos]},
       },
     }),
-    [isPositiveNet]
+    [cfLight.pos, cfDark.pos]
   );
 
   const netCashflowOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
       grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
+      visualMap: {
+        show: false,
+        type: 'piecewise' as const,
+        dimension: 1,
+        pieces: [
+          {gt: 0.001, color: cfActive.pos},
+          {gte: -0.001, lte: 0.001, color: isDark ? '#52506A' : '#9AA8B6'},
+          {lt: -0.001, color: cfActive.neg},
+        ],
+      },
       tooltip: buildAxisTooltipOption({
         isDark,
         ignoreSeriesKeys: ['zero'],
-        colorMap: {
-          net: isPositiveNet
-            ? isDark
-              ? '#4ADEA8'
-              : '#1F7A5A'
-            : isDark
-              ? '#F87D8A'
-              : '#C84050',
-        },
         formatValue: (val) => formatCurrency(val, currency, {signed: true, masked: privacyModeRef.current}),
       }),
     }),
-    [isDark, isPositiveNet, currency]
+    [isDark, currency, cfActive.pos, cfActive.neg]
   );
 
   const savingsRateData = useMemo(
@@ -601,38 +648,32 @@ export const InsightsView: React.FC = () => {
         itemStyle: {
           color:
             entry.savingsRate >= 20
-              ? isDark
-                ? '#4ADEA8'
-                : '#1F7A5A'
+              ? cfActive.pos
               : entry.savingsRate >= 0
-                ? isDark
-                  ? '#F0B95B'
-                  : '#B87318'
-                : isDark
-                  ? '#F87D8A'
-                  : '#C84050',
+                ? cfActive.warn
+                : cfActive.neg,
           borderRadius: entry.savingsRate >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
         },
       })),
-    [monthlySeries, isDark]
+    [monthlySeries, cfActive.pos, cfActive.warn, cfActive.neg]
   );
 
   const savingsRateConfig = useMemo<ChartConfig>(
     () => ({
       savingsRate: {
         label: 'Savings Rate',
-        colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']},
+        colors: {light: [cfLight.pos], dark: [cfDark.pos]},
       },
       benchmark: {
         label: '20% Benchmark',
-        colors: {light: ['#1F7A5A'], dark: ['#4ADEA8']},
+        colors: {light: [cfLight.pos], dark: [cfDark.pos]},
       },
     }),
-    []
+    [cfLight.pos, cfDark.pos]
   );
 
-  const hasNegativeSavingsRate = useMemo(
-    () => monthlySeries.some((m) => m.savingsRate < 0),
+  const minSavingsRate = useMemo(
+    () => monthlySeries.reduce((min, m) => Math.min(min, m.savingsRate), 0),
     [monthlySeries]
   );
 
@@ -642,7 +683,7 @@ export const InsightsView: React.FC = () => {
       grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
-        min: hasNegativeSavingsRate ? undefined : 0,
+        min: minSavingsRate < 0 ? Math.max(-100, Math.floor(minSavingsRate / 20) * 20) : 0,
         tickFormatter: (v) => (privacyMode ? '••%' : `${v}%`),
       }),
       tooltip: buildAxisTooltipOption({
@@ -652,7 +693,7 @@ export const InsightsView: React.FC = () => {
         formatValue: (val) => (privacyMode ? '••••' : `${val.toFixed(1)}%`),
       }),
     }),
-    [isDark, privacyMode, hasNegativeSavingsRate]
+    [isDark, privacyMode, minSavingsRate]
   );
 
   return (
@@ -670,7 +711,7 @@ export const InsightsView: React.FC = () => {
 
         {/* Timeframe pills + Scalable Space, Wallets, #Tags dropdowns */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="grid grid-cols-6 sm:inline-flex rounded-2xl surface-card p-1 w-full sm:w-auto">
+          <div className="grid grid-cols-6 sm:inline-flex rounded-2xl surface-recessed filter-track-compact p-1 w-full sm:w-auto">
             {PERIOD_OPTIONS.map((p) => (
               <button
                 key={p.key}
@@ -681,7 +722,7 @@ export const InsightsView: React.FC = () => {
                 }}
                 className={`min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
                   period === p.key
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
                 }`}
               >
@@ -851,7 +892,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           <div className="h-52 w-full shrink-0">
-            {cumulativeSpendingData.length < 2 ? (
+            {activeSpendingDays < 2 ? (
               <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                   <TrendingUp className="h-4 w-4" />
@@ -881,6 +922,7 @@ export const InsightsView: React.FC = () => {
                 config={spendingConfig}
                 xDataKey="date"
                 curveType="monotone"
+                animation={shouldAnimateChart()}
                 className="h-full w-full"
                 chartOptions={spendingChartOptions}
               >
@@ -915,7 +957,8 @@ export const InsightsView: React.FC = () => {
                 Category Breakdown
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                Click a slice to filter · {periodLabel}
+                <span className="sm:hidden">Tap a slice to filter</span>
+                <span className="hidden sm:inline">Click a slice to filter</span> · {periodLabel}
               </p>
             </div>
             {selectedCategory && (
@@ -946,6 +989,7 @@ export const InsightsView: React.FC = () => {
                       config={categoryConfig}
                       dataKey="value"
                       nameKey="key"
+                      animation={shouldAnimateChart()}
                       selectedSector={activeSlice?.key ?? null}
                       onSelectionChange={(sel) => {
                         if (!sel) {
@@ -968,7 +1012,7 @@ export const InsightsView: React.FC = () => {
                       <EChartsPieChart.Tooltip variant="frosted-glass" roundness="xl" />
                     </EChartsPieChart>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-5">
-                      <span className="max-w-[90px] truncate text-[10px] uppercase tracking-wider text-[#738291]">
+                      <span className="max-w-[90px] truncate text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">
                         {activeSlice ? activeSlice.name : 'Total'}
                       </span>
                       <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
@@ -978,6 +1022,7 @@ export const InsightsView: React.FC = () => {
                             currency,
                             {compact: true, masked: privacyMode}
                           )}
+                          muteCents={false}
                         />
                       </span>
                       {activeSlice && (
@@ -1062,13 +1107,26 @@ export const InsightsView: React.FC = () => {
               {topMerchants.rows.map((m) => {
                 const maxVal = topMerchants.rows[0].amount || 1;
                 const widthPct = Math.max(6, (m.amount / maxVal) * 100);
+                const cat = categoryById.get(m.categoryId);
+                const catTone = cat
+                  ? CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage
+                  : CATEGORY_COLOR_META.slate;
                 return (
                   <div key={m.merchant} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        {resolveMerchantBrand(m.merchant) && (
-                          <MerchantLogo name={m.merchant} size="xs" className="h-5 w-5 rounded-md" />
-                        )}
+                        <MerchantLogo
+                          name={m.merchant}
+                          size="xs"
+                          className="h-5 w-5 rounded-md shrink-0"
+                          fallbackNode={
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${catTone.bg} ${catTone.text}`}
+                            >
+                              <CategoryIcon icon={cat?.icon ?? 'tag'} className="h-3 w-3" />
+                            </span>
+                          }
+                        />
                         <span
                           dir="auto"
                           title={m.merchant}
@@ -1086,7 +1144,7 @@ export const InsightsView: React.FC = () => {
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-brand-track"
+                        className="h-full rounded-full bg-[#978CE8] dark:bg-[#C1B8FA]"
                         style={{width: `${widthPct}%`}}
                       />
                     </div>
@@ -1117,7 +1175,6 @@ export const InsightsView: React.FC = () => {
               config={incomeExpenseConfig}
               xDataKey="month"
               barRadius={6}
-              barGap={4}
               className="h-full w-full"
               chartOptions={incomeExpenseOptions}
             >
@@ -1155,9 +1212,7 @@ export const InsightsView: React.FC = () => {
             </div>
             <span
               className={`shrink-0 text-xs font-semibold tabular-nums ${
-                isPositiveNet
-                  ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                  : 'text-[#C84050] dark:text-[#F87D8A]'
+                isPositiveNet ? 'text-cf-pos' : 'text-cf-neg'
               }`}
             >
               <MoneyText
@@ -1175,9 +1230,7 @@ export const InsightsView: React.FC = () => {
               <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
                 <p
                   className={`text-lg font-semibold tabular-nums ${
-                    isPositiveNet
-                      ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                    isPositiveNet ? 'text-cf-pos' : 'text-cf-neg'
                   }`}
                 >
                   <MoneyText
@@ -1197,6 +1250,7 @@ export const InsightsView: React.FC = () => {
                 config={netCashflowConfig}
                 xDataKey="month"
                 curveType="monotone"
+                animation={shouldAnimateChart()}
                 className="h-full w-full"
                 chartOptions={netCashflowOptions}
               >
@@ -1220,7 +1274,7 @@ export const InsightsView: React.FC = () => {
                 />
                 <EChartsAreaChart.Area
                   dataKey="net"
-                  variant="gradient"
+                  variant="solid"
                   strokeVariant="solid"
                   strokeWidth={2.5}
                 >
@@ -1248,13 +1302,15 @@ export const InsightsView: React.FC = () => {
             <span
               className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${
                 periodNetSummary.rate >= 20
-                  ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                  ? 'bg-cf-pos-soft text-cf-pos'
                   : periodNetSummary.rate >= 0
-                    ? 'bg-[#FDF4E6] dark:bg-[#312412] text-[#B87318] dark:text-[#F0B95B]'
-                    : 'bg-[#FCEEEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+                    ? 'bg-[#FDF4E6] dark:bg-[#312412] text-cf-warn'
+                    : 'bg-cf-neg-soft text-cf-neg'
               }`}
             >
-              {privacyMode ? '••%' : `${periodNetSummary.rate.toFixed(0)}%`}
+              {privacyMode
+                ? '••%'
+                : `${periodNetSummary.rate > 0 ? '↗ ' : periodNetSummary.rate < 0 ? '↘ ' : ''}${periodNetSummary.rate.toFixed(0)}%`}
             </span>
           </div>
 
@@ -1290,7 +1346,7 @@ export const InsightsView: React.FC = () => {
                   lineStyle: {
                     width: 1.5,
                     type: 'dashed',
-                    color: isDark ? '#4ADEA8' : '#1F7A5A',
+                    color: cfActive.pos,
                   },
                   emphasis: {disabled: true},
                 }}
@@ -1298,8 +1354,11 @@ export const InsightsView: React.FC = () => {
             </EChartsComposedChart>
           </div>
         </section>
+      </div>
 
-        {/* 7. Budget Pace (NEW: Planned vs Actual by Parent Group + Day-of-Month Pace Marker) */}
+      {/* Balanced 2-Column (50/50) Bottom Row on Desktop: Budget Pace + Tag Leaderboard */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* 7. Budget Pace (Planned vs Actual by Parent Group + Day-of-Month Pace Marker) */}
         <section
           data-insight-card="budget-pace"
           className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
@@ -1314,17 +1373,26 @@ export const InsightsView: React.FC = () => {
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 tabular-nums">
                   <span className="inline-block h-2.5 w-[2px] rounded-full bg-[#111820]/55 dark:bg-white/65" />
-                  Day {budgetPace.day}/{budgetPace.daysInMonth}
+                  Day {budgetPace.day}/{budgetPace.daysInMonth} pace
                 </span>
               </p>
             </div>
-            {budgetPace.totalPlanned > 0 && (
-              <span className="shrink-0 text-xs font-bold tabular-nums text-[#4E5D6C] dark:text-[#CBD5E1]">
-                {privacyMode
-                  ? '••%'
-                  : `${Math.round((budgetPace.totalActual / budgetPace.totalPlanned) * 100)}%`}
-              </span>
-            )}
+            {budgetPace.totalPlanned > 0 && (() => {
+              const overallPct = Math.round((budgetPace.totalActual / budgetPace.totalPlanned) * 100);
+              return (
+                <span
+                  className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                    overallPct > 100
+                      ? 'bg-cf-neg-soft text-cf-neg'
+                      : overallPct >= 80
+                        ? 'bg-[#FDF4E6] dark:bg-[#312412] text-cf-warn'
+                        : 'bg-[#F2F0FE] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#D5CFFF]'
+                  }`}
+                >
+                  {privacyMode ? '••%' : `${overallPct}%`}
+                </span>
+              );
+            })()}
           </div>
 
           {budgetPace.rows.length === 0 ? (
@@ -1343,13 +1411,13 @@ export const InsightsView: React.FC = () => {
             <div className="space-y-3 flex-1">
               {budgetPace.rows.map((row) => {
                 const isOver = row.actual > row.planned;
-                const isAheadOfPace = !isOver && row.pct > budgetPace.pacePct + 12;
+                const isNear = !isOver && row.pct >= 80;
                 const tone = CATEGORY_COLOR_META[row.color] ?? CATEGORY_COLOR_META.sage;
                 const barClass = isOver
-                  ? 'bg-[#C84050] dark:bg-[#F87D8A]'
-                  : isAheadOfPace
-                    ? 'bg-[#B87318] dark:bg-[#F0B95B]'
-                    : 'bg-[#1F7A5A] dark:bg-[#4ADEA8]';
+                  ? 'bg-cf-neg'
+                  : isNear
+                    ? 'bg-cf-warn'
+                    : tone.bar;
                 return (
                   <div key={row.id} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -1367,7 +1435,7 @@ export const InsightsView: React.FC = () => {
                         <strong
                           className={
                             isOver
-                              ? 'font-semibold text-[#C84050] dark:text-[#F87D8A]'
+                              ? 'font-semibold text-cf-neg'
                               : 'font-semibold text-[#111820] dark:text-[#F1F5F9]'
                           }
                         >
@@ -1378,7 +1446,7 @@ export const InsightsView: React.FC = () => {
                             })}
                           />
                         </strong>
-                        <span className="text-[#738291] dark:text-[#8A99A8]">
+                        <span className="text-[#6E6C7A] dark:text-[#9A9AA3]">
                           {' '}
                           /{' '}
                           <MoneyText
@@ -1386,16 +1454,19 @@ export const InsightsView: React.FC = () => {
                               compact: row.planned >= 100_000,
                               masked: privacyMode,
                             })}
+                            muteCents={false}
                           />
                         </span>
                       </span>
                     </div>
                     <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
                       <div className="h-full w-full overflow-hidden rounded-full">
-                        <div
-                          className={`h-full w-full origin-left rounded-full transition-transform duration-150 ${barClass}`}
-                          style={{transform: `scaleX(${Math.min(1, Math.max(0.02, row.pct / 100))})`}}
-                        />
+                        {row.pct > 0 && (
+                          <div
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-150 ${barClass}`}
+                            style={{transform: `scaleX(${Math.min(1, Math.max(0.02, row.pct / 100))})`}}
+                          />
+                        )}
                       </div>
                       <span
                         title={`Day ${budgetPace.day} of ${budgetPace.daysInMonth} pace`}
@@ -1467,7 +1538,7 @@ export const InsightsView: React.FC = () => {
                     </div>
                     <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-brand-track"
+                        className="h-full rounded-full bg-[#978CE8] dark:bg-[#C1B8FA]"
                         style={{width: `${widthPct}%`}}
                       />
                     </div>

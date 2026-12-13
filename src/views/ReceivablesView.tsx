@@ -12,6 +12,8 @@ import {
 } from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
+import {CurrencyPicker} from '../components/CurrencyPicker';
+import {DatePicker} from '../components/DatePicker';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -180,7 +182,7 @@ export const ReceivablesView: React.FC = () => {
       triggerHaptic('success');
       setFormOpen(false);
       showToast(
-        editing ? `Updated IOU for ${cleanPerson}` : `Added IOU for ${cleanPerson}`,
+        editing ? `Updated entry for ${cleanPerson}` : `Added entry for ${cleanPerson}`,
         {tone: 'success'}
       );
     } finally {
@@ -192,7 +194,7 @@ export const ReceivablesView: React.FC = () => {
     await deleteReceivable(item.id);
     setFormOpen(false);
     triggerHaptic('selection');
-    showToast(`Deleted IOU for ${item.personName}`, {
+    showToast(`Deleted entry for ${item.personName}`, {
       actionLabel: 'Undo',
       onAction: async () => {
         await saveReceivable({
@@ -240,7 +242,7 @@ export const ReceivablesView: React.FC = () => {
           actionLabel: 'Undo',
           onAction: async () => {
             await reopenReceivable(targetItem, settledTx);
-            showToast(`Reopened IOU for ${targetItem.personName}`);
+            showToast(`Reopened entry for ${targetItem.personName}`);
           },
         }
       );
@@ -264,7 +266,7 @@ export const ReceivablesView: React.FC = () => {
             Owed to You
           </h1>
           <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Track split bills, shared rides, and reimbursements waiting to come back.
+            Track split bills, shared rides, and reimbursements waiting to come back
           </p>
         </div>
 
@@ -274,19 +276,23 @@ export const ReceivablesView: React.FC = () => {
           className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] self-start sm:self-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition"
         >
           <Plus className="h-4 w-4 shrink-0" />
-          Add IOU
+          Add Owed
         </button>
       </div>
 
       {/* Compact Summary Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <div className="surface-hero rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E89A6]">
+          <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
             Total Owed to You
           </p>
           <p
             title={formatCurrency(totals.openTotal, currency, {masked: privacyMode})}
-            className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]"
+            className={`mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+              totals.openTotal > 0
+                ? 'text-cf-pos'
+                : 'text-[#1E1D26] dark:text-[#F4F4F6]'
+            }`}
           >
             <span className="sm:hidden">
               <MoneyText
@@ -300,7 +306,7 @@ export const ReceivablesView: React.FC = () => {
               <AnimatedCurrency value={totals.openTotal} currency={currency} masked={privacyMode} />
             </span>
           </p>
-          <p className="mt-0.5 text-[11px] text-[#5B6775] dark:text-[#8A97A6]">
+          <p className="mt-0.5 text-[11px] text-[#5B6775] dark:text-[#9A9AA3]">
             {openItems.length === 0
               ? 'All square'
               : `${openItems.length} open · ${totals.peopleCount} ${totals.peopleCount === 1 ? 'person' : 'people'}`}
@@ -338,7 +344,7 @@ export const ReceivablesView: React.FC = () => {
       </div>
 
       {/* Segmented Status Tabs */}
-      <div className="inline-flex rounded-2xl p-1 surface-recessed">
+      <div className="inline-flex rounded-2xl p-1 surface-recessed filter-track-compact">
         {(
           [
             {key: 'open' as ReceivableStatus, label: `Open (${openItems.length})`},
@@ -356,7 +362,7 @@ export const ReceivablesView: React.FC = () => {
               }}
               className={`min-h-[36px] rounded-xl px-4 text-xs sm:text-sm font-medium transition ${
                 active
-                  ? 'bg-white dark:bg-[#241B47] text-brand-ink shadow-sm'
+                  ? 'seg-pill-active'
                   : 'text-[#5A6978] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
               }`}
             >
@@ -373,12 +379,12 @@ export const ReceivablesView: React.FC = () => {
             <Banknote className="h-5 w-5" />
           </div>
           <h2 className="mt-3 text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-            {statusTab === 'open' ? 'Nobody owes you right now' : 'No settled IOUs yet'}
+            {statusTab === 'open' ? 'Nobody owes you right now' : 'No settled entries yet'}
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[#5B6775] dark:text-[#9AA8B6] max-w-sm mx-auto">
             {statusTab === 'open'
-              ? 'Covered dinner, concert tickets, or a shared ride? Log it here and settle it in one tap when they pay.'
-              : 'Settled reimbursements will show up here with the account they landed in.'}
+              ? 'Covered dinner, concert tickets, or a shared ride? Log it here and settle it in one tap when they pay'
+              : 'Settled reimbursements will show up here with the account they landed in'}
           </p>
           {statusTab === 'open' && (
             <button
@@ -387,7 +393,7 @@ export const ReceivablesView: React.FC = () => {
               className="btn-primary mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-medium"
             >
               <Plus className="h-4 w-4" />
-              Add first IOU
+              Add First Entry
             </button>
           )}
         </div>
@@ -490,7 +496,7 @@ export const ReceivablesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleDelete(item)}
-                      aria-label={`Delete IOU for ${item.personName}`}
+                      aria-label={`Delete entry for ${item.personName}`}
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -502,7 +508,7 @@ export const ReceivablesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openSettleModal(item)}
-                      className="btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition"
+                      className="btn-card-action inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Mark Settled
@@ -524,16 +530,16 @@ export const ReceivablesView: React.FC = () => {
         </div>
       )}
 
-      {/* Add / Edit IOU Modal */}
+      {/* Add / Edit Owed Modal */}
       <SheetModal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit IOU' : 'Add Money Owed to You'}
-        subtitle="Keep track of who owes you so nothing gets forgotten."
+        title={editing ? 'Edit Money Owed' : 'Add Money Owed to You'}
+        subtitle="Keep track of who owes you so nothing gets forgotten"
       >
-        <form onSubmit={handleSave} className="space-y-3.5">
+        <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Who owes you?
             </label>
             <input
@@ -543,12 +549,12 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Marco, Jules, Mom"
               value={personName}
               onChange={(e) => setPersonName(e.target.value)}
-              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               What was it for?
             </label>
             <input
@@ -557,67 +563,72 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. BGC dinner split, Grab ride, concert ticket"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount
               </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0.01"
-                required
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {CURRENCIES.find((c) => c.code === itemCurrency)?.symbol ?? '₱'}
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0.01"
+                  required
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] pl-8 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+                />
+              </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Currency
               </label>
-              <SelectDropdown
-                ariaLabel="IOU currency"
+              <CurrencyPicker
                 value={itemCurrency}
-                onChange={(v) => setItemCurrency(v as CurrencyCode)}
-                options={CURRENCIES.map((c) => ({value: c.code, label: c.code}))}
+                onChange={setItemCurrency}
+                compactTrigger
+                align="right"
+                ariaLabel="Entry currency"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Date lent
               </label>
-              <input
-                type="date"
+              <DatePicker
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+                onChange={setDate}
+                placeholder="Select date"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Expected back (optional)
               </label>
-              <input
-                type="date"
+              <DatePicker
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+                onChange={setDueDate}
+                placeholder="No due date"
+                clearable
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Note (optional)
             </label>
             <textarea
@@ -626,7 +637,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Paying via GCash on payday"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:border-brand-ink"
+              className="w-full resize-none rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -634,20 +645,13 @@ export const ReceivablesView: React.FC = () => {
             <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">{formError}</p>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F3F1FA] dark:hover:bg-[#1E1A33]"
-            >
-              Cancel
-            </button>
+          <div className="pt-1">
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary min-h-[42px] rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-60"
+              className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
             >
-              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save IOU'}
+              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Entry'}
             </button>
           </div>
         </form>

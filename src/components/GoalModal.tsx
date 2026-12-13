@@ -160,15 +160,45 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           ? `Created by ${editing?.ownerName || 'Member'} · View only`
           : 'Track progress toward milestones, trips, or emergency reserves'
       }
+      footer={
+        !isReadOnly ? (
+          <div className="flex items-center gap-3">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDelete}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              form="goal-modal-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Goal' : 'Create Goal'}
+            </button>
+          </div>
+        ) : undefined
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="goal-modal-form" onSubmit={handleSubmit} className="space-y-4">
         {!editing && (
-          <SpaceDropdown
-            mode="picker"
-            value={scope}
-            onChange={setScope}
-            ariaLabel="Goal space"
-          />
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={scope}
+              onChange={setScope}
+              ariaLabel="Goal space"
+            />
+          </div>
         )}
 
         <div>
@@ -183,7 +213,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Emergency Fund, Japan Autumn Trip, House Downpayment"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -193,7 +223,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               Target
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span
+                className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm transition-colors ${
+                  targetAmount
+                    ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    : 'text-[#9AA3B0] dark:text-[#747482]'
+                }`}
+              >
                 {currencySymbol}
               </span>
               <input
@@ -207,7 +243,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 value={targetAmount}
                 onChange={(e) => setTargetAmount(e.target.value)}
                 placeholder="100000"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -216,7 +252,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               Saved so far
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span
+                className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm transition-colors ${
+                  currentAmount && currentAmount !== '0'
+                    ? 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    : 'text-[#9AA3B0] dark:text-[#747482]'
+                }`}
+              >
                 {currencySymbol}
               </span>
               <input
@@ -229,7 +271,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 value={currentAmount}
                 onChange={(e) => setCurrentAmount(e.target.value)}
                 placeholder="0"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -292,7 +334,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                   onClick={() => setStatus(st)}
                   className={`min-h-[36px] rounded-xl text-xs font-medium capitalize transition ${
                     status === st
-                      ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                      ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
@@ -307,7 +349,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
             Accent Tone
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-8 gap-2">
             {COLOR_KEYS.map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               const active = color === key;
@@ -319,10 +361,10 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                   onClick={() => setColor(key)}
                   title={meta.label}
                   aria-label={meta.label}
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                  className={`flex h-8 w-full items-center justify-center rounded-xl transition ${
                     active
-                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#14121F]'
-                      : 'opacity-80 hover:opacity-100'
+                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#141417]'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}
                 />
@@ -350,7 +392,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Target breakdown or motivation"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -358,29 +400,6 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
             {error}
           </p>
-        )}
-
-        {!isReadOnly && (
-          <div className="flex items-center gap-3 pt-2">
-            {editing && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleDelete}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : editing ? 'Save Goal' : 'Create Goal'}
-            </button>
-          </div>
         )}
       </form>
     </SheetModal>

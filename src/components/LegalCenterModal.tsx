@@ -11,7 +11,7 @@ import {useFluidSheet} from '../lib/triggerOrigin';
 
 export type LegalDocTab = 'privacy' | 'terms';
 
-export const LEGAL_EFFECTIVE_DATE = 'December 4, 2026';
+export const LEGAL_EFFECTIVE_DATE = 'December 13, 2026';
 
 interface LegalCenterModalProps {
   open: boolean;
@@ -185,58 +185,60 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         >
           {activeTab === 'privacy' && (
             <>
-              <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
-                  Summary
+              <div className="rounded-2xl border border-brand-ink/20 bg-[#F7F5FF] dark:bg-[#1B1630] p-4 space-y-1">
+                <p className="text-xs font-semibold text-brand-ink">
+                  Short version
                 </p>
                 <p className="text-xs sm:text-sm text-[#2A263D] dark:text-[#E2E8F0]">
-                  Stakd saves only your Google sign-in details and the finance records you enter so your workspace syncs across devices. We do not ask for bank passwords, run ad trackers, or sell your data.
+                  Stakd stores your sign-in info and the financial records you enter so they sync across your devices. We never ask for bank passwords, run ad trackers, or sell your data.
                 </p>
               </div>
 
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
-                  1. What Stakd stores
-                </h3>
-                <ul className="list-disc pl-5 space-y-1.5">
-                  <li>
-                    <strong>Google account info:</strong> Your user ID, display name, and email address via Supabase Auth so only you can access your workspace.
-                  </li>
-                  <li>
-                    <strong>Your records:</strong> Accounts, savings pockets, categories, transactions, recurring bills, goals, investments, optional modules (cards, loans, insurance, forex), and app preferences.
-                  </li>
-                  <li>
-                    <strong>What we never collect:</strong> Bank logins, OTPs, card numbers, CVVs, or government IDs.
-                  </li>
-                </ul>
-              </section>
-
-              <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
-                  2. Storage, sync, and shared spaces
-                </h3>
-                <ul className="list-disc pl-5 space-y-1.5">
-                  <li>
-                    <strong>Cloud sync:</strong> Your records sync through Supabase over HTTPS with per-user access controls.
-                  </li>
-                  <li>
-                    <strong>Browser storage:</strong> Stakd uses only essential browser storage to keep you signed in, cache exchange rates, remember settings, and work offline. There are no ad or analytics cookies.
-                  </li>
-                  <li>
-                    <strong>Shared spaces:</strong> If you create or join a shared space, only the records you mark as shared (plus your display name) are visible to other members. Personal accounts stay private to you.
-                  </li>
-                  <li>
-                    <strong>Exchange rates:</strong> Public currency rates are fetched from ExchangeRate-API (<code className="font-mono text-xs">open.er-api.com</code>) without sending any personal data.
-                  </li>
-                </ul>
-              </section>
-
-              <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
-                  3. Export and deletion
+                  1. What Stakd collects
                 </h3>
                 <p>
-                  You can export your data as CSV or JSON, edit any entry, or clear your personal records anytime under <em>Settings → Personal → Import, Export &amp; Backup</em>. If you want your login account removed completely, reach out through the Contact form.
+                  When you sign in with Google or an email magic link through Supabase Auth, Stakd stores your user ID, email address, and display name so only you can open your workspace.
+                </p>
+                <p>
+                  Stakd also stores the entries you create: accounts, savings pockets, categories, transactions, recurring bills, goals, investments, optional modules (credit cards, loans, insurance, forex), and app settings.
+                </p>
+                <p>
+                  Stakd never asks for bank logins, OTPs, card numbers, CVVs, or government IDs.
+                </p>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                  2. Sync, offline storage, and third-party services
+                </h3>
+                <p>
+                  Your records sync through Supabase over HTTPS with per-user access rules. Stakd also keeps local copies in browser storage so your session stays signed in, exchange rates stay cached, and the app works offline. If you use a shared device, sign out when you finish. There are no ad or analytics cookies.
+                </p>
+                <p>
+                  Public currency rates come from ExchangeRate-API (<code className="font-mono text-xs">open.er-api.com</code>) without sending any personal information.
+                </p>
+                <p>
+                  If you send a note through the Contact form, your name, email, and message are routed through Web3Forms so we can reply to you.
+                </p>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                  3. Shared spaces
+                </h3>
+                <p>
+                  When you create or join a shared space, other members can see your display name and the accounts or entries you assign to that space. Personal accounts stay hidden from other members unless you choose to share them.
+                </p>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                  4. Exporting and deleting your data
+                </h3>
+                <p>
+                  You can export a CSV or JSON copy, edit any record, or clear your personal data anytime in <em>Settings &gt; Personal &gt; Import, Export &amp; Backup</em>. To delete your login account permanently, message us through the Contact form.
                 </p>
               </section>
             </>
@@ -244,21 +246,21 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
 
           {activeTab === 'terms' && (
             <>
-              <div className="rounded-2xl border border-[#C84050]/25 bg-[#FCEEEF] dark:bg-[#2F161C] p-4 space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#A62938] dark:text-[#F87D8A]">
-                  Personal tracking tool only
+              <div className="rounded-2xl border border-[#C84050]/25 bg-[#FCEEEF] dark:bg-[#2F161C] p-4 space-y-1">
+                <p className="text-xs font-semibold text-[#A62938] dark:text-[#F87D8A]">
+                  Personal tracker only
                 </p>
                 <p className="text-xs sm:text-sm text-[#4A171E] dark:text-[#FDE2E5]">
-                  Stakd is a personal budgeting and record-keeping app. It is not a bank, investment advisor, accountant, or law firm, and nothing in the app is financial, tax, or legal advice.
+                  Stakd is a personal budgeting and record-keeping tool. It is not a bank, advisor, accountant, or law firm, and nothing in the app is financial, tax, or legal advice.
                 </p>
               </div>
 
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
-                  1. Using Stakd
+                  1. Your account and shared spaces
                 </h3>
                 <p>
-                  By signing in and using Stakd, you agree to these terms and our Privacy Policy. You are responsible for keeping your Google account secure and for checking who you invite into shared spaces.
+                  Using Stakd means you agree to these terms and our Privacy Policy. You are responsible for keeping your Google account or email inbox secure, and for checking who you invite into a shared space. Do not abuse the service or attempt to access another person's workspace.
                 </p>
               </section>
 
@@ -266,25 +268,20 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
                   2. Balances and exchange rates
                 </h3>
-                <ul className="list-disc pl-5 space-y-1.5">
-                  <li>
-                    Stakd does not hold money, move funds between banks, or pay bills on your behalf.
-                  </li>
-                  <li>
-                    Multi-currency conversions use indicative public rates from ExchangeRate-API and may differ from your bank or card settlement rate.
-                  </li>
-                  <li>
-                    Always verify real balances, loan due dates, and card statements directly with your bank or lender.
-                  </li>
-                </ul>
+                <p>
+                  Stakd does not hold money, move funds between banks, or pay bills on your behalf. Currency conversions use public indicative rates from ExchangeRate-API and can differ from your bank or card settlement rate. Check real balances, card statements, and loan due dates directly with your bank or lender.
+                </p>
               </section>
 
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
-                  3. Your data and availability
+                  3. Ownership, backups, and changes
                 </h3>
                 <p>
-                  You own all the records and notes you enter into Stakd. The app is currently free to use and is provided "as is" without guarantees of uninterrupted uptime. Bank and wallet names listed as presets (like BPI, GoTyme, GCash, or Maya) belong to their respective owners and are included only for your convenience.
+                  You own all records and notes you enter into Stakd. The app is free right now and provided "as is" without uptime guarantees, so export a CSV or JSON backup occasionally for records you want to keep long term.
+                </p>
+                <p>
+                  Bank and wallet names shown as presets (such as BPI, GoTyme, GCash, or Maya) belong to their respective owners and are included for convenience only. We may update these terms as Stakd changes; the latest update date always appears at the top of this window.
                 </p>
               </section>
             </>

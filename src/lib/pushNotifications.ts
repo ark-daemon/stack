@@ -1,4 +1,19 @@
+import {
+  DEFAULT_REMINDER_HOUR,
+  DEFAULT_REMINDER_MINUTE,
+  detectBrowserTimezone,
+  normalizeReminderHour,
+  normalizeReminderMinute,
+  type ReminderPreference,
+} from './reminderSchedule';
 import {isSupabaseConfigured, supabase} from './supabase';
+
+const LOCAL_REMINDER_PREF_KEY = 'stakd_daily_reminder_pref_v1';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isRealSupabaseUserId(userId?: string): userId is string {
+  return Boolean(userId && UUID_PATTERN.test(userId));
+}
 
 export interface PushStatus {
   supported: boolean;
@@ -10,7 +25,7 @@ export interface PushStatus {
   subscribed: boolean;
 }
 
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
@@ -115,6 +130,14 @@ export async function sendLocalSystemNotification(
   }
 }
 
+export async function sendDailyReminderPreviewNotification(): Promise<boolean> {
+  return sendLocalSystemNotification(
+    'Quick check-in',
+    'Anything to log today? Takes 5 seconds.',
+    '/?quick-log=1'
+  );
+}
+
 export async function enableDevicePushNotifications(userId?: string): Promise<{
   ok: boolean;
   permission: NotificationPermission | 'unsupported';
@@ -127,7 +150,7 @@ export async function enableDevicePushNotifications(userId?: string): Promise<{
       ok: false,
       permission: 'unsupported',
       subscribedToServer: false,
-      reason: 'On iPhone, tap Share → Add to Home Screen first so iOS allows outside-app alerts.',
+      reason: 'Add Stakd to your Home Screen first to turn on iPhone reminders.',
     };
   }
 
@@ -172,7 +195,14 @@ export async function enableDevicePushNotifications(userId?: string): Promise<{
           });
         }
         const json = sub.toJSON();
-        if (userId && isSupabaseConfigured && supabase && json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        if (
+          isRealSupabaseUserId(userId) &&
+          isSupabaseConfigured &&
+          supabase &&
+          json.endpoint &&
+          json.keys?.p256dh &&
+          json.keys?.auth
+        ) {
           const {error} = await supabase.from('push_subscriptions').upsert(
             {
               user_id: userId,
@@ -182,7 +212,7 @@ export async function enableDevicePushNotifications(userId?: string): Promise<{
               user_agent: navigator.userAgent.slice(0, 240),
               updated_at: new Date().toISOString(),
             },
-            {onConflict: 'endpoint'}
+            {onConflict: 'user_id,endpoint'}
           );
           if (!error) subscribedToServer = true;
         }
@@ -199,7 +229,7 @@ export async function enableDevicePushNotifications(userId?: string): Promise<{
   };
 }
 
-export async function disableDevicePushNotifications(): Promise<void> {
+export async function disableDevicePushNotifications(userId?: string): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -207,10 +237,113 @@ export async function disableDevicePushNotifications(): Promise<void> {
     if (!sub) return;
     const endpoint = sub.endpoint;
     await sub.unsubscribe();
-    if (isSupabaseConfigured && supabase && endpoint) {
-      await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    if (isRealSupabaseUserId(userId) && isSupabaseConfigured && supabase && endpoint) {
+      await supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('endpoint', endpoint);
     }
   } catch {
     // ignore cleanup failures
+  }
+}
+
+export function readLocalDailyReminderPref(): ReminderPreference {
+  const fallback: ReminderPreference = {
+    enabled: false,
+    reminderHour: DEFAULT_REMINDER_HOUR,
+    reminderMinute: DEFAULT_REMINDER_MINUTE,
+    timezone: detectBrowserTimezone(),
+  };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(LOCAL_REMINDER_PREF_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<ReminderPreference>;
+    return {
+      enabled: Boolean(parsed.enabled),
+      reminderHour: normalizeReminderHour(parsed.reminderHour ?? DEFAULT_REMINDER_HOUR),
+      reminderMinute: normalizeReminderMinute(parsed.reminderMinute ?? DEFAULT_REMINDER_MINUTE),
+      timezone:
+        typeof parsed.timezone === 'string' && parsed.timezone.trim()
+          ? parsed.timezone.trim()
+          : detectBrowserTimezone(),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocalDailyReminderPref(pref: ReminderPreference) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_REMINDER_PREF_KEY, JSON.stringify(pref));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function loadDailyReminderPref(userId?: string): Promise<ReminderPreference> {
+  const local = readLocalDailyReminderPref();
+  if (!isRealSupabaseUserId(userId) || !isSupabaseConfigured || !supabase) {
+    return local;
+  }
+  try {
+    const {data, error} = await supabase
+      .from('reminder_preferences')
+      .select('enabled, reminder_hour, reminder_minute, timezone, last_reminded_local_date')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data) return local;
+    const resolved: ReminderPreference = {
+      enabled: Boolean(data.enabled),
+      reminderHour: normalizeReminderHour(data.reminder_hour),
+      reminderMinute: normalizeReminderMinute(data.reminder_minute),
+      timezone:
+        typeof data.timezone === 'string' && data.timezone.trim()
+          ? data.timezone.trim()
+          : detectBrowserTimezone(),
+      lastRemindedLocalDate: data.last_reminded_local_date ?? null,
+    };
+    writeLocalDailyReminderPref(resolved);
+    return resolved;
+  } catch {
+    return local;
+  }
+}
+
+export async function saveDailyReminderPref(
+  userId: string | undefined,
+  pref: ReminderPreference
+): Promise<{syncedToServer: boolean; error?: string}> {
+  const normalized: ReminderPreference = {
+    enabled: Boolean(pref.enabled),
+    reminderHour: normalizeReminderHour(pref.reminderHour),
+    reminderMinute: normalizeReminderMinute(pref.reminderMinute),
+    timezone: pref.timezone?.trim() || detectBrowserTimezone(),
+  };
+  writeLocalDailyReminderPref(normalized);
+
+  if (!isRealSupabaseUserId(userId) || !isSupabaseConfigured || !supabase) {
+    return {syncedToServer: false};
+  }
+
+  try {
+    const {error} = await supabase.from('reminder_preferences').upsert(
+      {
+        user_id: userId,
+        enabled: normalized.enabled,
+        reminder_hour: normalized.reminderHour,
+        reminder_minute: normalized.reminderMinute,
+        timezone: normalized.timezone,
+        updated_at: new Date().toISOString(),
+      },
+      {onConflict: 'user_id'}
+    );
+    if (error) return {syncedToServer: false, error: error.message};
+    return {syncedToServer: true};
+  } catch {
+    return {syncedToServer: false};
   }
 }

@@ -12,7 +12,34 @@ import {
   type RecurringCadence,
   type TransactionType,
 } from '../types/finance';
-import {getCurrentMonthKey, shiftMonthKey} from './format';
+import {getCurrentMonthKey, getTodayISO, shiftIsoDate, shiftMonthKey} from './format';
+
+/**
+ * Resolves a static sample transaction dayOffset (1..28) into a valid local YYYY-MM-DD
+ * date clamped strictly `<= todayISO` so seeded activity never creates future entries.
+ */
+export function resolveSeedTransactionDate(
+  dayOffset: number,
+  todayISO: string = getTodayISO()
+): string {
+  const [y, m, d] = todayISO.split('-').map(Number);
+  if (!y || !m || !d) return todayISO;
+  const curMonth = `${y}-${String(m).padStart(2, '0')}`;
+  const safeOffset = Math.max(1, Math.min(28, Math.round(dayOffset)));
+  if (d >= 17) {
+    return `${curMonth}-${String(safeOffset).padStart(2, '0')}`;
+  }
+  if (d >= 10) {
+    if (safeOffset < d - 2) {
+      return `${curMonth}-${String(safeOffset).padStart(2, '0')}`;
+    }
+    const mappedDay =
+      safeOffset >= 16 ? d - 1 : safeOffset >= 15 ? d - 2 : Math.max(1, d - 3);
+    return `${curMonth}-${String(mappedDay).padStart(2, '0')}`;
+  }
+  const daysBack = Math.max(d >= 2 ? 1 : 0, 17 - safeOffset);
+  return shiftIsoDate(todayISO, -daysBack);
+}
 
 export interface SeedAccount {
   id: string;

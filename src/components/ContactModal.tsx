@@ -161,7 +161,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
             aria-hidden="true"
           />
 
-          <div className="flex items-center gap-2.5 rounded-2xl bg-[#F4F2FA] dark:bg-[#1C1C21] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#15102A]/[0.06] dark:border-white/[0.09] bg-[#F4F2FA] dark:bg-[#141417] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
             <Mail weight="duotone" className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
             <span>Send a direct message. No account required.</span>
           </div>
@@ -231,18 +231,16 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
               onChange={(e) => setMessage(e.target.value)}
               disabled={submitting}
               placeholder="Tell us what's on your mind..."
-              className={`${INPUT_CLASS} py-3 min-h-[112px] resize-y`}
+              className={`${INPUT_CLASS} py-3 min-h-[112px] resize-none`}
             />
           </div>
 
-          <div role="alert" aria-live="polite" className="min-h-[44px] flex items-center">
-            {error && (
-              <div className="w-full flex items-start gap-2 rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
-          </div>
+          {error && (
+            <div role="alert" aria-live="polite" className="w-full flex items-start gap-2 rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
             <button

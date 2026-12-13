@@ -104,7 +104,7 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
               onClick={() => setGroupType(opt)}
               className={`min-h-[40px] rounded-xl text-sm font-medium transition ${
                 groupType === opt
-                  ? 'bg-white dark:bg-[#242429] text-[#111820] dark:text-[#F1F5F9] shadow-xs'
+                  ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
               }`}
             >
@@ -124,7 +124,7 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Essentials, Food & Drinks, Subscriptions"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -132,7 +132,7 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
             Accent Tone
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-8 gap-2">
             {COLOR_KEYS.map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               const active = color === key;
@@ -141,11 +141,12 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
                   key={key}
                   type="button"
                   onClick={() => setColor(key)}
+                  title={meta.label}
                   aria-label={meta.label}
-                  className={`flex h-9 w-9 items-center justify-center rounded-2xl transition ${
+                  className={`flex h-8 w-full items-center justify-center rounded-xl transition ${
                     active
-                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#14121F]'
-                      : 'opacity-80 hover:opacity-100'
+                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#141417]'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}
                 />

@@ -1,7 +1,7 @@
 import React, {useMemo, useRef} from 'react';
 import {EChartsAreaChart} from './evilcharts/charts/echarts-area-chart';
 import type {ChartConfig} from './evilcharts/ui/echarts-chart';
-import {CHART_FONT_FAMILY, buildAxisTooltipOption} from '../lib/chartHelpers';
+import {CHART_FONT_FAMILY, buildAxisTooltipOption, shouldAnimateChart} from '../lib/chartHelpers';
 import {formatCurrency} from '../lib/format';
 import type {CurrencyCode} from '../types/finance';
 
@@ -24,8 +24,8 @@ export const OverviewNetWorthChart: React.FC<OverviewNetWorthChartProps> = React
         netWorth: {
           label: 'Net Worth',
           colors: isPositive
-            ? {light: ['#5F5296'], dark: ['#C6C6FA']}
-            : {light: ['#C84050'], dark: ['#F87D8A']},
+            ? {light: ['#5F5296'], dark: ['#C4B5FD']}
+            : {light: ['#C84050'], dark: ['#F26D63']},
         },
       }),
       [isPositive]
@@ -41,10 +41,10 @@ export const OverviewNetWorthChart: React.FC<OverviewNetWorthChartProps> = React
           colorMap: {
             netWorth: isPositive
               ? isDark
-                ? '#C6C6FA'
+                ? '#C4B5FD'
                 : '#5F5296'
               : isDark
-                ? '#F87D8A'
+                ? '#F26D63'
                 : '#C84050',
           },
           formatValue: (val) => formatCurrency(val, currency, {masked: privacyRef.current}),
@@ -59,6 +59,7 @@ export const OverviewNetWorthChart: React.FC<OverviewNetWorthChartProps> = React
         config={sparklineConfig}
         xDataKey="month"
         curveType="monotone"
+        animation={shouldAnimateChart()}
         className="h-full w-full"
         chartOptions={sparklineChartOptions}
       >
