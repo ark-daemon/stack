@@ -1,5 +1,6 @@
 import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
@@ -7,6 +8,7 @@ import {
   BarChart3,
   Bell,
   Check,
+  CheckCircle2,
   ChevronDown,
   Compass,
   CreditCard,
@@ -15,6 +17,7 @@ import {
   Globe2,
   Home,
   IconContext,
+  Info,
   Landmark,
   LayoutGrid,
   Moon,
@@ -39,6 +42,7 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
+import {Tooltip} from './components/Tooltip';
 import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/react';
 import {
   FinanceProvider,
@@ -48,7 +52,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from './context/FinanceContext';
-import {ToastProvider, useToast} from './context/ToastContext';
+import {Toaster, toast} from 'sonner';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {formatCurrency, getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
@@ -311,8 +315,8 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(344px,0.95fr)] xl:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] 2xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-6 xl:gap-8">
+          <div className="surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
             {[0, 1, 2, 3, 4].map((row) => (
               <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
                 <div className="flex items-center gap-3.5">
@@ -329,9 +333,9 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
               </div>
             ))}
           </div>
-          <div className="lg:col-span-5 surface-card rounded-[28px] p-5 min-h-[300px] space-y-3">
+          <div className="hidden lg:block surface-card rounded-[28px] p-5 min-h-[420px] space-y-3">
             <div className="shimmer-block h-5 w-40 rounded-md" />
-            <div className="shimmer-block h-56 w-full rounded-2xl" />
+            <div className="shimmer-block h-80 w-full rounded-2xl" />
           </div>
         </div>
       </div>
@@ -419,52 +423,30 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
         <div className="hidden lg:block shimmer-block h-10 w-10 rounded-2xl" />
       </div>
 
-      {/* Safe-to-Spend Top Card skeleton matching OverviewView */}
-      <div className="surface-card rounded-[28px] p-5 sm:p-6 min-h-[126px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <div className="shimmer-block h-3.5 w-24 rounded-md" />
-            <div className="shimmer-block h-5 w-28 rounded-full" />
-          </div>
-          <div className="shimmer-block h-9 w-48 rounded-xl" />
-          <div className="shimmer-block h-3.5 w-60 rounded-md" />
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="shimmer-block h-9 w-28 rounded-xl" />
-          <div className="shimmer-block h-9 w-24 rounded-xl" />
-        </div>
-      </div>
-
-      {/* 2-Card Hero Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-        <div className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+      {/* 2-Card Hero Row matching OverviewView md:grid-cols-12 */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <div className="md:col-span-7 surface-hero rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 flex flex-col justify-between min-h-[240px]">
           <div>
             <div className="flex items-center justify-between">
-              <div className="shimmer-block h-3.5 w-24 rounded-md" />
-              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-7 w-40 rounded-full" />
+              <div className="shimmer-block h-6 w-24 rounded-full" />
             </div>
-            <div className="shimmer-block mt-3 h-10 w-52 rounded-xl" />
-            <div className="shimmer-block mt-2.5 h-3.5 w-32 rounded-md" />
+            <div className="shimmer-block mt-4 h-3.5 w-36 rounded-md" />
+            <div className="shimmer-block mt-2 h-10 w-52 rounded-xl" />
           </div>
-          <div className="shimmer-block mt-5 h-24 w-full rounded-2xl" />
+          <div className="shimmer-block mt-4 h-11 w-full rounded-2xl" />
+          <div className="mt-3.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+            <div className="shimmer-block h-8 w-28 rounded-full" />
+            <div className="shimmer-block h-8 w-32 rounded-full" />
+          </div>
         </div>
 
-        <div className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+        <div className="hidden md:flex md:col-span-5 surface-card rounded-[28px] p-5 flex-col justify-between min-h-[240px]">
           <div className="flex items-center justify-between mb-3">
-            <div className="shimmer-block h-7 w-32 rounded-xl" />
-            <div className="shimmer-block h-4 w-16 rounded-md" />
+            <div className="shimmer-block h-5 w-36 rounded-md" />
+            <div className="shimmer-block h-4 w-20 rounded-md" />
           </div>
-          <div className="space-y-2.5">
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3 px-2 py-1.5">
-                <div className="flex items-center gap-3">
-                  <div className="shimmer-block h-8 w-8 rounded-xl" />
-                  <div className="shimmer-block h-3.5 w-24 rounded-md" />
-                </div>
-                <div className="shimmer-block h-4 w-20 rounded-md" />
-              </div>
-            ))}
-          </div>
+          <div className="shimmer-block h-36 w-full rounded-2xl" />
         </div>
       </div>
 
@@ -478,17 +460,17 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
       </div>
 
       {/* Due-Soon Recurring Strip skeleton */}
-      <div className="surface-card rounded-2xl px-4 py-3 min-h-[64px] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="shimmer-block h-9 w-9 rounded-xl" />
-          <div className="space-y-2">
-            <div className="shimmer-block h-3.5 w-44 rounded-md" />
-            <div className="shimmer-block h-3 w-32 rounded-md" />
+      <div className="surface-card rounded-2xl px-4 py-3 min-h-[64px] flex items-center justify-between gap-3 overflow-hidden">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="shimmer-block h-9 w-9 shrink-0 rounded-xl" />
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="shimmer-block h-3.5 w-36 sm:w-44 max-w-full rounded-md" />
+            <div className="shimmer-block h-3 w-24 sm:w-32 max-w-full rounded-md" />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="shimmer-block h-8 w-24 rounded-xl" />
-          <div className="shimmer-block h-4 w-10 rounded-md" />
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="shimmer-block h-8 w-20 sm:w-24 rounded-xl" />
+          <div className="hidden sm:block shimmer-block h-4 w-10 rounded-md" />
         </div>
       </div>
 
@@ -559,23 +541,27 @@ function prefetchQuickEntry() {
 const DesktopPrivacyButton: React.FC = React.memo(() => {
   const {privacyMode, togglePrivacyMode} = usePrivacyMode();
   return (
-    <button
-      type="button"
-      data-tour="privacy-toggle"
-      onClick={() => {
-        triggerHaptic('selection');
-        void togglePrivacyMode();
-      }}
-      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] active:scale-[0.94] transition-[background-color,color,transform] duration-100"
+    <Tooltip
+      label={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
+      side="bottom"
     >
-      {privacyMode ? (
-        <EyeOff className="h-[18px] w-[18px]" />
-      ) : (
-        <Eye className="h-[18px] w-[18px]" />
-      )}
-    </button>
+      <button
+        type="button"
+        data-tour="privacy-toggle"
+        onClick={() => {
+          triggerHaptic('selection');
+          void togglePrivacyMode();
+        }}
+        aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+        className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border border-transparent hover:border-[var(--border-subtle)]"
+      >
+        {privacyMode ? (
+          <EyeOff className="h-[18px] w-[18px]" />
+        ) : (
+          <Eye className="h-[18px] w-[18px]" />
+        )}
+      </button>
+    </Tooltip>
   );
 });
 
@@ -586,34 +572,35 @@ const DesktopBellButton: React.FC<{
 }> = React.memo(({buttonRef, open, onToggle}) => {
   const notificationAlertCount = useNotificationAlertCount();
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      data-tour="notifications-bell"
-      aria-expanded={open}
-      aria-haspopup="dialog"
-      onClick={() => {
-        triggerHaptic('selection');
-        onToggle();
-      }}
-      aria-label="Open notifications"
-      title="Notifications"
-      className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border active:scale-[0.94] transition-[background-color,color,transform] duration-100 ${
-        open
-          ? 'bg-accent text-brand-ink border-brand-ink/20'
-          : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08]'
-      }`}
-    >
-      <Bell className="h-[18px] w-[18px]" />
-      {notificationAlertCount > 0 && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
-        >
-          {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-        </span>
-      )}
-    </button>
+    <Tooltip label="Notifications" side="bottom" disabled={open}>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-tour="notifications-bell"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => {
+          triggerHaptic('selection');
+          onToggle();
+        }}
+        aria-label="Open notifications"
+        className={`relative inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full border ${
+          open
+            ? 'bg-accent text-brand-ink border-brand-ink/20'
+            : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border-transparent hover:border-[var(--border-subtle)]'
+        }`}
+      >
+        <Bell className="h-[18px] w-[18px]" />
+        {notificationAlertCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+          >
+            {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+          </span>
+        )}
+      </button>
+    </Tooltip>
   );
 });
 
@@ -628,7 +615,7 @@ const MobilePrivacyButton: React.FC = React.memo(() => {
         void togglePrivacyMode();
       }}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       {privacyMode ? (
         <EyeOff className="h-[18px] w-[18px]" />
@@ -650,7 +637,7 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
         onOpen();
       }}
       aria-label="Open notifications"
-      className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
@@ -747,7 +734,6 @@ const StakdShell: React.FC = () => {
     deleteTransaction,
     dismissAutoDeductedNotice,
   } = useFinanceActions();
-  const {showToast} = useToast();
   const prefersReduced = useReducedMotion();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
@@ -779,7 +765,6 @@ const StakdShell: React.FC = () => {
   const [reopenQuickEntryAfterRoutine, setReopenQuickEntryAfterRoutine] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [paletteInstant, setPaletteInstant] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -850,13 +835,17 @@ const StakdShell: React.FC = () => {
       if (toastedAutoDeductIdsRef.current.has(notice.id)) continue;
       toastedAutoDeductIdsRef.current.add(notice.id);
       const amtLabel = formatCurrency(notice.amount, notice.currency);
-      showToast(`Auto-deducted ${notice.title} (${amtLabel})`, {
-        tone: 'success',
-        actionLabel: 'Undo',
-        onAction: async () => {
-          await deleteTransaction(notice.tx);
-          dismissAutoDeductedNotice(notice.id);
-          showToast(`Undid ${notice.title}`);
+      toast.success(`Auto-deducted ${notice.title} (${amtLabel})`, {
+        id: `auto-deduct-${notice.id}`,
+        duration: 5000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void deleteTransaction(notice.tx).then(() => {
+              dismissAutoDeductedNotice(notice.id);
+              toast(`Undid ${notice.title}`);
+            });
+          },
         },
       });
       if (profile?.notificationPrefs?.autoDeduct !== false) {
@@ -871,7 +860,6 @@ const StakdShell: React.FC = () => {
     deleteTransaction,
     dismissAutoDeductedNotice,
     profile?.notificationPrefs?.autoDeduct,
-    showToast,
   ]);
   const [joiningInvite, setJoiningInvite] = useState(false);
   const [inviteError, setInviteError] = useState('');
@@ -1010,7 +998,6 @@ const StakdShell: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setPaletteInstant(true);
         setPaletteOpen((prev) => !prev);
         return;
       }
@@ -1090,7 +1077,6 @@ const StakdShell: React.FC = () => {
     } else if (type === 'open-notifications') {
       setNotificationsOpen(true);
     } else if (type === 'command-palette') {
-      setPaletteInstant(false);
       setPaletteOpen(true);
     }
   }, []);
@@ -1198,7 +1184,7 @@ const StakdShell: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[var(--surface-canvas)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <StakdMark className="h-11 w-11" />
           <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1213,7 +1199,7 @@ const StakdShell: React.FC = () => {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
+          <div className="min-h-[100dvh] bg-[var(--surface-canvas)] flex items-center justify-center">
             <StakdMark className="h-11 w-11" />
           </div>
         }
@@ -1322,7 +1308,7 @@ const StakdShell: React.FC = () => {
                 type="button"
                 onClick={() => navigateTo(SECONDARY_MOBILE_TABS.has(previousTab) ? 'overview' : previousTab)}
                 aria-label="Go back"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl pr-2 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl pr-2 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
               >
                 <ArrowLeft className="h-4.5 w-4.5 shrink-0 text-brand-ink" />
                 <span className="truncate font-display">{PAGE_TITLES[activeTab]}</span>
@@ -1351,7 +1337,7 @@ const StakdShell: React.FC = () => {
                     setSpaceSwitcherOpen(true);
                   }}
                   aria-label="Switch space"
-                  className="glass-pill-chip inline-flex min-h-[30px] max-w-[196px] items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
+                  className="glass-pill-chip inline-flex min-h-[40px] max-w-[196px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
                 >
                   {togetherSpace ? (
                     <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
@@ -1439,7 +1425,7 @@ const StakdShell: React.FC = () => {
                       type="button"
                       disabled={joiningInvite}
                       onClick={handleAcceptInvite}
-                      className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium disabled:opacity-60 transition"
+                      className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium"
                     >
                       {joiningInvite ? 'Joining…' : 'Join Space'}
                     </button>
@@ -1572,10 +1558,10 @@ const StakdShell: React.FC = () => {
                   onPointerDown={() => prefetchTabChunk(item.key)}
                   onClick={() => navigateTo(item.key)}
                   aria-current={item.active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
+                  className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border ${
                     item.active
-                      ? 'bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
-                      : 'text-[#5A6978] dark:text-[#A99EC9]'
+                      ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                      : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
                   }`}
                 >
                   <Icon
@@ -1598,7 +1584,7 @@ const StakdShell: React.FC = () => {
               }}
               aria-expanded={mobileMoreOpen}
               aria-label="More"
-              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
+              className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
                 isMobileMoreTabActive
                   ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
                   : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
@@ -1637,7 +1623,7 @@ const StakdShell: React.FC = () => {
         onClose={() => setMobileMoreOpen(false)}
         title="Plan & Tools"
         subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)} · ${togetherSpace ? togetherSpace.name : 'Personal'}`}
-        maxWidthClass="sm:max-w-xl"
+        maxWidthClass="sm:max-w-[540px] md:max-w-[540px] md:mx-auto"
       >
         {mobileMoreOpen && (
         <div className="space-y-4">
@@ -1653,7 +1639,7 @@ const StakdShell: React.FC = () => {
                   value={togetherSpace ? activeSpaceId : 'mine'}
                   onChange={(val) => {
                     void setActiveSpace(val);
-                    showToast(
+                    toast(
                       val === 'mine'
                         ? 'Switched to Personal (Just Me)'
                         : `Switched to ${spaces.find((s) => s.id === val)?.name ?? 'Shared space'}`
@@ -1682,7 +1668,7 @@ const StakdShell: React.FC = () => {
                     type="button"
                     onClick={() => {
                       void setActiveSpace('mine');
-                      showToast('Switched to Personal (Just Me)');
+                      toast('Switched to Personal (Just Me)');
                     }}
                     className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                       !togetherSpace
@@ -1702,7 +1688,7 @@ const StakdShell: React.FC = () => {
                         title={sp.name}
                         onClick={() => {
                           void setActiveSpace(sp.id);
-                          showToast(`Switched to ${sp.name}`);
+                          toast(`Switched to ${sp.name}`);
                         }}
                         className={`inline-flex min-h-[42px] max-w-[220px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                           isSelected
@@ -1856,7 +1842,7 @@ const StakdShell: React.FC = () => {
             onClick={() => {
               void setActiveSpace('mine');
               setSpaceSwitcherOpen(false);
-              showToast('Switched to Personal (Just Me)');
+              toast('Switched to Personal (Just Me)');
             }}
             className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
               !togetherSpace
@@ -1885,7 +1871,7 @@ const StakdShell: React.FC = () => {
                   onClick={() => {
                     void setActiveSpace(sp.id);
                     setSpaceSwitcherOpen(false);
-                    showToast(`Switched to ${sp.name}`);
+                    toast(`Switched to ${sp.name}`);
                   }}
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
@@ -2000,7 +1986,7 @@ const StakdShell: React.FC = () => {
         <LazyModalGate open={paletteOpen}>
           <CommandPaletteModal
             open={paletteOpen}
-            instant={paletteInstant}
+            instant
             onClose={() => setPaletteOpen(false)}
             onNavigate={navigateTo}
             onAddTransaction={openQuickEntry}
@@ -2050,10 +2036,14 @@ const StakdShell: React.FC = () => {
           {pausedTour && !tourOpen && (
             <motion.div
               key="paused-tour-pill"
-              initial={{opacity: 0, y: -12, scale: 0.95}}
-              animate={{opacity: 1, y: 0, scale: 1}}
-              exit={{opacity: 0, y: -10, scale: 0.95}}
-              transition={FLUID_SPRINGS.disclosure}
+              initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -12, scale: 0.95}}
+              animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
+              exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -10, scale: 0.95}}
+              transition={
+                prefersReduced
+                  ? {duration: 0.16, ease: MOTION_EASINGS.easeOut}
+                  : FLUID_SPRINGS.disclosure
+              }
               style={{transformOrigin: 'top center'}}
               className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >
@@ -2109,9 +2099,8 @@ const StakdShell: React.FC = () => {
               }
               setSetupWizardOpen(false);
               void completeOnboardingSetup(setupInput);
-              showToast(`Welcome to stakd, ${setupInput.displayName.split(/\s+/)[0]}!`, {
-                tone: 'success',
-              });
+              triggerHaptic('success');
+              toast.success(`Welcome to stakd, ${setupInput.displayName.split(/\s+/)[0]}!`);
               if (openQuickEntryAfter) {
                 openQuickEntry();
               }
@@ -2132,6 +2121,58 @@ const StakdShell: React.FC = () => {
 };
 
 const ICON_CONTEXT_VALUE = {weight: 'regular' as const};
+const MOBILE_SWIPE_DIRECTIONS: ('top' | 'right' | 'bottom' | 'left')[] = ['top', 'left', 'right'];
+const DESKTOP_SWIPE_DIRECTIONS: ('top' | 'right' | 'bottom' | 'left')[] = ['bottom', 'right'];
+const DESKTOP_TOASTER_OFFSET = {bottom: 24, right: 24} as const;
+const TABLET_TOP_TOASTER_OFFSET = {
+  top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
+} as const;
+const MOBILE_TOASTER_OFFSET = {
+  top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+  left: 16,
+  right: 16,
+} as const;
+const TOASTER_ROOT_STYLE: React.CSSProperties = {zIndex: 10020};
+const TOASTER_ICONS = {
+  success: <CheckCircle2 className="h-4 w-4 text-[var(--cf-pos)]" weight="fill" />,
+  error: <AlertCircle className="h-4 w-4 text-[var(--cf-neg)]" weight="fill" />,
+  warning: <AlertCircle className="h-4 w-4 text-[var(--cf-warn)]" weight="fill" />,
+  info: <Info className="h-4 w-4 text-[var(--brand-ink)]" weight="fill" />,
+};
+
+const RootToaster: React.FC = () => {
+  const {theme} = useFinanceUI();
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return (
+    <Toaster
+      className="stakd-toaster"
+      theme={theme}
+      richColors={false}
+      position={isDesktop ? 'bottom-right' : 'top-center'}
+      swipeDirections={isDesktop ? DESKTOP_SWIPE_DIRECTIONS : MOBILE_SWIPE_DIRECTIONS}
+      offset={isDesktop ? DESKTOP_TOASTER_OFFSET : TABLET_TOP_TOASTER_OFFSET}
+      mobileOffset={MOBILE_TOASTER_OFFSET}
+      visibleToasts={3}
+      gap={10}
+      expand={false}
+      closeButton={false}
+      icons={TOASTER_ICONS}
+      style={TOASTER_ROOT_STYLE}
+    />
+  );
+};
 
 export default function App() {
   return (
@@ -2139,9 +2180,8 @@ export default function App() {
       <IconContext.Provider value={ICON_CONTEXT_VALUE}>
         <ErrorBoundary>
           <FinanceProvider>
-            <ToastProvider>
-              <StakdShell />
-            </ToastProvider>
+            <StakdShell />
+            <RootToaster />
           </FinanceProvider>
         </ErrorBoundary>
       </IconContext.Provider>

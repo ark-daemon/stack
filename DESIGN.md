@@ -97,6 +97,10 @@ Users choose between two harmonized cashflow pairs in **Settings -> Personal -> 
 | Primary CTA buttons (`.btn-primary`) | `40px`–`46px` | `44px`–`48px` |
 | Mobile icon utility buttons & dock items | `36px`–`40px` | `>= 44×44px` minimum tap target |
 
+- **Pointer-capability gating:** Always gate slim `30px` `.filter-pill-compact` / `.filter-track-compact` sizing to `@media (min-width: 1024px) and (pointer: fine)` and enforce `min-height: 40px` under `@media (pointer: coarse)` — never infer touch vs. mouse from viewport width alone.
+  Why: landscape tablets (`1024×768`) hit the `lg:` breakpoint while still using fingers, so width-only rules shrink tap targets below thumb size.
+  <!-- 2026-12-13: Run 1 mobile-native responsive pointer gating (d820daf) -->
+
 ### Required 5 Interactive States
 Every interactive button, filter, tab, and input defines:
 1. **Default:** Calm neutral or `--accent-interactive` fill with crisp `--border-subtle`.
@@ -110,6 +114,9 @@ Every interactive button, filter, tab, and input defines:
 - **Main Content Container:** `max-w-[1380px]` standard; `max-w-[1440px]` on `Activity` (`lg:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)]`, calendar day cells `min-h-[82px]`); `max-w-3xl` (`768px`) centered on `Settings`.
 - **Modals & Sheets (`SheetModal`):** Centered dialog on desktop (`max-w-[540px]` default, `max-w-xl` / `576px` for `QuickEntryModal`, right-hand slide-over drawer `max-w-[440px]` for desktop Transaction Details); swipe-down bottom sheet on mobile (`< 1024px`) with sticky footer and direct DOM `translate3d` drag physics.
 - **Quick-Pick Preset Grids:** Strictly capped at **2 rows max** (`7` top PH presets + `+ More` chip opening a grouped searchable `FloatingPopover` with PH + International brands, legacy aliases, and `Custom` fallback).
+- **Zero-CLS Layout Stability:** Always lock dynamic button widths (`.btn-label-stack`), Cashflow Calendar header widths & 42-cell grid heights, explicit `width`/`height` on bundled `/logos/*.webp` images, and layout-matched loading skeletons so no control or column shifts after mount or click.
+  Why: post-load or post-click shifts make financial tables feel jittery and cause mis-taps on touchscreens.
+  <!-- 2026-12-13: Run 1 fix-layout-shift standards (d820daf) -->
 
 ---
 
@@ -127,3 +134,45 @@ Every interactive button, filter, tab, and input defines:
 - **Do NOT** flood large Dark Mode hero or KPI cards with bright pastel lilac slabs, radial corner glows, neon halos, or decorative background lines.
 - **Do NOT** use brand accent color on static page headings (`h1`/`h2`) or non-interactive decorative icons.
 - **Do NOT** ship color-only form error states (always pair border + `AlertCircle` icon + inline message) or modal preset chip grids exceeding 2 rows.
+
+---
+
+## 8. Motion & Micro-Craft Standards
+
+- **Zero noisy motion on daily high-frequency actions:** Never animate keyboard shortcuts (`⌘K`, `/`, `H`), tab switches, calendar day cells, or ledger rows.
+  Why: daily finance logging happens dozens of times a day; high-frequency animations slow users down and feel sluggish.
+  <!-- 2026-12-13: Run 2 motion restraint standard (8a07950) -->
+- **Interruptible overlays with focus restoration:** Always drive sheets, modals, and popovers with reversible CSS transitions (`var(--ease-out)`) or critically damped springs (`FLUID_SPRINGS`) — never non-interruptible keyframes — so mid-flight open/close reverses cleanly and `Escape` restores focus to the trigger.
+  Why: keyframes restart from zero when interrupted, making rapid open/close feel broken.
+  <!-- 2026-12-13: Run 2 interruptible overlays standard (8a07950) -->
+- **Unified tactile press states:** Keep all pressable buttons on a single `scale(0.97)` press (`100ms` press-in, `150ms` release with `var(--ease-out)`), never overriding with mismatched `active:scale-[...]` values or `disabled:opacity-*` on `.btn-primary`. Exclude `role="switch"` toggles and full-width ledger rows from press scaling.
+  Why: one calibrated physical weight across all buttons keeps tactile feel cohesive while preventing toggle tracks and full-width rows from squishing awkwardly.
+  <!-- 2026-12-13: Run 3 emil-design-eng unified press standard -->
+- **Origin-aware popovers (`FloatingPopover`):** Always anchor popovers to their trigger via `--transform-origin`, starting from `scale(0.95)` with asymmetric timing (`155ms` enter, `105ms` exit) on matte `--surface-elevated` (`#FFFFFF` Light / `#1B1B24` Dark).
+  Why: faster exits feel crisp and trigger-anchored scaling preserves spatial continuity with the control that opened it.
+  <!-- 2026-12-13: Run 3 emil-design-eng origin-aware popovers -->
+- **Hover-group tooltips (`Tooltip`):** Always use portal-rendered `<Tooltip>` (`360ms` initial delay, `0ms` instant swap with `data-instant="true"` across neighboring tooltips within `450ms`), strictly gated to `@media (hover: hover) and (pointer: fine)` (plus keyboard `:focus-visible`). Never rely on native `title` tooltips for primary icon controls or clipped inline CSS tooltips.
+  Why: initial delay prevents accidental flashes while instant neighbor handoff makes toolbar scanning feel immediate without clipping or sticking on touchscreens.
+  <!-- 2026-12-13: Run 3 emil-design-eng hover-group tooltip standard -->
+
+---
+
+## 9. Toast & Notification Conventions (`sonner`)
+
+- **Single root `<Toaster />`:** Mount exactly one `<Toaster className="stakd-toaster" />` in `src/App.tsx`, synced explicitly to Stakd's resolved `theme` (`'light' | 'dark'`) with `richColors={false}`, `z-index: 10020`, `pointer-events: none` on the toaster container, and `user-select: none` on `[data-sonner-toast]`. Never mount a second `<Toaster />` or legacy custom toast renderer.
+  Why: prevents duplicate toasts, pure-black dark defaults, blocked background drags, and accidental text selection canceling swipe-to-dismiss on `360px` phones.
+  <!-- 2026-12-13: Run 3 ask-sonner root toaster standard -->
+- **Responsive placement & swipe directions:**
+  - Below `1024px` (phones & portrait tablets): `position="top-center"`, safe-area-aware `mobileOffset` (`calc(env(safe-area-inset-top, 0px) + 12px)`) and tablet `offset` (`+ 16px`), `swipeDirections={['top', 'left', 'right']}`.
+  - `>= 1024px` (desktop & landscape tablets): `position="bottom-right"`, `offset={{bottom: 24, right: 24}}`, `swipeDirections={['bottom', 'right']}`.
+  Why: keeps mobile toasts completely clear of the floating bottom dock, `+` FAB, and open `SheetModal` drawers while matching desktop bottom-right expectations.
+  <!-- 2026-12-13: Run 3 ask-sonner responsive placement & swipe physics -->
+- **Surface, action button & semantic icons:** Style toasts on `--surface-elevated` (`#FFFFFF` Light / `#1B1B24` Dark), `4.5:1+` `--text-primary` / `--text-secondary` ink, Soft Lilac action buttons (`--accent-interactive` / `--primary-foreground`), and Phosphor icons mapped to `--cf-pos`, `--cf-neg`, `--cf-warn`, and `--brand-ink`.
+  Why: keeps notifications harmonized with `DESIGN.md` neutrals and user-chosen cashflow colors (`Blue & Coral` default) with zero pure black or clashing green-on-lilac accents.
+  <!-- 2026-12-13: Run 3 ask-sonner DESIGN.md token styling -->
+- **Semantic call selection:**
+  - Destructive deletes (including Pass B transaction delete): `toast(\`Deleted "..."\`, { duration: 7000, action: { label: 'Undo', onClick: ... } })` calling `restoreTransaction` cleanly.
+  - Async flows (`Send test preview`, CSV exports, Supabase mutations): `toast.promise(...)` or `toast.loading(...)` updated in place by `id`.
+  - Rapid multi-actions (e.g., consecutive 1-Tap Routines): distinct `toast.success(...)` calls so Sonner stacks up to `visibleToasts={3}` cleanly.
+  Why: gives destructive actions a generous 7s undo window and keeps async progress calm in-place without spawning duplicate loading/success banners.
+  <!-- 2026-12-13: Run 3 ask-sonner semantic toast calls -->

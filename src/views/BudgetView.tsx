@@ -16,6 +16,7 @@ import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
+import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
@@ -312,7 +313,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <button
               type="button"
               onClick={onOpenAddCategory}
-              className="btn-primary flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
+              className="btn-primary flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
               <Plus className="h-4 w-4 shrink-0" />
               New Category
@@ -323,25 +324,29 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         {/* Standardized Left-Aligned Filter Bar (Month Stepper + Scalable Space Dropdown) */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="surface-card inline-flex items-center justify-between gap-1 rounded-2xl p-1 lg:h-[30px] lg:rounded-full lg:px-1 lg:py-0 lg:gap-0.5">
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
-              aria-label="Previous month"
-              className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] active:scale-[0.95] transition"
-            >
-              <ChevronLeft className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
-            </button>
-            <span className="px-2.5 lg:px-2 text-xs sm:text-sm lg:text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap">
+            <Tooltip label="Previous month">
+              <button
+                type="button"
+                onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
+                aria-label="Previous month"
+                className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
+              >
+                <ChevronLeft className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+              </button>
+            </Tooltip>
+            <span className="px-2.5 lg:px-2 text-xs sm:text-sm lg:text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap">
               {formatMonthLabel(selectedMonth)}
             </span>
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
-              aria-label="Next month"
-              className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] active:scale-[0.95] transition"
-            >
-              <ChevronRight className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
-            </button>
+            <Tooltip label="Next month">
+              <button
+                type="button"
+                onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
+                aria-label="Next month"
+                className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
+              >
+                <ChevronRight className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+              </button>
+            </Tooltip>
           </div>
 
           <SpaceDropdown
@@ -688,7 +693,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         ) : (
           <div className="space-y-3">
             {groupedBudgetLimits.activeGroups.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
                 {groupedBudgetLimits.activeGroups.map((grp) => {
                   const isOver = grp.totalLimit > 0 && grp.totalSpent > grp.totalLimit;
                   const isNear = !isOver && grp.totalLimit > 0 && grp.ratio >= 80;
@@ -961,7 +966,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search merchant or #tag..."
-                className="filter-input-compact w-full sm:w-64 lg:w-52 lg:focus:w-64 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition-[width,border-color]"
+                className="filter-input-compact w-full sm:w-64 lg:w-56 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -974,7 +979,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     if (typeFilter !== tab) triggerHaptic('selection');
                     setTypeFilter(tab);
                   }}
-                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                  className={`no-press relative min-h-[36px] rounded-xl px-3 text-xs font-medium whitespace-nowrap ${
                     typeFilter === tab
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1063,7 +1068,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                         <p
                           dir="auto"
                           title={tx.merchant}
-                          className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words"
+                          className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words [overflow-wrap:anywhere]"
                         >
                           {tx.merchant}
                         </p>

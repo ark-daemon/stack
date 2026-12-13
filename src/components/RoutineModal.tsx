@@ -15,7 +15,7 @@ import {MoneyText} from './MoneyText';
 import {SelectDropdown} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {formatCurrency, makeSafeDocId} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -61,7 +61,6 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
     logRoutinePreset,
     deleteTransaction,
   } = useFinance();
-  const {showToast} = useToast();
 
   const savedRoutines = profile?.routines ?? [];
   const expenseCategories = useMemo(
@@ -199,7 +198,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
         legs: parsedLegs,
       });
       triggerHaptic('success');
-      showToast(`Saved routine: ${cleanName}`, {tone: 'success'});
+      toast.success(`Saved routine: ${cleanName}`);
       setShowEditor(false);
       setEditingId(null);
     } catch {
@@ -215,28 +214,34 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
     try {
       const res = await logRoutinePreset(routine);
       if (res.count <= 0) {
-        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        triggerHaptic('warning');
+        toast.error(`Could not log ${routine.name}. Add an active wallet first.`);
         return;
       }
       triggerHaptic('success');
       const spaceLabel = res.spaceName ? ` to ${res.spaceName}` : '';
-      showToast(
+      toast.success(
         `Logged ${routine.name}${spaceLabel} (${res.count} ${res.count === 1 ? 'item' : 'items'} · ${formatCurrency(
           res.total,
           currency
         )})`,
         {
-          tone: 'success',
-          durationMs: 4800,
-          actionLabel: res.createdTransactions?.length ? 'Undo' : undefined,
-          onAction: res.createdTransactions?.length
-            ? async () => {
-                for (const created of res.createdTransactions!) {
-                  await deleteTransaction(created);
-                }
-                showToast(`Undid ${routine.name}`, {tone: 'default'});
+          duration: 4800,
+          ...(res.createdTransactions?.length
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void (async () => {
+                      for (const created of res.createdTransactions!) {
+                        await deleteTransaction(created);
+                      }
+                      toast(`Undid ${routine.name}`);
+                    })();
+                  },
+                },
               }
-            : undefined,
+            : {}),
         }
       );
       if (onLogged) onLogged();
@@ -249,7 +254,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
   const handleDeleteRoutine = async (routine: RoutinePreset) => {
     triggerHaptic('selection');
     await deleteRoutinePreset(routine.id);
-    showToast(`Removed routine: ${routine.name}`, {tone: 'default'});
+    toast(`Removed routine: ${routine.name}`);
   };
 
   const draftTotal = legs.reduce((sum, leg) => {

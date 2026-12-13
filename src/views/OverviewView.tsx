@@ -31,7 +31,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 
 const loadOverviewNetWorthChart = () =>
   import('../components/OverviewNetWorthChart').then((m) => ({default: m.OverviewNetWorthChart}));
@@ -217,7 +217,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     seedSampleData,
     updatePreferences,
   } = useFinanceActions();
-  const {showToast} = useToast();
   const prefersReducedMotion = useReducedMotion();
 
   const [heroMode, setHeroMode] = useState<'cash' | 'networth'>('cash');
@@ -567,7 +566,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     e.preventDefault();
     if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual) || savingCheckIn) return;
     if (!checkInPreview || Math.abs(checkInPreview.delta) < 0.005) {
-      showToast(`${selectedCheckInAccount.name} is already up to date.`, {tone: 'default'});
+      toast(`${selectedCheckInAccount.name} is already up to date.`);
       setCheckInOpen(false);
       return;
     }
@@ -579,12 +578,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         checkInNote.trim() || undefined
       );
       triggerHaptic('success');
-      showToast(
+      toast.success(
         `Updated ${selectedCheckInAccount.name} (${delta > 0 ? '+' : '−'}${formatCurrency(
           Math.abs(delta),
           selectedCheckInAccount.currency
-        )}).`,
-        {tone: 'success'}
+        )}).`
       );
       setCheckInOpen(false);
     } finally {
@@ -622,16 +620,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         scope: tx.scope,
       });
       triggerHaptic('success');
-      showToast(`Logged ${tx.merchant} again for today.`, {
-        tone: 'success',
-        durationMs: 4800,
-        actionLabel: created ? 'Undo' : undefined,
-        onAction: created
-          ? async () => {
-              await deleteTransaction(created);
-              showToast(`Removed ${tx.merchant}.`, {tone: 'default'});
+      toast.success(`Logged ${tx.merchant} again for today.`, {
+        duration: 4800,
+        ...(created
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(created).then(() => {
+                    toast(`Removed ${tx.merchant}.`);
+                  });
+                },
+              },
             }
-          : undefined,
+          : {}),
       });
     } finally {
       setDuplicatingTxId(null);
@@ -642,7 +644,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     triggerHaptic('impact');
     void logRoutinePreset(routine).then(({count, total, createdTransactions, spaceName}) => {
       if (count <= 0) {
-        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        triggerHaptic('warning');
+        toast.error(`Could not log ${routine.name}. Add an active wallet first.`);
         return;
       }
       if (
@@ -652,24 +655,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       ) {
         setFilterAccountId(null);
       }
+      triggerHaptic('success');
       const spaceLabel = spaceName ? ` to ${spaceName}` : '';
-      showToast(
+      toast.success(
         `Logged ${routine.name}${spaceLabel} (${count} ${count === 1 ? 'item' : 'items'} · ${formatCurrency(
           total,
           currency
         )})`,
         {
-          tone: 'success',
-          durationMs: 4800,
-          actionLabel: createdTransactions?.length ? 'Undo' : undefined,
-          onAction: createdTransactions?.length
-            ? async () => {
-                for (const created of createdTransactions) {
-                  await deleteTransaction(created);
-                }
-                showToast(`Undid ${routine.name}`, {tone: 'default'});
+          duration: 4800,
+          ...(createdTransactions?.length
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void (async () => {
+                      for (const created of createdTransactions) {
+                        await deleteTransaction(created);
+                      }
+                      toast(`Undid ${routine.name}`);
+                    })();
+                  },
+                },
               }
-            : undefined,
+            : {}),
         }
       );
     });
@@ -681,20 +690,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     try {
       const loggedTx = await markRecurringPaid(bill);
       triggerHaptic('success');
-      showToast(
-        `${bill.type === 'income' ? 'Logged' : 'Marked paid'}: ${bill.title}`,
-        {
-          tone: 'success',
-          durationMs: 4800,
-          actionLabel: loggedTx ? 'Undo' : undefined,
-          onAction: loggedTx
-            ? async () => {
-                await deleteTransaction(loggedTx);
-                showToast(`Undid ${bill.title}`);
-              }
-            : undefined,
-        }
-      );
+      toast.success(`${bill.type === 'income' ? 'Logged' : 'Marked paid'}: ${bill.title}`, {
+        duration: 4800,
+        ...(loggedTx
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(loggedTx).then(() => {
+                    toast(`Undid ${bill.title}`);
+                  });
+                },
+              },
+            }
+          : {}),
+      });
     } finally {
       setPayingBillId(null);
     }
@@ -703,8 +713,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const handleLoadSample = async () => {
     setSeeding(true);
     try {
-      await seedSampleData();
-      showToast('PH sample data loaded.', {tone: 'success'});
+      const seedPromise = seedSampleData();
+      toast.promise(seedPromise, {
+        loading: 'Loading PH sample data…',
+        success: () => {
+          triggerHaptic('success');
+          return 'PH sample data loaded.';
+        },
+        error: 'Could not load sample data.',
+      });
+      await seedPromise;
     } finally {
       setSeeding(false);
     }
@@ -945,12 +963,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Desktop) + 14-Day Spending Pulse (40% Desktop) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Tablet/Desktop) + 14-Day Spending Pulse (40%) */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         {/* SINGLE SOFT LILAC HERO CARD */}
         <div
           data-overview-hero-card
-          className="lg:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between"
+          className="md:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between min-w-0"
         >
           <div>
             {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
@@ -968,7 +986,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('cash');
                   }}
-                  className={`rounded-full px-3 py-1 transition-colors ${
+                  className={`no-press rounded-full px-3 py-1 ${
                     heroMode === 'cash'
                       ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
                       : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
@@ -986,7 +1004,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('networth');
                   }}
-                  className={`rounded-full px-3 py-1 transition-colors ${
+                  className={`no-press rounded-full px-3 py-1 ${
                     heroMode === 'networth'
                       ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
                       : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
@@ -1290,12 +1308,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
 
-        {/* DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
-        <div className="hidden lg:block lg:col-span-5">{renderSpendingPulseCard(false)}</div>
+        {/* TABLET & DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
+        <div className="hidden md:block md:col-span-5 min-w-0">{renderSpendingPulseCard(false)}</div>
       </section>
 
       {/* MOBILE ABOVE-THE-FOLD: 1-Tap Routines Strip */}
-      <section className="lg:hidden space-y-2">
+      <section className="md:hidden space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
             1-Tap Routines
@@ -1355,7 +1373,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* CONDITIONAL MOBILE "NEXT UP" STRIP — Hidden completely on quiet days */}
       {mobileNextUp && (
-        <section className="lg:hidden">
+        <section className="md:hidden">
           {mobileNextUp.kind === 'bill' && (
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.14] bg-accent/65 dark:bg-[#1D1933] px-3.5 py-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
@@ -1437,10 +1455,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
       )}
 
-      {/* MAIN ROW: RECENT ACTIVITY (60% Desktop / Direct on Mobile) + ROUTINES & BILLS (40% Desktop) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* MAIN ROW: RECENT ACTIVITY (60% Tablet/Desktop) + ROUTINES & BILLS (40% Tablet/Desktop) */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         {/* Recent Activity Card (Grouped strictly by Calendar Day) */}
-        <div className="lg:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
+        <div className="md:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
@@ -1621,8 +1639,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
 
-        {/* DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
-        <div className="hidden lg:block lg:col-span-5 space-y-4">
+        {/* TABLET & DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
+        <div className="hidden md:block md:col-span-5 space-y-4 min-w-0">
           {/* 1-Tap Routines */}
           <section className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between">
@@ -1760,7 +1778,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
-      <div className="lg:hidden">{renderSpendingPulseCard(true)}</div>
+      <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
 
       {/* Set Actual Balance Modal */}
       <SheetModal

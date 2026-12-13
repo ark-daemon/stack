@@ -341,7 +341,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
           </span>
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ease-[var(--ease-out)] ${
             open
               ? 'rotate-180 text-brand-ink'
               : active

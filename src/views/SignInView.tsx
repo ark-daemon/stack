@@ -32,7 +32,7 @@ import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal
 import {StakdJumpingPuppy} from '../components/StakdJumpingPuppy';
 import {StakdMark} from '../components/StakdMark';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 
@@ -204,7 +204,6 @@ const HeroPage: React.FC<{
   onOpenContact: () => void;
 }> = ({isDark, authError, onToggleTheme, onGoSignIn, onOpenLegal, onOpenContact}) => {
   const prefersReduced = useReducedMotion();
-  const {showToast} = useToast();
 
   const [openLayer, setOpenLayer] = useState<LayerId>('spend');
   const [masked, setMasked] = useState(false);
@@ -238,7 +237,7 @@ const HeroPage: React.FC<{
     e.preventDefault();
     const parsed = parseQuickInput(input);
     if (!parsed) {
-      showToast('Type an amount and item, like "220 ramen gotyme"');
+      toast('Type an amount and item, like "220 ramen gotyme"');
       return;
     }
     handleLog(parsed);
@@ -843,7 +842,6 @@ const SignInPage: React.FC<{
     signInWithGoogleToken,
     signInWithMagicLink,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [email, setEmail] = useState('');
   const [localError, setLocalError] = useState('');
@@ -903,7 +901,7 @@ const SignInPage: React.FC<{
       setSentEmail(cleaned);
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setPuppyExcite((n) => n + 1);
-      showToast(`Sign-in link sent to ${cleaned}`, {tone: 'success'});
+      toast.success(`Sign-in link sent to ${cleaned}`);
     } finally {
       setSendingLink(false);
     }
@@ -1033,7 +1031,7 @@ const SignInPage: React.FC<{
               }}
             >
               <div ref={contentMeasureRef} className="px-6 py-8 sm:px-9 sm:py-10">
-                <AnimatePresence mode="wait" initial={false}>
+                <AnimatePresence mode="popLayout" initial={false}>
                   {sentEmail ? (
                     <motion.div
                       key="sent"
@@ -1369,7 +1367,7 @@ export const SignInView: React.FC = () => {
         }
       `}</style>
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {page === 'hero' ? (
           <motion.div
             key="hero-page"

@@ -18,7 +18,7 @@ import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {formatCurrency, formatRelativeDate, formatShortDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -68,7 +68,6 @@ export const ReceivablesView: React.FC = () => {
     settleReceivable,
     reopenReceivable,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [statusTab, setStatusTab] = useState<ReceivableStatus>('open');
 
@@ -181,9 +180,8 @@ export const ReceivablesView: React.FC = () => {
       );
       triggerHaptic('success');
       setFormOpen(false);
-      showToast(
-        editing ? `Updated entry for ${cleanPerson}` : `Added entry for ${cleanPerson}`,
-        {tone: 'success'}
+      toast.success(
+        editing ? `Updated entry for ${cleanPerson}` : `Added entry for ${cleanPerson}`
       );
     } finally {
       setSaving(false);
@@ -194,19 +192,25 @@ export const ReceivablesView: React.FC = () => {
     await deleteReceivable(item.id);
     setFormOpen(false);
     triggerHaptic('selection');
-    showToast(`Deleted entry for ${item.personName}`, {
-      actionLabel: 'Undo',
-      onAction: async () => {
-        await saveReceivable({
-          personName: item.personName,
-          description: item.description,
-          amount: item.amount,
-          currency: item.currency,
-          date: item.date,
-          dueDate: item.dueDate,
-          status: item.status,
-          note: item.note,
-        });
+    toast(`Deleted entry for ${item.personName}`, {
+      duration: 7000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void saveReceivable({
+            personName: item.personName,
+            description: item.description,
+            amount: item.amount,
+            currency: item.currency,
+            date: item.date,
+            dueDate: item.dueDate,
+            status: item.status,
+            note: item.note,
+          }).then(() => {
+            triggerHaptic('success');
+            toast.success(`Restored entry for ${item.personName}`);
+          });
+        },
       },
     });
   };
@@ -233,16 +237,19 @@ export const ReceivablesView: React.FC = () => {
       const amtText = privacyMode
         ? 'settled'
         : formatCurrency(targetItem.amount, targetItem.currency);
-      showToast(
+      toast.success(
         targetAcc
           ? `${targetItem.personName} paid (${amtText}) into ${targetAcc.name}`
           : `Marked ${targetItem.personName} (${amtText}) as settled`,
         {
-          tone: 'success',
-          actionLabel: 'Undo',
-          onAction: async () => {
-            await reopenReceivable(targetItem, settledTx);
-            showToast(`Reopened entry for ${targetItem.personName}`);
+          duration: 5000,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              void reopenReceivable(targetItem, settledTx).then(() => {
+                toast(`Reopened entry for ${targetItem.personName}`);
+              });
+            },
           },
         }
       );
@@ -254,7 +261,7 @@ export const ReceivablesView: React.FC = () => {
   const handleReopen = async (item: Receivable) => {
     await reopenReceivable(item);
     triggerHaptic('selection');
-    showToast(`Moved ${item.personName} back to Open`);
+    toast(`Moved ${item.personName} back to Open`);
   };
 
   return (

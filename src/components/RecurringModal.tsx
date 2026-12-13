@@ -467,7 +467,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141224] transition-transform ${
+                className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141224] transition-transform duration-150 ease-[var(--ease-out)] ${
                   startLater ? 'translate-x-4' : 'translate-x-0'
                 }`}
               />

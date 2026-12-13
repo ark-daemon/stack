@@ -6,7 +6,7 @@ import {SelectDropdown, type SelectOptionGroup} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {SpaceDropdown} from './SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   inferHoldingLiquidityTier,
@@ -73,7 +73,6 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     saveHolding,
     deleteHolding,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [assetClass, setAssetClass] = useState<AssetClass>(defaultAssetClass);
   const [entryMode, setEntryMode] = useState<HoldingEntryMode>('units');
@@ -392,13 +391,12 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         editing?.id
       );
       triggerHaptic('success');
-      showToast(
+      toast.success(
         editing
           ? `Updated ${name.trim()}`
           : !alreadyOwned && deductAccountId
             ? `Added ${name.trim()} and deducted from wallet`
-            : `Added ${name.trim()} to Portfolio`,
-        {tone: 'success'}
+            : `Added ${name.trim()} to Portfolio`
       );
       onClose();
     } catch {
@@ -414,7 +412,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     try {
       await deleteHolding(editing.id);
       triggerHaptic('warning');
-      showToast(`Removed ${editing.name} from Portfolio`);
+      toast(`Removed ${editing.name} from Portfolio`);
       onClose();
     } finally {
       setSaving(false);
@@ -574,8 +572,8 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 {INVESTMENT_PLATFORMS.length}+ brokers &amp; wallets
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-broker-presets-grid>
-              {TOP_BROKERS.map((p) => {
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-broker-presets-grid>
+              {TOP_BROKERS.map((p, idx) => {
                 const active = platformSelection === p.name;
                 return (
                   <button
@@ -587,7 +585,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                       setPlatformSelection(p.name);
                       setCustomInstitution('');
                     }}
-                    className={`min-h-[34px] flex items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-xs font-medium transition ${
+                    className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[34px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-xs font-medium transition min-w-0 ${
                       active
                         ? 'border-brand-ink bg-primary text-primary-foreground'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
@@ -603,7 +601,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 type="button"
                 data-broker-presets-more
                 onClick={() => setBrokerPickerOpen((v) => !v)}
-                className="min-h-[34px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                className="min-h-[34px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>More</span>
@@ -619,11 +617,13 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               maxWidth={340}
               className="p-2"
             >
-              <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+              <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                 <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
                 <input
                   ref={brokerSearchInputRef}
                   type="text"
+                  enterKeyHint="search"
+                  autoCorrect="off"
                   value={brokerSearch}
                   onChange={(e) => setBrokerSearch(e.target.value)}
                   placeholder="Search COL, PDAX, Bybit, ATRAM, Ledger…"
@@ -633,14 +633,15 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setBrokerSearch('')}
-                    className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                    aria-label="Clear platform search"
+                    className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#738291] hover:bg-black/5 hover:text-[#111820] dark:hover:bg-white/10 dark:hover:text-[#F1F5F9]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
 
-              <div className="mt-2 max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
                 {brokerSearch.trim() && (
                   <button
                     type="button"
@@ -677,7 +678,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                               setCustomInstitution('');
                               setBrokerPickerOpen(false);
                             }}
-                            className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                            className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                               active
                                 ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                                 : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
@@ -1038,7 +1039,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                     alreadyOwned ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />

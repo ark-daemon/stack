@@ -1,13 +1,14 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, ChevronDown, Plus, Scale, Search, Trash2, X} from './icons';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   computeAccountReconciliation,
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
 import {CurrencyPicker} from './CurrencyPicker';
 import {InlineFormError} from './InlineFormError';
 import {
@@ -69,7 +70,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     archiveAccount,
     deleteAccount,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [mode, setMode] = useState<'details' | 'reconcile'>('details');
   const [preset, setPreset] = useState('gotyme');
@@ -90,8 +90,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [directoryAnchorMode, setDirectoryAnchorMode] = useState<'more' | 'input'>('more');
   const [directorySearch, setDirectorySearch] = useState('');
   const institutionAnchorRef = useRef<HTMLDivElement>(null);
+  const accountMoreBtnRef = useRef<HTMLButtonElement>(null);
   const directorySearchRef = useRef<HTMLInputElement>(null);
 
   const visibleAccountTypeOptions = useMemo(() => {
@@ -317,9 +319,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         reconcileNote
       );
       if (Math.abs(delta) >= 0.005) {
-        showToast(
-          `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`,
-          {tone: 'success'}
+        triggerHaptic('success');
+        toast.success(
+          `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`
         );
       }
       onClose();
@@ -345,11 +347,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     try {
       const nextArchived = !editing.archived;
       await archiveAccount(editing, nextArchived);
-      showToast(
+      triggerHaptic('success');
+      toast.success(
         nextArchived
           ? `Archived ${editing.name}. Past Activity & Insights history stays intact.`
-          : `Restored ${editing.name} to active wallets.`,
-        {tone: 'success'}
+          : `Restored ${editing.name} to active wallets.`
       );
       onClose();
     } finally {
@@ -366,7 +368,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setSaving(true);
     try {
       await deleteAccount(editing);
-      showToast(`Deleted ${editing.name}`, {tone: 'danger'});
+      triggerHaptic('warning');
+      toast.error(`Deleted ${editing.name}`);
       onClose();
     } finally {
       setSaving(false);
@@ -666,14 +669,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 Top PH · {INSTITUTION_DIRECTORY.length}+ banks &amp; wallets
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-account-presets-grid>
-              {TOP_ACCOUNT_PRESETS.map((p) => (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-account-presets-grid>
+              {TOP_ACCOUNT_PRESETS.map((p, idx) => (
                 <button
                   key={p.id}
                   type="button"
                   data-account-preset={p.id}
                   onClick={() => applyPreset(p.id)}
-                  className={`min-h-[36px] flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                  className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-left text-xs font-medium transition min-w-0 ${
                     preset === p.id
                       ? 'border-brand-ink bg-primary text-primary-foreground'
                       : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
@@ -691,10 +694,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </button>
               ))}
               <button
+                ref={accountMoreBtnRef}
                 type="button"
                 data-account-presets-more
-                onClick={() => setDirectoryOpen(true)}
-                className="min-h-[36px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                onClick={() => {
+                  setDirectoryAnchorMode('more');
+                  setDirectoryOpen((v) => !v);
+                }}
+                className="min-h-[36px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>More</span>
@@ -735,7 +742,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </label>
               <button
                 type="button"
-                onClick={() => setDirectoryOpen((v) => !v)}
+                onClick={() => {
+                  setDirectoryAnchorMode('input');
+                  setDirectoryOpen((v) => !v);
+                }}
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-ink hover:opacity-80"
               >
                 <span>Browse banks</span>
@@ -754,7 +764,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <button
                 type="button"
                 aria-label="Search bank and company directory"
-                onClick={() => setDirectoryOpen((v) => !v)}
+                onClick={() => {
+                  setDirectoryAnchorMode('input');
+                  setDirectoryOpen((v) => !v);
+                }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] hover:text-brand-ink transition"
               >
                 <Search className="h-4 w-4" />
@@ -885,7 +898,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white transition-transform ${
+                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
                     !excludeFromSafeToSpend ? 'translate-x-5.5' : 'translate-x-1'
                   }`}
                 />
@@ -1023,18 +1036,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
       <FloatingPopover
         open={directoryOpen}
-        anchorRef={institutionAnchorRef}
+        anchorRef={directoryAnchorMode === 'more' && !editing ? accountMoreBtnRef : institutionAnchorRef}
         onClose={() => setDirectoryOpen(false)}
         align="right"
         minWidth={280}
         maxWidth={340}
         className="p-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
           <input
             ref={directorySearchRef}
             type="text"
+            enterKeyHint="search"
+            autoCorrect="off"
             value={directorySearch}
             onChange={(e) => setDirectorySearch(e.target.value)}
             placeholder="Search PH & global banks, wallets…"
@@ -1044,14 +1059,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <button
               type="button"
               onClick={() => setDirectorySearch('')}
-              className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+              aria-label="Clear bank search"
+              className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#738291] hover:bg-black/5 hover:text-[#111820] dark:hover:bg-white/10 dark:hover:text-[#F1F5F9]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        <div className="mt-2 max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
+        <div className="mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
           {directorySearch.trim() && (
             <button
               type="button"
@@ -1087,7 +1103,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => applyDirectoryItem(item)}
-                      className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                      className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                         active
                           ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                           : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'

@@ -720,7 +720,7 @@ export const InsightsView: React.FC = () => {
                   if (period !== p.key) triggerHaptic('selection');
                   setPeriod(p.key);
                 }}
-                className={`min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
+                className={`no-press min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold whitespace-nowrap ${
                   period === p.key
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
@@ -1357,7 +1357,7 @@ export const InsightsView: React.FC = () => {
       </div>
 
       {/* Balanced 2-Column (50/50) Bottom Row on Desktop: Budget Pace + Tag Leaderboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* 7. Budget Pace (Planned vs Actual by Parent Group + Day-of-Month Pace Marker) */}
         <section
           data-insight-card="budget-pace"

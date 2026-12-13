@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from './icons';
 import {motion} from 'motion/react';
@@ -20,7 +20,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   open,
   title,
   subtitle,
-  maxWidthClass = 'sm:max-w-lg',
+  maxWidthClass = 'sm:max-w-[540px] md:max-w-[540px] md:mx-auto',
   desktopLayout = 'center',
   onClose,
   footer,
@@ -35,6 +35,25 @@ export const SheetModal: React.FC<SheetModalProps> = ({
       pushBackCanvas: !isDrawer,
       desktopSlideFromRight: isDrawer,
     });
+
+  // Preserve title/subtitle/footer/children snapshot while exiting so closing never collapses height or flips mode
+  const exitSnapshotRef = useRef<{
+    title: string;
+    subtitle?: string;
+    footer?: React.ReactNode;
+    children: React.ReactNode;
+  } | null>(null);
+
+  if (open) {
+    exitSnapshotRef.current = {title, subtitle, footer, children};
+  } else if (!rendered) {
+    exitSnapshotRef.current = null;
+  }
+
+  const displayTitle = open ? title : (exitSnapshotRef.current?.title ?? title);
+  const displaySubtitle = open ? subtitle : (exitSnapshotRef.current?.subtitle ?? subtitle);
+  const displayFooter = open ? footer : (exitSnapshotRef.current?.footer ?? footer);
+  const displayChildren = open ? children : (exitSnapshotRef.current?.children ?? children);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +83,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={displayTitle}
     >
       <motion.div
         ref={panelRef}
@@ -74,14 +93,14 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           isDrawer
             ? 'max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
             : 'max-h-[85dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border'
-        } flex flex-col bg-white dark:bg-[#1B1B20] border-[#15102A]/[0.075] dark:border-white/[0.09] glass-sheet overflow-hidden`}
+        } flex flex-col bg-white dark:bg-[#1B1B24] border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer & native touch drag-to-dismiss zone with >=44px hit target */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 min-h-[44px] select-none touch-none bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md ${
+          className={`shrink-0 min-h-[44px] select-none touch-none bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -98,11 +117,11 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-2.5 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F1F5F9] truncate">
-                {title}
+                {displayTitle}
               </h2>
-              {subtitle && (
+              {displaySubtitle && (
                 <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-                  {subtitle}
+                  {displaySubtitle}
                 </p>
               )}
             </div>
@@ -110,7 +129,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
+              className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.07] transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
@@ -122,22 +141,22 @@ export const SheetModal: React.FC<SheetModalProps> = ({
             ref={scrollBodyRef}
             data-sheet-body
             className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
-              footer ? 'pb-6' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
+              displayFooter ? 'pb-6' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
             }`}
           >
-            {children}
+            {displayChildren}
           </div>
-          {footer && (
+          {displayFooter && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white/90 dark:from-[#1B1B20]/90 to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white/90 dark:from-[#1B1B24]/90 to-transparent"
             />
           )}
         </div>
 
-        {footer && (
-          <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#1B1B20]/95 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
-            {footer}
+        {displayFooter && (
+          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+            {displayFooter}
           </div>
         )}
       </motion.div>

@@ -238,7 +238,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               </span>
             )}
             <ChevronDown
-              className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-150 ${
+              className={`h-4 w-4 text-[#738291] dark:text-[#6E7E8F] transition-transform duration-150 ease-[var(--ease-out)] ${
                 open ? 'rotate-180 text-brand-ink' : ''
               }`}
             />
@@ -283,7 +283,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               {pickingMonthYear ? view.year : `${MONTHS[view.month]} ${view.year}`}
             </span>
             <ChevronDown
-              className={`h-3.5 w-3.5 text-[#738291] transition-transform duration-150 ${
+              className={`h-3.5 w-3.5 text-[#738291] transition-transform duration-150 ease-[var(--ease-out)] ${
                 pickingMonthYear ? 'rotate-180' : ''
               }`}
             />

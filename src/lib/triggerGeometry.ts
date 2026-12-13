@@ -63,7 +63,7 @@ export function computeTriggerOriginGeometry(
       originY: panelRect.height,
       fromX: 0,
       fromY: 28,
-      fromScale: 0.88,
+      fromScale: 0.92,
       source: 'fallback',
     };
   }
@@ -80,7 +80,7 @@ export function computeTriggerOriginGeometry(
     originY,
     fromX,
     fromY,
-    fromScale: 0.86,
+    fromScale: 0.92,
     source: 'trigger',
   };
 }

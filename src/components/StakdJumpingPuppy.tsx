@@ -1,4 +1,5 @@
 import React, {useEffect, useId, useRef} from 'react';
+import {prefersReducedMotion} from '../lib/fluidPhysics';
 
 export interface StakdJumpingPuppyProps {
   /** Increment to trigger a cheerful celebration hop (e.g. after logging an expense). */
@@ -175,6 +176,15 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
     const now0 = performance.now();
     const {minX, maxX} = getTrackLimits();
     const initialX = minX + (maxX - minX) * 0.28;
+
+    if (prefersReducedMotion()) {
+      if (posRef.current) {
+        posRef.current.style.transform = `translate3d(${initialX.toFixed(2)}px, 0, 0)`;
+      }
+      return () => {
+        ro?.disconnect();
+      };
+    }
 
     const p: PhysicsState = {
       phase: 'idle',
@@ -418,7 +428,6 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
           bottom: '-2px',
           width: SPRITE_W,
           height: SPRITE_H,
-          willChange: 'transform',
         }}
         className="pointer-events-auto"
       >
@@ -439,7 +448,6 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
                 'radial-gradient(ellipse at center, rgba(42, 31, 110, 0.34) 0%, rgba(42, 31, 110, 0.14) 52%, rgba(42, 31, 110, 0) 76%)',
               transform: 'translateX(-50%)',
               opacity: 0.85,
-              willChange: 'transform, opacity',
             }}
           />
 
@@ -448,7 +456,6 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
             ref={bodyRef}
             style={{
               transformOrigin: '50% 94%',
-              willChange: 'transform',
             }}
             className="w-full h-full flex items-end justify-center"
           >

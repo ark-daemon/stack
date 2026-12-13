@@ -29,6 +29,7 @@ import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
+import {Tooltip} from '../components/Tooltip';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -36,7 +37,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 
 const TransactionModal = lazy(() =>
   import('../components/TransactionModal').then((m) => ({default: m.TransactionModal}))
@@ -525,7 +526,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const {transactions, accounts, creditCards, categories, categoryGroups} = useFinanceLedger();
   const {privacyMode} = usePrivacyMode();
   const {saveTransaction, deleteTransaction, restoreTransaction} = useFinanceActions();
-  const {showToast} = useToast();
 
   const todayISO = getTodayISO();
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey());
@@ -1048,6 +1048,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }
       cells.push({day, iso, ...stats, pace});
     }
+    // Always pad to 42 slots (6 weeks) so calendar height & Pace Legend never jump across months
+    while (cells.length < 42) cells.push(null);
     return {cells, avgDailyExpense};
   }, [monthKey, calendarMonthTransactions, fxRates, currency]);
 
@@ -1223,19 +1225,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       tags: tx.tags,
       scope: tx.scope ?? 'mine',
     });
-    showToast(
-      `Duplicated "${tx.merchant}" for today`,
-      created
+    triggerHaptic('success');
+    toast.success(`Duplicated "${tx.merchant}" for today`, {
+      duration: 5000,
+      ...(created
         ? {
-            tone: 'success',
-            actionLabel: 'Undo',
-            onAction: async () => {
-              await deleteTransaction(created);
-              showToast('Removed duplicate');
+            action: {
+              label: 'Undo',
+              onClick: () => {
+                void deleteTransaction(created).then(() => {
+                  toast('Removed duplicate');
+                });
+              },
             },
           }
-        : {tone: 'success'}
-    );
+        : {}),
+    });
   };
 
   const handleQuickDelete = async (tx: Transaction, e?: React.MouseEvent) => {
@@ -1243,13 +1248,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (user && tx.ownerId !== user.uid) return;
     const deleted = {...tx};
     await deleteTransaction(tx);
-    showToast(`Deleted "${deleted.merchant}"`, {
-      tone: 'danger',
-      durationMs: 5000,
-      actionLabel: 'Undo',
-      onAction: async () => {
-        await restoreTransaction(deleted);
-        showToast('Transaction restored', {tone: 'success'});
+    triggerHaptic('warning');
+    toast(`Deleted "${deleted.merchant}"`, {
+      duration: 7000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void restoreTransaction(deleted).then(() => {
+            triggerHaptic('success');
+            toast.success('Transaction restored');
+          });
+        },
       },
     });
   };
@@ -1260,79 +1269,85 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
     const calendarHeader = (
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 ${
+        className={`flex items-center justify-between gap-2 min-h-[32px] ${
           variant === 'desktop' ? 'pb-3' : 'mb-3.5'
         }`}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => handleMonthShift(-1)}
-            aria-label="Previous calendar month"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <p className="text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F4F4F6] whitespace-nowrap">
+        <div className="flex items-center gap-1 min-w-0">
+          <Tooltip label="Previous month">
+            <button
+              type="button"
+              onClick={() => handleMonthShift(-1)}
+              aria-label="Previous calendar month"
+              className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          </Tooltip>
+          <p className="min-w-[126px] sm:min-w-[144px] text-center text-sm sm:text-base font-semibold tracking-[-0.015em] tabular-nums text-[#111820] dark:text-[#F4F4F6] whitespace-nowrap">
             {formatMonthLabel(monthKey)}
           </p>
-          <button
-            type="button"
-            onClick={() => handleMonthShift(1)}
-            aria-label="Next calendar month"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          <Tooltip label="Next month">
+            <button
+              type="button"
+              onClick={() => handleMonthShift(1)}
+              aria-label="Next calendar month"
+              className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              if (!isCurrentMonth) {
-                setMonthKey(currentMonthKey);
-                setDateRangeMode('month');
-                setSelectedDate(null);
-              } else {
-                setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
-              }
-            }}
-            className={`ml-1 inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition whitespace-nowrap ${
-              selectedDate === todayISO
-                ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
-                : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
-            }`}
-          >
-            Today
-          </button>
+          <Tooltip label={selectedDate === todayISO ? 'Show full month' : 'Jump to today'}>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                if (!isCurrentMonth) {
+                  setMonthKey(currentMonthKey);
+                  setDateRangeMode('month');
+                  setSelectedDate(null);
+                } else {
+                  setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
+                }
+              }}
+              className={`ml-0.5 inline-flex h-6 pointer-coarse:min-h-[36px] shrink-0 items-center rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap ${
+                selectedDate === todayISO
+                  ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
+                  : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
+              }`}
+            >
+              Today
+            </button>
+          </Tooltip>
+        </div>
 
-          {selectedDate && selectedDate !== todayISO && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {selectedDate && selectedDate !== todayISO ? (
             <button
               type="button"
               onClick={() => setSelectedDate(null)}
-              className="inline-flex h-6 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-brand-ink whitespace-nowrap"
+              className="inline-flex h-6 pointer-coarse:min-h-[36px] items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-brand-ink whitespace-nowrap"
             >
-              <span>Clear</span>
+              <span>Clear day</span>
               <X className="h-3 w-3" />
             </button>
-          )}
-        </div>
-
-        {calendarData.avgDailyExpense > 0 && (
-          <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap">
-            Avg{' '}
-            <span className="font-semibold text-[#1E1D26] dark:text-[#E5E3F5]">
-              <MoneyText
-                value={formatCurrency(calendarData.avgDailyExpense, currency, {
-                  whole: true,
-                  masked: privacyMode,
-                })}
-                muteCents={false}
-              />
+          ) : calendarData.avgDailyExpense > 0 ? (
+            <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap">
+              Avg{' '}
+              <span className="font-semibold text-[#1E1D26] dark:text-[#E5E3F5]">
+                <MoneyText
+                  value={formatCurrency(calendarData.avgDailyExpense, currency, {
+                    whole: true,
+                    masked: privacyMode,
+                  })}
+                  muteCents={false}
+                />
+              </span>
+              /day
             </span>
-            /day
-          </span>
-        )}
+          ) : null}
+        </div>
       </div>
     );
 
@@ -1379,12 +1394,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 key={cell.iso}
                 type="button"
+                data-calendar-day-cell={cell.iso}
                 title={cellTitle}
                 onClick={() => {
                   triggerHaptic('selection');
                   setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso));
                 }}
-                className={`flex min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] flex-col items-center justify-between rounded-2xl border px-1.5 py-2.5 text-center transition-colors ${
+                className={`no-press flex min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] min-w-0 overflow-hidden flex-col items-center justify-between rounded-2xl border px-0.5 sm:px-1 xl:px-1.5 py-2.5 text-center ${
                   isSelected
                     ? 'border-[1.5px] border-brand-ink bg-accent ring-1 ring-brand-ink/30'
                     : isToday
@@ -1404,10 +1420,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   {cell.day}
                 </span>
 
-                <div className="flex h-[16px] w-full items-center justify-center">
+                <div className="flex h-[16px] w-full min-w-0 items-center justify-center overflow-hidden">
                   {hasActivity && cell.net !== 0 ? (
                     <span
-                      className={`text-[10.5px] sm:text-[11px] font-medium tracking-[-0.02em] tabular-nums whitespace-nowrap leading-none ${
+                      className={`text-[9.5px] sm:text-[10.5px] xl:text-[11px] font-medium tracking-[-0.025em] tabular-nums whitespace-nowrap leading-none ${
                         cell.net > 0
                           ? 'text-cf-pos'
                           : 'text-[#3B3948] dark:text-[#D4D2E4]'
@@ -1533,7 +1549,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               setTxModalOpen(true);
             }
           }}
-          className={`w-full rounded-xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] transition-colors duration-100 cursor-pointer ${
+          className={`no-press w-full rounded-xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] cursor-pointer ${
             isCompact ? 'px-2 sm:px-2.5 py-2' : 'px-2 sm:px-2.5 py-3'
           }`}
         >
@@ -1632,38 +1648,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </span>
                     )}
 
-                    {/* Note Indicator: Desktop hover tooltip + mobile/tap inline preview */}
+                    {/* Note Indicator: Portal hover-group tooltip on desktop + tap inline preview */}
                     {hasNote && (
                       <span
                         data-no-swipe="true"
-                        className="group/note relative inline-flex shrink-0"
+                        className="relative inline-flex shrink-0"
                       >
-                        <button
-                          type="button"
-                          aria-label="Preview note"
-                          aria-expanded={notePreviewOpen}
-                          data-note-trigger={tx.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            triggerHaptic('selection');
-                            setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey));
-                          }}
-                          className={`flex h-5 w-5 items-center justify-center rounded-md transition ${
-                            notePreviewOpen
-                              ? 'bg-accent text-brand-ink'
-                              : 'text-[#738291] dark:text-[#9A9AA3] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42]'
-                          }`}
-                        >
-                          <StickyNote className="h-3.5 w-3.5" />
-                        </button>
-                        {!notePreviewOpen && (
-                          <span
-                            role="tooltip"
-                            className="pointer-events-none hidden lg:group-hover/note:block absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 z-30 w-max max-w-[240px] rounded-xl border border-[#15102A]/[0.1] dark:border-white/[0.12] bg-[#141417] dark:bg-[#1B1B20] px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white shadow-lg whitespace-pre-wrap break-words"
+                        <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
+                          <button
+                            type="button"
+                            aria-label="Preview note"
+                            aria-expanded={notePreviewOpen}
+                            data-note-trigger={tx.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerHaptic('selection');
+                              setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey));
+                            }}
+                            className={`flex h-5 w-5 items-center justify-center rounded-md ${
+                              notePreviewOpen
+                                ? 'bg-accent text-brand-ink'
+                                : 'text-[#738291] dark:text-[#9A9AA3] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42]'
+                            }`}
                           >
-                            {tx.note}
-                          </span>
-                        )}
+                            <StickyNote className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
                       </span>
                     )}
 
@@ -1677,7 +1687,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           e.stopPropagation();
                           toggleTagFilter(tag);
                         }}
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
+                        title={`#${tag}`}
+                        className={`shrink-0 max-w-[116px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
                           selectedTags.includes(tag.toLowerCase())
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-[#F1F0F6] dark:bg-[#1B1B20] text-brand-ink hover:bg-accent'
@@ -1949,7 +1960,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   type="button"
                   onClick={() => handleSetDensity(opt.id)}
                   aria-pressed={density === opt.id}
-                  className={`min-h-[32px] rounded-xl px-2.5 text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
+                  className={`no-press min-h-[32px] rounded-xl px-2.5 text-xs font-semibold whitespace-nowrap ${
                     density === opt.id
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
@@ -2001,8 +2012,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         {/* Full-Width Desktop Single-Row Compact Filter Bar */}
         <div className="hidden lg:flex flex-wrap items-center gap-2">
-          {/* 1. Search Input (compact w-52 expanding to w-64 on desktop focus) */}
-          <div className="relative flex-none w-52 focus-within:w-64 transition-[width] duration-150">
+          {/* 1. Search Input (static width so "/" keyboard focus never shifts neighboring filters) */}
+          <div className="relative flex-none w-56">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-[13px] w-[13px] text-[#738291] dark:text-[#9A9AA3]" />
             <input
               ref={searchInputRef}
@@ -2267,18 +2278,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Main Desktop Two-Column Split Starting Directly Below Micro-Filter Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-8 items-start">
+      <div
+        data-activity-split
+        className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(344px,0.95fr)] xl:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] 2xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-6 xl:gap-8 items-start"
+      >
         {/* Left Column: Summary Metric Strip + Borderless Ledger */}
         <div className="space-y-4 min-w-0 [overflow-anchor:auto]">
           {/* Clean Single-Row 3-Column Metric Strip */}
-          <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2 border-b border-[#ECEBF5] dark:border-white/[0.08] pb-3.5 pt-0.5">
-            <div className="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-end gap-x-3 sm:gap-x-6 xl:gap-x-8 gap-y-2 min-w-0 flex-1">
+          <div className="space-y-1 border-b border-[#ECEBF5] dark:border-white/[0.08] pb-3.5 pt-0.5">
+            <div className="grid grid-cols-3 gap-x-2.5 sm:gap-x-4 xl:gap-x-5 items-end min-w-0">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
                   Net Cash Flow
                 </p>
                 <p
-                  className={`mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
+                  data-activity-kpi-amount="net"
+                  title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+                  className={`mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
                     kpis.net >= 0
                       ? 'text-cf-pos'
                       : 'text-[#1E1D26] dark:text-[#F4F4F6]'
@@ -2293,9 +2309,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       })}
                     />
                   </span>
-                  <span className="hidden sm:inline">
+                  <span className="hidden sm:inline xl:hidden">
                     <MoneyText
-                      value={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+                      value={formatCurrency(kpis.net, currency, {
+                        signed: true,
+                        compact: Math.abs(kpis.net) >= 100_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden xl:inline">
+                    <MoneyText
+                      value={formatCurrency(kpis.net, currency, {
+                        signed: true,
+                        compact: Math.abs(kpis.net) >= 100_000_000,
+                        masked: privacyMode,
+                      })}
                     />
                   </span>
                 </p>
@@ -2305,7 +2334,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
                   Income
                 </p>
-                <p className="mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap">
+                <p
+                  data-activity-kpi-amount="income"
+                  title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
+                  className="mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap"
+                >
                   <span className="sm:hidden">
                     <MoneyText
                       value={formatCurrency(kpis.income, currency, {
@@ -2314,34 +2347,55 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       })}
                     />
                   </span>
-                  <span className="hidden sm:inline">
-                    <MoneyText value={formatCurrency(kpis.income, currency, {masked: privacyMode})} />
+                  <span className="hidden sm:inline xl:hidden">
+                    <MoneyText
+                      value={formatCurrency(kpis.income, currency, {
+                        compact: Math.abs(kpis.income) >= 100_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden xl:inline">
+                    <MoneyText
+                      value={formatCurrency(kpis.income, currency, {
+                        compact: Math.abs(kpis.income) >= 100_000_000,
+                        masked: privacyMode,
+                      })}
+                    />
                   </span>
                 </p>
               </div>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-                    Expenses
-                  </p>
-                  {kpis.expenseDeltaPct !== null && !privacyMode && (
-                    <span
-                      className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
-                        kpis.expenseDeltaPct <= 0
-                          ? 'bg-cf-pos-soft text-cf-pos'
-                          : 'bg-cf-neg-soft text-cf-neg'
-                      }`}
-                    >
-                      {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
-                      {kpis.expenseDeltaPct > 0 ? '+' : ''}
-                      {Math.round(kpis.expenseDeltaPct)}%
-                    </span>
-                  )}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
+                      Expenses
+                    </p>
+                    {kpis.expenseDeltaPct !== null && !privacyMode && (
+                      <span
+                        className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
+                          kpis.expenseDeltaPct <= 0
+                            ? 'bg-cf-pos-soft text-cf-pos'
+                            : 'bg-cf-neg-soft text-cf-neg'
+                        }`}
+                      >
+                        {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
+                        {kpis.expenseDeltaPct > 0 ? '+' : ''}
+                        {Math.round(kpis.expenseDeltaPct)}%
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap shrink-0">
+                    {visibleTransactions.length}{' '}
+                    {visibleTransactions.length === 1 ? 'entry' : 'entries'}
+                  </span>
                 </div>
                 <p
                   data-activity-out-total
-                  className="mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] whitespace-nowrap"
+                  data-activity-kpi-amount="expenses"
+                  title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+                  className="mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] whitespace-nowrap"
                 >
                   <span className="sm:hidden">
                     <MoneyText
@@ -2351,17 +2405,25 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       })}
                     />
                   </span>
-                  <span className="hidden sm:inline">
-                    <MoneyText value={formatCurrency(kpis.expenses, currency, {masked: privacyMode})} />
+                  <span className="hidden sm:inline xl:hidden">
+                    <MoneyText
+                      value={formatCurrency(kpis.expenses, currency, {
+                        compact: Math.abs(kpis.expenses) >= 100_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden xl:inline">
+                    <MoneyText
+                      value={formatCurrency(kpis.expenses, currency, {
+                        compact: Math.abs(kpis.expenses) >= 100_000_000,
+                        masked: privacyMode,
+                      })}
+                    />
                   </span>
                 </p>
               </div>
             </div>
-
-            <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap">
-              {visibleTransactions.length}{' '}
-              {visibleTransactions.length === 1 ? 'entry' : 'entries'}
-            </span>
           </div>
 
           {/* Mobile Collapsible Calendar */}

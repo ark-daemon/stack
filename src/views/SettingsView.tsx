@@ -62,7 +62,7 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {isSpaceInviteExpired, useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
@@ -265,7 +265,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     clearAllData,
     signOutUser,
   } = useFinance();
-  const {showToast} = useToast();
   const [cashflowPalette, setCashflowPalette] = useCashflowPalette();
   const prefersReduced = useReducedMotion();
 
@@ -311,7 +310,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setPushStatus(nextStatus);
         if (!res.ok) {
           triggerHaptic('warning');
-          showToast(res.reason || 'Could not enable daily log reminders.', {tone: 'danger'});
+          toast.error(res.reason || 'Could not enable daily log reminders.');
           return;
         }
         const nextPref: ReminderPreference = {
@@ -330,9 +329,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           });
         }
         triggerHaptic('success');
-        showToast(
-          `Daily log reminder on for ${formatReminderTime(nextPref.reminderHour, nextPref.reminderMinute)}`,
-          {tone: 'success'}
+        toast.success(
+          `Daily log reminder on for ${formatReminderTime(nextPref.reminderHour, nextPref.reminderMinute)}`
         );
       } else {
         const nextPref: ReminderPreference = {
@@ -353,7 +351,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }
         const nextStatus = await getPushStatus();
         setPushStatus(nextStatus);
-        showToast('Daily log reminder paused.');
+        toast('Daily log reminder paused.');
       }
     } finally {
       setDailyReminderBusy(false);
@@ -370,18 +368,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
     setDailyReminder(nextPref);
     triggerHaptic('selection');
-    await saveDailyReminderPref(user?.uid, nextPref);
-    showToast(`Daily reminder time set to ${formatReminderTime(hour, minute)}`, {tone: 'success'});
+    const savePromise = saveDailyReminderPref(user?.uid, nextPref);
+    toast.promise(savePromise, {
+      loading: 'Updating reminder time…',
+      success: () => {
+        triggerHaptic('success');
+        return `Daily reminder time set to ${formatReminderTime(hour, minute)}`;
+      },
+      error: 'Could not update reminder time.',
+    });
+    await savePromise;
   };
 
   const handleSendDailyReminderPreview = async () => {
-    const ok = await sendDailyReminderPreviewNotification();
-    if (ok) {
-      triggerHaptic('success');
-      showToast('Preview notification sent to your device.', {tone: 'success'});
-    } else {
-      triggerHaptic('warning');
-      showToast('Allow browser notifications first to preview the reminder.');
+    const previewPromise = sendDailyReminderPreviewNotification().then((ok) => {
+      if (!ok) {
+        throw new Error('Allow browser notifications first to preview the reminder.');
+      }
+      return ok;
+    });
+    toast.promise(previewPromise, {
+      loading: 'Sending preview notification…',
+      success: () => {
+        triggerHaptic('success');
+        return 'Preview notification sent to your device.';
+      },
+      error: (err) => {
+        triggerHaptic('warning');
+        return err instanceof Error ? err.message : 'Could not send preview notification.';
+      },
+    });
+    try {
+      await previewPromise;
+    } catch {
+      // handled in toast.promise
     }
   };
 
@@ -429,15 +449,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             pushEnabled: true,
           },
         });
-        showToast(
+        toast.success(
           res.subscribedToServer
             ? 'Device push alerts enabled and linked to this phone.'
-            : 'Device alerts enabled on this device.',
-          {tone: 'success'}
+            : 'Device alerts enabled on this device.'
         );
       } else {
         triggerHaptic('warning');
-        showToast(res.reason || 'Could not enable device alerts.', {tone: 'danger'});
+        toast.error(res.reason || 'Could not enable device alerts.');
       }
     } finally {
       setPushBusy(false);
@@ -456,24 +475,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
       const nextStatus = await getPushStatus();
       setPushStatus(nextStatus);
-      showToast('Device push alerts paused.');
+      toast('Device push alerts paused.');
     } finally {
       setPushBusy(false);
     }
   };
 
   const handleSendTestAlert = async () => {
-    const ok = await sendLocalSystemNotification(
+    const testPromise = sendLocalSystemNotification(
       'stakd alerts are active',
       'Bills due soon, loan reminders, and auto-deducted entries will appear right here.',
       '/'
-    );
-    if (ok) {
-      triggerHaptic('success');
-      showToast('Test notification sent to your device.', {tone: 'success'});
-    } else {
-      triggerHaptic('warning');
-      showToast('Enable Device Alerts first to send a test notification.');
+    ).then((ok) => {
+      if (!ok) {
+        throw new Error('Enable Device Alerts first to send a test notification.');
+      }
+      return ok;
+    });
+    toast.promise(testPromise, {
+      loading: 'Sending test notification…',
+      success: () => {
+        triggerHaptic('success');
+        return 'Test notification sent to your device.';
+      },
+      error: (err) => {
+        triggerHaptic('warning');
+        return err instanceof Error ? err.message : 'Could not send test notification.';
+      },
+    });
+    try {
+      await testPromise;
+    } catch {
+      // handled in toast.promise
     }
   };
 
@@ -556,7 +589,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const hapticsSupported = isHapticsSupported();
 
   const flashNotice = (msg: string) => {
-    showToast(msg, {tone: 'success'});
+    toast.success(msg);
   };
 
   const handleToggleHaptics = () => {
@@ -564,9 +597,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setHapticsEnabled(next);
     if (next) {
       triggerHaptic('selection');
-      showToast('Haptic feedback enabled.');
+      toast('Haptic feedback enabled.');
     } else {
-      showToast('Haptic feedback disabled.');
+      toast('Haptic feedback disabled.');
     }
   };
 
@@ -664,7 +697,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (isExportingCsv) return;
     if (exportTransactions.length === 0 && holdings.length === 0) {
       triggerHaptic('warning');
-      showToast('No transactions or holdings found in that date range.');
+      toast('No transactions or holdings found in that date range.');
       return;
     }
     if (exportResetTimerRef.current !== null) {
@@ -677,25 +710,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       stage: 'Preparing workspace data…',
       done: false,
     });
+    const exportPromise = exportCombinedDataCsvAsync(
+      exportTransactions,
+      holdings,
+      currency,
+      ({percent, stage}) => {
+        setExportState({kind: 'combined', percent, stage, done: percent >= 100});
+      },
+      dateFormat
+    );
+    toast.promise(exportPromise, {
+      loading: 'Exporting workspace CSV…',
+      success: () => {
+        triggerHaptic('success');
+        return `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) and ${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`;
+      },
+      error: () => {
+        triggerHaptic('warning');
+        return 'Could not generate the CSV export. Please try again.';
+      },
+    });
     try {
-      await exportCombinedDataCsvAsync(
-        exportTransactions,
-        holdings,
-        currency,
-        ({percent, stage}) => {
-          setExportState({kind: 'combined', percent, stage, done: percent >= 100});
-        },
-        dateFormat
-      );
-      triggerHaptic('success');
-      flashNotice(
-        `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) and ${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`
-      );
+      await exportPromise;
       scheduleExportReset();
     } catch {
       setExportState(null);
-      triggerHaptic('warning');
-      showToast('Could not generate the CSV export. Please try again.', {tone: 'danger'});
     }
   };
 
@@ -703,7 +742,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (isExportingCsv) return;
     if (exportTransactions.length === 0) {
       triggerHaptic('warning');
-      showToast('No transactions found in the selected date range.');
+      toast('No transactions found in the selected date range.');
       return;
     }
     if (exportResetTimerRef.current !== null) {
@@ -716,24 +755,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       stage: 'Preparing transactions…',
       done: false,
     });
+    const exportPromise = exportTransactionsCsvAsync(
+      exportTransactions,
+      currency,
+      ({percent, stage}) => {
+        setExportState({kind: 'transactions', percent, stage, done: percent >= 100});
+      },
+      dateFormat
+    );
+    toast.promise(exportPromise, {
+      loading: 'Exporting transactions CSV…',
+      success: () => {
+        triggerHaptic('success');
+        return `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) as CSV.`;
+      },
+      error: () => {
+        triggerHaptic('warning');
+        return 'Could not generate the transactions CSV. Please try again.';
+      },
+    });
     try {
-      await exportTransactionsCsvAsync(
-        exportTransactions,
-        currency,
-        ({percent, stage}) => {
-          setExportState({kind: 'transactions', percent, stage, done: percent >= 100});
-        },
-        dateFormat
-      );
-      triggerHaptic('success');
-      flashNotice(
-        `Exported ${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} (${resolvedExportBounds.label}) as CSV.`
-      );
+      await exportPromise;
       scheduleExportReset();
     } catch {
       setExportState(null);
-      triggerHaptic('warning');
-      showToast('Could not generate the transactions CSV. Please try again.', {tone: 'danger'});
     }
   };
 
@@ -741,7 +786,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (isExportingCsv) return;
     if (holdings.length === 0) {
       triggerHaptic('warning');
-      showToast('No portfolio holdings to export yet.');
+      toast('No portfolio holdings to export yet.');
       return;
     }
     if (exportResetTimerRef.current !== null) {
@@ -754,19 +799,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       stage: 'Preparing portfolio holdings…',
       done: false,
     });
+    const exportPromise = exportPortfolioCsvAsync(holdings, currency, ({percent, stage}) => {
+      setExportState({kind: 'portfolio', percent, stage, done: percent >= 100});
+    });
+    toast.promise(exportPromise, {
+      loading: 'Exporting portfolio CSV…',
+      success: () => {
+        triggerHaptic('success');
+        return `Exported ${holdings.length} portfolio ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`;
+      },
+      error: () => {
+        triggerHaptic('warning');
+        return 'Could not generate the portfolio CSV. Please try again.';
+      },
+    });
     try {
-      await exportPortfolioCsvAsync(holdings, currency, ({percent, stage}) => {
-        setExportState({kind: 'portfolio', percent, stage, done: percent >= 100});
-      });
-      triggerHaptic('success');
-      flashNotice(
-        `Exported ${holdings.length} portfolio ${holdings.length === 1 ? 'holding' : 'holdings'} as CSV.`
-      );
+      await exportPromise;
       scheduleExportReset();
     } catch {
       setExportState(null);
-      triggerHaptic('warning');
-      showToast('Could not generate the portfolio CSV. Please try again.', {tone: 'danger'});
     }
   };
 
@@ -806,16 +857,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!displayName.trim()) return;
     setBusyAction('name');
     try {
-      await updatePreferences({displayName: displayName.trim(), nameConfirmed: true});
-      flashNotice('Display name updated.');
+      const savePromise = updatePreferences({
+        displayName: displayName.trim(),
+        nameConfirmed: true,
+      });
+      toast.promise(savePromise, {
+        loading: 'Saving display name…',
+        success: () => {
+          triggerHaptic('success');
+          return 'Display name updated.';
+        },
+        error: 'Could not update display name.',
+      });
+      await savePromise;
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleCurrencyChange = async (next: CurrencyCode) => {
-    await updatePreferences({currency: next});
-    flashNotice(`Base display currency set to ${next}.`);
+    const savePromise = updatePreferences({currency: next});
+    toast.promise(savePromise, {
+      loading: `Switching base currency to ${next}…`,
+      success: `Base display currency set to ${next}.`,
+      error: 'Could not update base currency.',
+    });
+    await savePromise;
   };
 
   const handleCreateSpace = async (e: React.FormEvent) => {
@@ -827,14 +894,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setBusyAction('space');
     try {
-      const created = await createTogetherSpace(
+      const createPromise = createTogetherSpace(
         spaceNameInput.trim() || 'Shared Space',
         createInviteExpiry
       );
-      if (created) {
-        setSpaceNameInput('');
-        flashNotice(`"${created.name}" created. Share the invite link with your group.`);
-      }
+      toast.promise(createPromise, {
+        loading: 'Creating shared space…',
+        success: (created) => {
+          if (created) setSpaceNameInput('');
+          return created
+            ? `"${created.name}" created. Share the invite link with your group.`
+            : 'Shared space created.';
+        },
+        error: 'Could not create shared space.',
+      });
+      await createPromise;
     } finally {
       setBusyAction(null);
     }
@@ -845,11 +919,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const targetExpiry = expiryOverride ?? manageInviteExpiry;
     setBusyAction('invite');
     try {
-      const res = await regenerateSpaceInvite(togetherSpace.id, targetExpiry);
-      if (res.ok) {
-        triggerHaptic('success');
-        const label =
-          targetExpiry === 'never'
+      const regenPromise = regenerateSpaceInvite(togetherSpace.id, targetExpiry).then((res) => {
+        if (!res.ok) throw new Error(res.error || 'Could not regenerate invite link.');
+        return res;
+      });
+      toast.promise(regenPromise, {
+        loading: 'Refreshing invite link…',
+        success: () => {
+          triggerHaptic('success');
+          return targetExpiry === 'never'
             ? 'Invite link updated (never expires).'
             : `Invite link updated (expires in ${
                 targetExpiry === '24h'
@@ -858,9 +936,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     ? '7 days'
                     : '30 days'
               }).`;
-        flashNotice(label);
-      } else {
-        showToast(res.error || 'Could not regenerate invite link.', {tone: 'danger'});
+        },
+        error: (err) =>
+          err instanceof Error ? err.message : 'Could not regenerate invite link.',
+      });
+      try {
+        await regenPromise;
+      } catch {
+        // handled in toast.promise
       }
     } finally {
       setBusyAction(null);
@@ -871,12 +954,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!togetherSpace) return;
     setBusyAction('invite');
     try {
-      const res = await revokeSpaceInvite(togetherSpace.id);
-      if (res.ok) {
-        triggerHaptic('warning');
-        showToast('Invite link revoked. Old links can no longer join this space.');
-      } else {
-        showToast(res.error || 'Could not revoke invite link.', {tone: 'danger'});
+      const revokePromise = revokeSpaceInvite(togetherSpace.id).then((res) => {
+        if (!res.ok) throw new Error(res.error || 'Could not revoke invite link.');
+        return res;
+      });
+      toast.promise(revokePromise, {
+        loading: 'Revoking invite link…',
+        success: () => {
+          triggerHaptic('warning');
+          return 'Invite link revoked. Old links can no longer join this space.';
+        },
+        error: (err) =>
+          err instanceof Error ? err.message : 'Could not revoke invite link.',
+      });
+      try {
+        await revokePromise;
+      } catch {
+        // handled in toast.promise
       }
     } finally {
       setBusyAction(null);
@@ -892,7 +986,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (res.ok) {
         setDeleteAccountOpen(false);
         setDeleteConfirmInput('');
-        showToast('Your account and personal data have been permanently deleted.');
+        toast('Your account and personal data have been permanently deleted.');
       } else {
         setDeleteAccountError(res.error || 'Could not delete account right now.');
       }
@@ -1119,7 +1213,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => {
                     triggerHaptic('selection');
                     void setActiveSpace('mine');
-                    showToast('Switched to Personal (Just Me)');
+                    toast('Switched to Personal (Just Me)');
                   }}
                   className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                     !togetherSpace
@@ -1149,7 +1243,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => {
                         triggerHaptic('selection');
                         void setActiveSpace(sp.id);
-                        showToast(`Switched to ${sp.name}`);
+                        toast(`Switched to ${sp.name}`);
                       }}
                       className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                         active
@@ -1838,7 +1932,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       privacyMode ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -1879,7 +1973,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       hapticsEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -2191,7 +2285,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                     showSafeToSpend ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
@@ -2330,9 +2424,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => {
                         triggerHaptic('selection');
                         if (!hoursActive && (!Number.isFinite(parsedIncome) || parsedIncome <= 0) && !savedRate) {
-                          showToast('Enter your monthly take-home pay below and click Save.', {
-                            tone: 'default',
-                          });
+                          toast('Enter your monthly take-home pay below and click Save.');
                           return;
                         }
                         void updatePreferences({showHoursOfWork: !hoursActive});
@@ -2638,7 +2730,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <motion.div
                           initial={{scaleX: 0}}
                           animate={{scaleX: Math.max(0, Math.min(1, exportState.percent / 100))}}
-                          transition={{duration: 0.22, ease: [0.23, 1, 0.32, 1]}}
+                          transition={{duration: 0.22, ease: MOTION_EASINGS.easeOut}}
                           className="h-full w-full origin-left rounded-full bg-brand-track"
                         />
                       </div>

@@ -88,7 +88,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
                 onChangeSubTab('accounts');
               }
             }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+            className={`no-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
               subTab === 'accounts'
                 ? 'seg-pill-active'
                 : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
@@ -110,7 +110,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
                 onChangeSubTab('portfolio');
               }
             }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+            className={`no-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
               subTab === 'portfolio'
                 ? 'seg-pill-active'
                 : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'

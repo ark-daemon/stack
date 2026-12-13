@@ -150,9 +150,7 @@ function syncRootSheetDepth() {
   if (!canvas) return;
   if (maxDepth <= 0.001 || prefersReducedMotion()) {
     canvas.style.removeProperty('transform');
-    canvas.style.removeProperty('will-change');
   } else {
-    canvas.style.willChange = 'transform';
     canvas.style.transform = `scale(${(1 - maxDepth * 0.014).toFixed(5)})`;
   }
 }

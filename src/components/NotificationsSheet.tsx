@@ -13,7 +13,7 @@ import {
 } from './icons';
 import {MoneyText} from './MoneyText';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   getNextLoanDueDate,
   isAccountLowBalance,
@@ -72,7 +72,6 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     autoDeductedNotices,
     dismissAutoDeductedNotice,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [payingId, setPayingId] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
@@ -151,19 +150,22 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     setPayingId(item.id);
     try {
       const createdTx = await markRecurringPaid(item);
-      showToast(
-        `${item.type === 'income' ? 'Logged' : 'Paid'}: ${item.title}`,
-        createdTx
+      triggerHaptic('success');
+      toast.success(`${item.type === 'income' ? 'Logged' : 'Paid'}: ${item.title}`, {
+        duration: 5000,
+        ...(createdTx
           ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                await deleteTransaction(createdTx);
-                showToast(`Undid ${item.title}`);
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(createdTx).then(() => {
+                    toast(`Undid ${item.title}`);
+                  });
+                },
               },
             }
-          : {tone: 'success'}
-      );
+          : {}),
+      });
     } finally {
       setPayingId(null);
     }
@@ -182,9 +184,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
           'stakd alerts are on',
           'You will get outside-app notifications for upcoming bills, loans, and low balances.'
         );
-        showToast('Device alerts enabled!', {tone: 'success'});
+        triggerHaptic('success');
+        toast.success('Device alerts enabled!');
       } else if (res.reason) {
-        showToast(res.reason, {tone: 'danger', durationMs: 5000});
+        triggerHaptic('warning');
+        toast.error(res.reason, {duration: 5000});
       }
     } finally {
       setEnablingPush(false);
@@ -285,7 +289,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     onClick={async () => {
                       await deleteTransaction(notice.tx);
                       dismissAutoDeductedNotice(notice.id);
-                      showToast(`Undid auto-deduct for ${notice.title}`);
+                      toast(`Undid auto-deduct for ${notice.title}`);
                     }}
                     className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl bg-[#EFEBFD] dark:bg-[#231B42] px-2.5 text-[11px] font-semibold text-brand-ink"
                   >

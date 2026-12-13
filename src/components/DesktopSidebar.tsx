@@ -29,6 +29,7 @@ import {
 } from './icons';
 import {StakdMark} from './StakdMark';
 import {FloatingPopover} from './FloatingPopover';
+import {Tooltip} from './Tooltip';
 import {useFinanceLedger} from '../context/FinanceContext';
 import {getInitials} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
@@ -263,10 +264,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   ];
 
   const navItemClass = (active: boolean) =>
-    `no-press w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-120 ${
+    `no-press w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border px-2.5 text-[13px] font-medium ${
       active
-        ? 'bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
-        : 'text-[#4A4858] dark:text-[#B0AEB9] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6]'
+        ? 'border-transparent bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+        : 'border-transparent text-[#4A4858] dark:text-[#B0AEB9] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6]'
     }`;
 
   return (
@@ -307,7 +308,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           }}
           aria-label="Switch active space"
           title={togetherSpace ? togetherSpace.name : 'Personal (Just Me)'}
-          className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
+          className="w-full min-h-[36px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             {togetherSpace ? (
@@ -390,7 +391,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 triggerHaptic('selection');
                 setCustomizeOpen((v) => !v);
               }}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
+              className="rounded-md px-1.5 py-0.5 pointer-coarse:min-h-[40px] pointer-coarse:px-2.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
             >
               Customize
             </button>
@@ -447,7 +448,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 triggerHaptic('selection');
                 onOpenTrackMore();
               }}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
+              className="rounded-md px-1.5 py-0.5 pointer-coarse:min-h-[40px] pointer-coarse:px-2.5 text-[11px] font-medium text-[#76728C] dark:text-[#9A9AA3] hover:text-brand-ink dark:hover:text-[#D5CFFF] hover:bg-[#F3F2F8] dark:hover:bg-white/[0.06] transition-colors"
             >
               Manage
             </button>
@@ -504,10 +505,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             onClick={() => onNavigate('settings')}
             aria-current={activeTab === 'settings' ? 'page' : undefined}
             aria-label={`Open Settings for ${userDisplayName}`}
-            className={`no-press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors ${
+            className={`no-press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl border px-2 py-1.5 text-left transition-colors ${
               activeTab === 'settings'
-                ? 'bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
-                : 'text-[#1E1D26] dark:text-[#F4F4F6] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05]'
+                ? 'border-transparent bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                : 'border-transparent text-[#1E1D26] dark:text-[#F4F4F6] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05]'
             }`}
           >
             <span
@@ -526,20 +527,24 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             </span>
           </button>
 
-          <button
-            type="button"
-            data-sidebar-theme-btn
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0E0E11] border border-[rgba(23,21,46,0.08)] dark:border-white/[0.08] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1C1C21] transition-colors"
+          <Tooltip
+            label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            side="top"
           >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+            <button
+              type="button"
+              data-sidebar-theme-btn
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0E0E11] border border-[var(--border-subtle)] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1B1B24]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -597,44 +602,50 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                   </span>
 
                   <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      type="button"
-                      data-move-up={item.key}
-                      disabled={idx === 0}
-                      onClick={() => moveTool(item.key, -1)}
-                      aria-label={`Move ${item.label} up`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition-colors"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      data-move-down={item.key}
-                      disabled={idx === orderedTools.length - 1}
-                      onClick={() => moveTool(item.key, 1)}
-                      aria-label={`Move ${item.label} down`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition-colors"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      data-toggle-visibility={item.key}
-                      aria-pressed={!isHidden}
-                      aria-label={isHidden ? `Show ${item.label}` : `Hide ${item.label}`}
-                      onClick={() => toggleToolVisibility(item.key)}
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
-                        isHidden
-                          ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[#1C1C21]'
-                          : 'text-brand-ink bg-accent/70 hover:bg-accent'
-                      }`}
-                    >
-                      {isHidden ? (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Eye className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                    <Tooltip label={`Move ${item.label} up`} disabled={idx === 0}>
+                      <button
+                        type="button"
+                        data-move-up={item.key}
+                        disabled={idx === 0}
+                        onClick={() => moveTool(item.key, -1)}
+                        aria-label={`Move ${item.label} up`}
+                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip label={`Move ${item.label} down`} disabled={idx === orderedTools.length - 1}>
+                      <button
+                        type="button"
+                        data-move-down={item.key}
+                        disabled={idx === orderedTools.length - 1}
+                        onClick={() => moveTool(item.key, 1)}
+                        aria-label={`Move ${item.label} down`}
+                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip label={isHidden ? `Show ${item.label}` : `Hide ${item.label}`}>
+                      <button
+                        type="button"
+                        data-toggle-visibility={item.key}
+                        aria-pressed={!isHidden}
+                        aria-label={isHidden ? `Show ${item.label}` : `Hide ${item.label}`}
+                        onClick={() => toggleToolVisibility(item.key)}
+                        className={`flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg ${
+                          isHidden
+                            ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[#1C1C21]'
+                            : 'text-brand-ink bg-accent/70 hover:bg-accent'
+                        }`}
+                      >
+                        {isHidden ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
               );

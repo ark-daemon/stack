@@ -6,7 +6,7 @@ import {StakdMark} from './CategoryIcon';
 import {GoogleSignInButton} from './GoogleSignInButton';
 import type {LegalDocTab} from './LegalCenterModal';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {triggerHaptic} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
@@ -36,7 +36,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     signInWithGoogleToken,
     signInWithMagicLink,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [email, setEmail] = useState('');
   const [sendingLink, setSendingLink] = useState(false);
@@ -117,7 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       triggerHaptic('success');
       setSentEmail(cleaned);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      showToast(`Sign-in link sent to ${cleaned}`, {tone: 'success'});
+      toast.success(`Sign-in link sent to ${cleaned}`);
     } finally {
       setSendingLink(false);
     }
@@ -166,7 +165,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <span className="h-10 w-10 shrink-0" aria-hidden="true" />
           <div className="sm:hidden flex justify-center">
             <div
-              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[var(--ease-out)] ${
                 isDragging
                   ? 'scale-x-[1.2] bg-[#9A95B2] dark:bg-[#5B5578]'
                   : 'scale-x-100 bg-[#D4D0E5] dark:bg-[#332E4A]'

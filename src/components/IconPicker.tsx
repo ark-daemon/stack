@@ -1,5 +1,5 @@
 import React, {Suspense, lazy, useEffect, useMemo, useState} from 'react';
-import {AnimatePresence, motion} from 'motion/react';
+import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {ChevronDown, Search, X} from './icons';
 import {
   CATEGORY_ICON_OPTIONS,
@@ -57,6 +57,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
   );
   const [search, setSearch] = useState('');
   const isDark = useDocumentDarkMode();
+  const prefersReduced = useReducedMotion();
 
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.indigo;
   const query = search.trim().toLowerCase();
@@ -124,7 +125,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
         <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-ink shrink-0">
           <span>{open ? 'Hide' : 'Choose icon'}</span>
           <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+            className={`h-3.5 w-3.5 transition-transform duration-150 ease-[var(--ease-out)] ${open ? 'rotate-180' : ''}`}
           />
         </span>
       </button>
@@ -134,9 +135,9 @@ export const IconPicker: React.FC<IconPickerProps> = ({
         {open && !disabled && (
           <motion.div
             key="icon-picker-tray"
-            initial={{opacity: 0, y: -4}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0, y: -4}}
+            initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
+            animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0}}
+            exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
             transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
           >
             <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#111114] p-2.5 sm:p-3 space-y-2.5 shadow-sm">

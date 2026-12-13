@@ -16,7 +16,7 @@ import {DatePicker} from './DatePicker';
 import {SelectDropdown, type SelectOption} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {formatCurrency, getTodayISO, makeSafeDocId} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
@@ -62,7 +62,6 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
     savePaydaySplitPlan,
     executePaydaySplit,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [variant, setVariant] = useState<'regular' | 'bonus'>('regular');
   const [netPayText, setNetPayText] = useState('');
@@ -294,9 +293,10 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         items,
       });
       triggerHaptic('success');
-      showToast('Payday split plan saved', {tone: 'success'});
+      toast.success('Payday split plan saved');
     } catch {
-      showToast('Could not save payday split plan', {tone: 'danger'});
+      triggerHaptic('warning');
+      toast.error('Could not save payday split plan');
     } finally {
       setSavingPlan(false);
     }
@@ -307,6 +307,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
       return;
     }
     setRunning(true);
+    const splitToastId = toast.loading('Running payday split…');
     try {
       const res = await executePaydaySplit({
         netPay: parsedNetPay,
@@ -328,15 +329,16 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
       if (res.goalsCount > 0) {
         parts.push(`${res.goalsCount} ${res.goalsCount === 1 ? 'goal' : 'goals'}`);
       }
-      showToast(
+      toast.success(
         parts.length > 0 ? `Payday split done: ${parts.join(', ')}` : 'Payday split plan updated',
-        {tone: 'success'}
+        {id: splitToastId}
       );
       onCompleted?.();
       onClose();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to run payday split', {
-        tone: 'danger',
+      triggerHaptic('warning');
+      toast.error(err instanceof Error ? err.message : 'Failed to run payday split', {
+        id: splitToastId,
       });
     } finally {
       setRunning(false);
@@ -579,7 +581,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                       <div
                         key={row.item.id}
                         style={{width: `${Math.min(100, row.sharePct)}%`}}
-                        className={`h-full ${SEGMENT_COLORS[idx % SEGMENT_COLORS.length]} transition-[width] duration-150`}
+                        className={`h-full ${SEGMENT_COLORS[idx % SEGMENT_COLORS.length]}`}
                         title={`${row.item.label}: ${formatCurrency(row.computedAmount, activeCurrency)}`}
                       />
                     ) : null

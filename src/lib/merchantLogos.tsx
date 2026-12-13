@@ -592,11 +592,11 @@ export interface MerchantLogoProps {
 
 const MERCHANT_SIZE: Record<
   NonNullable<MerchantLogoProps['size']>,
-  {box: string; text: string; icon: string}
+  {box: string; text: string; icon: string; px: number}
 > = {
-  xs: {box: 'h-6 w-6 rounded-lg', text: 'text-[10px]', icon: 'h-3.5 w-3.5'},
-  sm: {box: 'h-9 w-9 rounded-xl', text: 'text-xs', icon: 'h-4 w-4'},
-  md: {box: 'h-10 w-10 rounded-2xl', text: 'text-xs', icon: 'h-4.5 w-4.5'},
+  xs: {box: 'h-6 w-6 rounded-lg', text: 'text-[10px]', icon: 'h-3.5 w-3.5', px: 24},
+  sm: {box: 'h-9 w-9 rounded-xl', text: 'text-xs', icon: 'h-4 w-4', px: 36},
+  md: {box: 'h-10 w-10 rounded-2xl', text: 'text-xs', icon: 'h-4.5 w-4.5', px: 40},
 };
 
 export const MerchantLogo: React.FC<MerchantLogoProps> = ({
@@ -624,6 +624,8 @@ export const MerchantLogo: React.FC<MerchantLogoProps> = ({
           <img
             src="/logos/maribank.webp"
             alt=""
+            width={dims.px}
+            height={dims.px}
             aria-hidden="true"
             loading="lazy"
             decoding="async"
@@ -649,6 +651,8 @@ export const MerchantLogo: React.FC<MerchantLogoProps> = ({
         <img
           src={cdnUrl}
           alt={spec.label ?? name ?? ''}
+          width={dims.px}
+          height={dims.px}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
