@@ -622,7 +622,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (timeframe !== tf) triggerHaptic('selection');
                   setTimeframe(tf);
                 }}
-                className={`relative min-h-[34px] rounded-xl px-1.5 sm:px-2.5 tabular-nums text-[11px] sm:text-xs font-semibold transition-colors duration-150 ${
+                className={`no-press relative min-h-[34px] rounded-xl px-1.5 sm:px-2.5 tabular-nums text-[11px] sm:text-xs font-semibold ${
                   timeframe === tf
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -639,7 +639,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             fallback={
               <div
                 aria-busy="true"
-                className="h-full w-full rounded-2xl bg-white/55 dark:bg-white/[0.04] animate-pulse"
+                className="h-full w-full rounded-2xl bg-white/55 dark:bg-white/[0.04]"
               />
             }
           >

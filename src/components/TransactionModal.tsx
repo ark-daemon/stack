@@ -804,7 +804,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       }`}
                     >
                       <span
-                        className={`inline-block h-3 w-3 rounded-full bg-white dark:bg-[#141224] transition-transform duration-150 ${
+                        className={`inline-block h-3 w-3 rounded-full bg-white dark:bg-[#141224] transition-transform duration-150 ease-[var(--ease-out)] ${
                           keepOpenAfterSave ? 'translate-x-3' : 'translate-x-0'
                         }`}
                       />

@@ -21,7 +21,7 @@ import {
   Wallet,
   X,
 } from './icons';
-import {AnimatePresence, motion} from 'motion/react';
+import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
 import {CategoryIcon} from './CategoryIcon';
 import {StakdMark} from './StakdMark';
@@ -213,6 +213,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     logRoutinePreset,
   } = useFinanceActions();
   const {showToast} = useToast();
+  const prefersReduced = useReducedMotion();
 
   const initialDraft = useMemo(() => readQuickEntryDraft(), []);
 
@@ -1285,7 +1286,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         >
           <div className="sm:hidden pb-0.5 flex justify-center">
             <div
-              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[var(--ease-out)] ${
                 isDragging
                   ? 'scale-x-[1.2] bg-primary'
                   : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
@@ -2147,9 +2148,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 {moreOptionsOpen && (
                   <motion.div
                     key="qe-more-options"
-                    initial={{opacity: 0, y: -4}}
-                    animate={{opacity: 1, y: 0}}
-                    exit={{opacity: 0, y: -4}}
+                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
+                    animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0}}
+                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                   >
                     <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC]/75 dark:bg-[#0E0E11]/80 p-3.5 space-y-3">
@@ -2339,7 +2340,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               }`}
                             >
                               <span
-                                className={`inline-block h-3 w-3 rounded-full bg-white transition-transform ${
+                                className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
                                   isRecurring ? 'translate-x-3' : 'translate-x-0'
                                 }`}
                               />
@@ -2563,7 +2564,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ${
+                    className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
                       keepOpenAfterSave ? 'translate-x-3' : 'translate-x-0'
                     }`}
                   />

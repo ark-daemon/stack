@@ -61,7 +61,7 @@ interface PaletteItem {
 
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   open,
-  instant = false,
+  instant = true,
   onClose,
   onNavigate,
   onAddTransaction,
@@ -103,13 +103,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     if (!open) return;
     setQueryText('');
     setSelectedIndex(0);
-    if (instant) {
-      inputRef.current?.focus();
-      return;
-    }
-    const timer = setTimeout(() => inputRef.current?.focus(), 20);
-    return () => clearTimeout(timer);
-  }, [open, instant]);
+    inputRef.current?.focus();
+  }, [open]);
 
   const items = useMemo<PaletteItem[]>(() => {
     const q = queryText.trim().toLowerCase();
@@ -512,7 +507,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     type="button"
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={item.action}
-                    className={`flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
+                    className={`no-press flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left ${
                       active
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-[#111820] dark:text-[#F1F5F9]'
                         : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'

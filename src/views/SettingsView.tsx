@@ -1838,7 +1838,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       privacyMode ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -1879,7 +1879,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       hapticsEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -2191,7 +2191,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                     showSafeToSpend ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
@@ -2638,7 +2638,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <motion.div
                           initial={{scaleX: 0}}
                           animate={{scaleX: Math.max(0, Math.min(1, exportState.percent / 100))}}
-                          transition={{duration: 0.22, ease: [0.23, 1, 0.32, 1]}}
+                          transition={{duration: 0.22, ease: MOTION_EASINGS.easeOut}}
                           className="h-full w-full origin-left rounded-full bg-brand-track"
                         />
                       </div>

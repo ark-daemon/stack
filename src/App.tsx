@@ -757,7 +757,6 @@ const StakdShell: React.FC = () => {
   const [reopenQuickEntryAfterRoutine, setReopenQuickEntryAfterRoutine] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [paletteInstant, setPaletteInstant] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -988,7 +987,6 @@ const StakdShell: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setPaletteInstant(true);
         setPaletteOpen((prev) => !prev);
         return;
       }
@@ -1068,7 +1066,6 @@ const StakdShell: React.FC = () => {
     } else if (type === 'open-notifications') {
       setNotificationsOpen(true);
     } else if (type === 'command-palette') {
-      setPaletteInstant(false);
       setPaletteOpen(true);
     }
   }, []);
@@ -1550,7 +1547,7 @@ const StakdShell: React.FC = () => {
                   onPointerDown={() => prefetchTabChunk(item.key)}
                   onClick={() => navigateTo(item.key)}
                   aria-current={item.active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border transition-colors duration-150 ${
+                  className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border ${
                     item.active
                       ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
                       : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
@@ -1576,7 +1573,7 @@ const StakdShell: React.FC = () => {
               }}
               aria-expanded={mobileMoreOpen}
               aria-label="More"
-              className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
+              className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
                 isMobileMoreTabActive
                   ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
                   : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
@@ -1978,7 +1975,7 @@ const StakdShell: React.FC = () => {
         <LazyModalGate open={paletteOpen}>
           <CommandPaletteModal
             open={paletteOpen}
-            instant={paletteInstant}
+            instant
             onClose={() => setPaletteOpen(false)}
             onNavigate={navigateTo}
             onAddTransaction={openQuickEntry}
@@ -2028,10 +2025,14 @@ const StakdShell: React.FC = () => {
           {pausedTour && !tourOpen && (
             <motion.div
               key="paused-tour-pill"
-              initial={{opacity: 0, y: -12, scale: 0.95}}
-              animate={{opacity: 1, y: 0, scale: 1}}
-              exit={{opacity: 0, y: -10, scale: 0.95}}
-              transition={FLUID_SPRINGS.disclosure}
+              initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -12, scale: 0.95}}
+              animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
+              exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -10, scale: 0.95}}
+              transition={
+                prefersReduced
+                  ? {duration: 0.16, ease: MOTION_EASINGS.easeOut}
+                  : FLUID_SPRINGS.disclosure
+              }
               style={{transformOrigin: 'top center'}}
               className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >

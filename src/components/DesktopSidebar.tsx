@@ -263,7 +263,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   ];
 
   const navItemClass = (active: boolean) =>
-    `no-press w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border px-2.5 text-[13px] font-medium transition-colors duration-120 ${
+    `no-press w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border px-2.5 text-[13px] font-medium ${
       active
         ? 'border-transparent bg-primary text-primary-foreground dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
         : 'border-transparent text-[#4A4858] dark:text-[#B0AEB9] hover:bg-[#F4F3FB] dark:hover:bg-white/[0.05] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6]'

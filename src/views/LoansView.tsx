@@ -326,7 +326,7 @@ export const LoansView: React.FC = () => {
                   if (sortMode !== 'fee') triggerHaptic('selection');
                   setSortMode('fee');
                 }}
-                className={`relative min-h-[34px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                className={`no-press relative min-h-[34px] rounded-xl px-3 text-xs font-medium whitespace-nowrap ${
                   sortMode === 'fee'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -340,7 +340,7 @@ export const LoansView: React.FC = () => {
                   if (sortMode !== 'due') triggerHaptic('selection');
                   setSortMode('due');
                 }}
-                className={`relative min-h-[34px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                className={`no-press relative min-h-[34px] rounded-xl px-3 text-xs font-medium whitespace-nowrap ${
                   sortMode === 'due'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'

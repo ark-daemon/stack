@@ -579,7 +579,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                       <div
                         key={row.item.id}
                         style={{width: `${Math.min(100, row.sharePct)}%`}}
-                        className={`h-full ${SEGMENT_COLORS[idx % SEGMENT_COLORS.length]} transition-[width] duration-150`}
+                        className={`h-full ${SEGMENT_COLORS[idx % SEGMENT_COLORS.length]}`}
                         title={`${row.item.label}: ${formatCurrency(row.computedAmount, activeCurrency)}`}
                       />
                     ) : null

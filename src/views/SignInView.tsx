@@ -1033,7 +1033,7 @@ const SignInPage: React.FC<{
               }}
             >
               <div ref={contentMeasureRef} className="px-6 py-8 sm:px-9 sm:py-10">
-                <AnimatePresence mode="wait" initial={false}>
+                <AnimatePresence mode="popLayout" initial={false}>
                   {sentEmail ? (
                     <motion.div
                       key="sent"
@@ -1369,7 +1369,7 @@ export const SignInView: React.FC = () => {
         }
       `}</style>
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {page === 'hero' ? (
           <motion.div
             key="hero-page"

@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import {MOTION_EASINGS} from '../lib/fluidPhysics';
+import {prefersReducedMotion} from '../lib/fluidPhysics';
 import {computePopoverPosition, type PopoverLayout} from '../lib/popoverPosition';
 
 export {computePopoverPosition, type PopoverLayout};
@@ -18,6 +17,8 @@ interface FloatingPopoverProps {
   children: React.ReactNode;
 }
 
+const POPOVER_TRANSITION_MS = 140;
+
 export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   open,
   anchorRef,
@@ -30,8 +31,29 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   children,
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const [rendered, setRendered] = useState(open);
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [coords, setCoords] = useState<PopoverLayout | null>(null);
-  const prefersReduced = useReducedMotion();
+
+  const exitTimerRef = useRef<number | null>(null);
+  const enterRafRef = useRef<number | null>(null);
+  const lastCoordsRef = useRef<PopoverLayout | null>(null);
+  const lastChildrenRef = useRef<React.ReactNode>(null);
+  const closeOnEscapeRef = useRef(false);
+
+  const reduced = prefersReducedMotion();
+
+  const clearTimers = useCallback(() => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    if (enterRafRef.current !== null) {
+      window.cancelAnimationFrame(enterRafRef.current);
+      enterRafRef.current = null;
+    }
+  }, []);
 
   const calculateLayout = useCallback((): PopoverLayout | null => {
     const anchor = anchorRef.current;
@@ -61,6 +83,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   const updatePosition = useCallback(() => {
     const next = calculateLayout();
     if (!next) return;
+    lastCoordsRef.current = next;
     setCoords((prev) => {
       if (
         prev &&
@@ -80,15 +103,57 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     });
   }, [calculateLayout]);
 
+  // Keep snapshot of live children while open so conditional callers don't blank mid-exit
+  if (open) {
+    lastChildrenRef.current = children;
+  }
+
   useLayoutEffect(() => {
-    if (!open) {
-      setCoords(null);
+    clearTimers();
+
+    if (open) {
+      closeOnEscapeRef.current = false;
+      setSettled(false);
+      updatePosition();
+
+      if (!rendered) {
+        setRendered(true);
+        setEntered(false);
+      }
+
+      // Kick CSS transition on next frame (reverses seamlessly from live values if interrupting close)
+      enterRafRef.current = window.requestAnimationFrame(() => {
+        enterRafRef.current = null;
+        updatePosition();
+        setEntered(true);
+      });
       return;
     }
-    updatePosition();
-    const raf = window.requestAnimationFrame(updatePosition);
-    return () => window.cancelAnimationFrame(raf);
-  }, [open, updatePosition]);
+
+    if (!rendered) return;
+
+    // Closing: immediately start reversible CSS transition & drop pointer-events on frame 0
+    setSettled(false);
+    setEntered(false);
+
+    if (closeOnEscapeRef.current) {
+      closeOnEscapeRef.current = false;
+      const anchorEl = anchorRef.current;
+      if (anchorEl && anchorEl.isConnected) {
+        anchorEl.focus({preventScroll: true});
+      }
+    }
+
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = null;
+      lastChildrenRef.current = null;
+      lastCoordsRef.current = null;
+      setCoords(null);
+      setRendered(false);
+    }, POPOVER_TRANSITION_MS + 30);
+  }, [open, rendered, anchorRef, clearTimers, updatePosition]);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +169,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        closeOnEscapeRef.current = true;
         onClose();
       }
     };
@@ -140,65 +206,64 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     };
   }, [open, anchorRef, onClose, updatePosition]);
 
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || (!rendered && !open)) return null;
 
-  // Compute initial layout synchronously on the opening render frame so motion `initial` animates immediately from trigger
-  const activeCoords = open ? (coords ?? calculateLayout()) : null;
+  const activeCoords = open
+    ? (coords ?? lastCoordsRef.current ?? calculateLayout())
+    : (lastCoordsRef.current ?? coords);
+
+  if (!activeCoords) return null;
+
+  const isVisible = open && entered;
+  const closedTransform = reduced
+    ? 'none'
+    : `translate3d(${(activeCoords.fromX * (open ? 1 : 0.7)).toFixed(1)}px, ${(
+        activeCoords.fromY * (open ? 1 : 0.7)
+      ).toFixed(1)}px, 0) scale(0.94)`;
+  const openTransform = reduced || settled ? 'none' : 'translate3d(0px, 0px, 0) scale(1)';
 
   return createPortal(
-    <AnimatePresence>
-      {open && activeCoords && (
-        <motion.div
-          ref={popoverRef}
-          data-placement={activeCoords.placement}
-          data-origin-source="trigger"
-          initial={
-            prefersReduced
-              ? {opacity: 0}
-              : {
-                  opacity: 0,
-                  scale: 0.94,
-                  x: activeCoords.fromX,
-                  y: activeCoords.fromY,
-                }
-          }
-          animate={prefersReduced ? {opacity: 1} : {opacity: 1, scale: 1, x: 0, y: 0}}
-          exit={
-            prefersReduced
-              ? {opacity: 0}
-              : {
-                  opacity: 0,
-                  scale: 0.94,
-                  x: activeCoords.fromX * 0.7,
-                  y: activeCoords.fromY * 0.7,
-                }
-          }
-          transition={{duration: 0.09, ease: MOTION_EASINGS.easeOut}}
-          onAnimationComplete={() => {
-            if (open && popoverRef.current) {
-              popoverRef.current.style.transform = 'none';
-            }
-          }}
-          style={{
-            position: 'fixed',
-            top: Math.round(activeCoords.top),
-            left: Math.round(activeCoords.left),
-            width: activeCoords.width ? Math.round(activeCoords.width) : undefined,
-            minWidth: activeCoords.width ? undefined : minWidth,
-            maxWidth: `min(${maxWidth}px, calc(100vw - 24px))`,
-            maxHeight: Math.round(activeCoords.maxHeight),
-            '--popover-max-h': `${Math.round(activeCoords.maxHeight)}px`,
-            zIndex: 9999,
-            transformOrigin: `${Math.round(activeCoords.originX)}px ${activeCoords.originY}`,
-          } as React.CSSProperties}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#1B1B20] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_18px_48px_-12px_rgba(21,16,42,0.22),0_4px_14px_-4px_rgba(21,16,42,0.08)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.74),0_6px_18px_-4px_rgba(0,0,0,0.5)] ${className}`}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>,
+    <div
+      ref={popoverRef}
+      data-placement={activeCoords.placement}
+      data-origin-source="trigger"
+      data-open={isVisible ? 'true' : 'false'}
+      onTransitionEnd={(e) => {
+        if (e.target !== popoverRef.current) return;
+        if (open && entered) {
+          setSettled(true);
+        } else if (!open) {
+          clearTimers();
+          lastChildrenRef.current = null;
+          lastCoordsRef.current = null;
+          setCoords(null);
+          setRendered(false);
+        }
+      }}
+      style={{
+        position: 'fixed',
+        top: Math.round(activeCoords.top),
+        left: Math.round(activeCoords.left),
+        width: activeCoords.width ? Math.round(activeCoords.width) : undefined,
+        minWidth: activeCoords.width ? undefined : minWidth,
+        maxWidth: `min(${maxWidth}px, calc(100vw - 24px))`,
+        maxHeight: Math.round(activeCoords.maxHeight),
+        '--popover-max-h': `${Math.round(activeCoords.maxHeight)}px`,
+        zIndex: 9999,
+        transformOrigin: `${Math.round(activeCoords.originX)}px ${activeCoords.originY}`,
+        opacity: isVisible ? 1 : 0,
+        transform: isVisible ? openTransform : closedTransform,
+        transition: reduced
+          ? `opacity ${POPOVER_TRANSITION_MS}ms var(--ease-out)`
+          : `transform ${POPOVER_TRANSITION_MS}ms var(--ease-out), opacity ${POPOVER_TRANSITION_MS}ms var(--ease-out)`,
+        pointerEvents: open ? 'auto' : 'none',
+      } as React.CSSProperties}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#1B1B20] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_18px_48px_-12px_rgba(21,16,42,0.22),0_4px_14px_-4px_rgba(21,16,42,0.08)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.74),0_6px_18px_-4px_rgba(0,0,0,0.5)] ${className}`}
+    >
+      {open ? children : lastChildrenRef.current}
+    </div>,
     document.body
   );
 };

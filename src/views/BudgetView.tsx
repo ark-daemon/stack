@@ -961,7 +961,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search merchant or #tag..."
-                className="filter-input-compact w-full sm:w-64 lg:w-52 lg:focus:w-64 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition-[width,border-color]"
+                className="filter-input-compact w-full sm:w-64 lg:w-56 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -974,7 +974,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     if (typeFilter !== tab) triggerHaptic('selection');
                     setTypeFilter(tab);
                   }}
-                  className={`relative min-h-[36px] rounded-xl px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
+                  className={`no-press relative min-h-[36px] rounded-xl px-3 text-xs font-medium whitespace-nowrap ${
                     typeFilter === tab
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'

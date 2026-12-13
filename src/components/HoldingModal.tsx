@@ -1041,7 +1041,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                     alreadyOwned ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />

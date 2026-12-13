@@ -1387,7 +1387,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   triggerHaptic('selection');
                   setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso));
                 }}
-                className={`flex min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] min-w-0 overflow-hidden flex-col items-center justify-between rounded-2xl border px-0.5 sm:px-1 xl:px-1.5 py-2.5 text-center transition-colors ${
+                className={`no-press flex min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] min-w-0 overflow-hidden flex-col items-center justify-between rounded-2xl border px-0.5 sm:px-1 xl:px-1.5 py-2.5 text-center ${
                   isSelected
                     ? 'border-[1.5px] border-brand-ink bg-accent ring-1 ring-brand-ink/30'
                     : isToday
@@ -1536,7 +1536,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               setTxModalOpen(true);
             }
           }}
-          className={`w-full rounded-xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] transition-colors duration-100 cursor-pointer ${
+          className={`no-press w-full rounded-xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] cursor-pointer ${
             isCompact ? 'px-2 sm:px-2.5 py-2' : 'px-2 sm:px-2.5 py-3'
           }`}
         >
@@ -1953,7 +1953,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   type="button"
                   onClick={() => handleSetDensity(opt.id)}
                   aria-pressed={density === opt.id}
-                  className={`min-h-[32px] rounded-xl px-2.5 text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
+                  className={`no-press min-h-[32px] rounded-xl px-2.5 text-xs font-semibold whitespace-nowrap ${
                     density === opt.id
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
@@ -2005,8 +2005,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         {/* Full-Width Desktop Single-Row Compact Filter Bar */}
         <div className="hidden lg:flex flex-wrap items-center gap-2">
-          {/* 1. Search Input (compact w-52 expanding to w-64 on desktop focus) */}
-          <div className="relative flex-none w-52 focus-within:w-64 transition-[width] duration-150">
+          {/* 1. Search Input (static width so "/" keyboard focus never shifts neighboring filters) */}
+          <div className="relative flex-none w-56">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-[13px] w-[13px] text-[#738291] dark:text-[#9A9AA3]" />
             <input
               ref={searchInputRef}

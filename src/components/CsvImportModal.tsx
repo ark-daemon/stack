@@ -1051,7 +1051,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       updateBalances ? 'translate-x-5' : 'translate-x-0.5'
                     }`}
                   />
@@ -1080,7 +1080,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     }`}
                   >
                     <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                         includeDuplicates ? 'translate-x-5' : 'translate-x-0.5'
                       }`}
                     />
@@ -1116,7 +1116,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     }`}
                   >
                     <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                         createMissingCategories ? 'translate-x-5' : 'translate-x-0.5'
                       }`}
                     />

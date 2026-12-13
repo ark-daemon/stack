@@ -270,7 +270,7 @@ export const GoalsView: React.FC = () => {
                 triggerHaptic('selection');
                 setTab(status);
               }}
-              className={`relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap transition-colors duration-150 ${
+              className={`no-press relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap ${
                 active
                   ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'

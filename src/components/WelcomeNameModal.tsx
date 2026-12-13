@@ -17,7 +17,7 @@ import {
   Wallet,
   Zap,
 } from './icons';
-import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
+import {AnimatePresence, motion, useIsPresent, useReducedMotion} from 'motion/react';
 import type {OnboardingSetupInput} from '../context/FinanceContext';
 import {FLUID_SPRINGS, MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
@@ -123,6 +123,26 @@ const ACCOUNT_ICONS: Record<string, React.ReactNode> = {
 const TOTAL_STEPS = 4;
 const DEFAULT_PAYDAY_SCHEDULE: PaydaySchedule = {preset: '15_30'};
 const DEFAULT_ENABLED_MODULES: TrackModuleKey[] = [];
+
+const WelcomeBackdropShell: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const isPresent = useIsPresent();
+  return (
+    <motion.div
+      key="welcome-name-backdrop"
+      initial={{opacity: 0}}
+      animate={{opacity: 1}}
+      exit={{opacity: 0}}
+      transition={{duration: 0.13, ease: MOTION_EASINGS.easeOut}}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-wizard-heading"
+      style={{pointerEvents: isPresent ? 'auto' : 'none'}}
+      className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4"
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
   open,
@@ -307,25 +327,17 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          key="welcome-name-backdrop"
-          initial={{opacity: 0}}
-          animate={{opacity: 1}}
-          exit={{opacity: 0}}
-          transition={{duration: 0.13}}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="welcome-wizard-heading"
-          className={`fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4 ${
-            open ? '' : 'pointer-events-none'
-          }`}
-        >
+        <WelcomeBackdropShell>
           <motion.div
             key="welcome-name-card"
             initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: 24, scale: 0.96}}
             animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
             exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: 16, scale: 0.96}}
-            transition={prefersReduced ? {duration: 0.14} : FLUID_SPRINGS.disclosure}
+            transition={
+              prefersReduced
+                ? {duration: 0.14, ease: MOTION_EASINGS.easeOut}
+                : FLUID_SPRINGS.disclosure
+            }
             style={{
               transformOrigin:
                 typeof window !== 'undefined' && window.innerWidth < 640
@@ -792,7 +804,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
               )}
             </div>
           </motion.div>
-        </motion.div>
+        </WelcomeBackdropShell>
       )}
     </AnimatePresence>
   );

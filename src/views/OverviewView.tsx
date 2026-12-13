@@ -968,7 +968,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('cash');
                   }}
-                  className={`rounded-full px-3 py-1 transition-colors ${
+                  className={`no-press rounded-full px-3 py-1 ${
                     heroMode === 'cash'
                       ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
                       : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
@@ -986,7 +986,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('networth');
                   }}
-                  className={`rounded-full px-3 py-1 transition-colors ${
+                  className={`no-press rounded-full px-3 py-1 ${
                     heroMode === 'networth'
                       ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
                       : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'

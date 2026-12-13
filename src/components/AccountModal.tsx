@@ -897,7 +897,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white transition-transform ${
+                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
                     !excludeFromSafeToSpend ? 'translate-x-5.5' : 'translate-x-1'
                   }`}
                 />

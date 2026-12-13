@@ -272,6 +272,8 @@ export function useFluidSheet({
   const exitTimerRef = useRef<number | null>(null);
   const isExitingRef = useRef(false);
   const dismissedByDragRef = useRef(false);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const prevOpenRef = useRef(false);
   const lastLaunchVectorRef = useRef<{fromX: number; fromY: number}>({fromX: 0, fromY: 24});
   const closeCallbackRef = useRef(onClose);
   closeCallbackRef.current = onClose;
@@ -343,12 +345,42 @@ export function useFluidSheet({
     };
   }, [backdropProgress, pushBackCanvas, instant]);
 
-  // Mount immediately when opening
+  // Mount immediately when opening & manage trigger focus capture/restoration on Escape/close
   useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+
     if (open) {
+      if (!wasOpen && typeof document !== 'undefined') {
+        const active = document.activeElement;
+        if (
+          active instanceof HTMLElement &&
+          active !== document.body &&
+          active !== document.documentElement &&
+          !panelRef.current?.contains(active)
+        ) {
+          previouslyFocusedRef.current = active;
+        } else if (triggerRef?.current) {
+          previouslyFocusedRef.current = triggerRef.current;
+        } else if (lastTrigger?.element instanceof HTMLElement && lastTrigger.element.isConnected) {
+          previouslyFocusedRef.current = lastTrigger.element;
+        }
+      }
       setRendered(true);
+    } else if (wasOpen && typeof document !== 'undefined') {
+      const returnTarget = previouslyFocusedRef.current;
+      previouslyFocusedRef.current = null;
+      const active = document.activeElement;
+      const focusWasInsideOrLost =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        Boolean(panelRef.current?.contains(active));
+      if (focusWasInsideOrLost && returnTarget && returnTarget.isConnected) {
+        returnTarget.focus({preventScroll: true});
+      }
     }
-  }, [open]);
+  }, [open, triggerRef]);
 
   // Run enter or symmetric exit spring whenever `open` or `rendered` changes
   useLayoutEffect(() => {
@@ -492,7 +524,7 @@ export function useFluidSheet({
     const {fromX, fromY} = lastLaunchVectorRef.current;
     const exitX = animate(x, useRightDrawerExit ? fromX : fromX * 0.68, FLUID_SPRINGS.sheetExit);
     const exitY = animate(y, useRightDrawerExit ? 0 : fromY * 0.68, FLUID_SPRINGS.sheetExit);
-    const exitScale = animate(scale, useRightDrawerExit ? 1 : 0.9, FLUID_SPRINGS.sheetExit);
+    const exitScale = animate(scale, useRightDrawerExit ? 1 : 0.92, FLUID_SPRINGS.sheetExit);
     const exitOpacity = animate(opacity, useRightDrawerExit ? 0.9 : 0, {
       duration: 0.17,
       ease: MOTION_EASINGS.easeOut,
@@ -528,18 +560,12 @@ export function useFluidSheet({
         return;
       }
 
-      // Interrupt any running spring immediately from the live presentation value!
-      stopAnimations();
-      isExitingRef.current = false;
-      dismissedByDragRef.current = false;
-
       const panelHeight = panelRef.current?.getBoundingClientRect().height || 420;
-      const currentY = y.get();
 
       dragStateRef.current = {
         pointerId: e.pointerId,
         startClientY: e.clientY,
-        startPanelY: currentY,
+        startPanelY: y.get(),
         panelHeight,
         committed: false,
         crossedDismiss: false,
@@ -547,7 +573,7 @@ export function useFluidSheet({
       };
       dragStateRef.current.tracker.reset(e.clientX, e.clientY, e.timeStamp || performance.now());
     },
-    [enableDrag, stopAnimations, y]
+    [enableDrag, y]
   );
 
   const onPointerMove = useCallback(
@@ -555,12 +581,19 @@ export function useFluidSheet({
       const ds = dragStateRef.current;
       if (ds.pointerId !== e.pointerId) return;
 
-      const deltaY = e.clientY - ds.startClientY;
+      const rawDeltaY = e.clientY - ds.startClientY;
 
-      // 8px movement hysteresis before committing to vertical drag
+      // 8px movement hysteresis before committing to vertical drag (prevents freezing mid-open taps)
       if (!ds.committed) {
-        if (Math.abs(deltaY) < 8) return;
+        if (Math.abs(rawDeltaY) < 8) return;
         ds.committed = true;
+        // Interrupt running spring at commit time and anchor to live y so there is zero jump
+        stopAnimations();
+        isExitingRef.current = false;
+        dismissedByDragRef.current = false;
+        ds.startPanelY = y.get();
+        ds.startClientY = e.clientY;
+        ds.tracker.reset(e.clientX, e.clientY, e.timeStamp || performance.now());
         setDraggingAttr(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -569,6 +602,7 @@ export function useFluidSheet({
         }
       }
 
+      const deltaY = e.clientY - ds.startClientY;
       ds.tracker.add(e.clientX, e.clientY, e.timeStamp || performance.now());
 
       const rawY = ds.startPanelY + deltaY;
@@ -594,7 +628,7 @@ export function useFluidSheet({
         }
       }
     },
-    [y, scale, backdropProgress, setDraggingAttr]
+    [y, scale, backdropProgress, setDraggingAttr, stopAnimations]
   );
 
   const finishDrag = useCallback(
@@ -642,16 +676,22 @@ export function useFluidSheet({
         const backdropAnim = animate(backdropProgress, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
         controlsRef.current = [yAnim, opacityAnim, backdropAnim];
 
-        // Notify parent immediately so state stays responsive & never blocks re-opening
-        closeCallbackRef.current();
-
-        void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(() => {
+        const finalizeDragExit = () => {
+          if (exitTimerRef.current !== null) {
+            window.clearTimeout(exitTimerRef.current);
+            exitTimerRef.current = null;
+          }
           if (isExitingRef.current) {
             isExitingRef.current = false;
             dismissedByDragRef.current = false;
             setRendered(false);
           }
-        });
+        };
+
+        // Notify parent immediately so state stays responsive & never blocks re-opening
+        closeCallbackRef.current();
+        exitTimerRef.current = window.setTimeout(finalizeDragExit, 260);
+        void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(finalizeDragExit);
       } else {
         // Snap back to resting state with exact velocity handoff!
         // Add subtle bounce ONLY when gesture carried meaningful momentum or rubber-band rebound
@@ -667,7 +707,7 @@ export function useFluidSheet({
           xSnap,
           ySnap,
           scaleSnap,
-          animate(opacity, 1, {duration: 0.16}),
+          animate(opacity, 1, {duration: 0.16, ease: MOTION_EASINGS.easeOut}),
           animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
         ];
         void Promise.all([xSnap.finished, ySnap.finished, scaleSnap.finished]).then(() => {
@@ -778,6 +818,10 @@ export function useFluidSheet({
         stopAnimations();
         isExitingRef.current = false;
         dismissedByDragRef.current = false;
+        // Re-anchor to live presentation y at commit time so mid-open grabs never jump
+        startPanelY = y.get();
+        startY = t.clientY;
+        tracker.reset(t.clientX, t.clientY, e.timeStamp || performance.now());
         setDraggingAttr(true);
       }
 
@@ -786,7 +830,7 @@ export function useFluidSheet({
       }
       tracker.add(t.clientX, t.clientY, e.timeStamp || performance.now());
 
-      const rawY = startPanelY + dy;
+      const rawY = startPanelY + (t.clientY - startY);
       if (rawY < 0) {
         // Apple soft-boundary rubber-banding when pulling upward past rest
         const resistedY = rubberband(rawY, panelHeight, 0.38);
@@ -819,7 +863,7 @@ export function useFluidSheet({
         xSnap,
         ySnap,
         scaleSnap,
-        animate(opacity, 1, {duration: 0.16}),
+        animate(opacity, 1, {duration: 0.16, ease: MOTION_EASINGS.easeOut}),
         animate(backdropProgress, 1, FLUID_SPRINGS.gentleSettle),
       ];
       void Promise.all([xSnap.finished, ySnap.finished, scaleSnap.finished]).then(() => {
@@ -865,14 +909,20 @@ export function useFluidSheet({
         const opacityAnim = animate(opacity, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
         const backdropAnim = animate(backdropProgress, 0, {duration: 0.2, ease: MOTION_EASINGS.easeOut});
         controlsRef.current = [yAnim, opacityAnim, backdropAnim];
-        closeCallbackRef.current();
-        void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(() => {
+        const finalizeTouchExit = () => {
+          if (exitTimerRef.current !== null) {
+            window.clearTimeout(exitTimerRef.current);
+            exitTimerRef.current = null;
+          }
           if (isExitingRef.current) {
             isExitingRef.current = false;
             dismissedByDragRef.current = false;
             setRendered(false);
           }
-        });
+        };
+        closeCallbackRef.current();
+        exitTimerRef.current = window.setTimeout(finalizeTouchExit, 260);
+        void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(finalizeTouchExit);
       } else {
         snapBack(vy, currentY);
       }

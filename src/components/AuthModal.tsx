@@ -166,7 +166,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <span className="h-10 w-10 shrink-0" aria-hidden="true" />
           <div className="sm:hidden flex justify-center">
             <div
-              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ${
+              className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[var(--ease-out)] ${
                 isDragging
                   ? 'scale-x-[1.2] bg-[#9A95B2] dark:bg-[#5B5578]'
                   : 'scale-x-100 bg-[#D4D0E5] dark:bg-[#332E4A]'

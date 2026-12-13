@@ -1285,7 +1285,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
 
           {isExpanded && (
-            <div className="animate-origin-top mt-1 pb-1.5 divide-y divide-[#111820]/[0.05] dark:divide-white/[0.05]">
+            <div className="mt-1 pb-1.5 divide-y divide-[#111820]/[0.05] dark:divide-white/[0.05]">
               {cardTx.length === 0 ? (
                 <p className="py-2 text-xs text-[#738291] dark:text-[#6E7E8F]">
                   No transactions linked to this card yet. Select it in Quick Entry or Transfer to log charges or payments.
@@ -1403,7 +1403,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 type="button"
                 onClick={() => handleSetLayoutMode('list')}
                 aria-pressed={layoutMode === 'list'}
-                className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
                   layoutMode === 'list'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1416,7 +1416,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 type="button"
                 onClick={() => handleSetLayoutMode('cards')}
                 aria-pressed={layoutMode === 'cards'}
-                className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition ${
+                className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
                   layoutMode === 'cards'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1444,7 +1444,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   type="button"
                   onClick={() => handleSetDensity(opt.id)}
                   aria-pressed={density === opt.id}
-                  className={`inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
+                  className={`no-press inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-semibold whitespace-nowrap ${
                     density === opt.id
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1628,7 +1628,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               {!sharedCollapsed && (
                 <div
                   data-wallets-cards-grid={layoutMode === 'cards' ? 'shared' : undefined}
-                  className={`animate-origin-top-left grid items-start ${
+                  className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
                       : density === 'compact'
@@ -1674,7 +1674,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               {!privateCollapsed && (
                 <div
                   data-wallets-cards-grid={layoutMode === 'cards' ? 'personal' : undefined}
-                  className={`animate-origin-top-left grid items-start ${
+                  className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
                       : density === 'compact'
@@ -1726,7 +1726,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
               {!cardsCollapsed && (
                 <div
-                  className={`animate-origin-top-left grid items-start ${
+                  className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
                       : density === 'compact'

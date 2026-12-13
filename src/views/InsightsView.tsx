@@ -720,7 +720,7 @@ export const InsightsView: React.FC = () => {
                   if (period !== p.key) triggerHaptic('selection');
                   setPeriod(p.key);
                 }}
-                className={`min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold transition-colors duration-120 whitespace-nowrap ${
+                className={`no-press min-h-[34px] rounded-xl px-2.5 sm:px-3 tabular-nums text-xs font-semibold whitespace-nowrap ${
                   period === p.key
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'

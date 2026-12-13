@@ -276,7 +276,7 @@ export const CurrencyPicker: React.FC<CurrencyPickerProps> = ({
           )}
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#6E6C7A] dark:text-[#9B97B0] transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 text-[#6E6C7A] dark:text-[#9B97B0] transition-transform duration-150 ease-[var(--ease-out)] ${
             open ? 'rotate-180' : ''
           }`}
         />

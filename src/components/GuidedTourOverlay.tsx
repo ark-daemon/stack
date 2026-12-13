@@ -8,7 +8,7 @@ import {
   X,
 } from './icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import {FLUID_SPRINGS} from '../lib/fluidPhysics';
+import {FLUID_SPRINGS, MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {
   LIVE_TOUR_STEPS,
@@ -336,7 +336,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             initial={{opacity: 0}}
             animate={{opacity: 1}}
             exit={{opacity: 0}}
-            transition={{duration: 0.16}}
+            transition={{duration: 0.16, ease: MOTION_EASINGS.easeOut}}
             aria-hidden="true"
             className="fixed inset-0 pointer-events-none"
           >
@@ -432,8 +432,8 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
               exit={{opacity: 0}}
               transition={
                 prefersReduced
-                  ? {duration: 0.1}
-                  : {duration: 0.22, ease: [0.23, 1, 0.32, 1]}
+                  ? {duration: 0.12, ease: MOTION_EASINGS.easeOut}
+                  : {duration: 0.22, ease: MOTION_EASINGS.easeOut}
               }
               style={{
                 width: spotBox.width,
@@ -581,10 +581,10 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 <AnimatePresence initial={false}>
                   {jumpOpen && (
                     <motion.div
-                      initial={{opacity: 0, height: 0, scale: 0.97}}
-                      animate={{opacity: 1, height: 'auto', scale: 1}}
-                      exit={{opacity: 0, height: 0, scale: 0.97}}
-                      transition={{duration: 0.14, ease: [0.16, 1, 0.3, 1]}}
+                      initial={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0, scale: 0.97}}
+                      animate={prefersReduced ? {opacity: 1} : {opacity: 1, height: 'auto', scale: 1}}
+                      exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0, scale: 0.97}}
+                      transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                       style={{transformOrigin: 'top left'}}
                       className="overflow-hidden"
                     >
@@ -619,13 +619,13 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 </AnimatePresence>
 
                 {/* Directional Step Copy */}
-                <AnimatePresence mode="wait" initial={false}>
+                <AnimatePresence mode="popLayout" initial={false}>
                   <motion.div
                     key={step.id}
                     initial={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * 10}}
                     animate={prefersReduced ? {opacity: 1} : {opacity: 1, x: 0}}
                     exit={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * -8}}
-                    transition={{duration: 0.14, ease: [0.16, 1, 0.3, 1]}}
+                    transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                     className="space-y-2.5"
                   >
                     <p className="text-[13px] text-[#3F4B59] dark:text-[#B4C0CE] leading-relaxed">
