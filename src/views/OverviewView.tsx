@@ -958,7 +958,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Hero balance view"
-                className="inline-flex rounded-full bg-white/80 dark:bg-[#110F1A] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-[rgba(196,181,253,0.16)]"
+                className="inline-flex rounded-full bg-white/80 dark:bg-[rgba(213,207,255,0.10)] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-transparent"
               >
                 <button
                   type="button"
@@ -970,8 +970,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                   className={`rounded-full px-3 py-1 transition-colors ${
                     heroMode === 'cash'
-                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#D5CFFF] dark:text-[#18142B]'
-                      : 'text-[#5A5775] dark:text-[#A9A1C9] dark:hover:text-[#E6E2FA]'
+                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
+                      : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
                   }`}
                 >
                   Ready Cash
@@ -988,8 +988,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                   className={`rounded-full px-3 py-1 transition-colors ${
                     heroMode === 'networth'
-                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#D5CFFF] dark:text-[#18142B]'
-                      : 'text-[#5A5775] dark:text-[#A9A1C9] dark:hover:text-[#E6E2FA]'
+                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
+                      : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
                   }`}
                 >
                   Net Worth
@@ -1001,12 +1001,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   type="button"
                   onClick={() => onNavigate('portfolio')}
                   title="Net worth change vs. last month"
-                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 dark:border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
                     netWorthDelta.diff === 0
-                      ? 'text-[#514E66] dark:bg-[#211D30] dark:border-[rgba(196,181,253,0.16)] dark:text-[#B5AED4]'
+                      ? 'text-[#514E66] dark:bg-[rgba(213,207,255,0.10)] dark:text-[#C4BCE4]'
                       : netWorthDelta.diff > 0
-                        ? 'text-cf-pos dark:bg-[var(--cf-pos-soft)] dark:border-current/20 dark:hover:brightness-110'
-                        : 'text-cf-neg dark:bg-[var(--cf-neg-soft)] dark:border-current/20 dark:hover:brightness-110'
+                        ? 'text-cf-pos dark:bg-[var(--cf-pos-soft)] dark:hover:brightness-110'
+                        : 'text-cf-neg dark:bg-[var(--cf-neg-soft)] dark:hover:brightness-110'
                   }`}
                 >
                   {netWorthDelta.diff >= 0 ? (
@@ -1022,7 +1022,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             {/* Main Balance */}
             <div className="mt-3.5 sm:mt-4">
-              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#A9A1C9]">
+              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#BDB5DC]">
                 {heroMode === 'cash'
                   ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                   : 'Cash + investments minus liabilities'}
@@ -1032,7 +1032,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             {/* Solid Net Worth mini chart when switched to Net Worth mode */}
             {heroMode === 'networth' && (
-              <div className="mt-3 rounded-2xl bg-white/78 dark:bg-[#201C2F] border border-brand-ink/[0.1] dark:border-[rgba(196,181,253,0.14)] p-3 space-y-2">
+              <div className="mt-3 rounded-2xl bg-white/78 dark:bg-[rgba(213,207,255,0.08)] border border-brand-ink/[0.1] dark:border-transparent p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[#514E66] dark:text-[#B5AED4]">
                     6-Month Net Worth
@@ -1064,21 +1064,33 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
                   isShortfall
-                    ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.12)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.28)] text-[#9B2233] dark:text-[#FCA5A5]'
-                    : 'bg-white/82 dark:bg-[#201C2F] border-brand-ink/[0.12] dark:border-[rgba(196,181,253,0.15)]'
+                    ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.14)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.32)] text-[#9B2233] dark:text-[#FCA5A5]'
+                    : 'safe-to-spend-lilac bg-white/82 dark:bg-[#C9C1F6] border-brand-ink/[0.12] dark:border-transparent'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <Sparkles
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        isShortfall ? 'text-cf-neg' : 'text-brand-ink'
+                        isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#372A85]'
                       }`}
                     />
-                    <span className="font-medium text-[#3B3654] dark:text-[#B5AED4]">
+                    <span
+                      className={`font-medium ${
+                        isShortfall
+                          ? 'text-[#9B2233] dark:text-[#FCA5A5]'
+                          : 'text-[#3B3654] dark:text-[#302659]'
+                      }`}
+                    >
                       {isShortfall ? 'Shortfall' : 'Safe to Spend'}
                     </span>
-                    <strong className="tabular-nums font-semibold text-[#1E1D26] dark:text-[#F7F6FC]">
+                    <strong
+                      className={`tabular-nums font-semibold ${
+                        isShortfall
+                          ? 'text-[#9B2233] dark:text-[#FECACA]'
+                          : 'text-[#1E1D26] dark:text-[#1B1533]'
+                      }`}
+                    >
                       <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
                     </strong>
                   </span>
@@ -1089,7 +1101,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       triggerHaptic('selection');
                       setSafeMathOpen((v) => !v);
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink hover:underline shrink-0"
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline shrink-0 ${
+                      isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#372A85]'
+                    }`}
                   >
                     <span>
                       until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d left
@@ -1116,7 +1130,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 )}
 
                 {safeMathOpen && (
-                  <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-[rgba(196,181,253,0.12)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#514E66] dark:text-[#A9A1C9] tabular-nums">
+                  <div
+                    className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
+                      isShortfall
+                        ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
+                        : 'border-black/[0.06] dark:border-[#1B1533]/[0.14] text-[#514E66] dark:text-[#302659]'
+                    }`}
+                  >
                     <span>
                       Ready cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
                     </span>
@@ -1132,7 +1152,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           {/* Hero Footer: Collapsible `X Wallets` Accordion + Check balance + Split Payday */}
-          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-[rgba(196,181,253,0.12)]">
+          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-[rgba(213,207,255,0.10)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
@@ -1141,7 +1161,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   triggerHaptic('selection');
                   setWalletsOpen((v) => !v);
                 }}
-                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.28)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8] transition"
+                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.10)] dark:hover:bg-[rgba(213,207,255,0.16)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#F2EFFF] transition"
               >
                 <Wallet className="h-3.5 w-3.5 text-brand-ink" />
                 <span>
@@ -1164,7 +1184,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenPaydaySplit}
-                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.28)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8] transition"
+                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-[rgba(213,207,255,0.10)] dark:hover:bg-[rgba(213,207,255,0.16)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#F2EFFF] transition"
                   >
                     Split Payday
                   </button>
@@ -1172,7 +1192,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openCheckInModal()}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(155,135,245,0.16)] dark:border dark:border-[rgba(196,181,253,0.28)] dark:hover:bg-[rgba(155,135,245,0.24)] px-3 text-xs font-semibold text-brand-ink dark:text-[#DDD4FF] transition"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.18)] dark:hover:bg-[rgba(213,207,255,0.24)] px-3 text-xs font-semibold text-brand-ink dark:text-[#F7F5FF] transition"
                 >
                   <Scale className="h-3.5 w-3.5" />
                   <span>Check balance</span>
@@ -1192,7 +1212,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 >
                   <div className="pt-3 space-y-2.5">
                     {pinnedWallets.length === 0 ? (
-                      <p className="text-xs text-[#54526E] dark:text-[#A9A1C9]">
+                      <p className="text-xs text-[#54526E] dark:text-[#BDB5DC]">
                         No liquid wallets yet. Add your first bank or e-wallet in Wallets.
                       </p>
                     ) : (
@@ -1210,8 +1230,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                               }}
                               className={`flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
                                 selected
-                                  ? 'bg-white dark:bg-[rgba(155,135,245,0.22)] ring-2 ring-brand-ink'
-                                  : 'bg-white/85 hover:bg-white dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.14)] dark:hover:bg-[#2A253D] dark:hover:border-[rgba(196,181,253,0.26)]'
+                                  ? 'bg-white dark:bg-[rgba(213,207,255,0.22)] ring-2 ring-brand-ink'
+                                  : 'bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.09)] dark:hover:bg-[rgba(213,207,255,0.15)]'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">

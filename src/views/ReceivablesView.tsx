@@ -288,11 +288,7 @@ export const ReceivablesView: React.FC = () => {
           </p>
           <p
             title={formatCurrency(totals.openTotal, currency, {masked: privacyMode})}
-            className={`mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
-              totals.openTotal > 0
-                ? 'text-cf-pos'
-                : 'text-[#1E1D26] dark:text-[#F4F4F6]'
-            }`}
+            className="mt-1 text-lg sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#121118] dark:text-[#F4F4F6]"
           >
             <span className="sm:hidden">
               <MoneyText
@@ -412,7 +408,7 @@ export const ReceivablesView: React.FC = () => {
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold ${
                         item.status === 'open'
                           ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
-                          : 'bg-[#E9F7F1] dark:bg-[#143428] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          : 'bg-[#EAE6FF] dark:bg-[#221D3A] text-[#432EA8] dark:text-[#C4B5FD]'
                       }`}
                     >
                       {getInitials(item.personName)}
@@ -446,7 +442,7 @@ export const ReceivablesView: React.FC = () => {
                           {formatRelativeDate(item.date)}
                         </span>
                         {item.status === 'settled' && item.settledDate && (
-                          <span className="inline-flex items-center gap-1 text-[#1F7A5A] dark:text-[#4ADEA8] font-medium">
+                          <span className="inline-flex items-center gap-1 text-[#432EA8] dark:text-[#C4B5FD] font-medium">
                             <CheckCircle2 className="h-3 w-3" />
                             Paid {formatShortDate(item.settledDate)}
                             {item.settledAccountName ? ` into ${item.settledAccountName}` : ''}
@@ -465,7 +461,7 @@ export const ReceivablesView: React.FC = () => {
                     <p
                       className={`text-sm sm:text-base font-semibold tabular-nums ${
                         item.status === 'open'
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          ? 'text-[#121118] dark:text-[#F4F4F6]'
                           : 'text-[#738291] dark:text-[#8A99A8] line-through'
                       }`}
                     >

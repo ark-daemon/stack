@@ -398,7 +398,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             title={fmt(Math.abs(remainingBudget))}
             className={`mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
               remainingBudget >= 0
-                ? 'text-cf-pos'
+                ? 'text-[#121118] dark:text-[#F4F4F6]'
                 : 'text-cf-neg'
             }`}
           >
@@ -471,7 +471,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   <span
                     className={`text-2xl sm:text-3xl font-semibold tracking-[-0.03em] ${
                       savingsGoal.netSaved >= 0
-                        ? 'text-[#111820] dark:text-[#F1F5F9]'
+                        ? 'text-[#121118] dark:text-[#F4F4F6]'
                         : 'text-cf-neg'
                     }`}
                   >
@@ -499,15 +499,15 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     Deficit · Expenses exceed income
                   </p>
                 ) : savingsGoal.gapOrSurplus >= 0 ? (
-                  <p className="text-sm font-medium text-cf-pos">
+                  <p className="text-sm font-semibold text-[#432EA8] dark:text-[#C4B5FD]">
                     Goal reached · {formatPercent(savingsGoal.progressPct)}
                   </p>
                 ) : (
                   <p
                     className={`text-sm font-medium ${
                       savingsGoal.progressPct >= 50
-                        ? 'text-cf-pos'
-                        : 'text-[#9A5E0D] dark:text-[#F0B95B]'
+                        ? 'text-[#432EA8] dark:text-[#C4B5FD]'
+                        : 'text-[#B45309] dark:text-[#F59E0B]'
                     }`}
                   >
                     {formatPercent(savingsGoal.progressPct)} of goal ·{' '}
@@ -522,14 +522,14 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               </div>
             </div>
 
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[#1C1C21]">
               <div
                 className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   savingsGoal.netSaved < 0
                     ? 'bg-cf-neg'
                     : savingsGoal.progressPct >= 50
-                      ? 'bg-cf-pos'
-                      : 'bg-cf-warn'
+                      ? 'bg-[#5B45C6] dark:bg-[#9B87F5]'
+                      : 'bg-[#D97706] dark:bg-[#F59E0B]'
                 }`}
                 style={{
                   transform: `scaleX(${
@@ -553,10 +553,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       {formatPercent(Math.max(0, savingsGoal.savingsRate))}
                     </span>
                   </div>
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[#1C1C21]">
                     {savingsGoal.savedShare > 0 && (
                       <div
-                        className="absolute inset-0 origin-left bg-cf-pos transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+                        className="absolute inset-0 origin-left bg-[#5B45C6] dark:bg-[#9B87F5] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
                         style={{
                           transform: `scaleX(${Math.min(100, savingsGoal.expenseShare + savingsGoal.savedShare) / 100})`,
                         }}
@@ -565,8 +565,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     <div
                       className={`absolute inset-0 origin-left transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                         totalSpent > totalIncome
-                          ? 'bg-[#C84050] dark:bg-[#F87D8A]'
-                          : 'bg-[#738291] dark:bg-[#5E6E7E]'
+                          ? 'bg-cf-neg'
+                          : 'bg-[#6E6C7A] dark:bg-[#5E6E7E]'
                       }`}
                       style={{
                         transform: `scaleX(${Math.min(100, Math.max(0, savingsGoal.expenseShare)) / 100})`,
@@ -581,11 +581,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   <p className="text-xs text-[#5B5578] dark:text-[#8A99A8]">Total Income</p>
                   <p
                     title={fmt(totalIncome)}
-                    className={`mt-0.5 text-sm sm:text-base font-semibold tabular-nums ${
-                      totalIncome > 0
-                        ? 'text-cf-pos'
-                        : 'text-[#111820] dark:text-[#F1F5F9]'
-                    }`}
+                    className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#121118] dark:text-[#F4F4F6]"
                   >
                     <span className="sm:hidden"><MoneyText value={fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})} /></span>
                     <span className="hidden sm:inline"><MoneyText value={fmt(totalIncome)} /></span>
@@ -619,9 +615,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     }
                     className={`mt-0.5 text-sm sm:text-base font-semibold tabular-nums ${
                       savingsGoal.needsIncome
-                        ? 'text-[#111820] dark:text-[#F1F5F9]'
+                        ? 'text-[#121118] dark:text-[#F4F4F6]'
                         : savingsGoal.gapOrSurplus >= 0
-                          ? 'text-cf-pos'
+                          ? 'text-[#432EA8] dark:text-[#C4B5FD]'
                           : 'text-cf-neg'
                     }`}
                   >
@@ -698,10 +694,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   const isNear = !isOver && grp.totalLimit > 0 && grp.ratio >= 80;
                   const colorMeta = CATEGORY_COLOR_META[grp.color] || CATEGORY_COLOR_META.sage;
                   const barClass = isOver
-                    ? 'bg-[#C84050] dark:bg-[#F87D8A]'
+                    ? 'bg-cf-neg'
                     : isNear
-                      ? 'bg-[#B87318] dark:bg-[#F0B95B]'
-                      : colorMeta.bar;
+                      ? 'bg-[#D97706] dark:bg-[#F59E0B]'
+                      : 'bg-[#7C68EE] dark:bg-[#A78BFA]';
                   const isExpanded = Boolean(expandedBudgetGroups[grp.id]);
                   const visibleSubs =
                     grp.activeItems.length > 0 ? grp.activeItems : grp.items;
@@ -750,7 +746,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                     : isOver
                                       ? 'text-[#C84050] dark:text-[#F87D8A] font-medium'
                                       : isNear
-                                        ? 'text-[#9A5E0D] dark:text-[#F0B95B] font-medium'
+                                        ? 'text-[#B45309] dark:text-[#F59E0B] font-medium'
                                         : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
                                 }`}
                               >

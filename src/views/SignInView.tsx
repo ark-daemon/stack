@@ -337,7 +337,7 @@ const HeroPage: React.FC<{
                   }}
                   title={masked ? 'Show live balance' : 'Hide balance'}
                   aria-label={masked ? 'Show balance' : 'Hide balance'}
-                  className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#DFD8FF] dark:bg-[#1E1A33] dark:border dark:border-[#C4B5FD]/22 px-[0.32em] py-[0.05em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2A1F6E] dark:text-[#DDD5FF] align-middle hover:bg-[#D4CBFF] dark:hover:bg-[#272242] transition-[background-color,transform] duration-150"
+                  className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#D5CFFF] dark:bg-[#1E1A33] dark:border dark:border-[#C4B5FD]/22 px-[0.32em] py-[0.05em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2B2166] dark:text-[#DDD5FF] align-middle hover:bg-[#C7BFFF] dark:hover:bg-[#272242] transition-[background-color,transform] duration-150"
                 >
                   <span className="inline-grid items-center justify-items-center">
                     <span
@@ -412,7 +412,7 @@ const HeroPage: React.FC<{
                 type="button"
                 data-hero-start-free-btn
                 onClick={onGoSignIn}
-                className="min-h-[50px] min-w-[196px] inline-flex items-center justify-center rounded-full bg-[#161329] dark:bg-[#D5CFFF] px-8 text-[15px] font-semibold text-white dark:text-[#1D1547] shadow-[0_14px_32px_-12px_rgba(22,19,41,0.45)] dark:shadow-none hover:bg-[#262142] dark:hover:bg-[#C7BFFF] transition-[background-color,transform] duration-150"
+                className="btn-primary min-h-[50px] min-w-[196px] inline-flex items-center justify-center rounded-full px-8 text-[15px] font-semibold shadow-[0_12px_28px_-14px_rgba(83,67,192,0.45)] dark:shadow-none transition-[background-color,transform] duration-150"
               >
                 Start free
               </button>
@@ -430,7 +430,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 1: Safe to spend */}
             <div
-              className={`relative z-40 rounded-[22px] bg-[#E3DCFF] dark:bg-[#141417] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(155,135,245,0.18)_0%,rgba(155,135,245,0.05)_40%,transparent_72%)] dark:border dark:border-[#C4B5FD]/22 text-[#161329] dark:text-[#F4F4F6] shadow-[0_18px_40px_-24px_rgba(42,31,110,0.35)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-40 rounded-[22px] bg-[#D5CFFF] dark:bg-[#141417] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(155,135,245,0.18)_0%,rgba(155,135,245,0.05)_40%,transparent_72%)] dark:border dark:border-[#C4B5FD]/22 text-[#1E1D26] dark:text-[#F4F4F6] shadow-[0_18px_40px_-24px_rgba(83,67,192,0.3)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
                 openLayer !== 'spend' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -471,7 +471,7 @@ const HeroPage: React.FC<{
                     />
                     <button
                       type="submit"
-                      className="shrink-0 rounded-xl bg-[#161329] dark:bg-[#D5CFFF] px-4 py-1.5 text-[14px] font-semibold text-white dark:text-[#1D1547] hover:bg-[#292347] dark:hover:bg-[#C7BFFF] transition-[background-color,transform] duration-150"
+                      className="btn-primary shrink-0 rounded-xl px-4 py-1.5 text-[14px] font-semibold transition-[background-color,transform] duration-150"
                     >
                       Log
                     </button>
@@ -582,7 +582,7 @@ const HeroPage: React.FC<{
                                 <button
                                   type="button"
                                   onClick={handleUndoLatest}
-                                  className="rounded-full bg-[#161329] dark:bg-[#F4F4F6] px-3 py-1 text-[12.5px] font-semibold text-white dark:text-[#111116]"
+                                  className="rounded-full bg-white/95 dark:bg-[#232036] border border-[#2B2166]/[0.12] dark:border-white/[0.1] px-3 py-1 text-[12.5px] font-semibold text-[#2B2166] dark:text-[#D5CFFF] hover:bg-white dark:hover:bg-[#2D2944] transition-colors duration-150"
                                 >
                                   Undo
                                 </button>
@@ -714,7 +714,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 4: Savings & tools */}
             <div
-              className={`relative z-10 -mt-3 pt-3 rounded-b-[22px] bg-[#18142E] dark:bg-[#1D1C26] dark:border dark:border-white/[0.09] text-white shadow-[0_24px_48px_-24px_rgba(22,19,41,0.5)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-10 -mt-3 pt-3 rounded-b-[22px] bg-[#E6E1FF] dark:bg-[#1D1C26] border border-[#2B2166]/[0.07] dark:border-white/[0.09] text-[#1E1D26] dark:text-[#F4F4F6] shadow-[0_20px_42px_-24px_rgba(83,67,192,0.28)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
                 openLayer !== 'savings' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -725,11 +725,11 @@ const HeroPage: React.FC<{
                 className="no-press w-full px-5 sm:px-8 py-5 flex items-center justify-between gap-4 text-left"
               >
                 <div>
-                  <span className="block font-display text-[17px] sm:text-[18px] font-semibold tracking-[-0.02em] text-white">
+                  <span className="block font-display text-[17px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F4F4F6]">
                     Savings &amp; tools
                   </span>
                 </div>
-                <span className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-white shrink-0">
+                <span className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] shrink-0">
                   <AnimatedCurrency value={savingsTotal} currency="PHP" masked={masked} />
                 </span>
               </button>
@@ -739,7 +739,7 @@ const HeroPage: React.FC<{
                 prefersReduced={Boolean(prefersReduced)}
                 className="px-5 sm:px-8 pb-6"
               >
-                <div className="border-t border-white/[0.12] pt-4 flex flex-wrap gap-2.5">
+                <div className="border-t border-[#2B2166]/[0.09] dark:border-white/[0.12] pt-4 flex flex-wrap gap-2.5">
                   {(
                     [
                       {key: 'stocks', label: 'Stocks (+₱64.5k)', icon: TrendingUp},
@@ -758,13 +758,13 @@ const HeroPage: React.FC<{
                         }
                         className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium transition-[background-color,color,transform] duration-150 ${
                           on
-                            ? 'bg-[#DFD8FF] text-[#161329]'
-                            : 'bg-white/[0.08] text-[#D2CCE8] hover:bg-white/[0.14]'
+                            ? 'bg-white dark:bg-[#D5CFFF] text-[#2B2166] dark:text-[#181626] shadow-[0_2px_8px_-4px_rgba(43,33,102,0.18)] dark:shadow-none'
+                            : 'bg-white/55 dark:bg-white/[0.08] text-[#4A4466] dark:text-[#D2CCE8] hover:bg-white/80 dark:hover:bg-white/[0.14]'
                         }`}
                       >
                         <Icon className="h-4 w-4" weight={on ? 'duotone' : 'regular'} />
                         <span>{mod.label}</span>
-                        {on && <Check className="h-3.5 w-3.5" weight="bold" />}
+                        {on && <Check className="h-3.5 w-3.5 text-[#5343C0] dark:text-[#181626]" weight="bold" />}
                       </button>
                     );
                   })}
@@ -938,7 +938,7 @@ const SignInPage: React.FC<{
   const isSent = Boolean(sentEmail);
 
   return (
-    <div className="min-h-[100svh] flex flex-col bg-[#EEEAFF] dark:bg-[#0B0B0D] text-[#161329] dark:text-[#F4F4F6] selection:bg-[#161329] selection:text-white dark:selection:bg-[#4A39B8] dark:selection:text-white">
+    <div className="min-h-[100svh] flex flex-col bg-[#EEEAFF] dark:bg-[#0B0B0D] text-[#1E1D26] dark:text-[#F4F4F6] selection:bg-[#D5CFFF] selection:text-[#2B2166] dark:selection:bg-[#4A39B8] dark:selection:text-white">
       {/* Soft top-edge atmosphere */}
       <div
         aria-hidden="true"

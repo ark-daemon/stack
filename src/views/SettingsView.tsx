@@ -1668,7 +1668,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Cashflow Colors (Green & Red vs Blue & Orange) */}
+            {/* Cashflow Colors (Blue & Coral default vs Teal & Coral) */}
             <div
               data-cashflow-colors-section
               className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
@@ -1689,16 +1689,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {(
                   [
                     {
-                      key: 'green-red' as CashflowPalette,
-                      label: 'Green & Red',
-                      posDot: 'bg-[#0F8A70] dark:bg-[#2EC9A6]',
-                      negDot: 'bg-[#D64545] dark:bg-[#F26D63]',
+                      key: 'blue-coral' as CashflowPalette,
+                      label: 'Blue & Coral',
+                      posDot: 'bg-[#2563EB] dark:bg-[#60A5FA]',
+                      negDot: 'bg-[#DC4C4C] dark:bg-[#FB7185]',
                     },
                     {
-                      key: 'blue-orange' as CashflowPalette,
-                      label: 'Blue & Orange',
-                      posDot: 'bg-[#0284C7] dark:bg-[#38BDF8]',
-                      negDot: 'bg-[#EA580C] dark:bg-[#FB923C]',
+                      key: 'teal-coral' as CashflowPalette,
+                      label: 'Teal & Coral',
+                      posDot: 'bg-[#0F766E] dark:bg-[#2DD4BF]',
+                      negDot: 'bg-[#DC4C4C] dark:bg-[#FB7185]',
                     },
                   ] as const
                 ).map((opt) => {

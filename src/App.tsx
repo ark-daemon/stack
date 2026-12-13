@@ -606,7 +606,10 @@ const DesktopBellButton: React.FC<{
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
-        <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+        >
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
       )}
@@ -651,7 +654,10 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
-        <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-1 text-[9px] font-semibold tabular-nums text-white ring-2 ring-[#F8F8FC] dark:ring-[#0B0B0D]">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+        >
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
       )}
@@ -1359,7 +1365,7 @@ const StakdShell: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-0.5 shrink-0">
+          <div className="flex items-center gap-1 pr-0.5 shrink-0">
             <MobilePrivacyButton />
             <MobileBellButton onOpen={handleOpenNotifications} />
           </div>

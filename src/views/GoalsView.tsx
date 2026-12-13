@@ -215,7 +215,7 @@ export const GoalsView: React.FC = () => {
           <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Saved (Active)</p>
           <p
             title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
-            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-cf-pos"
+            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#121118] dark:text-[#F4F4F6]"
           >
             <span className="sm:hidden">
               <MoneyText
@@ -436,7 +436,7 @@ export const GoalsView: React.FC = () => {
                               duration: prefersReducedMotion ? 0.16 : 0.24,
                               ease: MOTION_EASINGS.easeOut,
                             }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#EAF5F0] dark:bg-[#132C23] px-2 py-0.5 text-[11px] font-semibold text-[#1F7A5A] dark:text-[#4ADEA8]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#E6E2FF] dark:bg-[#231D42] px-2 py-0.5 text-[11px] font-semibold text-[#432EA8] dark:text-[#C4B5FD]"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             <span>Target reached</span>
@@ -479,7 +479,7 @@ export const GoalsView: React.FC = () => {
                       onClick={(e) => handleQuickStatus(goal, 'completed', e)}
                       title="Mark complete"
                       aria-label={`Mark ${goal.name} complete`}
-                      className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#1F7A5A] dark:hover:text-[#4ADEA8] transition"
+                      className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#432EA8] dark:hover:text-[#C4B5FD] transition"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span className="hidden sm:inline">Done</span>

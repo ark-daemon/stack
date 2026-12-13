@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useState} from 'react';
 
-export type CashflowPalette = 'green-red' | 'blue-orange';
+export type CashflowPalette = 'blue-coral' | 'teal-coral';
 
-const STORAGE_KEY = 'stakd_cashflow_palette_v1';
+const STORAGE_KEY = 'stakd_cashflow_palette_v2';
+const LEGACY_STORAGE_KEY = 'stakd_cashflow_palette_v1';
 const CHANGE_EVENT = 'stakd:cashflow-palette-change';
 
 export interface CashflowHexTokens {
@@ -14,19 +15,23 @@ export interface CashflowHexTokens {
 }
 
 export function getCashflowPalette(): CashflowPalette {
-  if (typeof window === 'undefined') return 'green-red';
+  if (typeof window === 'undefined') return 'blue-coral';
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw === 'blue-orange' ? 'blue-orange' : 'green-red';
+    if (raw === 'teal-coral' || raw === 'blue-coral') return raw;
+    // Migrate older v1 users cleanly to our harmonized default unless they explicitly pick teal
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy === 'blue-orange') return 'blue-coral';
+    return 'blue-coral';
   } catch {
-    return 'green-red';
+    return 'blue-coral';
   }
 }
 
 export function applyCashflowPalette(palette: CashflowPalette): void {
   if (typeof document !== 'undefined') {
-    if (palette === 'blue-orange') {
-      document.documentElement.setAttribute('data-cashflow-palette', 'blue-orange');
+    if (palette === 'teal-coral') {
+      document.documentElement.setAttribute('data-cashflow-palette', 'teal-coral');
     } else {
       document.documentElement.removeAttribute('data-cashflow-palette');
     }
@@ -44,8 +49,8 @@ export function applyCashflowPalette(palette: CashflowPalette): void {
 export function initCashflowPalette(): CashflowPalette {
   const current = getCashflowPalette();
   if (typeof document !== 'undefined') {
-    if (current === 'blue-orange') {
-      document.documentElement.setAttribute('data-cashflow-palette', 'blue-orange');
+    if (current === 'teal-coral') {
+      document.documentElement.setAttribute('data-cashflow-palette', 'teal-coral');
     } else {
       document.documentElement.removeAttribute('data-cashflow-palette');
     }
@@ -57,37 +62,38 @@ export function getCashflowHex(
   isDark: boolean,
   palette: CashflowPalette = getCashflowPalette()
 ): CashflowHexTokens {
-  if (palette === 'blue-orange') {
+  if (palette === 'teal-coral') {
     return isDark
       ? {
-          pos: '#38BDF8',
-          neg: '#FB923C',
-          warn: '#F0B95B',
-          posSoft: '#102636',
-          negSoft: '#362012',
+          pos: '#2DD4BF',
+          neg: '#FB7185',
+          warn: '#F59E0B',
+          posSoft: '#102A29',
+          negSoft: '#351822',
         }
       : {
-          pos: '#0284C7',
-          neg: '#EA580C',
-          warn: '#B87318',
-          posSoft: '#E6F4FC',
-          negSoft: '#FFF0E6',
+          pos: '#0F766E',
+          neg: '#DC4C4C',
+          warn: '#D97706',
+          posSoft: '#E6F7F5',
+          negSoft: '#FEF2F2',
         };
   }
+  // Default: Cool Cerulean Blue & Warm Coral harmonized with Soft Lilac
   return isDark
     ? {
-        pos: '#2EC9A6',
-        neg: '#F26D63',
-        warn: '#F0B95B',
-        posSoft: '#112B26',
-        negSoft: '#351A1A',
+        pos: '#60A5FA',
+        neg: '#FB7185',
+        warn: '#F59E0B',
+        posSoft: '#13223A',
+        negSoft: '#351822',
       }
     : {
-        pos: '#0F8A70',
-        neg: '#D64545',
-        warn: '#B87318',
-        posSoft: '#E6F6F2',
-        negSoft: '#FDECEC',
+        pos: '#2563EB',
+        neg: '#DC4C4C',
+        warn: '#D97706',
+        posSoft: '#EFF6FF',
+        negSoft: '#FEF2F2',
       };
 }
 
@@ -97,7 +103,7 @@ export function useCashflowPalette(): [CashflowPalette, (next: CashflowPalette) 
   useEffect(() => {
     const onChange = (e: Event) => {
       const custom = e as CustomEvent<CashflowPalette>;
-      if (custom.detail === 'green-red' || custom.detail === 'blue-orange') {
+      if (custom.detail === 'blue-coral' || custom.detail === 'teal-coral') {
         setPaletteState(custom.detail);
       } else {
         setPaletteState(getCashflowPalette());
