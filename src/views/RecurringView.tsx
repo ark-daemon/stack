@@ -23,7 +23,7 @@ import {MoneyText} from '../components/MoneyText';
 import {RecurringModal} from '../components/RecurringModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {computeNextPaydayDate} from '../lib/financeMetrics';
 import {getRoutineTotal} from '../lib/routines';
 import {
@@ -70,7 +70,6 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
     reorderRoutines,
     deleteTransaction,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [sectionTab, setSectionTab] = useState<'bills' | 'routines'>('bills');
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
@@ -236,7 +235,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
         return next;
       });
       triggerHaptic('selection');
-      showToast(`Undid payment for ${item.title}`);
+      toast(`Undid payment for ${item.title}`);
     } finally {
       payingIdsRef.current.delete(item.id);
       setRevertingId(null);
@@ -261,12 +260,16 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       setPaidUndoMap((prev) => ({...prev, [item.id]: undoEntry}));
       setPaidSectionOpen(true);
       triggerHaptic('impact');
-      showToast(
+      toast.success(
         `${item.type === 'income' ? 'Received' : `Paid for ${currentMonthShort}`}: ${item.title}`,
         {
-          tone: 'success',
-          actionLabel: 'Undo',
-          onAction: () => handleUndoPaid(item, undoEntry),
+          duration: 5000,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              void handleUndoPaid(item, undoEntry);
+            },
+          },
         }
       );
     } finally {
@@ -698,20 +701,26 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                           triggerHaptic('impact');
                           void logRoutinePreset(routine).then(({count, createdTransactions}) => {
                             if (count <= 0) return;
-                            showToast(
+                            triggerHaptic('success');
+                            toast.success(
                               `Logged ${routine.name} (${formatCurrency(total, currency, {masked: privacyMode})})`,
                               {
-                                tone: 'success',
-                                durationMs: 4800,
-                                actionLabel: createdTransactions?.length ? 'Undo' : undefined,
-                                onAction: createdTransactions?.length
-                                  ? async () => {
-                                      for (const tx of createdTransactions) {
-                                        await deleteTransaction(tx);
-                                      }
-                                      showToast(`Removed ${routine.name}`);
+                                duration: 4800,
+                                ...(createdTransactions?.length
+                                  ? {
+                                      action: {
+                                        label: 'Undo',
+                                        onClick: () => {
+                                          void (async () => {
+                                            for (const tx of createdTransactions) {
+                                              await deleteTransaction(tx);
+                                            }
+                                            toast(`Removed ${routine.name}`);
+                                          })();
+                                        },
+                                      },
                                     }
-                                  : undefined,
+                                  : {}),
                               }
                             );
                           });

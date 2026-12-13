@@ -9,8 +9,9 @@ import {GoalModal} from '../components/GoalModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
+import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {formatCurrency, formatShortDate} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
@@ -35,7 +36,6 @@ export const GoalsView: React.FC = () => {
     contributeToGoal,
     saveGoal,
   } = useFinance();
-  const {showToast} = useToast();
   const prefersReducedMotion = useReducedMotion();
 
   const [tab, setTab] = useState<GoalStatus>('active');
@@ -110,13 +110,13 @@ export const GoalsView: React.FC = () => {
         if (completionTimerRef.current !== null) window.clearTimeout(completionTimerRef.current);
         completionTimerRef.current = window.setTimeout(() => setJustCompletedId(null), 1800);
       }
-      showToast(
+      triggerHaptic('success');
+      toast.success(
         crossedComplete
           ? `Goal reached: "${targetGoal.name}"!`
           : privacyMode
             ? `Added contribution to ${targetGoal.name}`
-            : `Added ${formatCurrency(amt, targetGoal.currency)} to ${targetGoal.name}`,
-        {tone: 'success'}
+            : `Added ${formatCurrency(amt, targetGoal.currency)} to ${targetGoal.name}`
       );
     } finally {
       setContribSaving(false);
@@ -148,10 +148,11 @@ export const GoalsView: React.FC = () => {
       if (completedTabTimerRef.current !== null) window.clearTimeout(completedTabTimerRef.current);
       completedTabTimerRef.current = window.setTimeout(() => setCompletedTabPulse(false), 900);
     }
-    showToast(
-      nextStatus === 'completed' ? `Completed "${goal.name}"` : `Archived "${goal.name}"`,
-      {tone: nextStatus === 'completed' ? 'success' : 'default'}
-    );
+    if (nextStatus === 'completed') {
+      toast.success(`Completed "${goal.name}"`);
+    } else {
+      toast(`Archived "${goal.name}"`);
+    }
   };
 
   const getMonthlyPaceNeeded = (goal: Goal): {amount: number; isPastDue: boolean} | null => {
@@ -470,29 +471,31 @@ export const GoalsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="btn-card-action flex-1 min-h-[42px] rounded-xl text-xs font-semibold transition"
+                      className="btn-card-action flex-1 min-h-[42px] rounded-xl text-xs font-semibold"
                     >
                       + Contribute
                     </button>
-                    <button
-                      type="button"
-                      onClick={(e) => handleQuickStatus(goal, 'completed', e)}
-                      title="Mark complete"
-                      aria-label={`Mark ${goal.name} complete`}
-                      className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#432EA8] dark:hover:text-[#C4B5FD] transition"
-                    >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span className="hidden sm:inline">Done</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => handleQuickStatus(goal, 'archived', e)}
-                      title="Archive goal"
-                      aria-label={`Archive ${goal.name}`}
-                      className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
-                    >
-                      <Archive className="h-4 w-4" />
-                    </button>
+                    <Tooltip label="Mark complete">
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickStatus(goal, 'completed', e)}
+                        aria-label={`Mark ${goal.name} complete`}
+                        className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#432EA8] dark:hover:text-[#C4B5FD]"
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span className="hidden sm:inline">Done</span>
+                      </button>
+                    </Tooltip>
+                    <Tooltip label="Archive goal">
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickStatus(goal, 'archived', e)}
+                        aria-label={`Archive ${goal.name}`}
+                        className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                      >
+                        <Archive className="h-4 w-4" />
+                      </button>
+                    </Tooltip>
                   </div>
                 )}
               </article>
@@ -522,7 +525,7 @@ export const GoalsView: React.FC = () => {
             type="submit"
             form="goal-contribute-form"
             disabled={contribSaving}
-            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
+            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium"
           >
             {contribSaving ? 'Saving…' : 'Add Contribution'}
           </button>

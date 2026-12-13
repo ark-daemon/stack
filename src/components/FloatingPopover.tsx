@@ -17,7 +17,8 @@ interface FloatingPopoverProps {
   children: React.ReactNode;
 }
 
-const POPOVER_TRANSITION_MS = 140;
+const POPOVER_ENTER_MS = 155;
+const POPOVER_EXIT_MS = 105;
 
 export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   open,
@@ -150,7 +151,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       lastCoordsRef.current = null;
       setCoords(null);
       setRendered(false);
-    }, POPOVER_TRANSITION_MS + 30);
+    }, POPOVER_EXIT_MS + 25);
   }, [open, rendered, anchorRef, clearTimers, updatePosition]);
 
   useEffect(() => clearTimers, [clearTimers]);
@@ -215,11 +216,12 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   if (!activeCoords) return null;
 
   const isVisible = open && entered;
+  const activeDurationMs = open ? POPOVER_ENTER_MS : POPOVER_EXIT_MS;
   const closedTransform = reduced
     ? 'none'
-    : `translate3d(${(activeCoords.fromX * (open ? 1 : 0.7)).toFixed(1)}px, ${(
-        activeCoords.fromY * (open ? 1 : 0.7)
-      ).toFixed(1)}px, 0) scale(0.94)`;
+    : `translate3d(${(activeCoords.fromX * (open ? 1 : 0.65)).toFixed(1)}px, ${(
+        activeCoords.fromY * (open ? 1 : 0.65)
+      ).toFixed(1)}px, 0) scale(0.95)`;
   const openTransform = reduced || settled ? 'none' : 'translate3d(0px, 0px, 0) scale(1)';
 
   return createPortal(
@@ -249,18 +251,19 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
         maxWidth: `min(${maxWidth}px, calc(100vw - 24px))`,
         maxHeight: Math.round(activeCoords.maxHeight),
         '--popover-max-h': `${Math.round(activeCoords.maxHeight)}px`,
+        '--transform-origin': `${Math.round(activeCoords.originX)}px ${activeCoords.originY}`,
         zIndex: 9999,
-        transformOrigin: `${Math.round(activeCoords.originX)}px ${activeCoords.originY}`,
+        transformOrigin: 'var(--transform-origin)',
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? openTransform : closedTransform,
         transition: reduced
-          ? `opacity ${POPOVER_TRANSITION_MS}ms var(--ease-out)`
-          : `transform ${POPOVER_TRANSITION_MS}ms var(--ease-out), opacity ${POPOVER_TRANSITION_MS}ms var(--ease-out)`,
+          ? `opacity ${activeDurationMs}ms var(--ease-out)`
+          : `transform ${activeDurationMs}ms var(--ease-out), opacity ${activeDurationMs}ms var(--ease-out)`,
         pointerEvents: open ? 'auto' : 'none',
       } as React.CSSProperties}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#1B1B20] border border-[#15102A]/[0.08] dark:border-white/[0.09] shadow-[0_18px_48px_-12px_rgba(21,16,42,0.22),0_4px_14px_-4px_rgba(21,16,42,0.08)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.74),0_6px_18px_-4px_rgba(0,0,0,0.5)] ${className}`}
+      className={`flex flex-col overflow-hidden rounded-[22px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] ${className}`}
     >
       {open ? children : lastChildrenRef.current}
     </div>,

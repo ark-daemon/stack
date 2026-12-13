@@ -14,8 +14,9 @@ import {
   Trash2,
 } from './icons';
 import {MoneyText} from './MoneyText';
+import {Tooltip} from './Tooltip';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   computeMerchantHistory,
   formatHoursOfWork,
@@ -111,7 +112,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     restoreTransaction,
     saveCategory,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [type, setType] = useState<TransactionType>('expense');
   const [amount, setAmount] = useState('');
@@ -603,7 +603,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         editing?.id,
         editing?.scope
       );
-      showToast(
+      triggerHaptic('success');
+      toast.success(
         editing
           ? type !== 'transfer' && isRecurring
             ? `Updated ${resolvedMerchant} & added ${RECURRING_CADENCE_META[cadence].shortLabel.toLowerCase()} recurring schedule`
@@ -611,16 +612,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           : type === 'transfer'
             ? `Transfer recorded · ${formatCurrency(numericAmount, txCurrency)}`
             : `Logged ${formatCurrency(numericAmount, txCurrency)} · ${resolvedMerchant}`,
-        !editing && savedTx
-          ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                await deleteTransaction(savedTx);
-                showToast(`Undid ${savedTx.merchant}`);
-              },
-            }
-          : {tone: 'success'}
+        {
+          duration: 5000,
+          ...(!editing && savedTx
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void deleteTransaction(savedTx).then(() => {
+                      toast(`Undid ${savedTx.merchant}`);
+                    });
+                  },
+                },
+              }
+            : {}),
+        }
       );
       if (!editing && keepOpenAfterSave) {
         setAmount('');
@@ -652,13 +658,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     try {
       await deleteTransaction(editing);
       onClose();
-      showToast(`Deleted "${deleted.merchant}"`, {
-        tone: 'danger',
-        durationMs: 5000,
-        actionLabel: 'Undo',
-        onAction: async () => {
-          await restoreTransaction(deleted);
-          showToast('Transaction restored', {tone: 'success'});
+      triggerHaptic('warning');
+      toast(`Deleted "${deleted.merchant}"`, {
+        duration: 7000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void restoreTransaction(deleted).then(() => {
+              triggerHaptic('success');
+              toast.success('Transaction restored');
+            });
+          },
         },
       });
     } finally {
@@ -696,19 +706,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         scope: editing.scope ?? 'mine',
       });
       onClose();
-      showToast(
-        'Transaction duplicated for today',
-        duplicated
+      triggerHaptic('success');
+      toast.success('Transaction duplicated for today', {
+        duration: 5000,
+        ...(duplicated
           ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                await deleteTransaction(duplicated);
-                showToast('Removed duplicate');
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(duplicated).then(() => {
+                    toast('Removed duplicate');
+                  });
+                },
               },
             }
-          : {tone: 'success'}
-      );
+          : {}),
+      });
     } finally {
       setSaving(false);
     }
@@ -752,20 +765,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         !isReadOnlyMemberTx ? (
           isDetailsMode && editing ? (
             <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleDelete}
-                aria-label="Delete transaction"
-                className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl border border-[#F0D3D7] dark:border-[#4D242C] text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FDECEF] dark:hover:bg-[#351820] active:scale-[0.97] transition"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <Tooltip label="Delete transaction">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleDelete}
+                  aria-label="Delete transaction"
+                  className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl border border-[#F0D3D7] dark:border-[#4D242C] text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FDECEF] dark:hover:bg-[#351820]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </Tooltip>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void handleDuplicate()}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] active:scale-[0.98] transition"
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]"
               >
                 <Copy className="h-4 w-4" />
                 <span>Duplicate</span>
@@ -777,7 +792,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   triggerHaptic('selection');
                   setSheetTab('edit');
                 }}
-                className="btn-primary flex-1 inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-semibold active:scale-[0.98] transition"
+                className="btn-primary flex-1 inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-5 text-sm font-semibold"
               >
                 <Edit3 className="h-4 w-4" />
                 <span>Edit</span>
@@ -819,7 +834,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     type="button"
                     disabled={saving}
                     onClick={handleDelete}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D242C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FDECEF] dark:hover:bg-[#351820] active:scale-[0.98] transition"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D242C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FDECEF] dark:hover:bg-[#351820]"
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete
@@ -829,7 +844,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   type="submit"
                   form="transaction-sheet-form"
                   disabled={saving}
-                  className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60 active:scale-[0.99] transition"
+                  className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-semibold"
                 >
                   {saving ? 'Saving…' : editing ? 'Save Changes' : 'Add Transaction'}
                 </button>
@@ -1126,7 +1141,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     onFilterByMerchant(merchantHistory.merchant);
                     onClose();
                   }}
-                  className="shrink-0 inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white dark:bg-[#27204A] border border-brand-ink/20 px-3 text-xs font-semibold text-brand-ink hover:opacity-90 active:scale-[0.98] transition"
+                  className="shrink-0 inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white dark:bg-[#27204A] border border-brand-ink/20 px-3 text-xs font-semibold text-brand-ink hover:opacity-90"
                 >
                   <span>See all</span>
                   <ArrowRight className="h-3 w-3" />
@@ -1814,7 +1829,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 setCategoryId(created.id);
                                 setQuickCatName('');
                                 setShowQuickNewCat(false);
-                                showToast(`Created "${created.name}"`, {tone: 'success'});
+                                toast.success(`Created "${created.name}"`);
                               }
                             } finally {
                               setCreatingQuickCat(false);

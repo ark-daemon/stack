@@ -14,7 +14,7 @@ import {
   Upload,
 } from './icons';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   CSV_APP_PRESETS,
   MAX_CSV_FILE_BYTES,
@@ -84,7 +84,6 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     togetherSpace,
     importTransactionsBatch,
   } = useFinance();
-  const {showToast} = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<WizardStep>('upload');
@@ -331,7 +330,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('Sample CSV template downloaded.', {tone: 'success'});
+    triggerHaptic('success');
+    toast.success('Sample CSV template downloaded.');
   };
 
   const handleStartImport = async () => {
@@ -366,6 +366,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
         })()
       : [];
 
+    const importToastId = toast.loading(
+      `Importing ${selectedInputs.length} ${selectedInputs.length === 1 ? 'transaction' : 'transactions'}…`
+    );
     try {
       const result = await importTransactionsBatch(selectedInputs, {
         updateBalances,
@@ -375,14 +378,14 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       setImportResult(result);
       setStep('done');
       triggerHaptic('success');
-      showToast(
+      toast.success(
         `Imported ${result.importedCount} ${result.importedCount === 1 ? 'transaction' : 'transactions'}.`,
-        {tone: 'success'}
+        {id: importToastId}
       );
     } catch {
       setStep('preview');
       triggerHaptic('warning');
-      showToast('Import failed. No changes were lost. Please try again.', {tone: 'danger'});
+      toast.error('Import failed. No changes were lost. Please try again.', {id: importToastId});
     }
   };
 

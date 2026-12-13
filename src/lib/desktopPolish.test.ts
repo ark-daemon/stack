@@ -1,5 +1,7 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   DEFAULT_ACCENT_HEX,
   getInitialAccentColor,
@@ -229,5 +231,48 @@ describe('PH Loans/OLA, Insurance, MariBank & Cashflow Colors', () => {
         `Expected local brandId for merchant "${merchant}"`
       );
     }
+  });
+});
+
+function walkSourceFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkSourceFiles(full));
+    } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.test.ts')) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+describe('DESIGN.md craft, single Sonner Toaster & unified button press guardrails', () => {
+  const srcRoot = path.resolve(process.cwd(), 'src');
+  const sourceFiles = walkSourceFiles(srcRoot);
+
+  it('mounts exactly one root <Toaster /> in src/App.tsx with richColors disabled and no legacy ToastContext', () => {
+    const toasterFiles = sourceFiles.filter((file) =>
+      /<Toaster\b/.test(fs.readFileSync(file, 'utf8'))
+    );
+    assert.deepEqual(
+      toasterFiles.map((f) => path.relative(srcRoot, f).replace(/\\/g, '/')),
+      ['App.tsx']
+    );
+
+    const appSource = fs.readFileSync(path.join(srcRoot, 'App.tsx'), 'utf8');
+    assert.match(appSource, /richColors=\{false\}/);
+    assert.equal(fs.existsSync(path.join(srcRoot, 'context', 'ToastContext.tsx')), false);
+  });
+
+  it('enforces unified scale(0.97) button press states without conflicting active:scale overrides', () => {
+    const offending: string[] = [];
+    for (const file of sourceFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (/active:scale-\[0\.(94|95|98|99)\]/.test(content)) {
+        offending.push(path.relative(srcRoot, file).replace(/\\/g, '/'));
+      }
+    }
+    assert.deepEqual(offending, []);
   });
 });

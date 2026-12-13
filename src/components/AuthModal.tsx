@@ -6,7 +6,7 @@ import {StakdMark} from './CategoryIcon';
 import {GoogleSignInButton} from './GoogleSignInButton';
 import type {LegalDocTab} from './LegalCenterModal';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {triggerHaptic} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
@@ -36,7 +36,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     signInWithGoogleToken,
     signInWithMagicLink,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [email, setEmail] = useState('');
   const [sendingLink, setSendingLink] = useState(false);
@@ -117,7 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       triggerHaptic('success');
       setSentEmail(cleaned);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      showToast(`Sign-in link sent to ${cleaned}`, {tone: 'success'});
+      toast.success(`Sign-in link sent to ${cleaned}`);
     } finally {
       setSendingLink(false);
     }

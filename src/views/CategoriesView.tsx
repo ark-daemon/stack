@@ -14,7 +14,7 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
 import {MoneyText} from '../components/MoneyText';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
 import {formatCurrency, getCurrentMonthKey} from '../lib/format';
@@ -37,7 +37,6 @@ export const CategoriesView: React.FC = () => {
     reorderCategoryGroups,
     reorderCategories,
   } = useFinance();
-  const {showToast} = useToast();
   const [seedingStarter, setSeedingStarter] = useState(false);
 
   // Default collapsed: empty map means every parent group starts collapsed
@@ -70,11 +69,10 @@ export const CategoriesView: React.FC = () => {
     try {
       const {addedGroups, addedCategories} = await seedStarterCategories();
       if (addedGroups === 0 && addedCategories === 0) {
-        showToast('All starter categories are already in your workspace.');
+        toast('All starter categories are already in your workspace.');
       } else {
-        showToast(
-          `Loaded ${addedGroups} ${addedGroups === 1 ? 'group' : 'groups'} and ${addedCategories} starter ${addedCategories === 1 ? 'category' : 'categories'}.`,
-          {tone: 'success'}
+        toast.success(
+          `Loaded ${addedGroups} ${addedGroups === 1 ? 'group' : 'groups'} and ${addedCategories} starter ${addedCategories === 1 ? 'category' : 'categories'}.`
         );
       }
     } finally {

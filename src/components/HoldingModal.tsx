@@ -6,7 +6,7 @@ import {SelectDropdown, type SelectOptionGroup} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {SpaceDropdown} from './SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   inferHoldingLiquidityTier,
@@ -73,7 +73,6 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     saveHolding,
     deleteHolding,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [assetClass, setAssetClass] = useState<AssetClass>(defaultAssetClass);
   const [entryMode, setEntryMode] = useState<HoldingEntryMode>('units');
@@ -392,13 +391,12 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         editing?.id
       );
       triggerHaptic('success');
-      showToast(
+      toast.success(
         editing
           ? `Updated ${name.trim()}`
           : !alreadyOwned && deductAccountId
             ? `Added ${name.trim()} and deducted from wallet`
-            : `Added ${name.trim()} to Portfolio`,
-        {tone: 'success'}
+            : `Added ${name.trim()} to Portfolio`
       );
       onClose();
     } catch {
@@ -414,7 +412,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     try {
       await deleteHolding(editing.id);
       triggerHaptic('warning');
-      showToast(`Removed ${editing.name} from Portfolio`);
+      toast(`Removed ${editing.name} from Portfolio`);
       onClose();
     } finally {
       setSaving(false);
@@ -636,7 +634,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     type="button"
                     onClick={() => setBrokerSearch('')}
                     aria-label="Clear platform search"
-                    className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                    className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#738291] hover:bg-black/5 hover:text-[#111820] dark:hover:bg-white/10 dark:hover:text-[#F1F5F9]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

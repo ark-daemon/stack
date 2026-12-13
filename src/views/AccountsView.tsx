@@ -23,7 +23,7 @@ import {PocketModal} from '../components/PocketModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   isAccountLowBalance,
@@ -68,7 +68,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     convertToBase,
     archiveAccount,
   } = useFinance();
-  const {showToast} = useToast();
   const [archivedCollapsed, setArchivedCollapsed] = useState(true);
 
   // Scalable Space + optional Member filter
@@ -848,7 +847,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openNewPocket(acc)}
-                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] active:scale-[0.97] transition"
+                    className="inline-flex min-h-[40px] sm:min-h-[32px] items-center rounded-xl px-2 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B]"
                   >
                     + Add Pocket
                   </button>
@@ -1461,7 +1460,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenTransfer()}
-                className="surface-card inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] active:scale-[0.98] transition whitespace-nowrap"
+                className="surface-card inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] whitespace-nowrap"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-ink" />
                 Transfer
@@ -1470,7 +1469,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <button
               type="button"
               onClick={openNewAccount}
-              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium active:scale-[0.98] transition whitespace-nowrap"
+              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span className="sm:hidden">Add</span>
@@ -1798,7 +1797,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             type="button"
                             onClick={async () => {
                               await archiveAccount(acc, false);
-                              showToast(`Restored ${acc.name}`, {tone: 'success'});
+                              triggerHaptic('success');
+                              toast.success(`Restored ${acc.name}`);
                             }}
                             className="shrink-0 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
                           >

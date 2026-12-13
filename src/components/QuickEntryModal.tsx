@@ -38,7 +38,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   applyMerchantAutocomplete,
   getMergedMerchantAutocomplete,
@@ -212,7 +212,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     updatePreferences,
     logRoutinePreset,
   } = useFinanceActions();
-  const {showToast} = useToast();
   const prefersReduced = useReducedMotion();
 
   const initialDraft = useMemo(() => readQuickEntryDraft(), []);
@@ -921,26 +920,33 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     try {
       const res = await logRoutinePreset(routine, {date: effectiveDate, scope});
       if (res.count <= 0) {
-        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        triggerHaptic('warning');
+        toast.error(`Could not log ${routine.name}. Add an active wallet first.`);
         return;
       }
       const createdTxs = res.createdTransactions ?? [];
       triggerHaptic('success');
       const spaceLabel = res.spaceName ? ` to ${res.spaceName}` : '';
-      showToast(
+      toast.success(
         `Logged ${routine.name}${spaceLabel} (${formatCurrency(res.total, currency)})`,
-        createdTxs.length > 0
-          ? {
-              tone: 'success',
-              actionLabel: 'Undo',
-              onAction: async () => {
-                for (const tx of createdTxs) {
-                  await deleteTransaction(tx);
-                }
-                showToast(`Undid ${routine.name}`);
-              },
-            }
-          : {tone: 'success'}
+        {
+          duration: 4800,
+          ...(createdTxs.length > 0
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void (async () => {
+                      for (const tx of createdTxs) {
+                        await deleteTransaction(tx);
+                      }
+                      toast(`Undid ${routine.name}`);
+                    })();
+                  },
+                },
+              }
+            : {}),
+        }
       );
       if (!keepOpenAfterSave) onClose();
     } finally {
@@ -955,7 +961,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       Number.isFinite(hrs) && hrs > 0 ? Math.min(744, Math.round(hrs)) : DEFAULT_WORK_HOURS_PER_MONTH;
     if (!Number.isFinite(net) || net <= 0) {
       await updatePreferences({showHoursOfWork: false, monthlyNetIncome: null, workHoursPerMonth: cleanHrs});
-      showToast('Work hours view turned off.', {tone: 'default'});
+      toast('Work hours view turned off.');
       setShowHoursSetup(false);
       return;
     }
@@ -965,7 +971,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       showHoursOfWork: true,
     });
     triggerHaptic('success');
-    showToast('Work hours view enabled.', {tone: 'success'});
+    toast.success('Work hours view enabled.');
     setShowHoursSetup(false);
   };
 
@@ -996,7 +1002,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setInlineCatName('');
       setShowInlineNewCat(false);
       setActivePopover(null);
-      showToast(`Added category "${clean}"`, {tone: 'success'});
+      toast.success(`Added category "${clean}"`);
     } finally {
       setCreatingInlineCat(false);
     }
@@ -1112,24 +1118,28 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       cashbackSnapshot > 0
         ? ` (+${formatCurrency(cashbackSnapshot, currencySnapshot)} cashback)`
         : '';
-    showToast(
+    const entryToastId = toast.success(
       typeSnapshot === 'transfer' && fromAccSnapshot && toAccSnapshot
         ? `Transferred ${formatCurrency(amountSnapshot, currencySnapshot)} (${fromAccSnapshot.name} to ${toAccSnapshot.name})`
         : `Logged ${formatCurrency(amountSnapshot, currencySnapshot)} · ${resolvedMerchant}${cbSuffix}`,
       {
-        tone: 'success',
-        actionLabel: 'Undo',
-        onAction: async () => {
-          const createdTx = await savePromise;
-          if (!createdTx) return;
-          await deleteTransaction(createdTx);
-          showToast(`Undid ${createdTx.merchant}`);
+        duration: 4800,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void savePromise.then(async (createdTx) => {
+              if (!createdTx) return;
+              await deleteTransaction(createdTx);
+              toast(`Undid ${createdTx.merchant}`);
+            });
+          },
         },
       }
     );
 
     void savePromise.catch(() => {
-      showToast('Could not save entry. Please try again.', {tone: 'danger'});
+      triggerHaptic('warning');
+      toast.error('Could not save entry. Please try again.', {id: entryToastId});
     });
 
     if (keepOpenAfterSave) {
@@ -2519,7 +2529,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => appendMathToken(btn.token)}
-                  className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9] active:scale-[0.95] transition"
+                  className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9]"
                 >
                   {btn.label}
                 </button>
@@ -2531,7 +2541,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 onPointerDown={(e) => e.preventDefault()}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={simplifyMathInInput}
-                className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C] active:scale-[0.95] transition"
+                className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C]"
               >
                 =
               </button>
@@ -2594,10 +2604,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             <button
               type="submit"
               disabled={!parsed.valid || saving || justSaved}
-              className={`w-full inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-semibold tabular-nums active:scale-[0.98] transition-colors ${
+              className={`w-full inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-semibold tabular-nums ${
                 justSaved
-                  ? 'bg-[#1F7A5A] dark:bg-[#22956C] text-white'
-                  : 'btn-primary disabled:opacity-45'
+                  ? 'bg-[var(--cf-pos)] text-white dark:text-[#0B1220]'
+                  : 'btn-primary'
               }`}
             >
               {justSaved ? (

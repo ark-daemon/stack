@@ -1,13 +1,14 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, ChevronDown, Plus, Scale, Search, Trash2, X} from './icons';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   computeAccountReconciliation,
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
 import {CurrencyPicker} from './CurrencyPicker';
 import {InlineFormError} from './InlineFormError';
 import {
@@ -69,7 +70,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     archiveAccount,
     deleteAccount,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [mode, setMode] = useState<'details' | 'reconcile'>('details');
   const [preset, setPreset] = useState('gotyme');
@@ -319,9 +319,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         reconcileNote
       );
       if (Math.abs(delta) >= 0.005) {
-        showToast(
-          `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`,
-          {tone: 'success'}
+        triggerHaptic('success');
+        toast.success(
+          `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`
         );
       }
       onClose();
@@ -347,11 +347,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     try {
       const nextArchived = !editing.archived;
       await archiveAccount(editing, nextArchived);
-      showToast(
+      triggerHaptic('success');
+      toast.success(
         nextArchived
           ? `Archived ${editing.name}. Past Activity & Insights history stays intact.`
-          : `Restored ${editing.name} to active wallets.`,
-        {tone: 'success'}
+          : `Restored ${editing.name} to active wallets.`
       );
       onClose();
     } finally {
@@ -368,7 +368,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setSaving(true);
     try {
       await deleteAccount(editing);
-      showToast(`Deleted ${editing.name}`, {tone: 'danger'});
+      triggerHaptic('warning');
+      toast.error(`Deleted ${editing.name}`);
       onClose();
     } finally {
       setSaving(false);
@@ -1059,7 +1060,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="button"
               onClick={() => setDirectorySearch('')}
               aria-label="Clear bank search"
-              className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+              className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#738291] hover:bg-black/5 hover:text-[#111820] dark:hover:bg-white/10 dark:hover:text-[#F1F5F9]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -13,7 +13,7 @@ import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
   resolveHoldingLiquidityTier,
@@ -63,7 +63,6 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
     saveHolding,
     deleteHolding,
   } = useFinance();
-  const {showToast} = useToast();
 
   const [spaceFilter, setSpaceFilter] = useState<ScopeFilter>('all');
   const [groupMode, setGroupMode] = useState<GroupMode>('asset_class');
@@ -265,9 +264,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
         h.id
       );
       triggerHaptic('success');
-      showToast(
-        `Updated ${h.symbol || h.name} to ${formatCurrency(nextPrice, selectedItem.nativeCurrency)}`,
-        {tone: 'success'}
+      toast.success(
+        `Updated ${h.symbol || h.name} to ${formatCurrency(nextPrice, selectedItem.nativeCurrency)}`
       );
     } finally {
       setBusyDetailAction(null);
@@ -311,7 +309,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             h.id
           );
           setQuickPriceInput(String(effectivePrice));
-          showToast(`Added ${delta} ${h.symbol || 'units'} to ${h.name}`, {tone: 'success'});
+          toast.success(`Added ${delta} ${h.symbol || 'units'} to ${h.name}`);
         } else {
           const nextQty = Math.max(0, Math.round((h.quantity - delta) * 1_000_000) / 1_000_000);
           const ratio = h.quantity > 0 ? nextQty / h.quantity : 0;
@@ -336,7 +334,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             h.id
           );
           setQuickPriceInput(String(effectivePrice));
-          showToast(`Trimmed ${delta} ${h.symbol || 'units'} from ${h.name}`, {tone: 'success'});
+          toast.success(`Trimmed ${delta} ${h.symbol || 'units'} from ${h.name}`);
         }
       } else {
         // Lump sum add / withdraw
@@ -368,11 +366,10 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           h.id
         );
         setQuickPriceInput(String(nextVal));
-        showToast(
+        toast.success(
           tradeMode === 'add'
             ? `Added ${formatCurrency(delta, selectedItem.nativeCurrency)} to ${h.name}`
-            : `Withdrew ${formatCurrency(delta, selectedItem.nativeCurrency)} from ${h.name}`,
-          {tone: 'success'}
+            : `Withdrew ${formatCurrency(delta, selectedItem.nativeCurrency)} from ${h.name}`
         );
       }
       setTradeQtyInput('');
@@ -390,26 +387,31 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       await deleteHolding(removed.id);
       setSelectedHoldingId(null);
       triggerHaptic('warning');
-      showToast(`Deleted ${removed.name}`, {
-        actionLabel: 'Undo',
-        onAction: async () => {
-          await saveHolding({
-            assetClass: removed.assetClass,
-            liquidityTier: removed.liquidityTier,
-            name: removed.name,
-            symbol: removed.symbol,
-            quantity: removed.quantity,
-            unitPrice: removed.unitPrice,
-            costBasis: removed.costBasis,
-            currency: removed.currency,
-            entryMode: removed.entryMode,
-            apr: removed.apr,
-            institution: removed.institution,
-            note: removed.note,
-            scope: removed.scope,
-            spaceId: removed.spaceId,
-          });
-          showToast(`Restored ${removed.name}`, {tone: 'success'});
+      toast(`Deleted ${removed.name}`, {
+        duration: 7000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void saveHolding({
+              assetClass: removed.assetClass,
+              liquidityTier: removed.liquidityTier,
+              name: removed.name,
+              symbol: removed.symbol,
+              quantity: removed.quantity,
+              unitPrice: removed.unitPrice,
+              costBasis: removed.costBasis,
+              currency: removed.currency,
+              entryMode: removed.entryMode,
+              apr: removed.apr,
+              institution: removed.institution,
+              note: removed.note,
+              scope: removed.scope,
+              spaceId: removed.spaceId,
+            }).then(() => {
+              triggerHaptic('success');
+              toast.success(`Restored ${removed.name}`);
+            });
+          },
         },
       });
     } finally {

@@ -29,6 +29,7 @@ import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
+import {Tooltip} from '../components/Tooltip';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -36,7 +37,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 
 const TransactionModal = lazy(() =>
   import('../components/TransactionModal').then((m) => ({default: m.TransactionModal}))
@@ -525,7 +526,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const {transactions, accounts, creditCards, categories, categoryGroups} = useFinanceLedger();
   const {privacyMode} = usePrivacyMode();
   const {saveTransaction, deleteTransaction, restoreTransaction} = useFinanceActions();
-  const {showToast} = useToast();
 
   const todayISO = getTodayISO();
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey());
@@ -1225,19 +1225,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       tags: tx.tags,
       scope: tx.scope ?? 'mine',
     });
-    showToast(
-      `Duplicated "${tx.merchant}" for today`,
-      created
+    triggerHaptic('success');
+    toast.success(`Duplicated "${tx.merchant}" for today`, {
+      duration: 5000,
+      ...(created
         ? {
-            tone: 'success',
-            actionLabel: 'Undo',
-            onAction: async () => {
-              await deleteTransaction(created);
-              showToast('Removed duplicate');
+            action: {
+              label: 'Undo',
+              onClick: () => {
+                void deleteTransaction(created).then(() => {
+                  toast('Removed duplicate');
+                });
+              },
             },
           }
-        : {tone: 'success'}
-    );
+        : {}),
+    });
   };
 
   const handleQuickDelete = async (tx: Transaction, e?: React.MouseEvent) => {
@@ -1245,13 +1248,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (user && tx.ownerId !== user.uid) return;
     const deleted = {...tx};
     await deleteTransaction(tx);
-    showToast(`Deleted "${deleted.merchant}"`, {
-      tone: 'danger',
-      durationMs: 5000,
-      actionLabel: 'Undo',
-      onAction: async () => {
-        await restoreTransaction(deleted);
-        showToast('Transaction restored', {tone: 'success'});
+    triggerHaptic('warning');
+    toast(`Deleted "${deleted.merchant}"`, {
+      duration: 7000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void restoreTransaction(deleted).then(() => {
+            triggerHaptic('success');
+            toast.success('Transaction restored');
+          });
+        },
       },
     });
   };
@@ -1267,46 +1274,52 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         }`}
       >
         <div className="flex items-center gap-1 min-w-0">
-          <button
-            type="button"
-            onClick={() => handleMonthShift(-1)}
-            aria-label="Previous calendar month"
-            className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
+          <Tooltip label="Previous month">
+            <button
+              type="button"
+              onClick={() => handleMonthShift(-1)}
+              aria-label="Previous calendar month"
+              className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          </Tooltip>
           <p className="min-w-[126px] sm:min-w-[144px] text-center text-sm sm:text-base font-semibold tracking-[-0.015em] tabular-nums text-[#111820] dark:text-[#F4F4F6] whitespace-nowrap">
             {formatMonthLabel(monthKey)}
           </p>
-          <button
-            type="button"
-            onClick={() => handleMonthShift(1)}
-            aria-label="Next calendar month"
-            className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          <Tooltip label="Next month">
+            <button
+              type="button"
+              onClick={() => handleMonthShift(1)}
+              aria-label="Next calendar month"
+              className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              if (!isCurrentMonth) {
-                setMonthKey(currentMonthKey);
-                setDateRangeMode('month');
-                setSelectedDate(null);
-              } else {
-                setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
-              }
-            }}
-            className={`ml-0.5 inline-flex h-6 pointer-coarse:min-h-[36px] shrink-0 items-center rounded-full border px-2.5 text-[11px] font-medium transition whitespace-nowrap ${
-              selectedDate === todayISO
-                ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
-                : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
-            }`}
-          >
-            Today
-          </button>
+          <Tooltip label={selectedDate === todayISO ? 'Show full month' : 'Jump to today'}>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                if (!isCurrentMonth) {
+                  setMonthKey(currentMonthKey);
+                  setDateRangeMode('month');
+                  setSelectedDate(null);
+                } else {
+                  setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
+                }
+              }}
+              className={`ml-0.5 inline-flex h-6 pointer-coarse:min-h-[36px] shrink-0 items-center rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap ${
+                selectedDate === todayISO
+                  ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
+                  : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
+              }`}
+            >
+              Today
+            </button>
+          </Tooltip>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1635,38 +1648,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </span>
                     )}
 
-                    {/* Note Indicator: Desktop hover tooltip + mobile/tap inline preview */}
+                    {/* Note Indicator: Portal hover-group tooltip on desktop + tap inline preview */}
                     {hasNote && (
                       <span
                         data-no-swipe="true"
-                        className="group/note relative inline-flex shrink-0"
+                        className="relative inline-flex shrink-0"
                       >
-                        <button
-                          type="button"
-                          aria-label="Preview note"
-                          aria-expanded={notePreviewOpen}
-                          data-note-trigger={tx.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            triggerHaptic('selection');
-                            setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey));
-                          }}
-                          className={`flex h-5 w-5 items-center justify-center rounded-md transition ${
-                            notePreviewOpen
-                              ? 'bg-accent text-brand-ink'
-                              : 'text-[#738291] dark:text-[#9A9AA3] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42]'
-                          }`}
-                        >
-                          <StickyNote className="h-3.5 w-3.5" />
-                        </button>
-                        {!notePreviewOpen && (
-                          <span
-                            role="tooltip"
-                            className="pointer-events-none hidden lg:group-hover/note:block absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 z-30 w-max max-w-[240px] rounded-xl border border-[#15102A]/[0.1] dark:border-white/[0.12] bg-[#141417] dark:bg-[#1B1B20] px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white shadow-lg whitespace-pre-wrap break-words"
+                        <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
+                          <button
+                            type="button"
+                            aria-label="Preview note"
+                            aria-expanded={notePreviewOpen}
+                            data-note-trigger={tx.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerHaptic('selection');
+                              setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey));
+                            }}
+                            className={`flex h-5 w-5 items-center justify-center rounded-md ${
+                              notePreviewOpen
+                                ? 'bg-accent text-brand-ink'
+                                : 'text-[#738291] dark:text-[#9A9AA3] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42]'
+                            }`}
                           >
-                            {tx.note}
-                          </span>
-                        )}
+                            <StickyNote className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
                       </span>
                     )}
 

@@ -31,7 +31,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from '../context/FinanceContext';
-import {useToast} from '../context/ToastContext';
+import {toast} from 'sonner';
 
 const loadOverviewNetWorthChart = () =>
   import('../components/OverviewNetWorthChart').then((m) => ({default: m.OverviewNetWorthChart}));
@@ -217,7 +217,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     seedSampleData,
     updatePreferences,
   } = useFinanceActions();
-  const {showToast} = useToast();
   const prefersReducedMotion = useReducedMotion();
 
   const [heroMode, setHeroMode] = useState<'cash' | 'networth'>('cash');
@@ -567,7 +566,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     e.preventDefault();
     if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual) || savingCheckIn) return;
     if (!checkInPreview || Math.abs(checkInPreview.delta) < 0.005) {
-      showToast(`${selectedCheckInAccount.name} is already up to date.`, {tone: 'default'});
+      toast(`${selectedCheckInAccount.name} is already up to date.`);
       setCheckInOpen(false);
       return;
     }
@@ -579,12 +578,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         checkInNote.trim() || undefined
       );
       triggerHaptic('success');
-      showToast(
+      toast.success(
         `Updated ${selectedCheckInAccount.name} (${delta > 0 ? '+' : '−'}${formatCurrency(
           Math.abs(delta),
           selectedCheckInAccount.currency
-        )}).`,
-        {tone: 'success'}
+        )}).`
       );
       setCheckInOpen(false);
     } finally {
@@ -622,16 +620,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         scope: tx.scope,
       });
       triggerHaptic('success');
-      showToast(`Logged ${tx.merchant} again for today.`, {
-        tone: 'success',
-        durationMs: 4800,
-        actionLabel: created ? 'Undo' : undefined,
-        onAction: created
-          ? async () => {
-              await deleteTransaction(created);
-              showToast(`Removed ${tx.merchant}.`, {tone: 'default'});
+      toast.success(`Logged ${tx.merchant} again for today.`, {
+        duration: 4800,
+        ...(created
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(created).then(() => {
+                    toast(`Removed ${tx.merchant}.`);
+                  });
+                },
+              },
             }
-          : undefined,
+          : {}),
       });
     } finally {
       setDuplicatingTxId(null);
@@ -642,7 +644,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     triggerHaptic('impact');
     void logRoutinePreset(routine).then(({count, total, createdTransactions, spaceName}) => {
       if (count <= 0) {
-        showToast(`Could not log ${routine.name}. Add an active wallet first.`, {tone: 'danger'});
+        triggerHaptic('warning');
+        toast.error(`Could not log ${routine.name}. Add an active wallet first.`);
         return;
       }
       if (
@@ -652,24 +655,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       ) {
         setFilterAccountId(null);
       }
+      triggerHaptic('success');
       const spaceLabel = spaceName ? ` to ${spaceName}` : '';
-      showToast(
+      toast.success(
         `Logged ${routine.name}${spaceLabel} (${count} ${count === 1 ? 'item' : 'items'} · ${formatCurrency(
           total,
           currency
         )})`,
         {
-          tone: 'success',
-          durationMs: 4800,
-          actionLabel: createdTransactions?.length ? 'Undo' : undefined,
-          onAction: createdTransactions?.length
-            ? async () => {
-                for (const created of createdTransactions) {
-                  await deleteTransaction(created);
-                }
-                showToast(`Undid ${routine.name}`, {tone: 'default'});
+          duration: 4800,
+          ...(createdTransactions?.length
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void (async () => {
+                      for (const created of createdTransactions) {
+                        await deleteTransaction(created);
+                      }
+                      toast(`Undid ${routine.name}`);
+                    })();
+                  },
+                },
               }
-            : undefined,
+            : {}),
         }
       );
     });
@@ -681,20 +690,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     try {
       const loggedTx = await markRecurringPaid(bill);
       triggerHaptic('success');
-      showToast(
-        `${bill.type === 'income' ? 'Logged' : 'Marked paid'}: ${bill.title}`,
-        {
-          tone: 'success',
-          durationMs: 4800,
-          actionLabel: loggedTx ? 'Undo' : undefined,
-          onAction: loggedTx
-            ? async () => {
-                await deleteTransaction(loggedTx);
-                showToast(`Undid ${bill.title}`);
-              }
-            : undefined,
-        }
-      );
+      toast.success(`${bill.type === 'income' ? 'Logged' : 'Marked paid'}: ${bill.title}`, {
+        duration: 4800,
+        ...(loggedTx
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(loggedTx).then(() => {
+                    toast(`Undid ${bill.title}`);
+                  });
+                },
+              },
+            }
+          : {}),
+      });
     } finally {
       setPayingBillId(null);
     }
@@ -703,8 +713,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const handleLoadSample = async () => {
     setSeeding(true);
     try {
-      await seedSampleData();
-      showToast('PH sample data loaded.', {tone: 'success'});
+      const seedPromise = seedSampleData();
+      toast.promise(seedPromise, {
+        loading: 'Loading PH sample data…',
+        success: () => {
+          triggerHaptic('success');
+          return 'PH sample data loaded.';
+        },
+        error: 'Could not load sample data.',
+      });
+      await seedPromise;
     } finally {
       setSeeding(false);
     }

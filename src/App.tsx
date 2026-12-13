@@ -1,5 +1,6 @@
 import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
@@ -7,6 +8,7 @@ import {
   BarChart3,
   Bell,
   Check,
+  CheckCircle2,
   ChevronDown,
   Compass,
   CreditCard,
@@ -15,6 +17,7 @@ import {
   Globe2,
   Home,
   IconContext,
+  Info,
   Landmark,
   LayoutGrid,
   Moon,
@@ -39,6 +42,7 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
+import {Tooltip} from './components/Tooltip';
 import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/react';
 import {
   FinanceProvider,
@@ -48,7 +52,7 @@ import {
   useFinanceUI,
   usePrivacyMode,
 } from './context/FinanceContext';
-import {ToastProvider, useToast} from './context/ToastContext';
+import {Toaster, toast} from 'sonner';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {formatCurrency, getCurrentMonthKey} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
@@ -537,23 +541,27 @@ function prefetchQuickEntry() {
 const DesktopPrivacyButton: React.FC = React.memo(() => {
   const {privacyMode, togglePrivacyMode} = usePrivacyMode();
   return (
-    <button
-      type="button"
-      data-tour="privacy-toggle"
-      onClick={() => {
-        triggerHaptic('selection');
-        void togglePrivacyMode();
-      }}
-      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-      className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] active:scale-[0.94] transition-[background-color,color,transform] duration-100"
+    <Tooltip
+      label={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
+      side="bottom"
     >
-      {privacyMode ? (
-        <EyeOff className="h-[18px] w-[18px]" />
-      ) : (
-        <Eye className="h-[18px] w-[18px]" />
-      )}
-    </button>
+      <button
+        type="button"
+        data-tour="privacy-toggle"
+        onClick={() => {
+          triggerHaptic('selection');
+          void togglePrivacyMode();
+        }}
+        aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+        className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border border-transparent hover:border-[var(--border-subtle)]"
+      >
+        {privacyMode ? (
+          <EyeOff className="h-[18px] w-[18px]" />
+        ) : (
+          <Eye className="h-[18px] w-[18px]" />
+        )}
+      </button>
+    </Tooltip>
   );
 });
 
@@ -564,34 +572,35 @@ const DesktopBellButton: React.FC<{
 }> = React.memo(({buttonRef, open, onToggle}) => {
   const notificationAlertCount = useNotificationAlertCount();
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      data-tour="notifications-bell"
-      aria-expanded={open}
-      aria-haspopup="dialog"
-      onClick={() => {
-        triggerHaptic('selection');
-        onToggle();
-      }}
-      aria-label="Open notifications"
-      title="Notifications"
-      className={`relative inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full border active:scale-[0.94] transition-[background-color,color,transform] duration-100 ${
-        open
-          ? 'bg-accent text-brand-ink border-brand-ink/20'
-          : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08]'
-      }`}
-    >
-      <Bell className="h-[18px] w-[18px]" />
-      {notificationAlertCount > 0 && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
-        >
-          {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-        </span>
-      )}
-    </button>
+    <Tooltip label="Notifications" side="bottom" disabled={open}>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-tour="notifications-bell"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => {
+          triggerHaptic('selection');
+          onToggle();
+        }}
+        aria-label="Open notifications"
+        className={`relative inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full border ${
+          open
+            ? 'bg-accent text-brand-ink border-brand-ink/20'
+            : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border-transparent hover:border-[var(--border-subtle)]'
+        }`}
+      >
+        <Bell className="h-[18px] w-[18px]" />
+        {notificationAlertCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+          >
+            {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+          </span>
+        )}
+      </button>
+    </Tooltip>
   );
 });
 
@@ -725,7 +734,6 @@ const StakdShell: React.FC = () => {
     deleteTransaction,
     dismissAutoDeductedNotice,
   } = useFinanceActions();
-  const {showToast} = useToast();
   const prefersReduced = useReducedMotion();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
@@ -827,13 +835,17 @@ const StakdShell: React.FC = () => {
       if (toastedAutoDeductIdsRef.current.has(notice.id)) continue;
       toastedAutoDeductIdsRef.current.add(notice.id);
       const amtLabel = formatCurrency(notice.amount, notice.currency);
-      showToast(`Auto-deducted ${notice.title} (${amtLabel})`, {
-        tone: 'success',
-        actionLabel: 'Undo',
-        onAction: async () => {
-          await deleteTransaction(notice.tx);
-          dismissAutoDeductedNotice(notice.id);
-          showToast(`Undid ${notice.title}`);
+      toast.success(`Auto-deducted ${notice.title} (${amtLabel})`, {
+        id: `auto-deduct-${notice.id}`,
+        duration: 5000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void deleteTransaction(notice.tx).then(() => {
+              dismissAutoDeductedNotice(notice.id);
+              toast(`Undid ${notice.title}`);
+            });
+          },
         },
       });
       if (profile?.notificationPrefs?.autoDeduct !== false) {
@@ -848,7 +860,6 @@ const StakdShell: React.FC = () => {
     deleteTransaction,
     dismissAutoDeductedNotice,
     profile?.notificationPrefs?.autoDeduct,
-    showToast,
   ]);
   const [joiningInvite, setJoiningInvite] = useState(false);
   const [inviteError, setInviteError] = useState('');
@@ -1414,7 +1425,7 @@ const StakdShell: React.FC = () => {
                       type="button"
                       disabled={joiningInvite}
                       onClick={handleAcceptInvite}
-                      className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium disabled:opacity-60 transition"
+                      className="btn-primary min-h-[40px] rounded-xl px-4 text-xs font-medium"
                     >
                       {joiningInvite ? 'Joining…' : 'Join Space'}
                     </button>
@@ -1628,7 +1639,7 @@ const StakdShell: React.FC = () => {
                   value={togetherSpace ? activeSpaceId : 'mine'}
                   onChange={(val) => {
                     void setActiveSpace(val);
-                    showToast(
+                    toast(
                       val === 'mine'
                         ? 'Switched to Personal (Just Me)'
                         : `Switched to ${spaces.find((s) => s.id === val)?.name ?? 'Shared space'}`
@@ -1657,7 +1668,7 @@ const StakdShell: React.FC = () => {
                     type="button"
                     onClick={() => {
                       void setActiveSpace('mine');
-                      showToast('Switched to Personal (Just Me)');
+                      toast('Switched to Personal (Just Me)');
                     }}
                     className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                       !togetherSpace
@@ -1677,7 +1688,7 @@ const StakdShell: React.FC = () => {
                         title={sp.name}
                         onClick={() => {
                           void setActiveSpace(sp.id);
-                          showToast(`Switched to ${sp.name}`);
+                          toast(`Switched to ${sp.name}`);
                         }}
                         className={`inline-flex min-h-[42px] max-w-[220px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
                           isSelected
@@ -1831,7 +1842,7 @@ const StakdShell: React.FC = () => {
             onClick={() => {
               void setActiveSpace('mine');
               setSpaceSwitcherOpen(false);
-              showToast('Switched to Personal (Just Me)');
+              toast('Switched to Personal (Just Me)');
             }}
             className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
               !togetherSpace
@@ -1860,7 +1871,7 @@ const StakdShell: React.FC = () => {
                   onClick={() => {
                     void setActiveSpace(sp.id);
                     setSpaceSwitcherOpen(false);
-                    showToast(`Switched to ${sp.name}`);
+                    toast(`Switched to ${sp.name}`);
                   }}
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
@@ -2088,9 +2099,8 @@ const StakdShell: React.FC = () => {
               }
               setSetupWizardOpen(false);
               void completeOnboardingSetup(setupInput);
-              showToast(`Welcome to stakd, ${setupInput.displayName.split(/\s+/)[0]}!`, {
-                tone: 'success',
-              });
+              triggerHaptic('success');
+              toast.success(`Welcome to stakd, ${setupInput.displayName.split(/\s+/)[0]}!`);
               if (openQuickEntryAfter) {
                 openQuickEntry();
               }
@@ -2111,6 +2121,58 @@ const StakdShell: React.FC = () => {
 };
 
 const ICON_CONTEXT_VALUE = {weight: 'regular' as const};
+const MOBILE_SWIPE_DIRECTIONS: ('top' | 'right' | 'bottom' | 'left')[] = ['top', 'left', 'right'];
+const DESKTOP_SWIPE_DIRECTIONS: ('top' | 'right' | 'bottom' | 'left')[] = ['bottom', 'right'];
+const DESKTOP_TOASTER_OFFSET = {bottom: 24, right: 24} as const;
+const TABLET_TOP_TOASTER_OFFSET = {
+  top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
+} as const;
+const MOBILE_TOASTER_OFFSET = {
+  top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+  left: 16,
+  right: 16,
+} as const;
+const TOASTER_ROOT_STYLE: React.CSSProperties = {zIndex: 10020};
+const TOASTER_ICONS = {
+  success: <CheckCircle2 className="h-4 w-4 text-[var(--cf-pos)]" weight="fill" />,
+  error: <AlertCircle className="h-4 w-4 text-[var(--cf-neg)]" weight="fill" />,
+  warning: <AlertCircle className="h-4 w-4 text-[var(--cf-warn)]" weight="fill" />,
+  info: <Info className="h-4 w-4 text-[var(--brand-ink)]" weight="fill" />,
+};
+
+const RootToaster: React.FC = () => {
+  const {theme} = useFinanceUI();
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return (
+    <Toaster
+      className="stakd-toaster"
+      theme={theme}
+      richColors={false}
+      position={isDesktop ? 'bottom-right' : 'top-center'}
+      swipeDirections={isDesktop ? DESKTOP_SWIPE_DIRECTIONS : MOBILE_SWIPE_DIRECTIONS}
+      offset={isDesktop ? DESKTOP_TOASTER_OFFSET : TABLET_TOP_TOASTER_OFFSET}
+      mobileOffset={MOBILE_TOASTER_OFFSET}
+      visibleToasts={3}
+      gap={10}
+      expand={false}
+      closeButton={false}
+      icons={TOASTER_ICONS}
+      style={TOASTER_ROOT_STYLE}
+    />
+  );
+};
 
 export default function App() {
   return (
@@ -2118,9 +2180,8 @@ export default function App() {
       <IconContext.Provider value={ICON_CONTEXT_VALUE}>
         <ErrorBoundary>
           <FinanceProvider>
-            <ToastProvider>
-              <StakdShell />
-            </ToastProvider>
+            <StakdShell />
+            <RootToaster />
           </FinanceProvider>
         </ErrorBoundary>
       </IconContext.Provider>
