@@ -102,7 +102,32 @@ export type MerchantBrandId =
   | 'bdo'
   | 'unionbank'
   | 'metrobank'
-  | 'seabank';
+  | 'seabank'
+  | 'maribank'
+  | 'amazon'
+  | 'ikea'
+  | 'nike'
+  | 'github'
+  | 'figma'
+  | 'notion'
+  | 'adobe'
+  | 'microsoft'
+  | 'canva'
+  | 'xbox'
+  | 'nintendo'
+  | 'booking'
+  | 'uber'
+  | 'wise'
+  | 'paypal'
+  | 'payoneer'
+  | 'stripe'
+  | 'deel'
+  | 'oona'
+  | 'aia'
+  | 'inlife'
+  | 'sunlife'
+  | 'prulife'
+  | 'maxicare';
 
 interface StyledBadgeSpec {
   bg: string;
@@ -173,6 +198,30 @@ const STYLED_BADGE_MAP: Partial<Record<MerchantBrandId, StyledBadgeSpec>> = {
   unionbank: {bg: '#EA580C', fg: '#FFFFFF', text: 'UB', fontSize: 13.5},
   metrobank: {bg: '#1E40AF', fg: '#FFFFFF', text: 'MB', fontSize: 13},
   seabank: {bg: '#EA580C', fg: '#FFFFFF', text: 'MB', fontSize: 13.5},
+  amazon: {bg: '#131921', fg: '#FFFFFF', accent: '#FF9900', text: 'a', fontSize: 18},
+  ikea: {bg: '#0051BA', fg: '#FFDA1A', text: 'IKEA', fontSize: 10.5},
+  nike: {bg: '#111111', fg: '#FFFFFF', text: 'NIKE', fontSize: 10},
+  github: {bg: '#181717', fg: '#FFFFFF', text: 'GH', fontSize: 13.5},
+  figma: {bg: '#1E1E1E', fg: '#FFFFFF', accent: '#A259FF', text: 'Fg', fontSize: 14},
+  notion: {bg: '#191919', fg: '#FFFFFF', text: 'N', fontSize: 16.5},
+  adobe: {bg: '#FF0000', fg: '#FFFFFF', text: 'A', fontSize: 17},
+  microsoft: {bg: '#0078D4', fg: '#FFFFFF', accent: '#50E6FF', text: '365', fontSize: 11.5},
+  canva: {bg: '#00C4CC', fg: '#FFFFFF', accent: '#7D2AE8', text: 'C', fontSize: 17},
+  xbox: {bg: '#107C10', fg: '#FFFFFF', text: 'XB', fontSize: 13.5},
+  nintendo: {bg: '#E60012', fg: '#FFFFFF', text: 'NS', fontSize: 13.5},
+  booking: {bg: '#003580', fg: '#FFFFFF', accent: '#009FE3', text: 'B.', fontSize: 15},
+  uber: {bg: '#09090B', fg: '#FFFFFF', text: 'Uber', fontSize: 10.5},
+  wise: {bg: '#9FE870', fg: '#163300', text: 'W', fontSize: 17},
+  paypal: {bg: '#003087', fg: '#FFFFFF', accent: '#009CDE', text: 'PP', fontSize: 13.5},
+  payoneer: {bg: '#FF4800', fg: '#FFFFFF', accent: '#FDE047', text: 'PY', fontSize: 13.5},
+  stripe: {bg: '#635BFF', fg: '#FFFFFF', text: 'S', fontSize: 17},
+  deel: {bg: '#15357A', fg: '#FFFFFF', accent: '#60A5FA', text: 'deel', fontSize: 11},
+  oona: {bg: '#E11D48', fg: '#FFFFFF', accent: '#FDA4AF', text: 'oo', fontSize: 15},
+  aia: {bg: '#D31145', fg: '#FFFFFF', text: 'AIA', fontSize: 12},
+  inlife: {bg: '#004B87', fg: '#FFFFFF', accent: '#FACC15', text: 'InL', fontSize: 12},
+  sunlife: {bg: '#FFCB05', fg: '#003946', accent: '#FFFFFF', text: 'SUN', fontSize: 11.5},
+  prulife: {bg: '#ED1B2E', fg: '#FFFFFF', text: 'PRU', fontSize: 12},
+  maxicare: {bg: '#0055A5', fg: '#FFFFFF', accent: '#7AC143', text: 'MX', fontSize: 13.5},
 };
 
 const KNOWN_LOCAL_BRANDS = new Set<string>([
@@ -203,6 +252,7 @@ const KNOWN_LOCAL_BRANDS = new Set<string>([
   'chatgpt',
   'claude',
   'disney',
+  'maribank',
   ...Object.keys(STYLED_BADGE_MAP),
 ]);
 
@@ -562,15 +612,27 @@ export const MerchantLogo: React.FC<MerchantLogoProps> = ({
   const spec = resolveMerchantLogoSpec(name);
   const dims = MERCHANT_SIZE[size];
 
-  // Layer 1: Local bundled offline-safe SVG brand emblem
+  // Layer 1: Local bundled offline-safe SVG brand emblem (or crisp official MariBank image)
   if (spec.layer === 'local' && spec.brandId) {
     return (
       <span
         data-merchant-brand={spec.brandId}
         data-logo-layer="local"
-        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none ring-1 ring-inset ring-[#15102A]/[0.08] dark:ring-white/[0.12] ${dims.box} ${className}`}
+        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none ring-1 ring-inset ring-[#15102A]/[0.08] dark:ring-white/[0.16] ${dims.box} ${className}`}
       >
-        {renderMerchantSvg(spec.brandId)}
+        {spec.brandId === 'maribank' ? (
+          <img
+            src="/logos/maribank.webp"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          renderMerchantSvg(spec.brandId)
+        )}
       </span>
     );
   }

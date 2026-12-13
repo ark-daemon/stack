@@ -20,6 +20,8 @@ import {
   OLA_LOAN_PRESETS,
   PH_INSURANCE_PRESETS,
 } from '../types/finance';
+import {resolveAccountBrand} from '../components/AccountLogo';
+import {resolveCatalogMerchant} from './merchantCatalog';
 
 describe('locked Soft Lilac brand & unambiguous date formatting', () => {
   it('locks the global accent color permanently to Soft Lilac', () => {
@@ -160,5 +162,72 @@ describe('PH Loans/OLA, Insurance, MariBank & Cashflow Colors', () => {
     const groups = new Set(PH_INSURANCE_PRESETS.map((p) => p.group));
     assert.deepEqual(groups, new Set(['Life / VUL', 'HMO', 'Car / Non-Life']));
     assert.ok(PH_INSURANCE_PRESETS.length >= 28);
+  });
+
+  it('resolves brand marks for every PH and international institution, OLA, insurer, and key merchant', () => {
+    const missingInstitutions = INSTITUTION_DIRECTORY.filter(
+      (i) =>
+        i.id !== 'stored_value_generic' &&
+        !resolveAccountBrand({
+          name: i.name,
+          institution: i.institution,
+          preset: i.id,
+          accountType: i.accountType,
+        })
+    );
+    assert.deepEqual(missingInstitutions, []);
+
+    const missingOlas = OLA_LOAN_PRESETS.filter(
+      (p) => !resolveAccountBrand({name: p.name, institution: p.provider})
+    );
+    assert.deepEqual(missingOlas, []);
+
+    const missingInsurers = PH_INSURANCE_PRESETS.filter(
+      (p) => !resolveAccountBrand({name: p.provider, institution: p.provider})
+    );
+    assert.deepEqual(missingInsurers, []);
+
+    for (const [query, expectedBrand] of [
+      ['seabank', 'maribank'],
+      ['mapfre', 'oona'],
+      ['wise', 'wise'],
+      ['chase', 'chase'],
+      ['ibkr', 'ibkr'],
+      ['deel', 'deel'],
+      ['stripe', 'stripe'],
+      ['robinhood', 'robinhood'],
+      ['kraken', 'kraken'],
+      ['phantom', 'phantom'],
+    ] as const) {
+      assert.equal(resolveAccountBrand({name: query}), expectedBrand);
+    }
+
+    for (const merchant of [
+      'MariBank',
+      'SeaBank',
+      'Oona Insurance',
+      'ZUS Coffee',
+      'Claude',
+      'Steam',
+      'GitHub',
+      'Figma',
+      'Notion',
+      'Adobe',
+      'Microsoft 365',
+      'Canva',
+      'Xbox',
+      'Nintendo',
+      'Riot Games',
+      'Uber',
+      'Booking.com',
+      'IKEA',
+      'Nike',
+      'Amazon',
+    ]) {
+      assert.ok(
+        resolveCatalogMerchant(merchant)?.brandId,
+        `Expected local brandId for merchant "${merchant}"`
+      );
+    }
   });
 });

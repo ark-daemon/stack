@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, Edit3, Landmark, Plus, Search, Sparkles, Trash2, X} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {FloatingPopover} from '../components/FloatingPopover';
+import {InlineFormError} from '../components/InlineFormError';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -59,6 +60,7 @@ export const LoansView: React.FC = () => {
   const [loanSpaceId, setLoanSpaceId] = useState<string>('personal');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const [payLoan, setPayLoan] = useState<Loan | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -234,7 +236,16 @@ export const LoansView: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFormError('Enter a loan or credit line name.');
+      return;
+    }
+    const parsedBal = parseFloat(remainingBalance || '0');
+    if (!Number.isFinite(parsedBal) || parsedBal < 0) {
+      setFormError('Enter a valid non-negative remaining balance.');
+      return;
+    }
+    setFormError('');
     setSaving(true);
     try {
       const clampedFirstDay = Math.max(1, Math.min(31, parseInt(dueDay || '15', 10) || 15));
@@ -247,7 +258,7 @@ export const LoansView: React.FC = () => {
           name: name.trim(),
           provider: provider.trim(),
           loanKind,
-          remainingBalance: parseFloat(remainingBalance || '0') || 0,
+          remainingBalance: parsedBal,
           monthlyInstallment: parseFloat(monthlyInstallment || '0') || 0,
           remainingMonths: isRevolving ? 0 : parseInt(remainingMonths || '0', 10) || 0,
           monthlyFeePercent: parseFloat(monthlyFeePercent || '0') || 0,
@@ -262,6 +273,8 @@ export const LoansView: React.FC = () => {
         editing?.id
       );
       setModalOpen(false);
+    } catch {
+      setFormError('Could not save loan. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -1142,6 +1155,7 @@ export const LoansView: React.FC = () => {
               className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
+          <InlineFormError message={formError} />
         </form>
       </SheetModal>
 

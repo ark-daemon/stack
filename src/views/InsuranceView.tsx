@@ -3,6 +3,7 @@ import {Check, Edit3, Plus, Search, ShieldCheck, Trash2, X} from '../components/
 import {AccountLogo} from '../components/AccountLogo';
 import {DatePicker} from '../components/DatePicker';
 import {FloatingPopover} from '../components/FloatingPopover';
+import {InlineFormError} from '../components/InlineFormError';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -77,6 +78,7 @@ export const InsuranceView: React.FC = () => {
     useState<InsuranceProviderPreset['group']>('Life / VUL');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const [payingPolicy, setPayingPolicy] = useState<InsurancePolicy | null>(null);
   const [payAccountId, setPayAccountId] = useState('');
@@ -168,7 +170,17 @@ export const InsuranceView: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFormError('Enter a policy name.');
+      return;
+    }
+    const parsedCoverage = parseFloat(coverageAmount || '0');
+    const parsedPremium = parseFloat(premiumAmount || '0');
+    if (!Number.isFinite(parsedCoverage) || parsedCoverage < 0 || !Number.isFinite(parsedPremium) || parsedPremium < 0) {
+      setFormError('Enter valid non-negative coverage and premium amounts.');
+      return;
+    }
+    setFormError('');
     setSaving(true);
     try {
       await saveInsurancePolicy(
@@ -176,8 +188,8 @@ export const InsuranceView: React.FC = () => {
           name: name.trim(),
           provider: provider.trim(),
           policyType,
-          coverageAmount: parseFloat(coverageAmount || '0') || 0,
-          premiumAmount: parseFloat(premiumAmount || '0') || 0,
+          coverageAmount: parsedCoverage,
+          premiumAmount: parsedPremium,
           cycle,
           renewalDate,
           currency: polCurrency,
@@ -186,6 +198,8 @@ export const InsuranceView: React.FC = () => {
         editing?.id
       );
       setModalOpen(false);
+    } catch {
+      setFormError('Could not save policy. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -808,6 +822,7 @@ export const InsuranceView: React.FC = () => {
             </div>
           </div>
 
+          <InlineFormError message={formError} />
         </form>
       </SheetModal>
 

@@ -9,6 +9,7 @@ import {
 } from '../lib/financeMetrics';
 import {formatCurrency} from '../lib/format';
 import {CurrencyPicker} from './CurrencyPicker';
+import {InlineFormError} from './InlineFormError';
 import {
   ACCOUNT_PRESETS,
   CATEGORY_COLOR_META,
@@ -623,11 +624,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        {error && (
-            <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-              {error}
-            </p>
-          )}
+        <InlineFormError message={error} />
         </form>
       ) : (
       <form id="account-details-form" onSubmit={handleSubmit} className="space-y-4">
@@ -1020,11 +1017,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        {error && (
-          <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-            {error}
-          </p>
-        )}
+        <InlineFormError message={error} />
       </form>
       )}
 

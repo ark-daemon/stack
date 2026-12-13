@@ -1198,7 +1198,7 @@ const StakdShell: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F8F8FC] dark:bg-[#0B0B0D] flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <StakdMark className="h-11 w-11" />
           <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1213,7 +1213,7 @@ const StakdShell: React.FC = () => {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#F8F8FC] dark:bg-[#0B0B0D] flex items-center justify-center">
+          <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
             <StakdMark className="h-11 w-11" />
           </div>
         }
@@ -1278,7 +1278,7 @@ const StakdShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#F8F8FC] dark:bg-[#0B0B0D] text-[#1E1D26] dark:text-[#F4F4F6]">
+    <div className="min-h-[100dvh] bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"

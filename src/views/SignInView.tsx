@@ -399,7 +399,7 @@ const HeroPage: React.FC<{
             {authError && (
               <p
                 role="alert"
-                className="mx-auto mt-4 max-w-md flex items-center justify-center gap-2 rounded-2xl bg-[#FCEEEF] dark:bg-[#32171D] px-4 py-2.5 text-xs font-medium text-[#A62938] dark:text-[#F87D8A]"
+                className="mx-auto mt-4 max-w-md flex items-center justify-center gap-2 rounded-2xl border border-[#DC4C4C]/30 dark:border-[#FB7185]/30 bg-[#FEF2F2] dark:bg-[#351822] px-4 py-2.5 text-xs font-medium text-[#A62938] dark:text-[#FDA4AF]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{authError}</span>
@@ -1063,7 +1063,7 @@ const SignInPage: React.FC<{
                         <div
                           role="alert"
                           data-auth-error
-                          className="flex items-start gap-2 rounded-2xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-left text-xs font-medium text-[#A62938] dark:text-[#F87D8A]"
+                          className="flex items-start gap-2 rounded-2xl border border-[#DC4C4C]/30 dark:border-[#FB7185]/30 bg-[#FEF2F2] dark:bg-[#351822] px-3.5 py-2.5 text-left text-xs font-medium text-[#A62938] dark:text-[#FDA4AF]"
                         >
                           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{combinedError}</span>

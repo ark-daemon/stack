@@ -29,6 +29,7 @@ import {CurrencyFlag} from './CurrencyFlag';
 import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
+import {InlineFormError} from './InlineFormError';
 import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
 import {
   useFinanceActions,
@@ -2500,11 +2501,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
               </AnimatePresence>
             </div>
 
-            {error && (
-              <p className="rounded-xl bg-[#FDECEF] dark:bg-[#351820] px-3 py-2 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-                {error}
-              </p>
-            )}
+            <InlineFormError message={error} />
           </div>
 
           {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY) */}

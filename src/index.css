@@ -166,15 +166,15 @@
     margin-right: 0.05em;
   }
 
-  /* De-emphasize decimal cents (.00) on primary/KPI amounts with legible 58% contrast */
+  /* De-emphasize decimal cents (.00) on primary/KPI amounts while keeping >= 4.5:1 contrast */
   .money-muted-cents::part(decimal),
   .money-muted-cents::part(fraction-digit),
   .money-muted-cents::part(fraction) {
-    opacity: 0.58;
+    opacity: 0.64;
   }
 
   .money-cents {
-    opacity: 0.58;
+    opacity: 0.64;
   }
 
   /* Globally remove native browser number input up/down spinner arrows */
@@ -201,52 +201,80 @@
   select:not(.focus-ring-none):focus-visible,
   textarea:not(.focus-ring-none):focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(95, 82, 150, 0.32);
-  }
-
-  .dark button:focus-visible,
-  .dark a:focus-visible,
-  .dark input:not(.focus-ring-none):focus-visible,
-  .dark select:not(.focus-ring-none):focus-visible,
-  .dark textarea:not(.focus-ring-none):focus-visible {
-    box-shadow: 0 0 0 2px rgba(212, 212, 252, 0.44);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 }
 
 :root {
-  --surface-canvas: #F8F8FC;
+  /* 10-step Soft Lilac Brand Scale (50-900) */
+  --brand-50: #F8F7FC;
+  --brand-100: #F2F0FE;
+  --brand-200: #EAE6FF;
+  --brand-300: #D5CFFF;
+  --brand-400: #C2B8FF;
+  --brand-500: #9B87F5;
+  --brand-600: #6355D8;
+  --brand-700: #5343C0;
+  --brand-800: #4032A6;
+  --brand-900: #2B2166;
+
+  /* Lilac-Tinted Light Mode Surfaces & Borders */
+  --surface-canvas: #F8F7FC;
   --surface-card: #FFFFFF;
+  --surface-elevated: #FFFFFF;
   --surface-recessed: #F2F0FE;
-  --surface-input: #F8F8FC;
-  --border-hairline: rgba(23, 21, 46, 0.08);
+  --surface-input: #F8F7FC;
+  --border-subtle: rgba(23, 21, 46, 0.08);
+  --border-hairline: var(--border-subtle);
   --border-strong: rgba(23, 21, 46, 0.14);
   --divider-inset: rgba(23, 21, 46, 0.07);
-  --ink-primary: #1E1D26;
-  --ink-secondary: #6E6C7A;
-  --ink-muted: #6E6C7A;
-  --background: #FFFFFF;
-  --foreground: #1E1D26;
-  --card: #FFFFFF;
-  --card-foreground: #1E1D26;
-  --popover: #FFFFFF;
-  --popover-foreground: #1E1D26;
-  --primary: #D5CFFF;
-  --primary-hover: #C7BFFF;
-  --primary-foreground: #2B2166;
-  --brand-ink: #5343C0;
-  --brand-ink-hover: #4032A6;
-  --brand-track: #6355D8;
-  --secondary: #F2F0FE;
-  --secondary-foreground: #1E1D26;
-  --muted: #F2F0FE;
-  --muted-foreground: #6E6C7A;
-  --accent: #EAE6FF;
-  --accent-foreground: #2B2166;
+
+  /* Semantic Text Roles (>= 4.5:1 on #FFFFFF and #F8F7FC) */
+  --text-primary: #1E1D26;
+  --text-secondary: #5B586B;
+  --text-muted: #686578;
+  --ink-primary: var(--text-primary);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+
+  /* Interactive Accent Roles (5-state scale-derived) */
+  --accent-interactive: var(--brand-300);
+  --accent-hover: var(--brand-400);
+  --accent-pressed: #B3A6FF;
+  --focus-ring: rgba(99, 85, 216, 0.36);
+
+  /* Lilac-Tinted Shadows */
+  --shadow-card: 0 1px 2px rgba(23, 21, 46, 0.05), 0 2px 8px -4px rgba(43, 33, 102, 0.05);
+  --shadow-hover: 0 4px 12px -4px rgba(43, 33, 102, 0.10), 0 1px 3px rgba(23, 21, 46, 0.06);
+  --shadow-elevated: 0 24px 64px -16px rgba(27, 21, 58, 0.22), 0 6px 20px -6px rgba(27, 21, 58, 0.09);
+
+  /* Compatibility Semantic Aliases */
+  --background: var(--surface-card);
+  --foreground: var(--text-primary);
+  --card: var(--surface-card);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent-interactive);
+  --primary-hover: var(--accent-hover);
+  --primary-pressed: var(--accent-pressed);
+  --primary-foreground: var(--brand-900);
+  --brand-ink: var(--brand-700);
+  --brand-ink-hover: var(--brand-800);
+  --brand-track: var(--brand-600);
+  --secondary: var(--brand-100);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--brand-100);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--brand-200);
+  --accent-foreground: var(--brand-900);
   --destructive: #C84050;
   --border: #E8E6F3;
   --input: #E8E6F3;
-  --ring: #6355D8;
-  --chart-1: #6355D8;
+  --ring: var(--brand-600);
+
+  /* Chart & Cashflow Semantic Status Roles */
+  --chart-1: var(--brand-600);
   --chart-2: #2563EB;
   --chart-3: #2E7FB5;
   --chart-4: #D97706;
@@ -257,6 +285,9 @@
   --cf-neg-soft: #FEF2F2;
   --cf-warn: #D97706;
   --cf-warn-soft: #FEF3C7;
+  --status-positive: var(--cf-pos);
+  --status-warning: var(--cf-warn);
+  --status-danger: var(--cf-neg);
   --radius: 0.625rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -266,25 +297,55 @@
 html.dark,
 :root.dark {
   color-scheme: dark;
-  --accent-tint: #9B87F5;
-  --accent-ink-dark: #C4B5FD;
-  --surface-canvas: #0B0B0D;
-  --surface-card: #141417;
-  --surface-elevated: #1B1B20;
-  --surface-recessed: #101013;
-  --surface-input: #1B1B20;
-  --border-hairline: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.09);
-  --divider-inset: rgba(255, 255, 255, 0.07);
-  --ink-primary: #F4F4F6;
-  --ink-secondary: #9A9AA3;
-  --ink-muted: #9A9AA3;
+  /* Lilac-Tinted Matte Near-Black Dark Surfaces */
+  --surface-canvas: #0B0B0F;
+  --surface-card: #13131A;
+  --surface-elevated: #1B1B24;
+  --surface-recessed: #0F0F15;
+  --surface-input: #171720;
+  --border-subtle: rgba(213, 207, 255, 0.09);
+  --border-hairline: var(--border-subtle);
+  --border-strong: rgba(213, 207, 255, 0.15);
+  --divider-inset: rgba(213, 207, 255, 0.08);
+
+  /* Dark Mode Text Roles (>= 4.5:1 on #13131A and #1B1B24) */
+  --text-primary: #F4F3FA;
+  --text-secondary: #B4B1C4;
+  --text-muted: #9895A8;
+  --ink-primary: var(--text-primary);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+
+  /* Desaturated Dark Mode Soft Lilac Interactive Roles */
+  --accent-tint: #9687E2;
+  --accent-ink-dark: #C9BFFA;
+  --accent-interactive: #D1CBFA;
+  --accent-hover: #C0B8F5;
+  --accent-pressed: #AFA5ED;
+  --focus-ring: rgba(201, 191, 250, 0.45);
+  --primary: var(--accent-interactive);
+  --primary-hover: var(--accent-hover);
+  --primary-pressed: var(--accent-pressed);
+  --primary-foreground: #1F1948;
+  --brand-ink: var(--accent-ink-dark);
+  --brand-ink-hover: #DDD6FE;
+  --brand-track: var(--accent-tint);
+
+  /* Dark Mode Shadows */
+  --shadow-card: none;
+  --shadow-hover: 0 4px 14px -4px rgba(6, 5, 14, 0.52);
+  --shadow-elevated: 0 28px 72px -14px rgba(5, 4, 12, 0.76), 0 8px 24px -8px rgba(5, 4, 12, 0.52);
+
+  /* Dark Mode Cashflow Semantic Status Roles */
   --cf-pos: #60A5FA;
   --cf-pos-soft: #13223A;
   --cf-neg: #FB7185;
   --cf-neg-soft: #351822;
   --cf-warn: #F59E0B;
   --cf-warn-soft: #31230E;
+  --status-positive: var(--cf-pos);
+  --status-warning: var(--cf-warn);
+  --status-danger: var(--cf-neg);
 }
 
 html[data-cashflow-palette="teal-coral"] {
@@ -323,30 +384,30 @@ html.dark[data-cashflow-palette="teal-coral"] {
    Refined Apple Finance: Elevation Tiers & Surface Materials
    ============================================================================ */
 
-/* Self-contained primary card primitive: crisp hairline border, minimal neutral lift, zero colored glow */
+/* Self-contained primary card primitive: crisp lilac-tinted border, calm elevation, zero colored glow */
 .surface-card {
   background-color: var(--surface-card);
-  border: 1px solid rgba(23, 21, 46, 0.08);
-  box-shadow: 0 1px 2px rgba(23, 21, 46, 0.04);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
 }
 
 .dark .surface-card {
-  background-color: #141417;
-  border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: none;
+  background-color: var(--surface-card);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-card);
 }
 
 /* Tier 2: Matte Soft Lilac Hero Card: unmistakably lilac with crisp border and zero ambient glow */
 .surface-hero {
-  background: var(--hero-surface, linear-gradient(180deg, #EAE6FF 0%, #DFD9FF 100%));
+  background: var(--hero-surface, linear-gradient(180deg, var(--brand-200) 0%, #DFD9FF 100%));
   border: 1px solid var(--hero-border, #CFC8FF);
   box-shadow: none;
 }
 
 .dark .surface-hero {
-  background-color: #141417;
+  background-color: var(--surface-card);
   background-image: none;
-  border: 1px solid rgba(196, 181, 253, 0.22);
+  border: 1px solid rgba(201, 191, 250, 0.20);
   box-shadow: none;
 }
 
@@ -363,7 +424,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .surface-hero-overview .money-cents {
-  color: #958DB8;
+  color: #A49DC4;
   opacity: 1;
 }
 
@@ -387,12 +448,12 @@ html.dark[data-cashflow-palette="teal-coral"] {
 @media (hover: hover) and (pointer: fine) {
   .surface-interactive:hover {
     border-color: rgba(83, 67, 192, 0.28);
-    box-shadow: 0 2px 6px rgba(23, 21, 46, 0.05);
+    box-shadow: var(--shadow-hover);
   }
 
   .dark .surface-interactive:hover {
-    border-color: rgba(207, 200, 255, 0.24);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    border-color: rgba(201, 191, 250, 0.24);
+    box-shadow: var(--shadow-hover);
   }
 }
 
@@ -493,16 +554,16 @@ html.dark[data-cashflow-palette="teal-coral"] {
 
 /* Unified active segmented control pill (white in Light, calm translucent Soft Lilac in Dark) */
 .seg-pill-active {
-  background-color: #FFFFFF;
-  color: #1E1D26;
-  border: 1px solid rgba(23, 21, 46, 0.06);
-  box-shadow: 0 1px 2px rgba(23, 21, 46, 0.05);
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
 }
 
 .dark .seg-pill-active {
-  background-color: rgba(155, 135, 245, 0.16);
-  color: #D6CBFF;
-  border: 1px solid rgba(196, 181, 253, 0.30);
+  background-color: rgba(150, 135, 226, 0.16);
+  color: #DDD6FE;
+  border: 1px solid rgba(201, 191, 250, 0.28);
   box-shadow: none;
 }
 
@@ -519,37 +580,47 @@ html.dark[data-cashflow-palette="teal-coral"] {
     line-height: 1rem !important;
     border-width: 1px !important;
     border-style: solid !important;
-    border-color: rgba(0, 0, 0, 0.08) !important;
+    border-color: var(--border-subtle) !important;
     background-color: transparent !important;
   }
 
-  .filter-pill-compact:hover {
-    background-color: rgba(242, 240, 254, 0.75) !important;
-    border-color: rgba(99, 85, 216, 0.22) !important;
+  @media (hover: hover) and (pointer: fine) {
+    .filter-pill-compact:hover:not(:disabled) {
+      background-color: rgba(242, 240, 254, 0.85) !important;
+      border-color: rgba(99, 85, 216, 0.24) !important;
+    }
+
+    .dark .filter-pill-compact:hover:not(:disabled) {
+      background-color: rgba(213, 207, 255, 0.06) !important;
+      border-color: rgba(213, 207, 255, 0.16) !important;
+    }
+  }
+
+  .filter-pill-compact:active:not(:disabled) {
+    background-color: var(--brand-200) !important;
   }
 
   .filter-pill-compact[data-active="true"],
   .filter-pill-compact[aria-expanded="true"] {
-    background-color: #F2F0FE !important;
+    background-color: var(--brand-100) !important;
     border-color: rgba(99, 85, 216, 0.28) !important;
     color: var(--brand-ink) !important;
   }
 
   .dark .filter-pill-compact {
-    border-color: rgba(255, 255, 255, 0.08) !important;
+    border-color: var(--border-subtle) !important;
     background-color: transparent !important;
   }
 
-  .dark .filter-pill-compact:hover {
-    background-color: rgba(255, 255, 255, 0.06) !important;
-    border-color: rgba(255, 255, 255, 0.14) !important;
+  .dark .filter-pill-compact:active:not(:disabled) {
+    background-color: rgba(150, 135, 226, 0.22) !important;
   }
 
   .dark .filter-pill-compact[data-active="true"],
   .dark .filter-pill-compact[aria-expanded="true"] {
-    background-color: rgba(155, 135, 245, 0.16) !important;
-    border-color: rgba(196, 181, 253, 0.32) !important;
-    color: #D6CBFF !important;
+    background-color: rgba(150, 135, 226, 0.16) !important;
+    border-color: rgba(201, 191, 250, 0.30) !important;
+    color: #DDD6FE !important;
   }
 
   .filter-pill-compact svg {
@@ -606,30 +677,42 @@ html.dark[data-cashflow-palette="teal-coral"] {
   }
 }
 
-/* Calm card-level action button (soft lilac in Light, translucent plum-lilac in Dark) */
+/* Calm card-level action button (5 states: default, hover-gated, pressed, focused, disabled) */
 .btn-card-action {
-  background-color: #E8E3FF;
-  color: #2B2166;
+  background-color: var(--brand-200);
+  color: var(--brand-900);
   border: 1px solid rgba(99, 85, 216, 0.14);
 }
 
-.btn-card-action:hover:not(:disabled) {
-  background-color: #DBD4FF;
+@media (hover: hover) and (pointer: fine) {
+  .btn-card-action:hover:not(:disabled) {
+    background-color: #DBD4FF;
+  }
+}
+
+.btn-card-action:active:not(:disabled) {
+  background-color: var(--brand-300);
 }
 
 .dark .btn-card-action {
-  background-color: rgba(155, 135, 245, 0.16);
-  color: #D6CBFF;
-  border: 1px solid rgba(196, 181, 253, 0.28);
+  background-color: rgba(150, 135, 226, 0.16);
+  color: #DDD6FE;
+  border: 1px solid rgba(201, 191, 250, 0.26);
 }
 
-.dark .btn-card-action:hover:not(:disabled) {
-  background-color: rgba(155, 135, 245, 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .dark .btn-card-action:hover:not(:disabled) {
+    background-color: rgba(150, 135, 226, 0.24);
+  }
 }
 
-/* Primary Accent CTA driven by CSS variables (locked Soft Lilac brand) */
+.dark .btn-card-action:active:not(:disabled) {
+  background-color: rgba(150, 135, 226, 0.30);
+}
+
+/* Primary Accent CTA driven by CSS variables (locked Soft Lilac brand, 5 complete states) */
 .btn-primary {
-  background-color: var(--primary);
+  background-color: var(--accent-interactive);
   color: var(--primary-foreground);
   border: 1px solid transparent;
   box-shadow: none;
@@ -657,13 +740,17 @@ html.dark[data-cashflow-palette="teal-coral"] {
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
-    background-color: var(--primary-hover);
+    background-color: var(--accent-hover);
     transform: translateY(-0.5px);
   }
 }
 
+.btn-primary:active:not(:disabled) {
+  background-color: var(--accent-pressed);
+}
+
 .dark .btn-primary {
-  background-color: var(--primary);
+  background-color: var(--accent-interactive);
   color: var(--primary-foreground);
   border: 1px solid transparent;
   box-shadow: none;
@@ -671,16 +758,21 @@ html.dark[data-cashflow-palette="teal-coral"] {
 
 @media (hover: hover) and (pointer: fine) {
   .dark .btn-primary:hover:not(:disabled) {
-    background-color: var(--primary-hover);
+    background-color: var(--accent-hover);
     transform: translateY(-0.5px);
   }
 }
 
-/* Standardized subtle disabled state across primary & secondary buttons (declared AFTER .btn-primary) */
+.dark .btn-primary:active:not(:disabled) {
+  background-color: var(--accent-pressed);
+}
+
+/* Standardized subtle disabled state across primary, secondary, and filter controls */
 .btn-primary:disabled,
-.btn-card-action:disabled {
-  background-color: #EBEAF3;
-  color: #8E8C9B;
+.btn-card-action:disabled,
+.filter-pill-compact:disabled {
+  background-color: #ECEAF4;
+  color: #7A778B;
   border-color: rgba(23, 21, 46, 0.06);
   opacity: 1;
   cursor: not-allowed;
@@ -688,10 +780,11 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .btn-primary:disabled,
-.dark .btn-card-action:disabled {
-  background-color: #1B1B20;
-  color: #7E7E8C;
-  border-color: rgba(255, 255, 255, 0.08);
+.dark .btn-card-action:disabled,
+.dark .filter-pill-compact:disabled {
+  background-color: #1B1B24;
+  color: #7C7A8C;
+  border-color: rgba(213, 207, 255, 0.08);
   opacity: 1;
   cursor: not-allowed;
   transform: none;
@@ -734,14 +827,14 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .glass-chrome-top {
-  background: rgba(11, 11, 13, 0.86);
-  border-bottom-color: rgba(255, 255, 255, 0.07);
+  background: rgba(11, 11, 15, 0.86);
+  border-bottom-color: var(--border-subtle);
 }
 
 .dark .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(11, 11, 13, 0.94);
-  border-bottom-color: rgba(255, 255, 255, 0.09);
-  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
+  background: rgba(11, 11, 15, 0.94);
+  border-bottom-color: var(--border-strong);
+  box-shadow: 0 8px 24px -14px rgba(5, 4, 12, 0.72);
 }
 
 /* Subtle frosted-glass floating mobile dock capsule */
@@ -749,19 +842,19 @@ html.dark[data-cashflow-palette="teal-coral"] {
   background: rgba(255, 255, 255, 0.82);
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   backdrop-filter: blur(16px) saturate(170%);
-  border: 1px solid rgba(21, 16, 42, 0.1);
+  border: 1px solid rgba(23, 21, 46, 0.10);
   box-shadow:
-    0 12px 30px -10px rgba(21, 16, 42, 0.18),
-    0 2px 8px -2px rgba(21, 16, 42, 0.08),
+    0 12px 30px -10px rgba(27, 21, 58, 0.18),
+    0 2px 8px -2px rgba(27, 21, 58, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .dark .glass-dock-pill {
-  background: rgba(20, 20, 23, 0.92);
+  background: rgba(19, 19, 26, 0.92);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.78);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 28px -10px rgba(5, 4, 12, 0.78);
 }
 
 /* Matte Soft Lilac circular '+' trigger matching primary brand CTAs in both themes */
@@ -832,25 +925,23 @@ html.dark[data-cashflow-palette="teal-coral"] {
 .dark .glass-dock-scrim {
   background: linear-gradient(
     to top,
-    rgba(12, 12, 14, 0.95) 0%,
-    rgba(12, 12, 14, 0.52) 55%,
-    rgba(12, 12, 14, 0) 100%
+    rgba(11, 11, 15, 0.95) 0%,
+    rgba(11, 11, 15, 0.52) 55%,
+    rgba(11, 11, 15, 0) 100%
   );
 }
 
 /* Elevated sheet & modal material: thicker depth + subtle specular top rim */
 .glass-sheet {
   box-shadow:
-    0 24px 64px -16px rgba(21, 16, 42, 0.24),
-    0 6px 20px -6px rgba(21, 16, 42, 0.1),
+    var(--shadow-elevated),
     inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
 .dark .glass-sheet {
   box-shadow:
-    0 28px 72px -14px rgba(0, 0, 0, 0.7),
-    0 8px 24px -8px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.095);
+    var(--shadow-elevated),
+    inset 0 1px 0 rgba(213, 207, 255, 0.08);
 }
 
 /* Materialized modal backdrop */

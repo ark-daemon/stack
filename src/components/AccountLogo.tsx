@@ -110,7 +110,51 @@ export type AccountBrandId =
   | 'bingx'
   | 'hyperliquid'
   | 'metamask'
-  | 'ledger';
+  | 'ledger'
+  // International Fintech, Payroll, Banks, Brokers & Crypto
+  | 'airwallex'
+  | 'deel'
+  | 'mercury'
+  | 'stripe'
+  | 'remitly'
+  | 'worldremit'
+  | 'westernunion'
+  | 'cashapp'
+  | 'venmo'
+  | 'alipay'
+  | 'wechatpay'
+  | 'chase'
+  | 'bofa'
+  | 'wellsfargo'
+  | 'capitalone'
+  | 'amex'
+  | 'citibank'
+  | 'scb'
+  | 'barclays'
+  | 'monzo'
+  | 'starling'
+  | 'n26'
+  | 'dbs'
+  | 'ocbc'
+  | 'uob'
+  | 'mufg'
+  | 'commbank'
+  | 'schwab'
+  | 'fidelity'
+  | 'vanguard'
+  | 'robinhood'
+  | 'etoro'
+  | 'trading212'
+  | 'webull'
+  | 'moomoo'
+  | 'tigerbrokers'
+  | 'kraken'
+  | 'bitget'
+  | 'cryptocom'
+  | 'phantom'
+  | 'trezor'
+  | 'suica'
+  | 'ezlink';
 
 interface BrandMatcher {
   id: AccountBrandId;
@@ -134,7 +178,7 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'bpi', label: 'BPI', patterns: [/\bbpi\b/, /bank of the philippine islands/, /\bvybe\b/, /\brobinsons\s*bank\b/, /\brbank\b/]},
   {id: 'bdo', label: 'BDO', patterns: [/\bbdo\b/, /\bbdo unibank\b/]},
   {id: 'uniondigital', label: 'UnionDigital Bank', patterns: [/\buniondigital\b/, /\bunion\s*digital\b/]},
-  {id: 'unionbank', label: 'UnionBank', patterns: [/\bunionbank\b/, /\bunion\s*bank\b/, /\bubp\b/, /\bcitibank\b/, /\bciti\b/]},
+  {id: 'unionbank', label: 'UnionBank', patterns: [/\bunionbank\b/, /\bunion\s*bank\b/, /\bubp\b/]},
   {id: 'metrobank', label: 'Metrobank', patterns: [/\bmetrobank\b/, /\bmetro\s*bank\b/, /\bmbtc\b/]},
   {id: 'rcbc', label: 'RCBC', patterns: [/\brcbc\b/, /\brizal commercial\b/, /\bpulz\b/]},
   {id: 'sbfinance', label: 'SB Finance', patterns: [/\bsb\s*finance\b/]},
@@ -198,6 +242,52 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'autosweep', label: 'Autosweep RFID', patterns: [/\bautosweep\b/]},
   {id: 'easytrip', label: 'Easytrip RFID', patterns: [/\beasytrip\b/]},
   {id: 'filipay', label: 'FILIPAY Card', patterns: [/\bfilipay\b/]},
+  {id: 'suica', label: 'Suica / PASMO', patterns: [/\bsuica\b/, /\bpasmo\b/, /\bicoca\b/]},
+  {id: 'ezlink', label: 'EZ-Link / SimplyGo', patterns: [/\bez-?link\b/, /\bsimplygo\b/]},
+  // International Fintech, Multi-Currency & Remote Payroll
+  {id: 'airwallex', label: 'Airwallex', patterns: [/\bairwallex\b/]},
+  {id: 'deel', label: 'Deel', patterns: [/\bdeel\b/]},
+  {id: 'mercury', label: 'Mercury', patterns: [/\bmercury\b/]},
+  {id: 'stripe', label: 'Stripe', patterns: [/\bstripe\b/]},
+  {id: 'remitly', label: 'Remitly', patterns: [/\bremitly\b/]},
+  {id: 'worldremit', label: 'WorldRemit', patterns: [/\bworldremit\b/, /\bworld\s*remit\b/]},
+  {id: 'westernunion', label: 'Western Union', patterns: [/western\s*union/]},
+  {id: 'cashapp', label: 'Cash App', patterns: [/\bcash\s*app\b/, /\bcashapp\b/]},
+  {id: 'venmo', label: 'Venmo', patterns: [/\bvenmo\b/]},
+  {id: 'alipay', label: 'Alipay', patterns: [/\balipay\b/]},
+  {id: 'wechatpay', label: 'WeChat Pay', patterns: [/\bwechat\b/]},
+  // International Banks & Cards
+  {id: 'chase', label: 'Chase', patterns: [/\bchase\b/, /\bjpmorgan\b/]},
+  {id: 'bofa', label: 'Bank of America', patterns: [/bank\s*of\s*america/, /\bbofa\b/]},
+  {id: 'wellsfargo', label: 'Wells Fargo', patterns: [/wells\s*fargo/]},
+  {id: 'capitalone', label: 'Capital One', patterns: [/capital\s*one/]},
+  {id: 'amex', label: 'American Express', patterns: [/american\s*express/, /\bamex\b/]},
+  {id: 'citibank', label: 'Citi', patterns: [/\bcitibank\b/, /\bciti\b/]},
+  {id: 'scb', label: 'Standard Chartered', patterns: [/standard\s*chartered/, /\bscb\b/]},
+  {id: 'barclays', label: 'Barclays', patterns: [/\bbarclays\b/]},
+  {id: 'monzo', label: 'Monzo', patterns: [/\bmonzo\b/]},
+  {id: 'starling', label: 'Starling Bank', patterns: [/\bstarling\b/]},
+  {id: 'n26', label: 'N26', patterns: [/\bn26\b/]},
+  {id: 'dbs', label: 'DBS / POSB', patterns: [/\bdbs\b/, /\bposb\b/]},
+  {id: 'ocbc', label: 'OCBC', patterns: [/\bocbc\b/]},
+  {id: 'uob', label: 'UOB', patterns: [/\buob\b/, /united\s*overseas\s*bank/]},
+  {id: 'mufg', label: 'MUFG', patterns: [/\bmufg\b/]},
+  {id: 'commbank', label: 'CommBank', patterns: [/\bcommbank\b/, /commonwealth\s*bank/]},
+  // International Brokers & Crypto
+  {id: 'schwab', label: 'Charles Schwab', patterns: [/\bschwab\b/]},
+  {id: 'fidelity', label: 'Fidelity', patterns: [/\bfidelity\b/]},
+  {id: 'vanguard', label: 'Vanguard', patterns: [/\bvanguard\b/]},
+  {id: 'robinhood', label: 'Robinhood', patterns: [/\brobinhood\b/]},
+  {id: 'etoro', label: 'eToro', patterns: [/\betoro\b/, /\be-toro\b/]},
+  {id: 'trading212', label: 'Trading 212', patterns: [/trading\s*212/]},
+  {id: 'webull', label: 'Webull', patterns: [/\bwebull\b/]},
+  {id: 'moomoo', label: 'Moomoo', patterns: [/\bmoomoo\b/]},
+  {id: 'tigerbrokers', label: 'Tiger Brokers', patterns: [/tiger\s*brokers/]},
+  {id: 'kraken', label: 'Kraken', patterns: [/\bkraken\b/]},
+  {id: 'bitget', label: 'Bitget', patterns: [/\bbitget\b/]},
+  {id: 'cryptocom', label: 'Crypto.com', patterns: [/crypto\.com/, /\bcryptocom\b/]},
+  {id: 'phantom', label: 'Phantom', patterns: [/\bphantom\b/]},
+  {id: 'trezor', label: 'Trezor', patterns: [/\btrezor\b/]},
   // PH Insurance & HMO Providers
   {id: 'sunlife', label: 'Sun Life', patterns: [/\bsun\s*life\b/, /\bsunlife\b/]},
   {id: 'prulife', label: 'Pru Life UK', patterns: [/\bpru\s*life\b/, /\bprulife\b/]},
@@ -1274,6 +1364,52 @@ const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => 
         hyperliquid: {bg: '#0D2622', fg: '#7CEAD4', text: 'HL'},
         metamask: {bg: '#F6851B', fg: '#FFFFFF', text: 'MM'},
         ledger: {bg: '#171717', fg: '#FFFFFF', text: 'LDG', fs: 10.5},
+        // International Fintech, Multi-Currency & Remote Payroll
+        airwallex: {bg: '#1A1D21', fg: '#FFFFFF', accent: '#612FFF', text: 'AWX', fs: 10},
+        deel: {bg: '#15357A', fg: '#FFFFFF', accent: '#60A5FA', text: 'deel', fs: 11},
+        mercury: {bg: '#16161D', fg: '#FFFFFF', accent: '#7C86FF', text: 'MC', fs: 13},
+        stripe: {bg: '#635BFF', fg: '#FFFFFF', text: 'S', fs: 18},
+        remitly: {bg: '#1E2D5F', fg: '#FFFFFF', accent: '#38BDF8', text: 'RM', fs: 13},
+        worldremit: {bg: '#4C1D95', fg: '#FFFFFF', accent: '#EC4899', text: 'WR', fs: 13},
+        westernunion: {bg: '#FFDD00', fg: '#111111', text: 'WU', fs: 13.5},
+        cashapp: {bg: '#00D632', fg: '#FFFFFF', text: '$', fs: 19},
+        venmo: {bg: '#008CFF', fg: '#FFFFFF', text: 'V', fs: 17},
+        alipay: {bg: '#1677FF', fg: '#FFFFFF', text: '支', fs: 16},
+        wechatpay: {bg: '#07C160', fg: '#FFFFFF', text: 'WX', fs: 13},
+        // International Banks & Cards
+        chase: {bg: '#117ACA', fg: '#FFFFFF', accent: '#0A4B8F', text: 'CH', fs: 13.5},
+        bofa: {bg: '#E31837', fg: '#FFFFFF', accent: '#012169', text: 'BofA', fs: 9.5},
+        wellsfargo: {bg: '#D71E28', fg: '#FFCD41', text: 'WF', fs: 13.5},
+        capitalone: {bg: '#004879', fg: '#FFFFFF', accent: '#D03027', text: 'C1', fs: 14},
+        amex: {bg: '#006FCF', fg: '#FFFFFF', text: 'AMEX', fs: 9.5},
+        citibank: {bg: '#003B70', fg: '#FFFFFF', accent: '#EE1C25', text: 'citi', fs: 12},
+        scb: {bg: '#0F5499', fg: '#FFFFFF', accent: '#38D200', text: 'SC', fs: 14},
+        barclays: {bg: '#00AEEF', fg: '#FFFFFF', text: 'BC', fs: 14},
+        monzo: {bg: '#FF4F40', fg: '#FFFFFF', accent: '#14233C', text: 'M', fs: 16},
+        starling: {bg: '#6935D3', fg: '#FFFFFF', accent: '#2DD4BF', text: 'ST', fs: 13.5},
+        n26: {bg: '#36A18B', fg: '#FFFFFF', text: 'N26', fs: 11.5},
+        dbs: {bg: '#E31837', fg: '#FFFFFF', accent: '#111827', text: 'DBS', fs: 11.5},
+        ocbc: {bg: '#ED1C24', fg: '#FFFFFF', text: 'OCBC', fs: 9.5},
+        uob: {bg: '#0033A0', fg: '#FFFFFF', accent: '#E31837', text: 'UOB', fs: 11.5},
+        mufg: {bg: '#E60012', fg: '#FFFFFF', text: 'MUFG', fs: 9},
+        commbank: {bg: '#FFCC00', fg: '#111111', text: 'CBA', fs: 11},
+        // International Brokers & Crypto
+        schwab: {bg: '#00A0DF', fg: '#FFFFFF', text: 'CS', fs: 14},
+        fidelity: {bg: '#4B8B3B', fg: '#FFFFFF', accent: '#D9F99D', text: 'FID', fs: 11.5},
+        vanguard: {bg: '#96151D', fg: '#FFFFFF', text: 'VG', fs: 14},
+        robinhood: {bg: '#00C805', fg: '#111827', text: 'RH', fs: 13.5},
+        etoro: {bg: '#13C636', fg: '#FFFFFF', text: 'eT', fs: 14},
+        trading212: {bg: '#00A7E1', fg: '#FFFFFF', text: '212', fs: 12},
+        webull: {bg: '#0E5FE6', fg: '#FFFFFF', accent: '#93C5FD', text: 'WB', fs: 13},
+        moomoo: {bg: '#FF6900', fg: '#FFFFFF', text: 'MM', fs: 13},
+        tigerbrokers: {bg: '#FFD100', fg: '#111827', text: 'TB', fs: 13.5},
+        kraken: {bg: '#5741D9', fg: '#FFFFFF', text: 'KR', fs: 13.5},
+        bitget: {bg: '#00C8D7', fg: '#091A22', text: 'BG', fs: 13.5},
+        cryptocom: {bg: '#002D74', fg: '#FFFFFF', accent: '#38BDF8', text: 'CDC', fs: 11},
+        phantom: {bg: '#AB9FF2', fg: '#1D1836', text: 'PH', fs: 13.5},
+        trezor: {bg: '#0F6148', fg: '#FFFFFF', text: 'TRZ', fs: 11},
+        suica: {bg: '#16A34A', fg: '#FFFFFF', accent: '#DCFCE7', text: 'IC', fs: 14},
+        ezlink: {bg: '#7C3AED', fg: '#FFFFFF', accent: '#FACC15', text: 'EZ', fs: 14},
       };
       const meta = BADGE_MAP[brand] ?? {bg: '#5B45C6', fg: '#FFFFFF', text: brand.slice(0, 2).toUpperCase()};
       return (
@@ -1354,7 +1490,7 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.09] dark:ring-white/[0.12]"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.09] dark:ring-white/[0.16]"
             />
           </>
         ) : (
@@ -1362,7 +1498,7 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
             {renderBrandSvg(brand, uid)}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.06] dark:ring-white/[0.14]"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.06] dark:ring-white/[0.16]"
             />
           </>
         )}

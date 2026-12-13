@@ -21,6 +21,7 @@ import {
   type InvestmentPlatformGroup,
 } from '../lib/investmentPlatforms';
 import {CurrencyPicker} from './CurrencyPicker';
+import {InlineFormError} from './InlineFormError';
 import {MoneyText} from './MoneyText';
 import {
   ASSET_CLASS_META,
@@ -1154,11 +1155,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           </div>
         </div>
 
-        {error && (
-          <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#32171D] px-3.5 py-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">
-            {error}
-          </p>
-        )}
+        <InlineFormError message={error} />
       </form>
     </SheetModal>
   );
