@@ -1,6 +1,7 @@
-import React, {useMemo, useState} from 'react';
-import {Edit3, Landmark, Plus, Sparkles, Trash2} from '../components/icons';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Check, Edit3, Landmark, Plus, Search, Sparkles, Trash2, X} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
+import {FloatingPopover} from '../components/FloatingPopover';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -62,6 +63,45 @@ export const LoansView: React.FC = () => {
   const [payLoan, setPayLoan] = useState<Loan | null>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
+
+  const [loanPickerOpen, setLoanPickerOpen] = useState(false);
+  const [loanPickerSearch, setLoanPickerSearch] = useState('');
+  const loanMoreBtnRef = useRef<HTMLButtonElement>(null);
+  const loanSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!loanPickerOpen) {
+      setLoanPickerSearch('');
+      return;
+    }
+    const id = window.setTimeout(() => loanSearchInputRef.current?.focus(), 40);
+    return () => window.clearTimeout(id);
+  }, [loanPickerOpen]);
+
+  const topOlaPresets = useMemo(() => OLA_LOAN_PRESETS.slice(0, 7), []);
+  const filteredOlaPresets = useMemo(() => {
+    const q = loanPickerSearch.trim().toLowerCase();
+    if (!q) return OLA_LOAN_PRESETS;
+    return OLA_LOAN_PRESETS.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.provider.toLowerCase().includes(q) ||
+        p.termsHint.toLowerCase().includes(q) ||
+        (p.keywords ?? []).some((k) => k.toLowerCase().includes(q))
+    );
+  }, [loanPickerSearch]);
+
+  const applyOlaPreset = (p: (typeof OLA_LOAN_PRESETS)[number]) => {
+    triggerHaptic('selection');
+    setName(p.name);
+    setProvider(p.provider);
+    setLoanKind(p.loanKind);
+    setPaymentFrequency(p.paymentFrequency);
+    setRemainingMonths(p.loanKind === 'revolving' ? '0' : String(p.defaultMonths));
+    setMonthlyFeePercent(String(p.typicalFeePct));
+    setSelectedPresetHint(p.termsHint);
+    setLoanPickerOpen(false);
+  };
 
   const todayISO = getTodayISO();
 
@@ -691,44 +731,127 @@ export const LoansView: React.FC = () => {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
-                  2026 PH OLA &amp; PayLater Presets
+                  PH OLA &amp; PayLater Presets
                 </p>
                 <p className="text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3]">
                   Typical terms, adjust to match your in-app offer
                 </p>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-ola-presets-grid>
-                {OLA_LOAN_PRESETS.map((p) => (
+              <div className="flex flex-wrap gap-1.5" data-ola-presets-grid>
+                {topOlaPresets.map((p) => (
                   <button
                     key={p.name}
                     type="button"
                     data-ola-preset={p.name}
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setName(p.name);
-                      setProvider(p.provider);
-                      setLoanKind(p.loanKind);
-                      setPaymentFrequency(p.paymentFrequency);
-                      setRemainingMonths(p.loanKind === 'revolving' ? '0' : String(p.defaultMonths));
-                      setMonthlyFeePercent(String(p.typicalFeePct));
-                      setSelectedPresetHint(p.termsHint);
-                    }}
-                    className={`min-h-[34px] flex items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-[11px] font-medium transition ${
+                    onClick={() => applyOlaPreset(p)}
+                    className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
                       name === p.name
                         ? 'border-brand-ink bg-primary text-primary-foreground'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                     }`}
                   >
                     <AccountLogo name={p.name} institution={p.provider} size="xs" />
-                    <span className="truncate">{p.name}</span>
+                    <span>{p.shortLabel ?? p.name}</span>
                   </button>
                 ))}
+                <button
+                  ref={loanMoreBtnRef}
+                  type="button"
+                  data-ola-presets-more
+                  onClick={() => setLoanPickerOpen((v) => !v)}
+                  className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span>More</span>
+                </button>
               </div>
               {selectedPresetHint && (
                 <p className="rounded-xl bg-[#F2F0FE] dark:bg-[#141417] border border-[#15102A]/[0.06] dark:border-white/[0.07] px-3 py-1.5 text-[11px] text-[#4A4668] dark:text-[#9A9AA3]">
                   {selectedPresetHint}
                 </p>
               )}
+
+              <FloatingPopover
+                open={loanPickerOpen}
+                anchorRef={loanMoreBtnRef}
+                onClose={() => setLoanPickerOpen(false)}
+                align="right"
+                minWidth={280}
+                maxWidth={340}
+                className="p-2"
+              >
+                <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
+                  <input
+                    ref={loanSearchInputRef}
+                    type="text"
+                    value={loanPickerSearch}
+                    onChange={(e) => setLoanPickerSearch(e.target.value)}
+                    placeholder="Search OLA, PayLater, or lender…"
+                    className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
+                  />
+                  {loanPickerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setLoanPickerSearch('')}
+                      className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-2 max-h-60 overflow-y-auto space-y-1 pr-0.5">
+                  {loanPickerSearch.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const custom = loanPickerSearch.trim();
+                        setName(custom);
+                        setProvider(custom);
+                        setSelectedPresetHint('');
+                        setLoanPickerOpen(false);
+                      }}
+                      className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-dashed border-brand-ink/40 bg-[#E6E6FA]/40 dark:bg-[#21203B]/50 px-2.5 py-1.5 text-left text-xs font-medium text-brand-ink"
+                    >
+                      <span className="truncate">Use custom: &ldquo;{loanPickerSearch.trim()}&rdquo;</span>
+                    </button>
+                  )}
+
+                  {filteredOlaPresets.length === 0 ? (
+                    <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      No matching lenders
+                    </p>
+                  ) : (
+                    filteredOlaPresets.map((p) => {
+                      const active = name === p.name;
+                      return (
+                        <button
+                          key={p.name}
+                          type="button"
+                          onClick={() => applyOlaPreset(p)}
+                          className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                            active
+                              ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <AccountLogo name={p.name} institution={p.provider} size="xs" />
+                            <span className="min-w-0">
+                              <span className="block truncate">{p.name}</span>
+                              <span className="block truncate text-[10px] font-normal text-[#738291] dark:text-[#8E8E9A]">
+                                {p.provider}
+                              </span>
+                            </span>
+                          </span>
+                          {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </FloatingPopover>
             </div>
           )}
 

@@ -172,7 +172,7 @@ const STYLED_BADGE_MAP: Partial<Record<MerchantBrandId, StyledBadgeSpec>> = {
   bdo: {bg: '#1D4ED8', fg: '#FACC15', text: 'BDO', fontSize: 11},
   unionbank: {bg: '#EA580C', fg: '#FFFFFF', text: 'UB', fontSize: 13.5},
   metrobank: {bg: '#1E40AF', fg: '#FFFFFF', text: 'MB', fontSize: 13},
-  seabank: {bg: '#EA580C', fg: '#FFFFFF', text: 'SB', fontSize: 13.5},
+  seabank: {bg: '#EA580C', fg: '#FFFFFF', text: 'MB', fontSize: 13.5},
 };
 
 const KNOWN_LOCAL_BRANDS = new Set<string>([

@@ -149,7 +149,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         id: 'act_acc',
         group: 'Quick Actions',
         label: 'Add Account or E-Wallet',
-        subtitle: 'GoTyme, Maya, GCash, SeaBank, BPI, BDO…',
+        subtitle: 'GoTyme, Maya, GCash, MariBank, BPI, BDO…',
         icon: <Wallet className="h-4 w-4" />,
         action: () => {
           onClose();

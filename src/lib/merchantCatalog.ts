@@ -241,7 +241,10 @@ export const MERCHANT_CATALOG: MerchantCatalogEntry[] = [
   {id: 'bdo', name: 'BDO', aliases: ['bdo unibank'], categoryBucket: 'bank_fees', categoryLabel: 'Bank Fees', domain: 'bdo.com.ph', brandId: 'bdo'},
   {id: 'unionbank', name: 'UnionBank', aliases: ['ubp'], categoryBucket: 'bank_fees', categoryLabel: 'Bank Fees', domain: 'unionbankph.com', brandId: 'unionbank'},
   {id: 'metrobank', name: 'Metrobank', aliases: [], categoryBucket: 'bank_fees', categoryLabel: 'Bank Fees', domain: 'metrobank.com.ph', brandId: 'metrobank'},
-  {id: 'seabank', name: 'MariBank', aliases: ['seabank', 'maribank'], categoryBucket: 'bank_fees', categoryLabel: 'Bank Fees', domain: 'seabank.ph', brandId: 'seabank'},
+  {id: 'maribank', name: 'MariBank', aliases: ['seabank', 'sea bank', 'maribank', 'mari bank'], categoryBucket: 'bank_fees', categoryLabel: 'Bank Fees', domain: 'maribank.ph', brandId: 'seabank'},
+  {id: 'oona', name: 'Oona Insurance', aliases: ['oona', 'mapfre'], categoryBucket: 'insurance', categoryLabel: 'Insurance', domain: 'myoona.ph'},
+  {id: 'aia', name: 'AIA Philippines', aliases: ['aia', 'philam', 'philam life'], categoryBucket: 'insurance', categoryLabel: 'Insurance', domain: 'aia.com.ph'},
+  {id: 'inlife', name: 'InLife', aliases: ['inlife', 'insular life'], categoryBucket: 'insurance', categoryLabel: 'Insurance', domain: 'insularlife.com.ph'},
   {id: 'sunlife', name: 'Sun Life', aliases: ['sunlife'], categoryBucket: 'insurance', categoryLabel: 'Insurance', domain: 'sunlife.com.ph'},
   {id: 'prulife', name: 'Pru Life UK', aliases: ['pru life', 'prulife'], categoryBucket: 'insurance', categoryLabel: 'Insurance', domain: 'prulifeuk.com.ph'},
 ];

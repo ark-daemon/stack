@@ -1377,7 +1377,9 @@ const StakdShell: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none"
+          className={`mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none ${
+            activeTab === 'transactions' ? 'max-w-[1440px]' : 'max-w-[1380px]'
+          }`}
         >
           {/* Desktop Top-Right Utility Slot: Privacy Eye + Notifications Bell (aligned with view container) */}
           <div

@@ -167,13 +167,13 @@ export const SAMPLE_ACCOUNTS: SeedAccount[] = [
   },
   {
     id: 'acc_seabank',
-    name: 'SeaBank',
-    preset: 'seabank',
+    name: 'MariBank',
+    preset: 'maribank',
     accountType: 'bank',
     currency: 'PHP',
     balance: 92400,
-    institution: 'SeaBank PH',
-    color: 'amber',
+    institution: 'MariBank',
+    color: 'coral',
     note: 'Daily interest liquid buffer',
   },
   {

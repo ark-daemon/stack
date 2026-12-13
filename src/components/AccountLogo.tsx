@@ -78,7 +78,39 @@ export type AccountBrandId =
   | 'malayan'
   | 'standardinsurance'
   | 'stronghold'
-  | 'bpims';
+  | 'bpims'
+  | 'uniondigital'
+  | 'ofbank'
+  | 'salmon'
+  | 'banko'
+  | 'aub'
+  | 'bankcom'
+  | 'pbcom'
+  | 'maybank'
+  | 'hsbc'
+  | 'sterling'
+  | 'palawanpay'
+  | 'payoneer'
+  | 'sbfinance'
+  | 'cashalo'
+  | 'revicredit'
+  | 'oona'
+  | 'avega'
+  | 'etiqa'
+  | 'philhealth'
+  | 'sss'
+  | 'firstmetrosec'
+  | 'aaaequities'
+  | 'invesko'
+  | 'atram'
+  | 'seedbox'
+  | 'pdax'
+  | 'bybit'
+  | 'okx'
+  | 'bingx'
+  | 'hyperliquid'
+  | 'metamask'
+  | 'ledger';
 
 interface BrandMatcher {
   id: AccountBrandId;
@@ -90,7 +122,7 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'gotyme', label: 'GoTyme Bank', patterns: [/\bgotyme\b/, /\bgo\s*tyme\b/]},
   {
     id: 'maribank',
-    label: 'MariBank (SeaBank)',
+    label: 'MariBank',
     patterns: [/\bmaribank\b/, /\bmari\s*bank\b/, /\bseabank\b/, /\bsea\s*bank\b/],
   },
   {id: 'gcash', label: 'GCash', patterns: [/\bgcash\b/, /\bg-?cash\b/, /\bgloan\b/, /\bggives\b/, /\bgcredit\b/]},
@@ -98,41 +130,68 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'bpiaia', label: 'BPI AIA', patterns: [/\bbpi\s*aia\b/, /\bbpi-?philam\b/]},
   {id: 'bpims', label: 'BPI/MS', patterns: [/\bbpi\/?ms\b/, /\bbpi\s*ms\b/]},
   {id: 'bdolife', label: 'BDO Life', patterns: [/\bbdo\s*life\b/]},
-  {id: 'bpi', label: 'BPI', patterns: [/\bbpi\b/, /bank of the philippine islands/, /\bvybe\b/]},
+  {id: 'banko', label: 'BanKo', patterns: [/\bbanko\b/, /\blegazpi\s*savings\b/]},
+  {id: 'bpi', label: 'BPI', patterns: [/\bbpi\b/, /bank of the philippine islands/, /\bvybe\b/, /\brobinsons\s*bank\b/, /\brbank\b/]},
   {id: 'bdo', label: 'BDO', patterns: [/\bbdo\b/, /\bbdo unibank\b/]},
-  {id: 'unionbank', label: 'UnionBank', patterns: [/\bunionbank\b/, /\bunion\s*bank\b/, /\bubp\b/]},
+  {id: 'uniondigital', label: 'UnionDigital Bank', patterns: [/\buniondigital\b/, /\bunion\s*digital\b/]},
+  {id: 'unionbank', label: 'UnionBank', patterns: [/\bunionbank\b/, /\bunion\s*bank\b/, /\bubp\b/, /\bcitibank\b/, /\bciti\b/]},
   {id: 'metrobank', label: 'Metrobank', patterns: [/\bmetrobank\b/, /\bmetro\s*bank\b/, /\bmbtc\b/]},
   {id: 'rcbc', label: 'RCBC', patterns: [/\brcbc\b/, /\brizal commercial\b/, /\bpulz\b/]},
+  {id: 'sbfinance', label: 'SB Finance', patterns: [/\bsb\s*finance\b/]},
   {id: 'securitybank', label: 'Security Bank', patterns: [/\bsecurity\s*bank\b/, /\bsecbank\b/]},
-  {id: 'landbank', label: 'LandBank', patterns: [/\blandbank\b/, /\bland\s*bank\b/, /\blbp\b/]},
+  {id: 'landbank', label: 'LANDBANK', patterns: [/\blandbank\b/, /\bland\s*bank\b/, /\blbp\b/, /\bucpb\b/]},
+  {id: 'ofbank', label: 'OFBank', patterns: [/\bofbank\b/, /overseas\s*filipino\s*bank/]},
   {id: 'pnb', label: 'PNB', patterns: [/\bpnb\b/, /philippine national bank/]},
   {id: 'chinabank', label: 'Chinabank', patterns: [/\bchinabank\b/, /\bchina\s*bank\b/]},
-  {id: 'eastwest', label: 'EastWest', patterns: [/\beastwest\b/, /\beast\s*west\b/]},
+  {id: 'eastwest', label: 'EastWest Bank', patterns: [/\beastwest\b/, /\beast\s*west\b/]},
   {id: 'psbank', label: 'PSBank', patterns: [/\bpsbank\b/, /\bps\s*bank\b/]},
-  {id: 'cimb', label: 'CIMB', patterns: [/\bcimb\b/, /\bgsave\b/]},
-  {id: 'tonik', label: 'Tonik', patterns: [/\btonik\b/]},
+  {id: 'aub', label: 'AUB', patterns: [/\baub\b/, /asia\s*united\s*bank/]},
+  {id: 'bankcom', label: 'Bank of Commerce', patterns: [/\bbank\s*of\s*commerce\b/, /\bbankcom\b/]},
+  {id: 'pbcom', label: 'PBCom', patterns: [/\bpbcom\b/]},
+  {id: 'maybank', label: 'Maybank PH', patterns: [/\bmaybank\b/]},
+  {id: 'hsbc', label: 'HSBC PH', patterns: [/\bhsbc\b/]},
+  {id: 'sterling', label: 'Sterling Bank of Asia', patterns: [/\bsterling\s*bank\b/]},
+  {id: 'revicredit', label: 'Revi Credit', patterns: [/\brevi\s*credit\b/, /\brevi\b/]},
+  {id: 'cimb', label: 'CIMB Bank PH', patterns: [/\bcimb\b/, /\bgsave\b/]},
+  {id: 'tonik', label: 'Tonik Digital Bank', patterns: [/\btonik\b/]},
   {id: 'ownbank', label: 'OwnBank', patterns: [/\bownbank\b/, /\bown\s*bank\b/]},
+  {id: 'salmon', label: 'Salmon', patterns: [/\bsalmon\b/]},
   {id: 'komo', label: 'Komo', patterns: [/\bkomo\b/]},
   {id: 'diskartech', label: 'DiskarTech', patterns: [/\bdiskartech\b/]},
-  {id: 'unobank', label: 'UNObank', patterns: [/\bunobank\b/, /\buno\s*digital\b/, /\buno\s*bank\b/]},
-  {id: 'netbank', label: 'Netbank', patterns: [/\bnetbank\b/]},
+  {id: 'unobank', label: 'UNO Digital Bank', patterns: [/\bunobank\b/, /\buno\s*digital\b/, /\buno\s*bank\b/]},
+  {id: 'netbank', label: 'Netbank Mobile', patterns: [/\bnetbank\b/]},
   {id: 'shopeepay', label: 'ShopeePay', patterns: [/\bshopeepay\b/, /\bshopee\b/, /\bspaylater\b/, /\bsloan\b/]},
   {id: 'grabpay', label: 'GrabPay', patterns: [/\bgrabpay\b/, /\bgrab\s*pay\b/]},
+  {id: 'palawanpay', label: 'PalawanPay', patterns: [/\bpalawanpay\b/, /\bpalawan\s*pay\b/]},
   {id: 'wise', label: 'Wise', patterns: [/\bwise\b/, /\btransferwise\b/]},
   {id: 'paypal', label: 'PayPal', patterns: [/\bpaypal\b/]},
+  {id: 'payoneer', label: 'Payoneer', patterns: [/\bpayoneer\b/]},
   {id: 'revolut', label: 'Revolut', patterns: [/\brevolut\b/]},
+  {id: 'firstmetrosec', label: 'FirstMetroSec', patterns: [/\bfirstmetrosec\b/, /\bfirst\s*metro\b/]},
+  {id: 'aaaequities', label: 'AAA Equities', patterns: [/\baaa\s*equities\b/]},
   {id: 'ibkr', label: 'IBKR', patterns: [/\bibkr\b/, /interactive\s*brokers/]},
   {id: 'gotrade', label: 'GoTrade', patterns: [/\bgotrade\b/]},
+  {id: 'invesko', label: 'Invesko', patterns: [/\binvesko\b/]},
   {id: 'dragonfi', label: 'DragonFi', patterns: [/\bdragonfi\b/]},
   {id: 'col', label: 'COL Financial', patterns: [/\bcol\s*financial\b/, /\bcol\b/]},
+  {id: 'atram', label: 'ATRAM', patterns: [/\batram\b/]},
+  {id: 'seedbox', label: 'Seedbox', patterns: [/\bseedbox\b/]},
+  {id: 'pdax', label: 'PDAX', patterns: [/\bpdax\b/]},
+  {id: 'bybit', label: 'Bybit', patterns: [/\bbybit\b/]},
+  {id: 'okx', label: 'OKX', patterns: [/\bokx\b/]},
+  {id: 'bingx', label: 'BingX', patterns: [/\bbingx\b/]},
+  {id: 'hyperliquid', label: 'Hyperliquid', patterns: [/\bhyperliquid\b/]},
+  {id: 'metamask', label: 'MetaMask', patterns: [/\bmetamask\b/]},
+  {id: 'ledger', label: 'Ledger', patterns: [/\bledger\b/]},
   {id: 'binance', label: 'Binance', patterns: [/\bbinance\b/]},
   {id: 'coinbase', label: 'Coinbase', patterns: [/\bcoinbase\b/]},
-  {id: 'coinsph', label: 'Coins.ph', patterns: [/\bcoins\.?ph\b/]},
-  {id: 'pagibig', label: 'Pag-IBIG', patterns: [/pag-?ibig/, /\bmp2\b/]},
+  {id: 'coinsph', label: 'Coins.ph', patterns: [/\bcoins\.?ph\b/, /\bcoins\s*pro\b/]},
+  {id: 'pagibig', label: 'Pag-IBIG MP2', patterns: [/pag-?ibig/, /\bmp2\b/]},
   {id: 'atome', label: 'Atome', patterns: [/\batome\b/]},
   {id: 'billease', label: 'BillEase', patterns: [/\bbillease\b/, /\bbill\s*ease\b/]},
   {id: 'tala', label: 'Tala', patterns: [/\btala\b/]},
   {id: 'homecredit', label: 'Home Credit', patterns: [/\bhome\s*credit\b/]},
+  {id: 'cashalo', label: 'Cashalo', patterns: [/\bcashalo\b/]},
   {id: 'juanhand', label: 'JuanHand', patterns: [/\bjuanhand\b/, /\bjuan\s*hand\b/]},
   {id: 'lazada', label: 'Lazada', patterns: [/\blazada\b/, /\blazpaylater\b/]},
   {id: 'beep', label: 'Beep Card', patterns: [/\bbeep\b/]},
@@ -145,17 +204,22 @@ const BRAND_MATCHERS: BrandMatcher[] = [
   {id: 'fwd', label: 'FWD', patterns: [/\bfwd\b/]},
   {id: 'allianz', label: 'Allianz PNB Life', patterns: [/\ballianz\b/]},
   {id: 'axa', label: 'AXA Philippines', patterns: [/\baxa\b/]},
-  {id: 'insularlife', label: 'Insular Life', patterns: [/\binsular\s*life\b/, /\binlife\b/]},
+  {id: 'insularlife', label: 'InLife', patterns: [/\binsular\s*life\b/, /\binlife\b/]},
   {id: 'manulife', label: 'Manulife', patterns: [/\bmanulife\b/]},
   {id: 'aia', label: 'AIA Philippines', patterns: [/\baia\b/, /\bphilam\b/]},
-  {id: 'singlife', label: 'Singlife', patterns: [/\bsinglife\b/]},
+  {id: 'singlife', label: 'Singlife Philippines', patterns: [/\bsinglife\b/]},
+  {id: 'oona', label: 'Oona Insurance', patterns: [/\boona\b/, /\bmapfre\b/]},
   {id: 'cocolife', label: 'Cocolife', patterns: [/\bcocolife\b/]},
   {id: 'maxicare', label: 'Maxicare', patterns: [/\bmaxicare\b/]},
   {id: 'intellicare', label: 'Intellicare', patterns: [/\bintellicare\b/]},
   {id: 'medicard', label: 'MediCard', patterns: [/\bmedicard\b/]},
   {id: 'icare', label: 'iCare', patterns: [/\bicare\b/, /\binsular\s*health\b/]},
   {id: 'philcare', label: 'PhilCare', patterns: [/\bphilcare\b/]},
+  {id: 'avega', label: 'Avega', patterns: [/\bavega\b/]},
+  {id: 'etiqa', label: 'Etiqa', patterns: [/\betiqa\b/]},
   {id: 'pacificcross', label: 'Pacific Cross', patterns: [/\bpacific\s*cross\b/]},
+  {id: 'philhealth', label: 'PhilHealth', patterns: [/\bphilhealth\b/, /\bphil\s*health\b/]},
+  {id: 'sss', label: 'SSS', patterns: [/\bsss\b/, /social\s*security\s*system/]},
   {id: 'pioneer', label: 'Pioneer Insurance', patterns: [/\bpioneer\b/]},
   {id: 'pga', label: 'Prudential Guarantee', patterns: [/\bpga\b/, /\bprudential\s*guarantee\b/]},
   {id: 'malayan', label: 'Malayan Insurance', patterns: [/\bmalayan\b/]},
@@ -166,7 +230,7 @@ const BRAND_MATCHERS: BrandMatcher[] = [
 const BRAND_LOGO_FILES: Partial<Record<AccountBrandId, string>> = {
   gotyme: '/logos/gotyme.webp',
   maribank: '/logos/maribank.webp',
-  seabank: '/logos/seabank.webp',
+  seabank: '/logos/maribank.webp',
   gcash: '/logos/gcash.webp',
   maya: '/logos/maya.webp',
   bpi: '/logos/bpi.webp',
@@ -362,21 +426,29 @@ const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => 
       );
 
     case 'seabank': {
-      const gradId = `sb_${uid}`;
+      const gradId = `mb_${uid}`;
       return (
         <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#FF6A2B" />
-              <stop offset="100%" stopColor="#E64415" />
+              <stop offset="0%" stopColor="#FF6B35" />
+              <stop offset="100%" stopColor="#E14616" />
             </linearGradient>
           </defs>
           <rect width="40" height="40" fill={`url(#${gradId})`} />
           <path
-            d="M25.8 14.2C24.4 12.6 22.3 11.8 19.8 11.8C16.2 11.8 13.8 13.7 13.8 16.4C13.8 19.3 16.5 20.2 20.2 20.9C23.9 21.6 26.2 22.7 26.2 25.5C26.2 28.4 23.5 30.2 19.8 30.2C16.9 30.2 14.6 29.1 13.2 27.3"
+            d="M9.5 25.5V14.5L15.2 21.8L20 14.5L24.8 21.8L30.5 14.5V25.5"
             fill="none"
             stroke="#FFFFFF"
-            strokeWidth="3.2"
+            strokeWidth="2.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M10.5 30.2C13.6 28.4 16.7 28.4 20 30C23.3 31.6 26.4 31.6 29.5 29.8"
+            fill="none"
+            stroke="#FFD4C2"
+            strokeWidth="2.1"
             strokeLinecap="round"
           />
         </svg>
@@ -1165,6 +1237,64 @@ const renderBrandSvg = (brand: AccountBrandId, uid: string): React.ReactNode => 
           <circle cx="27.5" cy="20" r="1.2" fill="#8CD7B9" />
         </svg>
       );
+
+    default: {
+      const BADGE_MAP: Partial<
+        Record<AccountBrandId, {bg: string; fg: string; text: string; accent?: string; fs?: number}>
+      > = {
+        uniondigital: {bg: '#EA580C', fg: '#FFFFFF', text: 'UD', accent: '#FDBA74'},
+        ofbank: {bg: '#0D7A43', fg: '#FFFFFF', text: 'OFB', accent: '#FACC15', fs: 11},
+        salmon: {bg: '#F45D48', fg: '#FFFFFF', text: 'SLM', accent: '#FFD2CA', fs: 10.5},
+        banko: {bg: '#B91C1C', fg: '#FFFFFF', text: 'BK', accent: '#FDE047'},
+        aub: {bg: '#B42318', fg: '#FFFFFF', text: 'AUB', accent: '#FDE68A', fs: 11},
+        bankcom: {bg: '#991B1B', fg: '#FFFFFF', text: 'BC', accent: '#FCA5A5'},
+        pbcom: {bg: '#1D4ED8', fg: '#FFFFFF', text: 'PB', accent: '#F87171'},
+        maybank: {bg: '#FFC800', fg: '#111827', text: 'MB', accent: '#111827'},
+        hsbc: {bg: '#DB0011', fg: '#FFFFFF', text: 'HSBC', fs: 9.5},
+        sterling: {bg: '#1E3A8A', fg: '#FFFFFF', text: 'SBA', accent: '#F59E0B', fs: 11},
+        palawanpay: {bg: '#047857', fg: '#FFFFFF', text: 'PP', accent: '#FACC15'},
+        payoneer: {bg: '#FF4800', fg: '#FFFFFF', text: 'PY', accent: '#FDE047'},
+        sbfinance: {bg: '#0055A5', fg: '#FFFFFF', text: 'SBF', accent: '#38BDF8', fs: 11},
+        cashalo: {bg: '#0D9488', fg: '#FFFFFF', text: 'CSH', accent: '#99F6E4', fs: 10.5},
+        revicredit: {bg: '#C8102E', fg: '#FFFFFF', text: 'RV', accent: '#FCA5A5'},
+        oona: {bg: '#E11D48', fg: '#FFFFFF', text: 'oo', accent: '#FDA4AF', fs: 15},
+        avega: {bg: '#0284C7', fg: '#FFFFFF', text: 'AVG', accent: '#BAE6FD', fs: 10.5},
+        etiqa: {bg: '#F5B800', fg: '#111827', text: 'ETQ', fs: 10.5},
+        philhealth: {bg: '#15803D', fg: '#FFFFFF', text: 'PH', accent: '#FACC15'},
+        sss: {bg: '#004E98', fg: '#FFFFFF', text: 'SSS', accent: '#FACC15', fs: 11},
+        firstmetrosec: {bg: '#004C97', fg: '#FFFFFF', text: 'FMS', accent: '#63B3FF', fs: 11},
+        aaaequities: {bg: '#0F2540', fg: '#FFFFFF', text: 'AAA', accent: '#38BDF8', fs: 11},
+        invesko: {bg: '#5B4CE2', fg: '#FFFFFF', text: 'IV', accent: '#C4B5FD'},
+        atram: {bg: '#1E3A5F', fg: '#FFFFFF', text: 'AT', accent: '#F59E0B'},
+        seedbox: {bg: '#15803D', fg: '#FFFFFF', text: 'SB', accent: '#86EFAC'},
+        pdax: {bg: '#10243E', fg: '#38BDF8', text: 'PDX', fs: 10.5},
+        bybit: {bg: '#17181E', fg: '#F7A600', text: 'BY'},
+        okx: {bg: '#111111', fg: '#FFFFFF', text: 'OKX', fs: 10.5},
+        bingx: {bg: '#1D5BFF', fg: '#FFFFFF', text: 'BX', accent: '#93C5FD'},
+        hyperliquid: {bg: '#0D2622', fg: '#7CEAD4', text: 'HL'},
+        metamask: {bg: '#F6851B', fg: '#FFFFFF', text: 'MM'},
+        ledger: {bg: '#171717', fg: '#FFFFFF', text: 'LDG', fs: 10.5},
+      };
+      const meta = BADGE_MAP[brand] ?? {bg: '#5B45C6', fg: '#FFFFFF', text: brand.slice(0, 2).toUpperCase()};
+      return (
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" fill={meta.bg} />
+          {meta.accent && <rect x="0" y="34" width="40" height="6" fill={meta.accent} opacity="0.9" />}
+          <text
+            x="20"
+            y="24.2"
+            textAnchor="middle"
+            fill={meta.fg}
+            fontFamily="Lexend, Figtree, sans-serif"
+            fontWeight="800"
+            fontSize={meta.fs ?? 13}
+            letterSpacing="-0.4"
+          >
+            {meta.text}
+          </text>
+        </svg>
+      );
+    }
   }
 };
 

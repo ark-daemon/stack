@@ -1254,85 +1254,91 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     });
   };
 
-  const renderCalendarCard = () => {
+  const renderCalendarCard = (variant: 'desktop' | 'mobile' = 'desktop') => {
     const currentMonthKey = getCurrentMonthKey();
     const isCurrentMonth = monthKey === currentMonthKey;
 
-    return (
-      <div className="surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-1.5 min-w-0">
+    const calendarHeader = (
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          variant === 'desktop' ? 'pb-3' : 'mb-3.5'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => handleMonthShift(-1)}
+            aria-label="Previous calendar month"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <p className="text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F4F4F6] whitespace-nowrap">
+            {formatMonthLabel(monthKey)}
+          </p>
+          <button
+            type="button"
+            onClick={() => handleMonthShift(1)}
+            aria-label="Next calendar month"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              if (!isCurrentMonth) {
+                setMonthKey(currentMonthKey);
+                setDateRangeMode('month');
+                setSelectedDate(null);
+              } else {
+                setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
+              }
+            }}
+            className={`ml-1 inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition whitespace-nowrap ${
+              selectedDate === todayISO
+                ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
+                : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
+            }`}
+          >
+            Today
+          </button>
+
+          {selectedDate && selectedDate !== todayISO && (
             <button
               type="button"
-              onClick={() => handleMonthShift(-1)}
-              aria-label="Previous calendar month"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
+              onClick={() => setSelectedDate(null)}
+              className="inline-flex h-6 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-brand-ink whitespace-nowrap"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <span>Clear</span>
+              <X className="h-3 w-3" />
             </button>
-            <p className="text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F4F4F6] whitespace-nowrap">
-              {formatMonthLabel(monthKey)}
-            </p>
-            <button
-              type="button"
-              onClick={() => handleMonthShift(1)}
-              aria-label="Next calendar month"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9A9AA3] hover:bg-[#F2F0FE] dark:hover:bg-white/[0.08] hover:text-[#111820] dark:hover:text-[#F4F4F6] transition"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                if (!isCurrentMonth) {
-                  setMonthKey(currentMonthKey);
-                  setDateRangeMode('month');
-                  setSelectedDate(null);
-                } else {
-                  setSelectedDate((prev) => (prev === todayISO ? null : todayISO));
-                }
-              }}
-              className={`ml-1 inline-flex h-6 items-center rounded-full border px-2 text-[11px] font-medium transition whitespace-nowrap ${
-                selectedDate === todayISO
-                  ? 'border-brand-ink/35 bg-[#F2F0FE] dark:bg-[rgba(155,135,245,0.18)] text-brand-ink'
-                  : 'border-black/[0.08] dark:border-white/[0.1] text-[#5B586B] dark:text-[#B4B4BE] hover:bg-[#F2F0FE]/80 dark:hover:bg-white/[0.06] hover:text-brand-ink'
-              }`}
-            >
-              Today
-            </button>
-
-            {selectedDate && selectedDate !== todayISO && (
-              <button
-                type="button"
-                onClick={() => setSelectedDate(null)}
-                className="inline-flex h-6 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-brand-ink whitespace-nowrap"
-              >
-                <span>Clear</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-
-          {calendarData.avgDailyExpense > 0 && (
-            <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap">
-              Avg{' '}
-              <span className="font-semibold text-[#1E1D26] dark:text-[#E5E3F5]">
-                <MoneyText
-                  value={formatCurrency(calendarData.avgDailyExpense, currency, {
-                    whole: true,
-                    masked: privacyMode,
-                  })}
-                  muteCents={false}
-                />
-              </span>
-              /day
-            </span>
           )}
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
+        {calendarData.avgDailyExpense > 0 && (
+          <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap">
+            Avg{' '}
+            <span className="font-semibold text-[#1E1D26] dark:text-[#E5E3F5]">
+              <MoneyText
+                value={formatCurrency(calendarData.avgDailyExpense, currency, {
+                  whole: true,
+                  masked: privacyMode,
+                })}
+                muteCents={false}
+              />
+            </span>
+            /day
+          </span>
+        )}
+      </div>
+    );
+
+    const calendarBody = (
+      <>
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-2">
           {WEEKDAY_HEADERS.map((d) => (
             <span key={d} className="text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F] py-1">
               <span className="sm:hidden">{d.slice(0, 1)}</span>
@@ -1341,10 +1347,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {calendarData.cells.map((cell, idx) => {
             if (!cell) {
-              return <div key={`empty_${idx}`} className="min-h-[60px] sm:min-h-[68px] px-1 py-2 rounded-2xl" />;
+              return (
+                <div
+                  key={`empty_${idx}`}
+                  className="min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] px-1.5 py-2.5 rounded-2xl"
+                />
+              );
             }
             const isSelected = selectedDate === cell.iso;
             const isToday = cell.iso === todayISO;
@@ -1373,16 +1384,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   triggerHaptic('selection');
                   setSelectedDate((prev) => (prev === cell.iso ? null : cell.iso));
                 }}
-                className={`flex min-h-[60px] sm:min-h-[68px] flex-col items-center justify-between rounded-2xl border px-1 py-2 text-center transition-colors ${
+                className={`flex min-h-[60px] sm:min-h-[72px] lg:min-h-[82px] flex-col items-center justify-between rounded-2xl border px-1.5 py-2.5 text-center transition-colors ${
                   isSelected
-                    ? 'border-brand-ink bg-accent ring-1 ring-brand-ink/30'
+                    ? 'border-[1.5px] border-brand-ink bg-accent ring-1 ring-brand-ink/30'
                     : isToday
-                      ? 'border-[#8F83E8] dark:border-[#C4B5FD]/70 bg-[#F4F2FF]/70 dark:bg-[rgba(155,135,245,0.12)]'
+                      ? 'border-[1.5px] border-[#8F83E8] dark:border-[#C4B5FD]/80 bg-[#F4F2FF]/75 dark:bg-[rgba(155,135,245,0.12)]'
                       : 'border-transparent bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                 }`}
               >
                 <span
-                  className={`text-[13px] sm:text-sm leading-none font-medium tabular-nums ${
+                  className={`text-[13px] lg:text-sm leading-none font-medium tabular-nums ${
                     isSelected || isToday
                       ? 'text-brand-ink font-semibold'
                       : hasActivity
@@ -1393,7 +1404,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   {cell.day}
                 </span>
 
-                <div className="flex h-[15px] w-full items-center justify-center">
+                <div className="flex h-[16px] w-full items-center justify-center">
                   {hasActivity && cell.net !== 0 ? (
                     <span
                       className={`text-[10.5px] sm:text-[11px] font-medium tracking-[-0.02em] tabular-nums whitespace-nowrap leading-none ${
@@ -1438,6 +1449,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             Click a day to filter
           </span>
         </div>
+      </>
+    );
+
+    if (variant === 'desktop') {
+      return (
+        <div data-desktop-cashflow-calendar>
+          {calendarHeader}
+          <div className="surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 lg:p-6">
+            {calendarBody}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6">
+        {calendarHeader}
+        {calendarBody}
       </div>
     );
   };
@@ -1826,7 +1855,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1280px] space-y-4">
+    <div className="w-full max-w-[1440px] space-y-4">
       {/* Header + Simplified Single-Row Filter Bar Directly Under Title */}
       <div className="space-y-3">
         <div className="flex items-center lg:items-start justify-between gap-3">
@@ -2237,110 +2266,111 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </div>
 
-      {/* Clean Single-Row 3-Column Metric Strip */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5 border-y border-[#ECEBF5] dark:border-white/[0.08] py-3.5">
-        <div className="grid grid-cols-3 gap-3 sm:gap-8 lg:gap-10 min-w-0 flex-1 max-w-3xl">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-              Net Cash Flow
-            </p>
-            <p
-              className={`mt-1 text-sm sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
-                kpis.net >= 0
-                  ? 'text-cf-pos'
-                  : 'text-[#1E1D26] dark:text-[#F4F4F6]'
-              }`}
-            >
-              <span className="sm:hidden">
-                <MoneyText
-                  value={formatCurrency(kpis.net, currency, {
-                    signed: true,
-                    compact: Math.abs(kpis.net) >= 10_000,
-                    masked: privacyMode,
-                  })}
-                />
-              </span>
-              <span className="hidden sm:inline">
-                <MoneyText
-                  value={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
-                />
-              </span>
-            </p>
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-              Income
-            </p>
-            <p className="mt-1 text-sm sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap">
-              <span className="sm:hidden">
-                <MoneyText
-                  value={formatCurrency(kpis.income, currency, {
-                    compact: Math.abs(kpis.income) >= 10_000,
-                    masked: privacyMode,
-                  })}
-                />
-              </span>
-              <span className="hidden sm:inline">
-                <MoneyText value={formatCurrency(kpis.income, currency, {masked: privacyMode})} />
-              </span>
-            </p>
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-                Expenses
-              </p>
-              {kpis.expenseDeltaPct !== null && !privacyMode && (
-                <span
-                  className={`hidden sm:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
-                    kpis.expenseDeltaPct <= 0
-                      ? 'bg-cf-pos-soft text-cf-pos'
-                      : 'bg-cf-neg-soft text-cf-neg'
+      {/* Main Desktop Two-Column Split Starting Directly Below Micro-Filter Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-8 items-start">
+        {/* Left Column: Summary Metric Strip + Borderless Ledger */}
+        <div className="space-y-4 min-w-0 [overflow-anchor:auto]">
+          {/* Clean Single-Row 3-Column Metric Strip */}
+          <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2 border-b border-[#ECEBF5] dark:border-white/[0.08] pb-3.5 pt-0.5">
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-end gap-x-3 sm:gap-x-6 xl:gap-x-8 gap-y-2 min-w-0 flex-1">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
+                  Net Cash Flow
+                </p>
+                <p
+                  className={`mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
+                    kpis.net >= 0
+                      ? 'text-cf-pos'
+                      : 'text-[#1E1D26] dark:text-[#F4F4F6]'
                   }`}
                 >
-                  {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
-                  {kpis.expenseDeltaPct > 0 ? '+' : ''}
-                  {Math.round(kpis.expenseDeltaPct)}% vs prev
-                </span>
-              )}
+                  <span className="sm:hidden">
+                    <MoneyText
+                      value={formatCurrency(kpis.net, currency, {
+                        signed: true,
+                        compact: Math.abs(kpis.net) >= 10_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden sm:inline">
+                    <MoneyText
+                      value={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+                    />
+                  </span>
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
+                  Income
+                </p>
+                <p className="mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap">
+                  <span className="sm:hidden">
+                    <MoneyText
+                      value={formatCurrency(kpis.income, currency, {
+                        compact: Math.abs(kpis.income) >= 10_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden sm:inline">
+                    <MoneyText value={formatCurrency(kpis.income, currency, {masked: privacyMode})} />
+                  </span>
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
+                    Expenses
+                  </p>
+                  {kpis.expenseDeltaPct !== null && !privacyMode && (
+                    <span
+                      className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
+                        kpis.expenseDeltaPct <= 0
+                          ? 'bg-cf-pos-soft text-cf-pos'
+                          : 'bg-cf-neg-soft text-cf-neg'
+                      }`}
+                    >
+                      {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
+                      {kpis.expenseDeltaPct > 0 ? '+' : ''}
+                      {Math.round(kpis.expenseDeltaPct)}%
+                    </span>
+                  )}
+                </div>
+                <p
+                  data-activity-out-total
+                  className="mt-1 text-sm sm:text-base xl:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] whitespace-nowrap"
+                >
+                  <span className="sm:hidden">
+                    <MoneyText
+                      value={formatCurrency(kpis.expenses, currency, {
+                        compact: Math.abs(kpis.expenses) >= 10_000,
+                        masked: privacyMode,
+                      })}
+                    />
+                  </span>
+                  <span className="hidden sm:inline">
+                    <MoneyText value={formatCurrency(kpis.expenses, currency, {masked: privacyMode})} />
+                  </span>
+                </p>
+              </div>
             </div>
-            <p
-              data-activity-out-total
-              className="mt-1 text-sm sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] whitespace-nowrap"
-            >
-              <span className="sm:hidden">
-                <MoneyText
-                  value={formatCurrency(kpis.expenses, currency, {
-                    compact: Math.abs(kpis.expenses) >= 10_000,
-                    masked: privacyMode,
-                  })}
-                />
-              </span>
-              <span className="hidden sm:inline">
-                <MoneyText value={formatCurrency(kpis.expenses, currency, {masked: privacyMode})} />
-              </span>
-            </p>
+
+            <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap">
+              {visibleTransactions.length}{' '}
+              {visibleTransactions.length === 1 ? 'entry' : 'entries'}
+            </span>
           </div>
-        </div>
 
-        <span className="text-xs font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap">
-          {visibleTransactions.length}{' '}
-          {visibleTransactions.length === 1 ? 'entry' : 'entries'}
-        </span>
-      </div>
+          {/* Mobile Collapsible Calendar */}
+          {showMobileCalendar && (
+            <div ref={mobileCalendarPanelRef} className="lg:hidden">
+              {renderCalendarCard('mobile')}
+            </div>
+          )}
 
-      {/* Mobile Collapsible Calendar */}
-      {showMobileCalendar && (
-        <div ref={mobileCalendarPanelRef} className="lg:hidden">
-          {renderCalendarCard()}
-        </div>
-      )}
-
-      {/* Main Desktop Two-Column Layout (Borderless Ledger + Spacious Cashflow Calendar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(420px,1fr)] gap-5 lg:gap-8 items-start">
-        <div className="space-y-3.5 min-w-0 [overflow-anchor:auto]">
           {sortedTransactions.length === 0 ? (
             <div className="surface-card rounded-[24px] p-8 text-center">
               <div className="icon-squircle mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-brand-ink">
@@ -2516,7 +2546,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
 
         {/* Sticky Desktop Cashflow Calendar */}
-        <div className="hidden lg:block lg:sticky lg:top-6 lg:mt-1 min-w-0">{renderCalendarCard()}</div>
+        <div className="hidden lg:block lg:sticky lg:top-6 min-w-0">{renderCalendarCard('desktop')}</div>
       </div>
 
       {/* Desktop #Tags Multi-Select Popover */}

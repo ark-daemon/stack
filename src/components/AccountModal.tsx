@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Check, ChevronDown, Scale, Search, Trash2, X} from './icons';
+import {Check, ChevronDown, Plus, Scale, Search, Trash2, X} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {useToast} from '../context/ToastContext';
 import {
@@ -37,6 +37,10 @@ interface AccountModalProps {
 
 const COLOR_KEYS = Object.keys(CATEGORY_COLOR_META) as CategoryColor[];
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
+const TOP_ACCOUNT_PRESET_IDS = ['gotyme', 'maribank', 'gcash', 'maya', 'bpi', 'bdo', 'beep'] as const;
+const TOP_ACCOUNT_PRESETS = TOP_ACCOUNT_PRESET_IDS.map((id) =>
+  ACCOUNT_PRESETS.find((p) => p.id === id)
+).filter((p): p is (typeof ACCOUNT_PRESETS)[number] => Boolean(p));
 const ACCOUNT_TYPE_OPTIONS: {value: AccountType; label: string}[] = [
   {value: 'bank', label: 'Bank Account'},
   {value: 'ewallet', label: 'E-Wallet'},
@@ -657,19 +661,25 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
         {!editing && (
           <div>
-            <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
-              Quick Presets
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {ACCOUNT_PRESETS.map((p) => (
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Quick Presets
+              </p>
+              <span className="text-[11px] text-[#738291] dark:text-[#8E8E9A]">
+                Top PH · {INSTITUTION_DIRECTORY.length}+ banks &amp; wallets
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-account-presets-grid>
+              {TOP_ACCOUNT_PRESETS.map((p) => (
                 <button
                   key={p.id}
                   type="button"
+                  data-account-preset={p.id}
                   onClick={() => applyPreset(p.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl pl-2 pr-3 py-1.5 text-xs font-medium transition ${
+                  className={`min-h-[36px] flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                     preset === p.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429]'
+                      ? 'border-brand-ink bg-primary text-primary-foreground'
+                      : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                   }`}
                 >
                   <AccountLogo
@@ -680,9 +690,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     color={p.color}
                     size="xs"
                   />
-                  <span>{p.name}</span>
+                  <span className="truncate">{p.name}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                data-account-presets-more
+                onClick={() => setDirectoryOpen(true)}
+                className="min-h-[36px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>More</span>
+              </button>
             </div>
           </div>
         )}

@@ -1570,7 +1570,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             No accounts in this view
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Add GoTyme, SeaBank, GCash, Maya, BPI, or Cash to track balances and savings pockets.
+            Add GoTyme, MariBank, GCash, Maya, BPI, or Cash to track balances and savings pockets.
           </p>
           <button
             type="button"

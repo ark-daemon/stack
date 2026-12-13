@@ -1,6 +1,7 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {Plus, Trash2, TrendingDown, TrendingUp} from './icons';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Check, Plus, Search, Trash2, TrendingDown, TrendingUp, X} from './icons';
 import {AccountLogo} from './AccountLogo';
+import {FloatingPopover} from './FloatingPopover';
 import {SelectDropdown, type SelectOptionGroup} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {SpaceDropdown} from './SpaceDropdown';
@@ -45,6 +46,10 @@ const PLATFORM_GROUPS: InvestmentPlatformGroup[] = [
   'Global Brokers',
   'Crypto & Custody',
 ];
+const TOP_BROKER_IDS = ['col', 'dragonfi', 'firstmetrosec', 'gotrade', 'ibkr', 'pagibigmp2', 'binance'] as const;
+const TOP_BROKERS = TOP_BROKER_IDS.map((id) =>
+  INVESTMENT_PLATFORMS.find((p) => p.id === id)
+).filter((p): p is (typeof INVESTMENT_PLATFORMS)[number] => Boolean(p));
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
 
 function formatNumericInput(n: number): string {
@@ -92,6 +97,35 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [brokerPickerOpen, setBrokerPickerOpen] = useState(false);
+  const [brokerSearch, setBrokerSearch] = useState('');
+  const brokerMoreBtnRef = useRef<HTMLButtonElement>(null);
+  const brokerSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!brokerPickerOpen) {
+      setBrokerSearch('');
+      return;
+    }
+    const id = window.setTimeout(() => brokerSearchInputRef.current?.focus(), 40);
+    return () => window.clearTimeout(id);
+  }, [brokerPickerOpen]);
+
+  const groupedSearchBrokers = useMemo(() => {
+    const q = brokerSearch.trim().toLowerCase();
+    return PLATFORM_GROUPS.map((grp) => ({
+      label: grp,
+      items: INVESTMENT_PLATFORMS.filter((p) => {
+        if (p.group !== grp) return false;
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.shortName?.toLowerCase().includes(q) ?? false) ||
+          p.keywords.some((k) => k.toLowerCase().includes(q))
+        );
+      }),
+    })).filter((section) => section.items.length > 0);
+  }, [brokerSearch]);
 
   const meta = ASSET_CLASS_META[assetClass] ?? ASSET_CLASS_META.other;
   const currencyMeta = CURRENCIES.find((c) => c.code === holdingCurrency);
@@ -527,6 +561,142 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             />
           </div>
         </div>
+
+        {/* Quick Broker / Platform Presets (2 rows max + More searchable picker) */}
+        {!editing && (
+          <div className="space-y-1.5" data-broker-presets>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                Popular PH &amp; Global Platforms
+              </span>
+              <span className="text-[11px] text-[#738291] dark:text-[#8E8E9A]">
+                {INVESTMENT_PLATFORMS.length}+ brokers &amp; wallets
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-broker-presets-grid>
+              {TOP_BROKERS.map((p) => {
+                const active = platformSelection === p.name;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-broker-preset={p.id}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setPlatformSelection(p.name);
+                      setCustomInstitution('');
+                    }}
+                    className={`min-h-[34px] flex items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-xs font-medium transition ${
+                      active
+                        ? 'border-brand-ink bg-primary text-primary-foreground'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
+                    }`}
+                  >
+                    <PlatformLogo institution={p.name} size="xs" />
+                    <span className="truncate">{p.shortName ?? p.name}</span>
+                  </button>
+                );
+              })}
+              <button
+                ref={brokerMoreBtnRef}
+                type="button"
+                data-broker-presets-more
+                onClick={() => setBrokerPickerOpen((v) => !v)}
+                className="min-h-[34px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>More</span>
+              </button>
+            </div>
+
+            <FloatingPopover
+              open={brokerPickerOpen}
+              anchorRef={brokerMoreBtnRef}
+              onClose={() => setBrokerPickerOpen(false)}
+              align="right"
+              minWidth={280}
+              maxWidth={340}
+              className="p-2"
+            >
+              <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
+                <input
+                  ref={brokerSearchInputRef}
+                  type="text"
+                  value={brokerSearch}
+                  onChange={(e) => setBrokerSearch(e.target.value)}
+                  placeholder="Search COL, PDAX, Bybit, ATRAM, Ledger…"
+                  className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
+                />
+                {brokerSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setBrokerSearch('')}
+                    className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-2 max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
+                {brokerSearch.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlatformSelection('__custom__');
+                      setCustomInstitution(brokerSearch.trim());
+                      setBrokerPickerOpen(false);
+                    }}
+                    className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-dashed border-brand-ink/40 bg-[#E6E6FA]/40 dark:bg-[#21203B]/50 px-2.5 py-1.5 text-left text-xs font-medium text-brand-ink"
+                  >
+                    <span className="truncate">Use custom: &ldquo;{brokerSearch.trim()}&rdquo;</span>
+                  </button>
+                )}
+
+                {groupedSearchBrokers.length === 0 ? (
+                  <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
+                    No matching platforms
+                  </p>
+                ) : (
+                  groupedSearchBrokers.map((section) => (
+                    <div key={section.label} className="space-y-0.5">
+                      <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                        {section.label}
+                      </p>
+                      {section.items.map((p) => {
+                        const active = platformSelection === p.name;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              triggerHaptic('selection');
+                              setPlatformSelection(p.name);
+                              setCustomInstitution('');
+                              setBrokerPickerOpen(false);
+                            }}
+                            className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                              active
+                                ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <PlatformLogo institution={p.name} size="xs" />
+                              <span className="truncate">{p.name}</span>
+                            </span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+              </div>
+            </FloatingPopover>
+          </div>
+        )}
 
         {/* Platform / Broker Picker + Currency + Space */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

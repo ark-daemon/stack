@@ -1,7 +1,8 @@
-import React, {useMemo, useState} from 'react';
-import {Edit3, Plus, ShieldCheck, Trash2} from '../components/icons';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Check, Edit3, Plus, Search, ShieldCheck, Trash2, X} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {DatePicker} from '../components/DatePicker';
+import {FloatingPopover} from '../components/FloatingPopover';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -79,6 +80,51 @@ export const InsuranceView: React.FC = () => {
 
   const [payingPolicy, setPayingPolicy] = useState<InsurancePolicy | null>(null);
   const [payAccountId, setPayAccountId] = useState('');
+
+  const [insurerPickerOpen, setInsurerPickerOpen] = useState(false);
+  const [insurerSearch, setInsurerSearch] = useState('');
+  const insurerMoreBtnRef = useRef<HTMLButtonElement>(null);
+  const insurerSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!insurerPickerOpen) {
+      setInsurerSearch('');
+      return;
+    }
+    const id = window.setTimeout(() => insurerSearchInputRef.current?.focus(), 40);
+    return () => window.clearTimeout(id);
+  }, [insurerPickerOpen]);
+
+  const visibleTabInsurers = useMemo(
+    () => PH_INSURANCE_PRESETS.filter((p) => p.group === presetGroupTab).slice(0, 7),
+    [presetGroupTab]
+  );
+
+  const groupedSearchInsurers = useMemo(() => {
+    const q = insurerSearch.trim().toLowerCase();
+    return INSURANCE_PRESET_GROUPS.map((grp) => ({
+      label: grp,
+      items: PH_INSURANCE_PRESETS.filter((p) => {
+        if (p.group !== grp) return false;
+        if (!q) return true;
+        return (
+          p.provider.toLowerCase().includes(q) ||
+          p.defaultPolicyName.toLowerCase().includes(q) ||
+          (p.keywords ?? []).some((k) => k.toLowerCase().includes(q))
+        );
+      }),
+    })).filter((section) => section.items.length > 0);
+  }, [insurerSearch]);
+
+  const applyInsurerPreset = (p: InsuranceProviderPreset) => {
+    triggerHaptic('selection');
+    setProvider(p.provider);
+    setName(p.defaultPolicyName);
+    setPolicyType(p.policyType);
+    setCycle(p.defaultCycle);
+    setPresetGroupTab(p.group);
+    setInsurerPickerOpen(false);
+  };
 
   const summary = useMemo(() => {
     const totalCoverage = insurancePolicies.reduce(
@@ -496,22 +542,16 @@ export const InsuranceView: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {PH_INSURANCE_PRESETS.filter((p) => p.group === presetGroupTab).map((p) => {
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-insurance-presets-grid>
+                {visibleTabInsurers.map((p) => {
                   const selected = provider.toLowerCase() === p.provider.toLowerCase();
                   return (
                     <button
                       key={p.provider}
                       type="button"
                       data-insurance-preset={p.provider}
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setProvider(p.provider);
-                        setName(p.defaultPolicyName);
-                        setPolicyType(p.policyType);
-                        setCycle(p.defaultCycle);
-                      }}
-                      className={`min-h-[38px] flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                      onClick={() => applyInsurerPreset(p)}
+                      className={`min-h-[36px] flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                         selected
                           ? 'border-brand-ink bg-primary text-primary-foreground'
                           : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
@@ -522,7 +562,100 @@ export const InsuranceView: React.FC = () => {
                     </button>
                   );
                 })}
+                <button
+                  ref={insurerMoreBtnRef}
+                  type="button"
+                  data-insurance-presets-more
+                  onClick={() => setInsurerPickerOpen((v) => !v)}
+                  className="min-h-[36px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span>More</span>
+                </button>
               </div>
+
+              <FloatingPopover
+                open={insurerPickerOpen}
+                anchorRef={insurerMoreBtnRef}
+                onClose={() => setInsurerPickerOpen(false)}
+                align="right"
+                minWidth={280}
+                maxWidth={340}
+                className="p-2"
+              >
+                <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
+                  <input
+                    ref={insurerSearchInputRef}
+                    type="text"
+                    value={insurerSearch}
+                    onChange={(e) => setInsurerSearch(e.target.value)}
+                    placeholder="Search insurer, HMO, or alias (e.g. Mapfre)…"
+                    className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
+                  />
+                  {insurerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setInsurerSearch('')}
+                      className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-2 max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
+                  {insurerSearch.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const custom = insurerSearch.trim();
+                        setProvider(custom);
+                        if (!name.trim()) setName(`${custom} Policy`);
+                        setInsurerPickerOpen(false);
+                      }}
+                      className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-dashed border-brand-ink/40 bg-[#E6E6FA]/40 dark:bg-[#21203B]/50 px-2.5 py-1.5 text-left text-xs font-medium text-brand-ink"
+                    >
+                      <span className="truncate">Use custom: &ldquo;{insurerSearch.trim()}&rdquo;</span>
+                    </button>
+                  )}
+
+                  {groupedSearchInsurers.length === 0 ? (
+                    <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
+                      No matching insurers
+                    </p>
+                  ) : (
+                    groupedSearchInsurers.map((section) => (
+                      <div key={section.label} className="space-y-0.5">
+                        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                          {section.label}
+                        </p>
+                        {section.items.map((p) => {
+                          const active = provider.toLowerCase() === p.provider.toLowerCase();
+                          return (
+                            <button
+                              key={p.provider}
+                              type="button"
+                              onClick={() => applyInsurerPreset(p)}
+                              className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                                active
+                                  ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <AccountLogo name={p.provider} institution={p.provider} size="xs" />
+                                <span className="truncate">{p.provider}</span>
+                              </span>
+                              {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </FloatingPopover>
             </div>
           )}
 

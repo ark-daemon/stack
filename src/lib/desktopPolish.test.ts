@@ -11,7 +11,15 @@ import {
   isRecurringPaidForCycle,
   rewindDateByCadence,
 } from './recurring';
-import {OLA_LOAN_PRESETS, PH_INSURANCE_PRESETS} from '../types/finance';
+import {
+  getCashflowHex,
+  getCashflowPalette,
+} from './cashflowPalette';
+import {
+  INSTITUTION_DIRECTORY,
+  OLA_LOAN_PRESETS,
+  PH_INSURANCE_PRESETS,
+} from '../types/finance';
 
 describe('locked Soft Lilac brand & unambiguous date formatting', () => {
   it('locks the global accent color permanently to Soft Lilac', () => {
@@ -98,23 +106,59 @@ describe('recurring paid-cycle guard, calendar sync & rewind', () => {
   });
 });
 
-describe('2026 PH Loans/OLA & Insurance presets', () => {
-  it('includes all 12 accurate 2026 PH OLA presets with revolving lines', () => {
-    assert.equal(OLA_LOAN_PRESETS.length, 12);
+describe('PH Loans/OLA, Insurance, MariBank & Cashflow Colors', () => {
+  it('defaults Cashflow Colors to Blue & Coral and keeps Teal & Coral alternate', () => {
+    assert.equal(getCashflowPalette(), 'blue-coral');
+    assert.equal(getCashflowHex(false, 'blue-coral').pos, '#2563EB');
+    assert.equal(getCashflowHex(true, 'blue-coral').pos, '#60A5FA');
+    assert.equal(getCashflowHex(false, 'teal-coral').pos, '#0F766E');
+    assert.equal(getCashflowHex(true, 'teal-coral').pos, '#2DD4BF');
+  });
+
+  it('includes expanded PH OLA presets with revolving lines and no truncated quick labels', () => {
+    assert.ok(OLA_LOAN_PRESETS.length >= 17);
     const byName = new Map(OLA_LOAN_PRESETS.map((p) => [p.name, p]));
 
     assert.equal(byName.get('GCredit')?.loanKind, 'revolving');
     assert.equal(byName.get('GCredit')?.typicalFeePct, 5.0);
+    assert.equal(byName.get('Maya Credit')?.loanKind, 'revolving');
     assert.equal(byName.get('Maya Easy Credit')?.loanKind, 'revolving');
     assert.equal(byName.get('Maya Easy Credit')?.typicalFeePct, 3.99);
     assert.equal(byName.get('Atome')?.typicalFeePct, 0);
     assert.equal(byName.get('Tala')?.typicalFeePct, 12.0);
     assert.equal(byName.get('GLoan')?.typicalFeePct, 2.59);
+    assert.ok(byName.get('SB Finance'));
+    assert.ok(byName.get('Revi Credit'));
+  });
+
+  it('rebrands SeaBank to MariBank and maps legacy PH bank/insurer search aliases', () => {
+    const maribank = INSTITUTION_DIRECTORY.find((i) => i.id === 'maribank');
+    assert.equal(maribank?.name, 'MariBank');
+    assert.ok(maribank?.keywords.includes('seabank'));
+
+    const unionbank = INSTITUTION_DIRECTORY.find((i) => i.id === 'unionbank');
+    assert.ok(unionbank?.keywords.includes('citibank'));
+
+    const bpi = INSTITUTION_DIRECTORY.find((i) => i.id === 'bpi');
+    assert.ok(bpi?.keywords.includes('robinsons bank'));
+
+    const landbank = INSTITUTION_DIRECTORY.find((i) => i.id === 'landbank');
+    assert.ok(landbank?.keywords.includes('ucpb'));
+
+    const oona = PH_INSURANCE_PRESETS.find((p) => p.provider === 'Oona Insurance');
+    assert.ok(oona);
+    assert.ok(oona.keywords?.includes('mapfre'));
+
+    const aia = PH_INSURANCE_PRESETS.find((p) => p.provider === 'AIA Philippines');
+    assert.ok(aia?.keywords?.includes('philam'));
+
+    const inlife = PH_INSURANCE_PRESETS.find((p) => p.provider === 'InLife');
+    assert.ok(inlife?.keywords?.includes('insular life'));
   });
 
   it('includes grouped Life/VUL, HMO, and Car/Non-Life PH insurance presets', () => {
     const groups = new Set(PH_INSURANCE_PRESETS.map((p) => p.group));
     assert.deepEqual(groups, new Set(['Life / VUL', 'HMO', 'Car / Non-Life']));
-    assert.ok(PH_INSURANCE_PRESETS.length >= 24);
+    assert.ok(PH_INSURANCE_PRESETS.length >= 28);
   });
 });
