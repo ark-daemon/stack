@@ -1,5 +1,12 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 @font-face {
   font-family: "Figtree Fallback";
@@ -13,9 +20,9 @@
 @font-face {
   font-family: "Lexend Fallback";
   src: local("Arial");
-  size-adjust: 106.05%;
-  ascent-override: 94.30%;
-  descent-override: 23.57%;
+  size-adjust: 112.5%;
+  ascent-override: 88.89%;
+  descent-override: 22.22%;
   line-gap-override: 0%;
 }
 
@@ -36,8 +43,7 @@
     text-size-adjust: 100%;
     scrollbar-gutter: stable;
     overflow-x: clip;
-    overscroll-behavior-x: none;
-    overscroll-behavior-y: contain;
+    overscroll-behavior: none;
     color-scheme: light;
     touch-action: manipulation;
   }
@@ -56,8 +62,7 @@
 
   body {
     overflow-x: clip;
-    overscroll-behavior-x: none;
-    overscroll-behavior-y: contain;
+    overscroll-behavior: none;
     line-height: 1.5;
     letter-spacing: 0em;
   }
@@ -567,8 +572,8 @@ html.dark[data-cashflow-palette="teal-coral"] {
   box-shadow: none;
 }
 
-/* Global Compact Desktop Micro-Filters (>= 1024px only; preserves >= 44px mobile touch targets) */
-@media (min-width: 1024px) {
+/* Global Compact Desktop Micro-Filters (>= 1024px + fine pointer only; preserves >= 40px coarse-pointer touch targets on phones & landscape tablets) */
+@media (min-width: 1024px) and (pointer: fine) {
   .filter-pill-compact {
     height: 30px !important;
     min-height: 30px !important;
@@ -674,6 +679,25 @@ html.dark[data-cashflow-palette="teal-coral"] {
     border-color: rgba(255, 255, 255, 0.08);
     background-color: transparent !important;
     box-shadow: none !important;
+  }
+}
+
+/* Coarse-pointer touch targets (>= 40px) across phones AND landscape tablets (>= 1024px) */
+@media (pointer: coarse) {
+  .filter-pill-compact,
+  .filter-input-compact {
+    min-height: 40px !important;
+  }
+
+  .filter-track-compact {
+    min-height: 46px !important;
+    padding: 3px;
+    align-items: center;
+  }
+
+  .filter-track-compact > button,
+  [role="tab"] {
+    min-height: 40px !important;
   }
 }
 
@@ -868,9 +892,14 @@ html.dark[data-cashflow-palette="teal-coral"] {
   transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
-.glass-fab:hover,
+@media (hover: hover) and (pointer: fine) {
+  .glass-fab:hover {
+    background: var(--primary-hover);
+  }
+}
+
 .glass-fab:active {
-  background: var(--primary-hover);
+  background: var(--primary-pressed);
 }
 
 .dark .glass-fab {

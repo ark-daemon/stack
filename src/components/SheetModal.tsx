@@ -20,7 +20,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   open,
   title,
   subtitle,
-  maxWidthClass = 'sm:max-w-lg',
+  maxWidthClass = 'sm:max-w-[540px] md:max-w-[540px] md:mx-auto',
   desktopLayout = 'center',
   onClose,
   footer,

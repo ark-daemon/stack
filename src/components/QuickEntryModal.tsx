@@ -1272,7 +1272,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         style={panelStyle}
         className={`w-full ${
           isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
-        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[500px] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#1B1B20] border-t sm:border border-[#15102A]/[0.08] dark:border-white/[0.09] glass-sheet overflow-hidden`}
+        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#1B1B20] border-t sm:border border-[#15102A]/[0.08] dark:border-white/[0.09] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
@@ -1347,7 +1347,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close New Entry"
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
+                className="flex h-10 w-10 sm:h-8 sm:w-8 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1379,7 +1379,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     setTypeOverride(opt.key);
                     setCategoryIdOverride(null);
                   }}
-                  className={`h-8 rounded-xl text-xs font-semibold transition-colors duration-150 ${
+                  className={`h-8 pointer-coarse:min-h-[40px] rounded-xl text-xs font-semibold transition-colors duration-150 ${
                     active
                       ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -2696,11 +2696,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2.5"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
+        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={categorySearchRef}
             type="text"
+            enterKeyHint="search"
+            autoCorrect="off"
             value={categorySearch}
             onChange={(e) => setCategorySearch(e.target.value)}
             placeholder="Search categories…"
@@ -2708,7 +2710,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           />
         </div>
 
-        <div className="max-h-60 overflow-y-auto space-y-2.5 pr-0.5">
+        <div className="flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-100px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
           {groupedCategories.map((section) => (
             <div key={section.label} className="space-y-1.5">
               <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
@@ -2796,11 +2798,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
+        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={accountSearchRef}
             type="text"
+            enterKeyHint="search"
+            autoCorrect="off"
             value={accountSearch}
             onChange={(e) => setAccountSearch(e.target.value)}
             placeholder="Search bank, e-wallet, or card…"
@@ -2808,7 +2812,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           />
         </div>
 
-        <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
+        <div className="flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2 pr-0.5">
           {groupedAccounts.personal.length > 0 && (
             <div className="space-y-0.5">
               <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-[#738291]">

@@ -750,21 +750,21 @@ export const LoansView: React.FC = () => {
                   Typical terms, adjust to match your in-app offer
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5" data-ola-presets-grid>
-                {topOlaPresets.map((p) => (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-ola-presets-grid>
+                {topOlaPresets.map((p, idx) => (
                   <button
                     key={p.name}
                     type="button"
                     data-ola-preset={p.name}
                     onClick={() => applyOlaPreset(p)}
-                    className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
+                    className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-left text-xs font-medium transition min-w-0 ${
                       name === p.name
                         ? 'border-brand-ink bg-primary text-primary-foreground'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                     }`}
                   >
                     <AccountLogo name={p.name} institution={p.provider} size="xs" />
-                    <span>{p.shortLabel ?? p.name}</span>
+                    <span className="truncate">{p.shortLabel ?? p.name}</span>
                   </button>
                 ))}
                 <button
@@ -772,7 +772,7 @@ export const LoansView: React.FC = () => {
                   type="button"
                   data-ola-presets-more
                   onClick={() => setLoanPickerOpen((v) => !v)}
-                  className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition whitespace-nowrap"
+                  className="min-h-[36px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                   <span>More</span>
@@ -793,11 +793,13 @@ export const LoansView: React.FC = () => {
                 maxWidth={340}
                 className="p-2"
               >
-                <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
                   <input
                     ref={loanSearchInputRef}
                     type="text"
+                    enterKeyHint="search"
+                    autoCorrect="off"
                     value={loanPickerSearch}
                     onChange={(e) => setLoanPickerSearch(e.target.value)}
                     placeholder="Search OLA, PayLater, or lender…"
@@ -807,6 +809,7 @@ export const LoansView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setLoanPickerSearch('')}
+                      aria-label="Clear lender search"
                       className="text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -814,7 +817,7 @@ export const LoansView: React.FC = () => {
                   )}
                 </div>
 
-                <div className="mt-2 max-h-60 overflow-y-auto space-y-1 pr-0.5">
+                <div className="mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-1 pr-0.5">
                   {loanPickerSearch.trim() && (
                     <button
                       type="button"
@@ -843,7 +846,7 @@ export const LoansView: React.FC = () => {
                           key={p.name}
                           type="button"
                           onClick={() => applyOlaPreset(p)}
-                          className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                          className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                             active
                               ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
                               : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'

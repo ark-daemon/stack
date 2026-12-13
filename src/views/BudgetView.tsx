@@ -688,7 +688,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         ) : (
           <div className="space-y-3">
             {groupedBudgetLimits.activeGroups.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
                 {groupedBudgetLimits.activeGroups.map((grp) => {
                   const isOver = grp.totalLimit > 0 && grp.totalSpent > grp.totalLimit;
                   const isNear = !isOver && grp.totalLimit > 0 && grp.ratio >= 80;
@@ -1063,7 +1063,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                         <p
                           dir="auto"
                           title={tx.merchant}
-                          className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words"
+                          className="text-sm font-medium text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words [overflow-wrap:anywhere]"
                         >
                           {tx.merchant}
                         </p>

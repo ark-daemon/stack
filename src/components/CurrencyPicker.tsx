@@ -162,7 +162,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
       <div
         role="listbox"
         aria-label="Currencies"
-        className="max-h-[232px] overflow-y-auto overscroll-contain space-y-0.5 pr-0.5"
+        className="flex-1 min-h-0 max-h-[min(232px,calc(var(--popover-max-h,300px)-96px))] overflow-y-auto overscroll-contain space-y-0.5 pr-0.5"
       >
         {filteredItems.length === 0 ? (
           <p className="py-5 text-center text-xs text-[#6E6C7A] dark:text-[#9B97B0]">

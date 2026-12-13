@@ -1357,7 +1357,7 @@ export const InsightsView: React.FC = () => {
       </div>
 
       {/* Balanced 2-Column (50/50) Bottom Row on Desktop: Budget Pace + Tag Leaderboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* 7. Budget Pace (Planned vs Actual by Parent Group + Day-of-Month Pace Marker) */}
         <section
           data-insight-card="budget-pace"

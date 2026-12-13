@@ -1522,7 +1522,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
-    const activeHeaderColor = effectiveTheme === 'dark' ? '#0B0B0D' : '#FFFFFF';
+    const activeHeaderColor = effectiveTheme === 'dark' ? '#0B0B0F' : '#F8F7FC';
     const themeMetas = Array.from(
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     );
@@ -1534,8 +1534,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     } else if (themePreference === 'system') {
       // Restore OS-aware scheme colors when following system preference
       for (const meta of themeMetas) {
-        if (meta.media.includes('dark')) meta.content = '#0B0B0D';
-        else if (meta.media.includes('light')) meta.content = '#FFFFFF';
+        if (meta.media.includes('dark')) meta.content = '#0B0B0F';
+        else if (meta.media.includes('light')) meta.content = '#F8F7FC';
         else meta.content = activeHeaderColor;
       }
     } else {

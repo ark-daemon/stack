@@ -707,6 +707,7 @@ export const PlatformLogo: React.FC<{
     size === 'xs' ? 'h-3.5 w-3.5' : size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-5 w-5' : 'h-4.5 w-4.5';
 
   if (platform) {
+    const px = size === 'xs' ? 24 : size === 'sm' ? 32 : size === 'lg' ? 44 : 36;
     if (platform.logoUrl && !imgFailed) {
       return (
         <span
@@ -715,6 +716,8 @@ export const PlatformLogo: React.FC<{
           <img
             src={platform.logoUrl}
             alt={platform.name}
+            width={px}
+            height={px}
             loading="lazy"
             decoding="async"
             onError={() => setImgFailed(true)}

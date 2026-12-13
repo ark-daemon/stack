@@ -945,12 +945,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Desktop) + 14-Day Spending Pulse (40% Desktop) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Tablet/Desktop) + 14-Day Spending Pulse (40%) */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         {/* SINGLE SOFT LILAC HERO CARD */}
         <div
           data-overview-hero-card
-          className="lg:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between"
+          className="md:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between min-w-0"
         >
           <div>
             {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
@@ -1290,12 +1290,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
 
-        {/* DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
-        <div className="hidden lg:block lg:col-span-5">{renderSpendingPulseCard(false)}</div>
+        {/* TABLET & DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
+        <div className="hidden md:block md:col-span-5 min-w-0">{renderSpendingPulseCard(false)}</div>
       </section>
 
       {/* MOBILE ABOVE-THE-FOLD: 1-Tap Routines Strip */}
-      <section className="lg:hidden space-y-2">
+      <section className="md:hidden space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
             1-Tap Routines
@@ -1355,7 +1355,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* CONDITIONAL MOBILE "NEXT UP" STRIP — Hidden completely on quiet days */}
       {mobileNextUp && (
-        <section className="lg:hidden">
+        <section className="md:hidden">
           {mobileNextUp.kind === 'bill' && (
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.14] bg-accent/65 dark:bg-[#1D1933] px-3.5 py-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
@@ -1437,10 +1437,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
       )}
 
-      {/* MAIN ROW: RECENT ACTIVITY (60% Desktop / Direct on Mobile) + ROUTINES & BILLS (40% Desktop) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* MAIN ROW: RECENT ACTIVITY (60% Tablet/Desktop) + ROUTINES & BILLS (40% Tablet/Desktop) */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         {/* Recent Activity Card (Grouped strictly by Calendar Day) */}
-        <div className="lg:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
+        <div className="md:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
@@ -1621,8 +1621,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
 
-        {/* DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
-        <div className="hidden lg:block lg:col-span-5 space-y-4">
+        {/* TABLET & DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
+        <div className="hidden md:block md:col-span-5 space-y-4 min-w-0">
           {/* 1-Tap Routines */}
           <section className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between">
@@ -1760,7 +1760,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
-      <div className="lg:hidden">{renderSpendingPulseCard(true)}</div>
+      <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
 
       {/* Set Actual Balance Modal */}
       <SheetModal

@@ -42,9 +42,13 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     const measuredWidth = popEl ? popEl.offsetWidth : undefined;
     const measuredHeight = popEl ? Math.max(popEl.scrollHeight, popEl.offsetHeight) : undefined;
 
+    const vv = window.visualViewport;
+    const viewportWidth = vv ? Math.round(vv.width) : window.innerWidth;
+    const viewportHeight = vv ? Math.round(vv.height) : window.innerHeight;
+
     return computePopoverPosition({
       anchorRect,
-      viewport: {width: window.innerWidth, height: window.innerHeight},
+      viewport: {width: viewportWidth, height: viewportHeight},
       measuredWidth,
       measuredHeight,
       align,
@@ -117,10 +121,13 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       });
     };
 
+    const vv = window.visualViewport;
     document.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, {capture: true, passive: true});
+    vv?.addEventListener('resize', handleReposition);
+    vv?.addEventListener('scroll', handleReposition);
 
     return () => {
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
@@ -128,6 +135,8 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
+      vv?.removeEventListener('resize', handleReposition);
+      vv?.removeEventListener('scroll', handleReposition);
     };
   }, [open, anchorRef, onClose, updatePosition]);
 

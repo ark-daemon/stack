@@ -311,8 +311,8 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(344px,0.95fr)] xl:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] 2xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-6 xl:gap-8">
+          <div className="surface-card rounded-[28px] overflow-hidden divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
             {[0, 1, 2, 3, 4].map((row) => (
               <div key={row} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4">
                 <div className="flex items-center gap-3.5">
@@ -329,9 +329,9 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
               </div>
             ))}
           </div>
-          <div className="lg:col-span-5 surface-card rounded-[28px] p-5 min-h-[300px] space-y-3">
+          <div className="hidden lg:block surface-card rounded-[28px] p-5 min-h-[420px] space-y-3">
             <div className="shimmer-block h-5 w-40 rounded-md" />
-            <div className="shimmer-block h-56 w-full rounded-2xl" />
+            <div className="shimmer-block h-80 w-full rounded-2xl" />
           </div>
         </div>
       </div>
@@ -419,52 +419,30 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
         <div className="hidden lg:block shimmer-block h-10 w-10 rounded-2xl" />
       </div>
 
-      {/* Safe-to-Spend Top Card skeleton matching OverviewView */}
-      <div className="surface-card rounded-[28px] p-5 sm:p-6 min-h-[126px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <div className="shimmer-block h-3.5 w-24 rounded-md" />
-            <div className="shimmer-block h-5 w-28 rounded-full" />
-          </div>
-          <div className="shimmer-block h-9 w-48 rounded-xl" />
-          <div className="shimmer-block h-3.5 w-60 rounded-md" />
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="shimmer-block h-9 w-28 rounded-xl" />
-          <div className="shimmer-block h-9 w-24 rounded-xl" />
-        </div>
-      </div>
-
-      {/* 2-Card Hero Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-        <div className="lg:col-span-6 surface-hero rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+      {/* 2-Card Hero Row matching OverviewView md:grid-cols-12 */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <div className="md:col-span-7 surface-hero rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 flex flex-col justify-between min-h-[240px]">
           <div>
             <div className="flex items-center justify-between">
-              <div className="shimmer-block h-3.5 w-24 rounded-md" />
-              <div className="shimmer-block h-3.5 w-24 rounded-md" />
+              <div className="shimmer-block h-7 w-40 rounded-full" />
+              <div className="shimmer-block h-6 w-24 rounded-full" />
             </div>
-            <div className="shimmer-block mt-3 h-10 w-52 rounded-xl" />
-            <div className="shimmer-block mt-2.5 h-3.5 w-32 rounded-md" />
+            <div className="shimmer-block mt-4 h-3.5 w-36 rounded-md" />
+            <div className="shimmer-block mt-2 h-10 w-52 rounded-xl" />
           </div>
-          <div className="shimmer-block mt-5 h-24 w-full rounded-2xl" />
+          <div className="shimmer-block mt-4 h-11 w-full rounded-2xl" />
+          <div className="mt-3.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+            <div className="shimmer-block h-8 w-28 rounded-full" />
+            <div className="shimmer-block h-8 w-32 rounded-full" />
+          </div>
         </div>
 
-        <div className="lg:col-span-6 surface-card rounded-[28px] p-5 sm:p-6 flex flex-col justify-between min-h-[244px]">
+        <div className="hidden md:flex md:col-span-5 surface-card rounded-[28px] p-5 flex-col justify-between min-h-[240px]">
           <div className="flex items-center justify-between mb-3">
-            <div className="shimmer-block h-7 w-32 rounded-xl" />
-            <div className="shimmer-block h-4 w-16 rounded-md" />
+            <div className="shimmer-block h-5 w-36 rounded-md" />
+            <div className="shimmer-block h-4 w-20 rounded-md" />
           </div>
-          <div className="space-y-2.5">
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3 px-2 py-1.5">
-                <div className="flex items-center gap-3">
-                  <div className="shimmer-block h-8 w-8 rounded-xl" />
-                  <div className="shimmer-block h-3.5 w-24 rounded-md" />
-                </div>
-                <div className="shimmer-block h-4 w-20 rounded-md" />
-              </div>
-            ))}
-          </div>
+          <div className="shimmer-block h-36 w-full rounded-2xl" />
         </div>
       </div>
 
@@ -478,17 +456,17 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
       </div>
 
       {/* Due-Soon Recurring Strip skeleton */}
-      <div className="surface-card rounded-2xl px-4 py-3 min-h-[64px] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="shimmer-block h-9 w-9 rounded-xl" />
-          <div className="space-y-2">
-            <div className="shimmer-block h-3.5 w-44 rounded-md" />
-            <div className="shimmer-block h-3 w-32 rounded-md" />
+      <div className="surface-card rounded-2xl px-4 py-3 min-h-[64px] flex items-center justify-between gap-3 overflow-hidden">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="shimmer-block h-9 w-9 shrink-0 rounded-xl" />
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="shimmer-block h-3.5 w-36 sm:w-44 max-w-full rounded-md" />
+            <div className="shimmer-block h-3 w-24 sm:w-32 max-w-full rounded-md" />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="shimmer-block h-8 w-24 rounded-xl" />
-          <div className="shimmer-block h-4 w-10 rounded-md" />
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="shimmer-block h-8 w-20 sm:w-24 rounded-xl" />
+          <div className="hidden sm:block shimmer-block h-4 w-10 rounded-md" />
         </div>
       </div>
 
@@ -568,7 +546,7 @@ const DesktopPrivacyButton: React.FC = React.memo(() => {
       }}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
       title={privacyMode ? 'Show balances (H)' : 'Hide balances (H)'}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] active:scale-[0.94] transition-[background-color,color,transform] duration-100"
+      className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08] active:scale-[0.94] transition-[background-color,color,transform] duration-100"
     >
       {privacyMode ? (
         <EyeOff className="h-[18px] w-[18px]" />
@@ -598,7 +576,7 @@ const DesktopBellButton: React.FC<{
       }}
       aria-label="Open notifications"
       title="Notifications"
-      className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border active:scale-[0.94] transition-[background-color,color,transform] duration-100 ${
+      className={`relative inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full border active:scale-[0.94] transition-[background-color,color,transform] duration-100 ${
         open
           ? 'bg-accent text-brand-ink border-brand-ink/20'
           : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B20] hover:text-[#1E1D26] dark:hover:text-[#F4F4F6] border-transparent hover:border-[rgba(23,21,46,0.08)] dark:hover:border-white/[0.08]'
@@ -628,7 +606,7 @@ const MobilePrivacyButton: React.FC = React.memo(() => {
         void togglePrivacyMode();
       }}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       {privacyMode ? (
         <EyeOff className="h-[18px] w-[18px]" />
@@ -650,7 +628,7 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
         onOpen();
       }}
       aria-label="Open notifications"
-      className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
@@ -1198,7 +1176,7 @@ const StakdShell: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[var(--surface-canvas)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <StakdMark className="h-11 w-11" />
           <p className="text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1213,7 +1191,7 @@ const StakdShell: React.FC = () => {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[var(--surface-canvas)] flex items-center justify-center">
+          <div className="min-h-[100dvh] bg-[var(--surface-canvas)] flex items-center justify-center">
             <StakdMark className="h-11 w-11" />
           </div>
         }
@@ -1322,7 +1300,7 @@ const StakdShell: React.FC = () => {
                 type="button"
                 onClick={() => navigateTo(SECONDARY_MOBILE_TABS.has(previousTab) ? 'overview' : previousTab)}
                 aria-label="Go back"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl pr-2 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl pr-2 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
               >
                 <ArrowLeft className="h-4.5 w-4.5 shrink-0 text-brand-ink" />
                 <span className="truncate font-display">{PAGE_TITLES[activeTab]}</span>
@@ -1351,7 +1329,7 @@ const StakdShell: React.FC = () => {
                     setSpaceSwitcherOpen(true);
                   }}
                   aria-label="Switch space"
-                  className="glass-pill-chip inline-flex min-h-[30px] max-w-[196px] items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
+                  className="glass-pill-chip inline-flex min-h-[40px] max-w-[196px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
                 >
                   {togetherSpace ? (
                     <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
@@ -1572,10 +1550,10 @@ const StakdShell: React.FC = () => {
                   onPointerDown={() => prefetchTabChunk(item.key)}
                   onClick={() => navigateTo(item.key)}
                   aria-current={item.active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full transition-colors duration-150 ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border transition-colors duration-150 ${
                     item.active
-                      ? 'bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border dark:border-[#C4B5FD]/30'
-                      : 'text-[#5A6978] dark:text-[#A99EC9]'
+                      ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                      : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
                   }`}
                 >
                   <Icon
@@ -1637,7 +1615,7 @@ const StakdShell: React.FC = () => {
         onClose={() => setMobileMoreOpen(false)}
         title="Plan & Tools"
         subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)} · ${togetherSpace ? togetherSpace.name : 'Personal'}`}
-        maxWidthClass="sm:max-w-xl"
+        maxWidthClass="sm:max-w-[540px] md:max-w-[540px] md:mx-auto"
       >
         {mobileMoreOpen && (
         <div className="space-y-4">

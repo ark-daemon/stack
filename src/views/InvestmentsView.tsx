@@ -714,7 +714,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           </div>
         </section>
       ) : (
-        <div className="space-y-4">
+        <div className={groupedSections.length > 1 ? 'grid grid-cols-1 md:grid-cols-2 gap-4 items-start' : 'space-y-4'}>
           {groupedSections.map((section) => {
             const sharePct =
               summary.totalValue > 0 ? (section.totalBase / summary.totalValue) * 100 : 0;
