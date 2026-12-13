@@ -1,6 +1,43 @@
 import {convertAmount, getPairRate, type FxRatesMap} from './fx';
 import {addMoney, fromCents, roundMoney, subMoney, toCents} from './moneyMath';
-import type {Account, CreditCard, CurrencyCode, Transaction, TransactionType} from '../types/finance';
+import {
+  LIMITS,
+  type Account,
+  type CreditCard,
+  type CurrencyCode,
+  type Transaction,
+  type TransactionType,
+} from '../types/finance';
+
+export const FX_RATE_MIN = 0.000001;
+export const FX_RATE_MAX = 10_000_000;
+export const RECONCILE_AMOUNT_MAX = 2_000_000_000_000;
+
+/**
+ * Validates a transaction amount strictly: rejects non-finite, zero, or negative inputs
+ * instead of silently coercing them to 0.01.
+ */
+export function validateTransactionAmount(
+  amount: unknown,
+  opts?: {isAdjustment?: boolean}
+): number | null {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return null;
+  const rounded = roundMoney(amount);
+  const max = opts?.isAdjustment ? RECONCILE_AMOUNT_MAX : LIMITS.AMOUNT_MAX;
+  if (rounded <= 0 || rounded > max) return null;
+  return rounded;
+}
+
+/**
+ * Validates an account actual balance input for reconciliation: rejects NaN/Infinity
+ * instead of clamping non-finite values to -LIMITS.QUANTITY_MAX.
+ */
+export function validateActualBalance(actualBalance: unknown): number | null {
+  if (typeof actualBalance !== 'number' || !Number.isFinite(actualBalance)) return null;
+  const rounded = roundMoney(actualBalance);
+  if (rounded < -LIMITS.QUANTITY_MAX || rounded > LIMITS.QUANTITY_MAX) return null;
+  return rounded;
+}
 
 export type FxRateSource = 'live' | 'manual' | 'implied';
 
@@ -75,19 +112,25 @@ export function buildHistoricalFxSnapshot(params: {
     Number.isFinite(manualBaseAmount) &&
     manualBaseAmount > 0
   ) {
-    const lockedBase = roundMoney(manualBaseAmount);
-    const impliedRate = Math.round((lockedBase / cleanAmount) * 1_000_000) / 1_000_000;
+    const clampedBase = Math.min(RECONCILE_AMOUNT_MAX, Math.max(0.01, roundMoney(manualBaseAmount)));
+    const rawImplied = clampedBase / cleanAmount;
+    const clampedImplied = Math.min(FX_RATE_MAX, Math.max(FX_RATE_MIN, rawImplied));
+    const impliedRate = Math.round(clampedImplied * 1_000_000) / 1_000_000;
     return {
       fxRateAtTx: impliedRate,
       baseCurrencyAtTx: baseCurrency,
-      baseAmountSnapshot: lockedBase,
+      baseAmountSnapshot: clampedBase,
       fxRateSource: fxRateSource ?? 'implied',
     };
   }
 
   if (typeof manualFxRate === 'number' && Number.isFinite(manualFxRate) && manualFxRate > 0) {
-    const lockedRate = Math.round(manualFxRate * 1_000_000) / 1_000_000;
-    const lockedBase = roundMoney(cleanAmount * lockedRate);
+    const clampedRate = Math.min(FX_RATE_MAX, Math.max(FX_RATE_MIN, manualFxRate));
+    const lockedRate = Math.round(clampedRate * 1_000_000) / 1_000_000;
+    const rawBase = cleanAmount * lockedRate;
+    const lockedBase = Number.isFinite(rawBase)
+      ? Math.min(RECONCILE_AMOUNT_MAX, Math.max(0, roundMoney(rawBase)))
+      : RECONCILE_AMOUNT_MAX;
     return {
       fxRateAtTx: lockedRate,
       baseCurrencyAtTx: baseCurrency,

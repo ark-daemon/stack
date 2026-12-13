@@ -21,6 +21,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'theme-init.js',
         ],
         manifest: {
           id: '/',
@@ -133,6 +134,33 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      // Preload the primary Latin variable webfonts so Lexend and Figtree start downloading immediately on cold loads
+      {
+        name: 'preload-primary-fonts',
+        apply: 'build',
+        transformIndexHtml(html, ctx) {
+          if (!ctx.bundle) return html;
+          const tags = Object.keys(ctx.bundle)
+            .filter(
+              (file) =>
+                file.endsWith('.woff2') &&
+                (file.includes('figtree-latin-wght-normal') ||
+                  file.includes('lexend-latin-wght-normal'))
+            )
+            .map((file) => ({
+              tag: 'link',
+              attrs: {
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                href: `/${file.replace(/^\/+/, '')}`,
+                crossorigin: '',
+              },
+              injectTo: 'head' as const,
+            }));
+          return {html, tags};
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -156,6 +184,30 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(import.meta.dirname, 'src'),
       },
+    },
+    preview: {
+      headers: (() => {
+        const headersFile = path.resolve(import.meta.dirname, 'public/_headers');
+        const out: Record<string, string> = {};
+        if (!fs.existsSync(headersFile)) return out;
+        let inGlobalBlock = false;
+        for (const rawLine of fs.readFileSync(headersFile, 'utf8').split(/\r?\n/)) {
+          const line = rawLine.trimEnd();
+          if (!line.trim()) continue;
+          if (!rawLine.startsWith(' ') && !rawLine.startsWith('\t')) {
+            inGlobalBlock = line.trim() === '/*';
+            continue;
+          }
+          if (!inGlobalBlock) continue;
+          const idx = line.indexOf(':');
+          if (idx > 0) {
+            const key = line.slice(0, idx).trim();
+            const val = line.slice(idx + 1).trim();
+            if (key && val) out[key] = val;
+          }
+        }
+        return out;
+      })(),
     },
     server: {
       headers: {

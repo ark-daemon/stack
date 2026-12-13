@@ -42,7 +42,15 @@ self.addEventListener('notificationclick', (event) => {
     (event.notification.data && typeof event.notification.data.url === 'string'
       ? event.notification.data.url
       : '/?quick-log=1') || '/?quick-log=1';
-  const targetUrl = new URL(rawUrl, self.location.origin).href;
+  let targetUrl = `${self.location.origin}/?quick-log=1`;
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      targetUrl = parsed.href;
+    }
+  } catch {
+    targetUrl = `${self.location.origin}/`;
+  }
   const wantsQuickLog = targetUrl.includes('quick-log=1');
 
   event.waitUntil(

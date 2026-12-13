@@ -99,6 +99,27 @@ function isRealLoggedTransactionForDate(
   return true;
 }
 
+function isAllowedPushEndpoint(rawUrl: string): boolean {
+  if (!rawUrl || rawUrl.length < 16 || rawUrl.length > 2048) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'fcm.googleapis.com' ||
+      host === 'android.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.push.apple.com') ||
+      host.endsWith('.push.services.mozilla.com') ||
+      host.endsWith('.notify.windows.com') ||
+      host.endsWith('.push.opera.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -107,7 +128,7 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST' && req.method !== 'GET') {
+  if (req.method !== 'POST') {
     return jsonResponse({error: 'Method not allowed'}, 405);
   }
 
@@ -210,7 +231,8 @@ Deno.serve(async (req: Request) => {
     const {data: subRows, error: subErr} = await admin
       .from('push_subscriptions')
       .select('id, user_id, endpoint, p256dh, auth')
-      .eq('user_id', pref.user_id);
+      .eq('user_id', pref.user_id)
+      .limit(10);
 
     if (subErr || !subRows || subRows.length === 0) {
       continue;
@@ -227,6 +249,10 @@ Deno.serve(async (req: Request) => {
     const expiredIds: string[] = [];
 
     for (const sub of subRows as PushSubRow[]) {
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        expiredIds.push(sub.id);
+        continue;
+      }
       try {
         await webpush.sendNotification(
           {

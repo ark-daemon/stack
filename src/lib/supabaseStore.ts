@@ -386,11 +386,18 @@ const localWriteUntil = new Map<string, number>();
 const hydratedWorkspaceUids = new Set<string>();
 const ECHO_SUPPRESSION_MS = 2500;
 const WS_CACHE_PREFIX = 'stakd_ws_cache_v1:';
+const SENSITIVE_LOCAL_STORAGE_KEYS = [
+  'stakd_daily_reminder_pref_v1',
+  'stakd_active_space_id',
+  'stakd_space_invite_meta_v1',
+  'stakd_cat_group_order_v1',
+  'stakd_cat_item_order_v1',
+] as const;
 const ALL_USER_COLLECTIONS = [
   'accounts',
   'pockets',
   'categoryGroups',
-  'categories',
+  'budgetCategories',
   'transactions',
   'recurringItems',
   'goals',
@@ -531,7 +538,30 @@ function ensureRealtimeSubscription(): void {
     .subscribe();
 }
 
-export function resetStoreCache(): void {
+export function clearLocalWorkspaceCache(storage?: Storage): void {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!target) return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < target.length; i++) {
+      const key = target.key(i);
+      if (key && key.startsWith(WS_CACHE_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      target.removeItem(key);
+    }
+    for (const key of SENSITIVE_LOCAL_STORAGE_KEYS) {
+      target.removeItem(key);
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+}
+
+export function resetStoreCache(options?: {clearLocalStorage?: boolean}): void {
   storeCache.docs.clear();
   storeCache.collections.clear();
   localWriteUntil.clear();
@@ -539,6 +569,9 @@ export function resetStoreCache(): void {
   if (cacheSaveTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(cacheSaveTimer);
     cacheSaveTimer = null;
+  }
+  if (options?.clearLocalStorage) {
+    clearLocalWorkspaceCache();
   }
   if (supabase && realtimeChannel) {
     void supabase.removeChannel(realtimeChannel);

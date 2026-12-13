@@ -61,6 +61,22 @@ export function setActiveDateFormat(next: DateFormatPreference): void {
   }
 }
 
+export function isValidIsoDate(isoDate: unknown): isoDate is string {
+  if (typeof isoDate !== 'string') return false;
+  const clean = isoDate.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const date = new Date(y, m - 1, d);
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.getFullYear() === y &&
+    date.getMonth() === m - 1 &&
+    date.getDate() === d
+  );
+}
+
 export function formatAppDate(
   isoDate: string,
   opts?: {
@@ -68,13 +84,14 @@ export function formatAppDate(
     style?: 'full' | 'short' | 'weekday' | 'today';
   }
 ): string {
-  const clean = (isoDate || '').slice(0, 10);
+  const clean = typeof isoDate === 'string' ? isoDate.slice(0, 10) : '';
+  if (!isValidIsoDate(clean)) return typeof isoDate === 'string' ? isoDate : '';
   const [y, m, d] = clean.split('-').map(Number);
-  if (!y || !m || !d) return isoDate;
 
   const fmt = opts?.format ?? activeDateFormat;
   const style = opts?.style ?? 'full';
   const date = new Date(y, m - 1, d);
+  if (Number.isNaN(date.getTime())) return isoDate;
   const dd = String(d).padStart(2, '0');
   const mm = String(m).padStart(2, '0');
   const yyyy = String(y);
@@ -195,16 +212,20 @@ export function formatCalendarCompact(
   const zeroDec = Boolean(meta && 'zeroDecimal' in meta && meta.zeroDecimal);
   const maxDecimals = zeroDec
     ? 0
-    : absVal >= 10_000_000 || (absVal >= 10_000 && absVal < 1_000_000) || absVal < 1_000
-      ? 0
-      : 1;
+    : absVal > 0 && absVal < 1
+      ? 2
+      : absVal >= 10_000_000 || (absVal >= 10_000 && absVal < 1_000_000) || absVal < 1_000
+        ? 0
+        : 1;
+
+  const minDecimals = !zeroDec && absVal > 0 && absVal < 1 ? 2 : 0;
 
   let formatted: string;
   if (currency === 'USDT') {
     const num = new Intl.NumberFormat('en-US', {
       notation: absVal >= 1_000 ? 'compact' : 'standard',
       maximumFractionDigits: maxDecimals,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: minDecimals,
     }).format(absVal);
     formatted = `${num}U`;
   } else {
@@ -215,13 +236,13 @@ export function formatCalendarCompact(
         currencyDisplay: 'narrowSymbol',
         notation: absVal >= 1_000 ? 'compact' : 'standard',
         maximumFractionDigits: maxDecimals,
-        minimumFractionDigits: 0,
+        minimumFractionDigits: minDecimals,
       }).format(absVal);
     } catch {
       const num = new Intl.NumberFormat('en-US', {
         notation: absVal >= 1_000 ? 'compact' : 'standard',
         maximumFractionDigits: maxDecimals,
-        minimumFractionDigits: 0,
+        minimumFractionDigits: minDecimals,
       }).format(absVal);
       const sym = meta?.symbol?.trim() || currency;
       formatted = `${sym}${num}`;
@@ -294,8 +315,14 @@ export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
 }
 
 export function formatMonthLabel(monthKey: string, short = false): string {
+  if (typeof monthKey !== 'string' || !/^\d{4}-\d{2}$/.test(monthKey)) {
+    return typeof monthKey === 'string' ? monthKey : '';
+  }
   const [yStr, mStr] = monthKey.split('-');
-  const date = new Date(Number(yStr), Number(mStr) - 1, 1);
+  const m = Number(mStr);
+  if (m < 1 || m > 12) return monthKey;
+  const date = new Date(Number(yStr), m - 1, 1);
+  if (Number.isNaN(date.getTime())) return monthKey;
   return new Intl.DateTimeFormat('en-US', {
     month: short ? 'short' : 'long',
     year: 'numeric',
@@ -304,8 +331,14 @@ export function formatMonthLabel(monthKey: string, short = false): string {
 
 /** Formats YYYY-MM as unambiguous short month + 4-digit year (e.g. "Dec 2026") so it is never misread as a calendar day. */
 export function formatShortMonthYear(monthKey: string): string {
+  if (typeof monthKey !== 'string' || !/^\d{4}-\d{2}$/.test(monthKey)) {
+    return typeof monthKey === 'string' ? monthKey : '';
+  }
   const [yStr, mStr] = monthKey.split('-');
-  const date = new Date(Number(yStr), Number(mStr) - 1, 1);
+  const m = Number(mStr);
+  if (m < 1 || m > 12) return monthKey;
+  const date = new Date(Number(yStr), m - 1, 1);
+  if (Number.isNaN(date.getTime())) return monthKey;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     year: 'numeric',
@@ -321,9 +354,11 @@ export function formatLongDate(isoDate: string, format?: DateFormatPreference): 
 }
 
 export function formatRelativeDate(isoDate: string, format?: DateFormatPreference): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) return isoDate;
+  const clean = typeof isoDate === 'string' ? isoDate.slice(0, 10) : '';
+  if (!isValidIsoDate(clean)) return typeof isoDate === 'string' ? isoDate : '';
+  const [y, m, d] = clean.split('-').map(Number);
   const target = new Date(y, m - 1, d);
+  if (Number.isNaN(target.getTime())) return isoDate;
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -332,7 +367,8 @@ export function formatRelativeDate(isoDate: string, format?: DateFormatPreferenc
   if (diffDays === 1) return 'Tomorrow';
   if (diffDays < 0 && diffDays >= -30) return `${Math.abs(diffDays)}d ago`;
   if (diffDays > 0 && diffDays <= 30) return `In ${diffDays}d`;
-  return formatAppDate(isoDate, {format, style: 'short'});
+  const style = target.getFullYear() !== today.getFullYear() ? 'full' : 'short';
+  return formatAppDate(isoDate, {format, style});
 }
 
 export function formatDayHeading(isoDate: string, format?: DateFormatPreference): string {
@@ -418,10 +454,21 @@ export function getInitials(name?: string): string {
   return firstGrapheme(parts[0] ?? 'Y') || 'Y';
 }
 
+/** Collapses repeated internal and outer whitespace for clean user-name display. */
+export function collapseWhitespace(value?: string): string {
+  return (value ?? '').trim().replace(/\s+/g, ' ');
+}
+
+/** Extracts a clean first name, skipping leading emoji or symbol-only tokens. */
+export function getFirstName(name?: string, fallback = 'there'): string {
+  const words = collapseWhitespace(name).split(' ').filter(Boolean);
+  if (words.length === 0) return fallback;
+  return words.find((w) => LETTER_OR_DIGIT_RE.test(w)) ?? words[0] ?? fallback;
+}
+
 /** Builds a clean possessive short label ("Sam's", "Fox's") from a member name. */
 export function formatPossessiveName(name?: string): string {
-  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  const first = words.find((w) => LETTER_OR_DIGIT_RE.test(w)) ?? words[0] ?? 'Member';
+  const first = getFirstName(name, 'Member');
   return `${first}'s`;
 }
 
@@ -483,8 +530,17 @@ export function makeSafeDocId(prefix: string): string {
 
 export function makeInviteCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const len = 10;
   let out = '';
-  for (let i = 0; i < 6; i++) {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(len);
+    globalThis.crypto.getRandomValues(bytes);
+    for (let i = 0; i < len; i++) {
+      out += chars[bytes[i] % chars.length];
+    }
+    return out;
+  }
+  for (let i = 0; i < len; i++) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;

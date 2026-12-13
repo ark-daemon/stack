@@ -10,8 +10,7 @@ import React, {
   useState,
 } from 'react';
 
-const ALLOW_DEMO_FIXTURE =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_FIXTURE === '1';
+const ALLOW_DEMO_FIXTURE = import.meta.env.DEV;
 const LazyBreakUiToggle = import.meta.env.DEV
   ? lazy(() => import('../components/BreakUiToggle').then((m) => ({default: m.BreakUiToggle})))
   : null;
@@ -60,6 +59,7 @@ import {
   getCurrentMonthKey,
   getCurrentTimeHHMM,
   getTodayISO,
+  isValidIsoDate,
   makeInviteCode,
   makeSafeDocId,
   setActiveDateFormat,
@@ -82,6 +82,8 @@ import {
   buildHistoricalFxSnapshot,
   computeTransactionBalanceDeltas,
   computeTransactionEditDeltas,
+  validateActualBalance,
+  validateTransactionAmount,
   type FxRateSource,
   type LedgerBalanceDeltas,
 } from '../lib/ledgerEngine';
@@ -1531,7 +1533,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       meta.name = 'theme-color';
       meta.content = activeHeaderColor;
       document.head.appendChild(meta);
-    } else if (themePreference === 'system') {
+    } else if (effectiveThemePreference === 'system') {
       // Restore OS-aware scheme colors when following system preference
       for (const meta of themeMetas) {
         if (meta.media.includes('dark')) meta.content = '#0B0B0F';
@@ -1551,7 +1553,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     if (appleStatusMeta) {
       appleStatusMeta.content = effectiveTheme === 'dark' ? 'black-translucent' : 'default';
     }
-  }, [effectiveTheme, themePreference, breakUiMode]);
+  }, [effectiveTheme, effectiveThemePreference, themePreference, breakUiMode]);
 
   useEffect(() => {
     const effectivePriv = ALLOW_DEMO_FIXTURE && breakUiMode ? devPrivacy : privacyMode;
@@ -1624,7 +1626,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       if (!nextUser) {
         lastHandledUid = null;
-        resetStoreCache();
+        resetStoreCache({clearLocalStorage: true});
         setProfile(null);
         setProfileReady(false);
         setPersonalAccounts([]);
@@ -1704,9 +1706,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const oauthErr = params.get('error_description') || params.get('error');
-      if (oauthErr) {
-        setAuthError(oauthErr);
+      const rawCode = (params.get('error_code') || params.get('error') || '').trim().toLowerCase();
+      const rawDesc = (params.get('error_description') || '').trim().toLowerCase();
+      if (rawCode || rawDesc) {
+        const mappedError =
+          rawCode === 'access_denied' || rawDesc.includes('access_denied') || rawDesc.includes('canceled')
+            ? 'Sign-in was canceled. Please try again.'
+            : rawCode === 'otp_expired' || rawDesc.includes('expired')
+              ? 'That sign-in link has expired. Request a fresh link to continue.'
+              : rawCode === 'over_email_send_rate_limit' || rawDesc.includes('rate limit')
+                ? 'Too many sign-in attempts. Wait a minute and try again.'
+                : 'Sign-in could not be completed. Please try again.';
+        setAuthError(mappedError);
       }
     }
 
@@ -2294,7 +2305,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const signOutUser = useCallback(async () => {
-    resetStoreCache();
+    resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
     await supabase.auth.signOut();
   }, []);
@@ -2987,7 +2998,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   const reconcileAccountBalance = useCallback(
     async (account: Account, actualTotalBalance: number, note?: string): Promise<{delta: number}> => {
-      const cleanActualTotal = clampNumber(actualTotalBalance, -LIMITS.QUANTITY_MAX, LIMITS.QUANTITY_MAX);
+      const cleanActualTotal = validateActualBalance(actualTotalBalance);
+      if (cleanActualTotal === null) {
+        return {delta: 0};
+      }
       const accountPocketsTotal =
         account.scope !== 'together'
           ? pockets
@@ -3282,9 +3296,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const docId = existingId || makeSafeDocId('tx');
       const existingTx = existingId ? transactions.find((t) => t.id === existingId) : undefined;
 
-      const safeDate = LIMITS.DATE_PATTERN.test(input.date)
+      const isAdj = Boolean(input.isReconciliation || input.isBalanceAdjustment);
+      const safeAmount = validateTransactionAmount(input.amount, {isAdjustment: isAdj});
+      if (safeAmount === null) {
+        return null;
+      }
+
+      const safeDate = isValidIsoDate(input.date)
         ? input.date
-        : `${getCurrentMonthKey()}-01`;
+        : getTodayISO();
       const safeTime =
         input.time && /^\d{1,2}:\d{2}$/.test(input.time.trim())
           ? input.time
@@ -3341,7 +3361,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ? clampString(linkedToCard.name, LIMITS.ACCOUNT_NAME_MAX)
           : clampString(input.toAccountName || '', LIMITS.ACCOUNT_NAME_MAX);
 
-      const safeAmount = clampNumber(roundMoney(input.amount), 0.01, LIMITS.AMOUNT_MAX);
       const safeCurrency: CurrencyCode =
         input.currency ?? linkedAccount?.currency ?? linkedCard?.currency ?? currency;
 
@@ -3390,10 +3409,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const safeToAmount: number | undefined =
         input.type === 'transfer'
           ? clampNumber(
-              input.toAmount && input.toAmount > 0
-                ? input.toAmount
-                : convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates),
-              0,
+              typeof input.toAmount === 'number' &&
+                Number.isFinite(input.toAmount) &&
+                input.toAmount > 0
+                ? roundMoney(input.toAmount)
+                : roundMoney(
+                    convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates)
+                  ),
+              0.01,
               LIMITS.AMOUNT_MAX
             )
           : undefined;
@@ -3455,7 +3478,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       try {
         const batch = writeBatch(db);
-        const isAdj = Boolean(input.isReconciliation || input.isBalanceAdjustment);
         const optionalFields: Record<string, unknown> = {
           currency: safeCurrency,
           tags: safeTags,
@@ -3636,7 +3658,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (input.recurringCadence && input.type !== 'transfer') {
           const recId = makeSafeDocId('rec');
           const nextDueDate =
-            input.recurringStartDate && LIMITS.DATE_PATTERN.test(input.recurringStartDate)
+            input.recurringStartDate && isValidIsoDate(input.recurringStartDate)
               ? input.recurringStartDate
               : advanceDateByCadence(safeDate, input.recurringCadence);
           const recRef =
@@ -3663,10 +3685,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
-          if (input.recurringStartDate && LIMITS.DATE_PATTERN.test(input.recurringStartDate)) {
+          if (input.recurringStartDate && isValidIsoDate(input.recurringStartDate)) {
             recPayload.startDate = input.recurringStartDate;
           }
-          if (input.recurringEndDate && LIMITS.DATE_PATTERN.test(input.recurringEndDate)) {
+          if (input.recurringEndDate && isValidIsoDate(input.recurringEndDate)) {
             recPayload.endDate = input.recurringEndDate;
           }
           if (input.recurringMaxPayments && input.recurringMaxPayments > 0) {
@@ -3783,10 +3805,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const batch = writeBatch(db);
 
         for (const input of slice) {
+          const safeAmount = validateTransactionAmount(input.amount, {
+            isAdjustment: Boolean(input.isReconciliation || input.isBalanceAdjustment),
+          });
+          if (safeAmount === null) continue;
           const docId = makeSafeDocId('tx');
-          const safeDate = LIMITS.DATE_PATTERN.test(input.date)
+          const safeDate = isValidIsoDate(input.date)
             ? input.date
-            : `${getCurrentMonthKey()}-01`;
+            : getTodayISO();
           const monthKey = safeDate.slice(0, 7);
 
           const rawCatName = clampString(input.categoryName || '', LIMITS.CATEGORY_NAME_MAX);
@@ -3839,7 +3865,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               ? clampString(linkedToCard.name, LIMITS.ACCOUNT_NAME_MAX)
               : clampString(input.toAccountName || '', LIMITS.ACCOUNT_NAME_MAX);
 
-          const safeAmount = clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX);
           const safeCurrency: CurrencyCode =
             input.currency ?? linkedAccount?.currency ?? linkedCard?.currency ?? currency;
           const safeToCurrency: CurrencyCode | undefined =
@@ -3849,10 +3874,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           const safeToAmount: number | undefined =
             input.type === 'transfer'
               ? clampNumber(
-                  input.toAmount && input.toAmount > 0
-                    ? input.toAmount
-                    : convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates),
-                  0,
+                  typeof input.toAmount === 'number' &&
+                    Number.isFinite(input.toAmount) &&
+                    input.toAmount > 0
+                    ? roundMoney(input.toAmount)
+                    : roundMoney(
+                        convertAmount(safeAmount, safeCurrency, safeToCurrency ?? safeCurrency, fxRates)
+                      ),
+                  0.01,
                   LIMITS.AMOUNT_MAX
                 )
               : undefined;
@@ -4829,7 +4858,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const ref = doc(db, 'users', user.uid, 'creditCards', docId);
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Credit Card',
-        issuer: clampString(input.issuer || '', 60),
+        issuer: clampString(input.issuer || '', LIMITS.INSTITUTION_MAX),
         creditLimit: clampNumber(input.creditLimit, 0, LIMITS.UNIT_PRICE_MAX),
         statementBalance: clampNumber(input.statementBalance, 0, LIMITS.UNIT_PRICE_MAX),
         currency: input.currency,
@@ -5031,7 +5060,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
-        provider: clampString(input.provider || '', 60),
+        provider: clampString(input.provider || '', LIMITS.INSTITUTION_MAX),
         loanKind: input.loanKind ?? 'installment',
         remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
         monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
@@ -5152,18 +5181,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const docId = existingId || makeSafeDocId('iou');
       const path = `users/${user.uid}/receivables/${docId}`;
       const ref = doc(db, 'users', user.uid, 'receivables', docId);
-      const safeDate = LIMITS.DATE_PATTERN.test(input.date) ? input.date : getTodayISO();
+      const safeDate = isValidIsoDate(input.date) ? input.date : getTodayISO();
       const safeDue =
-        input.dueDate && LIMITS.DATE_PATTERN.test(input.dueDate) ? input.dueDate : '';
+        input.dueDate && isValidIsoDate(input.dueDate) ? input.dueDate : '';
       const payload = {
-        personName: clampString(input.personName, 80) || 'Friend',
-        description: clampString(input.description, 100) || 'Shared expense',
+        personName: clampString(input.personName, LIMITS.DISPLAY_NAME_MAX) || 'Friend',
+        description: clampString(input.description, LIMITS.MERCHANT_MAX) || 'Shared expense',
         amount: clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX),
         currency: input.currency,
         date: safeDate,
         ...(safeDue ? {dueDate: safeDue} : {dueDate: ''}),
         status: input.status ?? 'open',
-        note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        note: clampString(input.note || '', LIMITS.NOTE_MAX),
       };
       try {
         if (existingId) {
@@ -5341,7 +5370,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         : getTodayISO();
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Insurance Policy',
-        provider: clampString(input.provider || '', 60),
+        provider: clampString(input.provider || '', LIMITS.INSTITUTION_MAX),
         policyType: input.policyType,
         coverageAmount: clampNumber(input.coverageAmount, 0, 100_000_000_000),
         premiumAmount: clampNumber(input.premiumAmount, 0, LIMITS.AMOUNT_MAX),
@@ -5619,7 +5648,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           newCode,
           expiresAt,
         });
-        if (res.ok || res.usedFallback) {
+        if (res.ok) {
           const finalCode = res.inviteCode || newCode;
           const finalExp = res.inviteExpiresAt !== undefined ? res.inviteExpiresAt : expiresAt;
           writeLocalInviteMeta(targetSpaceId, {
@@ -5636,7 +5665,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           );
           return {ok: true, inviteCode: finalCode, inviteExpiresAt: finalExp};
         }
-        return {ok: false, error: res.error || 'Could not regenerate invite link.'};
+        return {
+          ok: false,
+          error: res.usedFallback
+            ? 'Server invite controls are not enabled yet. Apply the latest Supabase migration and try again.'
+            : res.error || 'Could not regenerate invite link.',
+        };
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, `spaces/${targetSpaceId}/invite`);
         return {ok: false, error: 'Could not regenerate invite link.'};
@@ -5653,7 +5687,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           spaceId: targetSpaceId,
           action: 'revoke',
         });
-        if (res.ok || res.usedFallback) {
+        if (res.ok) {
           writeLocalInviteMeta(targetSpaceId, {
             inviteCode: '',
             inviteExpiresAt: null,
@@ -5668,7 +5702,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           );
           return {ok: true};
         }
-        return {ok: false, error: res.error || 'Could not revoke invite link.'};
+        return {
+          ok: false,
+          error: res.usedFallback
+            ? 'Server invite controls are not enabled yet. Apply the latest Supabase migration and try again.'
+            : res.error || 'Could not revoke invite link.',
+        };
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, `spaces/${targetSpaceId}/invite`);
         return {ok: false, error: 'Could not revoke invite link.'};
@@ -7306,7 +7345,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           id: docId,
           ownerId: devFixture.user.uid,
           name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Loan',
-          provider: clampString(input.provider || '', 60),
+          provider: clampString(input.provider || '', LIMITS.INSTITUTION_MAX),
           loanKind: input.loanKind ?? 'installment',
           remainingBalance: clampNumber(input.remainingBalance, 0, LIMITS.UNIT_PRICE_MAX),
           monthlyInstallment: clampNumber(input.monthlyInstallment, 0, LIMITS.AMOUNT_MAX),
@@ -7533,6 +7572,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       },
       reconcileAccountBalance: async (account, actualTotalBalance, note) => {
+        const cleanActual = validateActualBalance(actualTotalBalance);
+        if (cleanActual === null) return {delta: 0};
         const accountPocketsTotal =
           account.scope !== 'together'
             ? effectivePockets
@@ -7542,7 +7583,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const {delta, nextSpendableBalance} = computeAccountReconciliation({
           spendableBalance: account.balance,
           pocketsTotal: accountPocketsTotal,
-          actualTotal: actualTotalBalance,
+          actualTotal: cleanActual,
         });
         if (Math.abs(delta) < 0.005) return {delta: 0};
         const today = getTodayISO();
@@ -7617,7 +7658,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const existingTx = existingId
           ? effectiveTransactions.find((t) => t.id === existingId)
           : undefined;
-        const safeAmount = roundMoney(input.amount);
+        const safeAmount = validateTransactionAmount(input.amount, {
+          isAdjustment: Boolean(input.isReconciliation || input.isBalanceAdjustment),
+        });
+        if (safeAmount === null) return null;
         const safeCurrency = input.currency ?? effectiveDevCurrency;
         const hasExplicitFxOverride =
           (typeof input.baseAmountSnapshot === 'number' &&
@@ -7927,7 +7971,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         options?.onProgress?.({
           completed: inputs.length,
           total: inputs.length,
-          stage: `Imported ${inputs.length} transactions`,
+          stage: `Imported ${inputs.length} ${inputs.length === 1 ? 'transaction' : 'transactions'}`,
         });
         return {
           importedCount: inputs.length,
@@ -8293,14 +8337,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const created: Receivable = {
           id: docId,
           ownerId: devFixture.user.uid,
-          personName: clampString(input.personName, 80) || 'Friend',
-          description: clampString(input.description, 100) || 'Shared expense',
+          personName: clampString(input.personName, LIMITS.DISPLAY_NAME_MAX) || 'Friend',
+          description: clampString(input.description, LIMITS.MERCHANT_MAX) || 'Shared expense',
           amount: clampNumber(input.amount, 0.01, LIMITS.AMOUNT_MAX),
           currency: input.currency,
           date: LIMITS.DATE_PATTERN.test(input.date) ? input.date : getTodayISO(),
           dueDate: input.dueDate && LIMITS.DATE_PATTERN.test(input.dueDate) ? input.dueDate : '',
           status: input.status ?? 'open',
-          note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+          note: clampString(input.note || '', LIMITS.NOTE_MAX),
         };
         setDevReceivablesOverride((prev) => {
           const base = prev ?? devFixture.receivables ?? [];

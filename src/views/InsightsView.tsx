@@ -233,7 +233,10 @@ export const InsightsView: React.FC = () => {
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
-    categories.forEach((c) => map.set(c.name, CATEGORY_COLOR_META[c.color].hex));
+    categories.forEach((c) => {
+      const hex = CATEGORY_COLOR_META[c.color]?.hex;
+      if (hex) map.set(c.name, hex);
+    });
     return map;
   }, [categories]);
 
@@ -1033,7 +1036,7 @@ export const InsightsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="space-y-1 max-h-48 overflow-y-auto pr-0.5">
+                  <div className="space-y-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
                     {categoryBreakdown.rows.map((row) => {
                       const isSelected = activeSlice?.name === row.name;
                       return (
@@ -1175,6 +1178,7 @@ export const InsightsView: React.FC = () => {
               config={incomeExpenseConfig}
               xDataKey="month"
               barRadius={6}
+              animation={shouldAnimateChart()}
               className="h-full w-full"
               chartOptions={incomeExpenseOptions}
             >
@@ -1319,6 +1323,7 @@ export const InsightsView: React.FC = () => {
               data={savingsRateData}
               config={savingsRateConfig}
               xDataKey="month"
+              animation={shouldAnimateChart()}
               className="h-full w-full"
               chartOptions={savingsRateOptions}
             >

@@ -15,3 +15,4 @@ desktop.ini
 .env*
 !.env.example
 SCREENSHOTS/
+supabase/.temp/

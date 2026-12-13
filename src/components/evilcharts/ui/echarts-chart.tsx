@@ -72,25 +72,44 @@ export function distributeColors(colors: string[], maxCount: number): string[] {
   return result;
 }
 
+const SAFE_CSS_IDENT_RE = /[^a-zA-Z0-9_-]/g;
+const SAFE_CSS_COLOR_RE = /^[#a-zA-Z0-9(),.%\s/+_-]+$/;
+
+function sanitizeCssIdent(value: string): string {
+  return value.replace(SAFE_CSS_IDENT_RE, "");
+}
+
+function sanitizeCssColor(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 120) return null;
+  if (!SAFE_CSS_COLOR_RE.test(trimmed)) return null;
+  if (/url\s*\(|expression\s*\(|import|@/i.test(trimmed)) return null;
+  return trimmed;
+}
+
 // Emits the same CSS <ChartStyle> would: `--color-{key}-{n}` scoped to
 // `[data-chart={id}]` (light) and `.dark [data-chart={id}]` (dark).
 export function buildChartCss(id: string, config: ChartConfig): string {
+  const safeId = sanitizeCssIdent(id);
+  if (!safeId) return "";
   const colorConfig = Object.entries(config).filter(([, item]) => item.colors);
   if (!colorConfig.length) return "";
 
   const varsFor = (theme: ThemeKey) =>
     colorConfig
       .flatMap(([key, item]) => {
+        const safeKey = sanitizeCssIdent(key);
         const authored = item.colors?.[theme];
-        if (!authored || authored.length === 0) return [];
-        return distributeColors(authored, getColorsCount(item)).map(
-          (color, index) => `  --color-${key}-${index}: ${color};`,
-        );
+        if (!safeKey || !authored || authored.length === 0) return [];
+        return distributeColors(authored, getColorsCount(item)).flatMap((color, index) => {
+          const safeColor = sanitizeCssColor(color);
+          return safeColor ? [`  --color-${safeKey}-${index}: ${safeColor};`] : [];
+        });
       })
       .join("\n");
 
   return Object.entries(THEMES)
-    .map(([theme, prefix]) => `${prefix} [data-chart=${id}] {\n${varsFor(theme as ThemeKey)}\n}`)
+    .map(([theme, prefix]) => `${prefix} [data-chart=${safeId}] {\n${varsFor(theme as ThemeKey)}\n}`)
     .join("\n");
 }
 
