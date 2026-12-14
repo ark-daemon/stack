@@ -31,6 +31,7 @@ import {GoogleSignInButton} from '../components/GoogleSignInButton';
 import {LegalCenterModal, type LegalDocTab} from '../components/LegalCenterModal';
 import {StakdJumpingPuppy} from '../components/StakdJumpingPuppy';
 import {StakdMark} from '../components/StakdMark';
+import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
@@ -293,18 +294,26 @@ const HeroPage: React.FC<{
             >
               Contact
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                onToggleTheme();
-              }}
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#161329]/[0.1] dark:border-white/[0.1] bg-white/80 dark:bg-[#141417] text-[#5A5575] dark:text-[#B8B6C8] hover:text-[#161329] dark:hover:text-[#F4F4F6] transition-[background-color,color,border-color,transform] duration-150"
-            >
-              {isDark ? <Sun className="h-4 w-4" weight="duotone" /> : <Moon className="h-4 w-4" weight="duotone" />}
-            </button>
+            <Tooltip label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  onToggleTheme();
+                }}
+                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#161329]/[0.1] dark:border-[var(--border-subtle)] bg-white/80 dark:bg-[var(--surface-card)] text-[#5A5575] dark:text-[#B8B6C8] hover:text-[#161329] dark:hover:text-[#F4F4F6] transition-[background-color,color,border-color,transform] duration-150"
+              >
+                <span className="icon-morph-stack">
+                  <span data-hidden={isDark ? undefined : 'true'}>
+                    <Sun className="h-4 w-4" weight="duotone" />
+                  </span>
+                  <span data-hidden={isDark ? 'true' : undefined}>
+                    <Moon className="h-4 w-4" weight="duotone" />
+                  </span>
+                </span>
+              </button>
+            </Tooltip>
             <button
               type="button"
               data-landing-signin-btn
@@ -324,74 +333,78 @@ const HeroPage: React.FC<{
           <div className="mx-auto max-w-[920px] text-center">
             <h1
               className="hero-stagger hero-stagger-1 font-display font-medium tracking-[-0.036em] leading-[1.04] text-[#161329] dark:text-[#F4F4F6]"
-              style={{fontSize: 'clamp(2.35rem, 5.4vw, 4.65rem)'}}
+              style={{fontSize: 'clamp(2.2rem, 5.4vw, 4.65rem)'}}
             >
               <span className="inline-flex flex-wrap items-center justify-center gap-x-[0.22em] gap-y-2">
                 <span>Know you have</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setMasked((m) => !m);
-                  }}
-                  title={masked ? 'Show live balance' : 'Hide balance'}
-                  aria-label={masked ? 'Show balance' : 'Hide balance'}
-                  className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#D5CFFF] dark:bg-[#1E1A33] dark:border dark:border-[#C4B5FD]/22 px-[0.32em] py-[0.05em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2B2166] dark:text-[#DDD5FF] align-middle hover:bg-[#C7BFFF] dark:hover:bg-[#272242] transition-[background-color,transform] duration-150"
-                >
-                  <span className="inline-grid items-center justify-items-center">
-                    <span
-                      aria-hidden={!masked}
-                      style={{
-                        gridArea: '1 / 1',
-                        opacity: masked ? 1 : 0,
-                        filter: masked || prefersReduced ? 'blur(0px)' : 'blur(2px)',
-                        transition: prefersReduced
-                          ? 'opacity 140ms ease'
-                          : 'opacity 150ms var(--ease-out), filter 150ms var(--ease-out)',
-                        pointerEvents: 'none',
-                      }}
-                      className="tabular-nums"
-                    >
-                      •••••
-                    </span>
-                    <span
-                      aria-hidden={masked}
-                      style={{
-                        gridArea: '1 / 1',
-                        opacity: masked ? 0 : 1,
-                        filter: !masked || prefersReduced ? 'blur(0px)' : 'blur(2px)',
-                        transition: prefersReduced
-                          ? 'opacity 140ms ease'
-                          : 'opacity 150ms var(--ease-out), filter 150ms var(--ease-out)',
-                      }}
-                    >
-                      <NumberFlow
-                        value={safeToSpend}
-                        locales="en-US"
-                        format={{
-                          style: 'currency',
-                          currency: 'PHP',
-                          currencyDisplay: 'narrowSymbol',
-                          maximumFractionDigits: 0,
+                <Tooltip label={masked ? 'Show live balance' : 'Hide balance'}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setMasked((m) => !m);
+                    }}
+                    aria-label={masked ? 'Show balance' : 'Hide balance'}
+                    className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#D5CFFF] dark:bg-[#1E1A33] dark:border dark:border-[#C4B5FD]/22 px-[0.32em] py-[0.05em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2B2166] dark:text-[#DDD5FF] align-middle hover:bg-[#C7BFFF] dark:hover:bg-[#272242] transition-[background-color,transform] duration-150"
+                  >
+                    <span className="inline-grid items-center justify-items-center">
+                      <span
+                        aria-hidden={!masked}
+                        style={{
+                          gridArea: '1 / 1',
+                          opacity: masked ? 1 : 0,
+                          filter: masked || prefersReduced ? 'blur(0px)' : 'blur(2px)',
+                          transition: prefersReduced
+                            ? 'opacity 140ms ease'
+                            : 'opacity 150ms var(--ease-out), filter 150ms var(--ease-out)',
+                          pointerEvents: 'none',
                         }}
-                        transformTiming={HERO_NUMBER_TIMING}
-                        spinTiming={HERO_NUMBER_TIMING}
-                        respectMotionPreference
-                        className="tabular-nums money-flow-currency"
-                      />
+                        className="tabular-nums"
+                      >
+                        •••••
+                      </span>
+                      <span
+                        aria-hidden={masked}
+                        style={{
+                          gridArea: '1 / 1',
+                          opacity: masked ? 0 : 1,
+                          filter: !masked || prefersReduced ? 'blur(0px)' : 'blur(2px)',
+                          transition: prefersReduced
+                            ? 'opacity 140ms ease'
+                            : 'opacity 150ms var(--ease-out), filter 150ms var(--ease-out)',
+                        }}
+                      >
+                        <NumberFlow
+                          value={safeToSpend}
+                          locales="en-US"
+                          format={{
+                            style: 'currency',
+                            currency: 'PHP',
+                            currencyDisplay: 'narrowSymbol',
+                            maximumFractionDigits: 0,
+                          }}
+                          transformTiming={HERO_NUMBER_TIMING}
+                          spinTiming={HERO_NUMBER_TIMING}
+                          respectMotionPreference
+                          className="tabular-nums money-flow-currency"
+                        />
+                      </span>
                     </span>
-                  </span>
-                  {masked ? (
-                    <EyeOff className="h-[0.44em] w-[0.44em] text-[#4A39B8] dark:text-[#C4B5FD] shrink-0" />
-                  ) : (
-                    <Eye className="h-[0.44em] w-[0.44em] text-[#4A39B8]/75 dark:text-[#C4B5FD]/80 shrink-0" />
-                  )}
-                </button>
+                    <span className="icon-morph-stack shrink-0">
+                      <span data-hidden={masked ? undefined : 'true'}>
+                        <EyeOff className="h-[0.44em] w-[0.44em] text-[#4A39B8] dark:text-[#C4B5FD]" />
+                      </span>
+                      <span data-hidden={masked ? 'true' : undefined}>
+                        <Eye className="h-[0.44em] w-[0.44em] text-[#4A39B8]/75 dark:text-[#C4B5FD]/80" />
+                      </span>
+                    </span>
+                  </button>
+                </Tooltip>
               </span>
               <span className="block mt-1">safe to spend today.</span>
             </h1>
 
-            <p className="hero-stagger hero-stagger-2 mx-auto mt-5 max-w-[38ch] text-[16px] sm:text-[18px] leading-[1.52] text-[#5A5575] dark:text-[#9A9AA3]">
+            <p className="hero-stagger hero-stagger-2 mx-auto mt-5 max-w-[38ch] text-[16px] sm:text-[18px] leading-[1.52] text-[#5A5575] dark:text-[#9A9AA3] text-pretty">
               Accounts, bills, and shared budgets in one place. No bank login required.
             </p>
 
@@ -462,6 +475,9 @@ const HeroPage: React.FC<{
                     <Zap className="h-4 w-4 shrink-0 text-[#4A39B8] dark:text-[#C4B5FD]" weight="duotone" />
                     <input
                       type="text"
+                      enterKeyHint="done"
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       placeholder="220 coffee gotyme"
@@ -965,22 +981,30 @@ const SignInPage: React.FC<{
           </button>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                onToggleTheme();
-              }}
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,transform] duration-150 ${
-                isDark
-                  ? 'border-white/[0.1] bg-[#141417] text-[#C8C6D6] hover:text-white'
-                  : 'border-[#161329]/[0.1] bg-white/80 text-[#4A3F82] hover:text-[#161329]'
-              }`}
-            >
-              {isDark ? <Sun className="h-4 w-4" weight="duotone" /> : <Moon className="h-4 w-4" weight="duotone" />}
-            </button>
+            <Tooltip label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  onToggleTheme();
+                }}
+                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,transform] duration-150 ${
+                  isDark
+                    ? 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[#C8C6D6] hover:text-white'
+                    : 'border-[#161329]/[0.1] bg-white/80 text-[#4A3F82] hover:text-[#161329]'
+                }`}
+              >
+                <span className="icon-morph-stack">
+                  <span data-hidden={isDark ? undefined : 'true'}>
+                    <Sun className="h-4 w-4" weight="duotone" />
+                  </span>
+                  <span data-hidden={isDark ? 'true' : undefined}>
+                    <Moon className="h-4 w-4" weight="duotone" />
+                  </span>
+                </span>
+              </button>
+            </Tooltip>
             <button
               type="button"
               onClick={onBackHero}
@@ -1023,13 +1047,7 @@ const SignInPage: React.FC<{
             />
 
             {/* Primary Passbook Sheet */}
-            <div
-              className="relative z-10 overflow-hidden rounded-[24px] bg-white dark:bg-[#141417] dark:border dark:border-white/[0.09] shadow-[0_26px_60px_-28px_rgba(32,24,78,0.28)] dark:shadow-[0_26px_60px_-28px_rgba(0,0,0,0.75)]"
-              style={{
-                height: sheetHeight !== undefined && !prefersReduced ? sheetHeight : 'auto',
-                transition: prefersReduced ? 'none' : 'height 220ms var(--ease-out)',
-              }}
-            >
+            <div className="relative z-10 overflow-hidden rounded-[24px] bg-white dark:bg-[#141417] dark:border dark:border-white/[0.09] shadow-[0_26px_60px_-28px_rgba(32,24,78,0.28)] dark:shadow-[0_26px_60px_-28px_rgba(0,0,0,0.75)]">
               <div ref={contentMeasureRef} className="px-6 py-8 sm:px-9 sm:py-10">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {sentEmail ? (
@@ -1182,27 +1200,18 @@ const SignInPage: React.FC<{
                               }`}
                             />
                           </div>
-                          <div
-                            style={{
-                              display: 'grid',
-                              gridTemplateRows: combinedError ? '1fr' : '0fr',
-                              opacity: combinedError ? 1 : 0,
-                              transition: prefersReduced
-                                ? 'opacity 120ms ease'
-                                : 'grid-template-rows 160ms var(--ease-out), opacity 160ms var(--ease-out)',
-                            }}
-                          >
-                            <div className="overflow-hidden">
-                              <p
-                                id="passbook-email-error"
-                                role="alert"
-                                aria-live="polite"
-                                data-auth-error
-                                className="pt-1.5 text-[13.5px] text-[#B83242] dark:text-[#F87D8A]"
-                              >
-                                {combinedError}
-                              </p>
-                            </div>
+                          <div className="min-h-[26px] pt-1.5">
+                            <p
+                              id="passbook-email-error"
+                              role="alert"
+                              aria-live="polite"
+                              data-auth-error
+                              className={`text-[13.5px] leading-tight text-[#B83242] dark:text-[#F87D8A] transition-opacity duration-150 ${
+                                combinedError ? 'opacity-100' : 'opacity-0'
+                              }`}
+                            >
+                              {combinedError || '\u00A0'}
+                            </p>
                           </div>
                         </div>
 
@@ -1356,12 +1365,15 @@ export const SignInView: React.FC = () => {
         .hero-stagger-3 { animation-delay: 85ms; }
         .hero-stagger-4 { animation-delay: 135ms; }
         @media (prefers-reduced-motion: reduce) {
+          .hero-stack-hover:hover {
+            transform: none;
+          }
           @keyframes hero-enter-fade {
             from { opacity: 0; }
             to { opacity: 1; }
           }
           .hero-stagger {
-            animation: hero-enter-fade 160ms ease both;
+            animation: hero-enter-fade 160ms var(--ease-out) both;
             animation-delay: 0ms;
           }
         }

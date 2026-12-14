@@ -24,7 +24,7 @@ export interface GoogleSignInButtonProps {
 }
 
 const GoogleMark: React.FC = () => (
-  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width={18} height={18} className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
@@ -71,7 +71,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   });
   const [verifying, setVerifying] = useState(false);
   const [fallbackBusy, setFallbackBusy] = useState(false);
-  const [isStandalonePwa, setIsStandalonePwa] = useState(false);
+  const [isStandalonePwa] = useState<boolean>(() => detectStandalonePwa());
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -83,10 +83,6 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
 
   onCredentialRef.current = onCredential;
   onErrorRef.current = onError;
-
-  useEffect(() => {
-    setIsStandalonePwa(detectStandalonePwa());
-  }, []);
 
   const renderGisButton = useCallback(
     (api: GoogleIdentityApi, dark: boolean) => {

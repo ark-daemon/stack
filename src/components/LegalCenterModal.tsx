@@ -99,7 +99,8 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         {/* Drag-to-dismiss header */}
         <div
           {...dragHandlers}
-          className={`shrink-0 select-none touch-none ${
+          data-sheet-handle
+          className={`shrink-0 select-none touch-none sm:touch-auto ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -161,10 +162,10 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 aria-selected={selected}
                 aria-controls={`legal-panel-${tab.id}`}
                 onClick={() => onChangeTab(tab.id)}
-                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink ${
                   selected
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border border-[#E2E0EC] dark:border-[#26262C] hover:border-brand-ink/45'
+                    ? 'border-transparent bg-primary text-primary-foreground shadow-xs'
+                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border-[#E2E0EC] dark:border-[#26262C] hover:border-brand-ink/45'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -177,11 +178,12 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         {/* Document Body */}
         <div
           ref={contentRef}
+          data-sheet-body
           role="tabpanel"
           id={`legal-panel-${activeTab}`}
           aria-labelledby={`legal-tab-${activeTab}`}
           tabIndex={0}
-          className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 space-y-5 text-sm leading-relaxed text-[#36324A] dark:text-[#CBD5E1] focus-visible:outline-none"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 space-y-5 text-sm leading-relaxed text-[#36324A] dark:text-[#CBD5E1] focus-visible:outline-none"
         >
           {activeTab === 'privacy' && (
             <>
@@ -195,7 +197,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </div>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   1. What Stakd collects
                 </h3>
                 <p>
@@ -210,7 +212,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   2. Sync, offline storage, and third-party services
                 </h3>
                 <p>
@@ -225,7 +227,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   3. Shared spaces
                 </h3>
                 <p>
@@ -234,7 +236,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   4. Exporting and deleting your data
                 </h3>
                 <p>
@@ -256,7 +258,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </div>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   1. Your account and shared spaces
                 </h3>
                 <p>
@@ -265,7 +267,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   2. Balances and exchange rates
                 </h3>
                 <p>
@@ -274,7 +276,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-[#111820] dark:text-[#F1F5F9]">
+                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   3. Ownership, backups, and changes
                 </h3>
                 <p>
@@ -289,7 +291,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]">
           {onOpenContact ? (
             <button
               type="button"

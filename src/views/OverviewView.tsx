@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useMemo, useState} from 'react';
+import React, {Suspense, lazy, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,6 +24,7 @@ import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
+import {Tooltip} from '../components/Tooltip';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -44,19 +45,20 @@ const HeroLiveMoney: React.FC<{
   const {privacyMode, togglePrivacyMode} = usePrivacyMode();
   const formatted = formatCurrency(amount, currency, {masked: privacyMode});
   return (
-    <button
-      type="button"
-      data-hero-balance
-      onClick={() => {
-        triggerHaptic('selection');
-        void togglePrivacyMode();
-      }}
-      title={privacyMode ? 'Click to show balances' : 'Click to hide balances'}
-      aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      className="no-press mt-0.5 block text-left money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-[#F7F6FC] rounded-xl cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none"
-    >
-      <MoneyText value={formatted} />
-    </button>
+    <Tooltip label={privacyMode ? 'Click to show balances' : 'Click to hide balances'}>
+      <button
+        type="button"
+        data-hero-balance
+        onClick={() => {
+          triggerHaptic('selection');
+          void togglePrivacyMode();
+        }}
+        aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+        className="no-press mt-0.5 block text-left money-hero text-3xl sm:text-[42px] font-semibold tabular-nums tracking-[-0.025em] leading-tight text-[#1E1D26] dark:text-[#F7F6FC] rounded-xl cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-none"
+      >
+        <MoneyText value={formatted} />
+      </button>
+    </Tooltip>
   );
 });
 
@@ -128,6 +130,7 @@ import {
   getAvatarColorClass,
   getCurrentMonthKey,
   getCurrentTimeHHMM,
+  getFirstName,
   getGreeting,
   getInitials,
   getTodayISO,
@@ -227,7 +230,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [seeding, setSeeding] = useState(false);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
   const [duplicatingTxId, setDuplicatingTxId] = useState<string | null>(null);
+  const [justDuplicatedTxId, setJustDuplicatedTxId] = useState<string | null>(null);
+  const duplicatedTimerRef = useRef<number | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (duplicatedTimerRef.current !== null) {
+        window.clearTimeout(duplicatedTimerRef.current);
+      }
+    };
+  }, []);
   const [checkInAccountId, setCheckInAccountId] = useState('');
   const [checkInActualInput, setCheckInActualInput] = useState('');
   const [checkInNote, setCheckInNote] = useState('');
@@ -239,8 +252,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const firstName = useMemo(() => {
     if (profile?.nameConfirmed === false) return 'there';
-    const raw = profile?.displayName || '';
-    return raw.trim().split(/\s+/)[0] || 'there';
+    return getFirstName(profile?.displayName, 'there');
   }, [profile?.displayName, profile?.nameConfirmed]);
 
   const categoryMap = useMemo(
@@ -620,6 +632,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         scope: tx.scope,
       });
       triggerHaptic('success');
+      setJustDuplicatedTxId(tx.id);
+      if (duplicatedTimerRef.current !== null) {
+        window.clearTimeout(duplicatedTimerRef.current);
+      }
+      duplicatedTimerRef.current = window.setTimeout(() => {
+        setJustDuplicatedTxId((prev) => (prev === tx.id ? null : prev));
+        duplicatedTimerRef.current = null;
+      }, 1200);
       toast.success(`Logged ${tx.merchant} again for today.`, {
         duration: 4800,
         ...(created
@@ -787,9 +807,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#514E66] dark:text-[#C4C0DB]">
+          <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
             14-Day Spending Pulse
-          </span>
+          </h2>
           {activePulseDay ? (
             <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
               {activePulseDay.shortLabel}: <LiveMoney amount={activePulseDay.amount} currency={currency} />
@@ -797,7 +817,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           ) : monthSummary.income > 0 ? (
             <span
               data-pulse-period-pill
-              className="rounded-full bg-[#E9F8F1] dark:bg-[#143025] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]"
+              className="rounded-full bg-cf-pos-soft px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-cf-pos"
             >
               {Math.max(0, Math.round(monthSummary.savingsRate))}% kept
             </span>
@@ -822,7 +842,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         className={`mt-4 flex items-end justify-between gap-1.5 ${
           compactMobile ? 'h-20' : 'h-28'
         }`}
-        onMouseLeave={() => setSelectedPulseIdx(null)}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') setSelectedPulseIdx(null);
+        }}
       >
         {dailySpend14d.days.map((day, idx) => {
           const pct =
@@ -834,13 +856,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               key={day.iso}
               type="button"
-              onMouseEnter={() => setSelectedPulseIdx(idx)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setSelectedPulseIdx(idx);
+              }}
               onClick={() => {
                 triggerHaptic('selection');
                 setSelectedPulseIdx((prev) => (prev === idx ? null : idx));
               }}
               aria-label={`${day.shortLabel}: ${fmtPlain(day.amount)}`}
-              title={`${day.shortLabel}: ${fmtPlain(day.amount)}`}
               className="no-press group flex-1 h-full flex flex-col items-center justify-end focus:outline-none"
             >
               <span
@@ -864,7 +887,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <strong
             className={
               monthSummary.income > 0
-                ? 'text-[#187954] dark:text-[#6EE7B7]'
+                ? 'text-cf-pos'
                 : 'text-[#514E66] dark:text-[#C5C3D2]'
             }
           >
@@ -877,7 +900,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </strong>
         </span>
         {monthSummary.cashback.total > 0 ? (
-          <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+          <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-cf-pos">
             <Gift className="h-3.5 w-3.5" />
             <LiveMoney amount={monthSummary.cashback.total} currency={currency} prefix="+" suffix=" cashback" />
           </span>
@@ -895,7 +918,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Dynamic Context Greeting + Date (Desktop Privacy Eye & Bell sit cleanly at top-right) */}
       <div className="flex items-start justify-between gap-3 lg:pr-24">
         <div className="min-w-0">
-          <h1 className="font-display text-xl sm:text-3xl font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
+          <h1
+            dir="auto"
+            className="font-display text-xl sm:text-3xl font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] break-words [overflow-wrap:anywhere]"
+          >
             {greetingText}, {firstName}
           </h1>
           <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#6E6C7A] dark:text-[#8A99A8]">
@@ -924,7 +950,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <h2 className="mt-1 text-lg sm:text-xl font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     Set up your personal wealth workspace
                   </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] text-pretty">
                     Load sample Philippine accounts, bills, and categories to explore immediately, or start fresh.
                   </p>
                 </div>
@@ -933,9 +959,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     type="button"
                     disabled={seeding}
                     onClick={handleLoadSample}
-                    className="btn-primary min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-semibold disabled:opacity-60 whitespace-nowrap"
+                    className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-4 text-xs sm:text-sm font-semibold disabled:opacity-60 whitespace-nowrap"
                   >
-                    {seeding ? 'Loading Sample…' : 'Load PH Sample Data'}
+                    <span className="btn-label-stack">
+                      <span data-hidden={seeding ? 'true' : undefined}>Load PH Sample Data</span>
+                      <span data-hidden={seeding ? undefined : 'true'}>Loading Sample…</span>
+                    </span>
                   </button>
                   {onStartTour && (
                     <button
@@ -976,7 +1005,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Hero balance view"
-                className="inline-flex rounded-full bg-white/80 dark:bg-[rgba(213,207,255,0.10)] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-transparent"
+                className="relative inline-grid grid-cols-2 rounded-full bg-white/80 dark:bg-[rgba(213,207,255,0.10)] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-transparent"
               >
                 <button
                   type="button"
@@ -986,11 +1015,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('cash');
                   }}
-                  className={`no-press rounded-full px-3 py-1 ${
-                    heroMode === 'cash'
-                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
-                      : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
-                  }`}
+                  className="no-press inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
                 >
                   Ready Cash
                 </button>
@@ -1004,37 +1029,54 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('networth');
                   }}
-                  className={`no-press rounded-full px-3 py-1 ${
-                    heroMode === 'networth'
-                      ? 'bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]'
-                      : 'text-[#5A5775] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD]'
-                  }`}
+                  className="no-press inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
                 >
                   Net Worth
                 </button>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0.5 grid grid-cols-2 rounded-full bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]"
+                  style={{
+                    clipPath:
+                      heroMode === 'cash'
+                        ? 'inset(0 50% 0 0 round 9999px)'
+                        : 'inset(0 0 0 50% round 9999px)',
+                    transition: prefersReducedMotion
+                      ? 'none'
+                      : 'clip-path 180ms var(--ease-out)',
+                  }}
+                >
+                  <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
+                    Ready Cash
+                  </span>
+                  <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
+                    Net Worth
+                  </span>
+                </div>
               </div>
 
               {netWorthDelta && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('portfolio')}
-                  title="Net worth change vs. last month"
-                  className={`inline-flex items-center gap-1 rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
-                    netWorthDelta.diff === 0
-                      ? 'text-[#514E66] dark:bg-[rgba(213,207,255,0.10)] dark:text-[#C4BCE4]'
-                      : netWorthDelta.diff > 0
-                        ? 'text-cf-pos dark:bg-[var(--cf-pos-soft)] dark:hover:brightness-110'
-                        : 'text-cf-neg dark:bg-[var(--cf-neg-soft)] dark:hover:brightness-110'
-                  }`}
-                >
-                  {netWorthDelta.diff >= 0 ? (
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  ) : (
-                    <TrendingDown className="h-3.5 w-3.5" />
-                  )}
-                  <span>{formatPercent(netWorthDelta.pct, true)}</span>
-                  <span className="hidden sm:inline font-normal opacity-80">vs last mo</span>
-                </button>
+                <Tooltip label="Net worth change vs. last month">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('portfolio')}
+                    className={`inline-flex items-center gap-1 rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                      netWorthDelta.diff === 0
+                        ? 'text-[#514E66] dark:bg-[rgba(213,207,255,0.10)] dark:text-[#C4BCE4]'
+                        : netWorthDelta.diff > 0
+                          ? 'text-cf-pos dark:bg-[var(--cf-pos-soft)] dark:hover:brightness-110'
+                          : 'text-cf-neg dark:bg-[var(--cf-neg-soft)] dark:hover:brightness-110'
+                    }`}
+                  >
+                    {netWorthDelta.diff >= 0 ? (
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    ) : (
+                      <TrendingDown className="h-3.5 w-3.5" />
+                    )}
+                    <span>{formatPercent(netWorthDelta.pct, true)}</span>
+                    <span className="hidden sm:inline font-normal opacity-80">vs last mo</span>
+                  </button>
+                </Tooltip>
               )}
             </div>
 
@@ -1083,21 +1125,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
                   isShortfall
                     ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.14)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.32)] text-[#9B2233] dark:text-[#FCA5A5]'
-                    : 'safe-to-spend-lilac bg-white/82 dark:bg-[#C9C1F6] border-brand-ink/[0.12] dark:border-transparent'
+                    : 'safe-to-spend-lilac bg-white/82 dark:bg-[rgba(213,207,255,0.08)] border-brand-ink/[0.12] dark:border-[rgba(213,207,255,0.14)]'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <Sparkles
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#372A85]'
+                        isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#D5CFFF]'
                       }`}
                     />
                     <span
                       className={`font-medium ${
                         isShortfall
                           ? 'text-[#9B2233] dark:text-[#FCA5A5]'
-                          : 'text-[#3B3654] dark:text-[#302659]'
+                          : 'text-[#3B3654] dark:text-[#C4BCE4]'
                       }`}
                     >
                       {isShortfall ? 'Shortfall' : 'Safe to Spend'}
@@ -1106,7 +1148,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       className={`tabular-nums font-semibold ${
                         isShortfall
                           ? 'text-[#9B2233] dark:text-[#FECACA]'
-                          : 'text-[#1E1D26] dark:text-[#1B1533]'
+                          : 'text-[#1E1D26] dark:text-[#F4F3FA]'
                       }`}
                     >
                       <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
@@ -1120,7 +1162,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       setSafeMathOpen((v) => !v);
                     }}
                     className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline shrink-0 ${
-                      isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#372A85]'
+                      isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#D5CFFF]'
                     }`}
                   >
                     <span>
@@ -1140,7 +1182,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         style={{width: `${shortfallProgressPct}%`}}
                       />
                     </div>
-                    <p className="text-[11px] opacity-90">
+                    <p className="text-[11px] opacity-90 text-pretty">
                       Bills before payday exceed liquid cash by{' '}
                       <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />.
                     </p>
@@ -1152,7 +1194,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
                       isShortfall
                         ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
-                        : 'border-black/[0.06] dark:border-[#1B1533]/[0.14] text-[#514E66] dark:text-[#302659]'
+                        : 'border-black/[0.06] dark:border-[rgba(213,207,255,0.14)] text-[#514E66] dark:text-[#BDB5DC]'
                     }`}
                   >
                     <span>
@@ -1246,7 +1288,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                 triggerHaptic('selection');
                                 setFilterAccountId(selected ? null : account.id);
                               }}
-                              className={`flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
+                              className={`min-w-0 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
                                 selected
                                   ? 'bg-white dark:bg-[rgba(213,207,255,0.22)] ring-2 ring-brand-ink'
                                   : 'bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.09)] dark:hover:bg-[rgba(213,207,255,0.15)]'
@@ -1328,7 +1370,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {routines.length > 0 ? (
-          <div className="mobile-h-scroll snap-x snap-proximity flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <div className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex gap-2 overflow-x-auto pb-1 pr-6 no-scrollbar">
             {routines.map((routine) => {
               const total = getRoutineTotal(routine);
               return (
@@ -1336,20 +1378,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={routine.id}
                   type="button"
                   onClick={() => handleRunRoutine(routine)}
-                  className="snap-start shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#141417] pl-2.5 pr-3 py-2"
+                  className="snap-start shrink-0 max-w-[230px] inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] pl-2.5 pr-3 py-2"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
                     <CategoryIcon icon={routine.icon} className="h-3.5 w-3.5" />
                   </span>
-                  <div className="text-left">
-                    <p className="text-xs font-semibold leading-tight text-[#141224] dark:text-[#F4F3FB]">
+                  <div className="min-w-0 text-left">
+                    <p
+                      title={routine.name}
+                      className="text-xs font-semibold leading-tight truncate text-[#141224] dark:text-[#F4F3FB]"
+                    >
                       {routine.name}
                     </p>
                     <p className="text-[10px] text-[#76728C] dark:text-[#9A95B5] tabular-nums">
                       <LiveMoney amount={total} currency={currency} whole />
                     </p>
                   </div>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Play className="h-2.5 w-2.5" weight="fill" />
                   </span>
                 </button>
@@ -1422,7 +1467,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('receivables')}
-              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-[#1F7A5A]/20 bg-[#EEF9F3] dark:bg-[#132920] px-3.5 py-2 text-xs font-semibold text-[#187954] dark:text-[#6EE7B7]"
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-[var(--cf-pos)]/20 bg-cf-pos-soft px-3.5 py-2 text-xs font-semibold text-cf-pos"
             >
               <span className="inline-flex items-center gap-2">
                 <Banknote className="h-3.5 w-3.5" />
@@ -1471,11 +1516,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setFilterAccountId(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90"
+                  title={`Clear filter: ${activeFilterAccount.name}`}
+                  className="inline-flex max-w-[180px] sm:max-w-[240px] items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90"
                 >
-                  <span>{activeFilterAccount.name}</span>
-                  <span>Clear</span>
-                  <X className="h-3 w-3" />
+                  <span className="truncate">{activeFilterAccount.name}</span>
+                  <span className="shrink-0">Clear</span>
+                  <X className="h-3 w-3 shrink-0" />
                 </button>
               )}
             </div>
@@ -1490,7 +1536,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           {groupedRecentActivity.groups.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <p className="text-sm font-medium text-[#514E66] dark:text-[#A39EB8]">
+              <p className="text-sm font-medium text-[#514E66] dark:text-[#A39EB8] text-pretty">
                 {activeFilterAccount
                   ? `No recent entries for ${activeFilterAccount.name}.`
                   : 'No transactions logged yet.'}
@@ -1552,8 +1598,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                               </span>
                             )}
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <p className="text-xs sm:text-sm font-semibold truncate text-[#141224] dark:text-[#F4F3FB]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <p
+                                  dir="auto"
+                                  title={tx.merchant}
+                                  className="text-xs sm:text-sm font-semibold truncate text-[#141224] dark:text-[#F4F3FB]"
+                                >
                                   {tx.merchant}
                                 </p>
                                 {tx.note && (
@@ -1562,8 +1612,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#76728C] dark:text-[#8E89A8]">
-                                <span className="truncate">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#76728C] dark:text-[#8E89A8] min-w-0">
+                                <span
+                                  title={tx.accountName || tx.categoryName || 'Uncategorized'}
+                                  className="truncate max-w-full"
+                                >
                                   {tx.accountName || tx.categoryName || 'Uncategorized'}
                                 </span>
                                 {timeStr && (
@@ -1600,7 +1653,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                 />
                               </p>
                               {typeof tx.cashback === 'number' && tx.cashback > 0 && (
-                                <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7]">
+                                <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-cf-pos">
                                   <Gift className="h-2.5 w-2.5" />
                                   <LiveMoney amount={tx.cashback} currency={txCurr} prefix="+" />
                                 </p>
@@ -1610,23 +1663,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             {showMemberAvatar && (
                               <span
                                 title={actorName}
-                                className={`hidden sm:inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
+                                className={`hidden sm:inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
                               >
                                 {getInitials(actorName)}
                               </span>
                             )}
 
                             {!isReconciliation && (
-                              <button
-                                type="button"
-                                onClick={(e) => void handleLogAgain(e, tx)}
-                                disabled={duplicatingTxId === tx.id}
-                                aria-label={`Duplicate ${tx.merchant} for today`}
-                                title="Duplicate for today"
-                                className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] dark:text-[#9A9AA3] hover:bg-accent hover:text-brand-ink transition"
+                              <Tooltip
+                                label={
+                                  justDuplicatedTxId === tx.id
+                                    ? 'Logged for today'
+                                    : 'Duplicate for today'
+                                }
                               >
-                                <Copy className="h-3.5 w-3.5" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => void handleLogAgain(e, tx)}
+                                  disabled={duplicatingTxId === tx.id}
+                                  aria-label={`Duplicate ${tx.merchant} for today`}
+                                  className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] dark:text-[#9A9AA3] sm:opacity-50 sm:group-hover:opacity-100 sm:hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-brand-ink transition-[opacity,background-color,color] duration-150"
+                                >
+                                  <span className="icon-morph-stack">
+                                    <span data-hidden={justDuplicatedTxId === tx.id ? 'true' : undefined}>
+                                      <Copy className="h-3.5 w-3.5" />
+                                    </span>
+                                    <span data-hidden={justDuplicatedTxId === tx.id ? undefined : 'true'}>
+                                      <Check className="h-3.5 w-3.5 text-cf-pos" weight="bold" />
+                                    </span>
+                                  </span>
+                                </button>
+                              </Tooltip>
                             )}
                           </div>
                         </div>
@@ -1660,7 +1727,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
-                className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-3 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2] hover:border-brand-ink/55 transition"
+                className="w-full flex items-center justify-between gap-2 rounded-xl border border-dashed border-brand-ink/30 bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-3.5 py-3 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2] hover:border-brand-ink/55 transition"
               >
                 <span className="inline-flex items-center gap-2">
                   <Plus className="h-4 w-4 text-brand-ink" />
@@ -1677,7 +1744,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       key={routine.id}
                       type="button"
                       onClick={() => handleRunRoutine(routine)}
-                      className="w-full flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] hover:bg-accent/70 dark:hover:bg-[#231E3E] px-3.5 py-2.5 text-left transition"
+                      className="w-full flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[#191629] hover:bg-accent/70 dark:hover:bg-[#231E3E] px-3.5 py-2.5 text-left transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
@@ -1713,7 +1780,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('receivables')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[#187954] dark:text-[#6EE7B7] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-cf-pos hover:underline"
                 >
                   <Banknote className="h-3.5 w-3.5" />
                   <span>Owed: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /></span>
@@ -1738,7 +1805,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {dueSoonBills.slice(0, 3).map((bill) => (
                   <div
                     key={bill.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8F7FC] dark:bg-[#191629] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[#191629] px-3 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <MerchantLogo

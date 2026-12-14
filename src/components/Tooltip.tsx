@@ -241,17 +241,25 @@ export const Tooltip: React.FC<TooltipProps> = ({
       if (next) setCoords(next);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        requestClose();
+      }
+    };
+    const handleWindowBlur = () => {
+      closeImmediate();
     };
     window.addEventListener('scroll', handleScrollOrResize, {capture: true, passive: true});
     window.addEventListener('resize', handleScrollOrResize);
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('blur', handleWindowBlur);
     return () => {
       window.removeEventListener('scroll', handleScrollOrResize, true);
       window.removeEventListener('resize', handleScrollOrResize);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [open, computeCoords, requestClose]);
+  }, [open, computeCoords, requestClose, closeImmediate]);
 
   if (!isValidElement(children)) return children;
 

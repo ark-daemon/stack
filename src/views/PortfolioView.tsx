@@ -218,7 +218,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         assetRows.push({
           id: `fx_${fx.id}`,
           name: `${fx.foreignCurrency} Cash (${fx.location || 'Forex'})`,
-          sub: `${fx.amount.toLocaleString()} ${fx.foreignCurrency}`,
+          sub: `${new Intl.NumberFormat('en-US', {maximumFractionDigits: 4}).format(fx.amount)} ${fx.foreignCurrency}`,
           amount: convertToBase(fx.amount, fx.foreignCurrency),
           tier: 'liquid',
           kind: 'forex',
@@ -585,32 +585,33 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <p className="mt-1 money-hero text-[clamp(1.65rem,7.2vw,2.75rem)] sm:text-5xl leading-[1.12] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words">
               <AnimatedCurrency value={breakdown.netWorth} currency={currency} masked={privacyMode} />
             </p>
-            {!privacyMode && (
-              <div
-                className={`mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-medium tabular-nums ${
-                  periodStats.isPositive
-                    ? 'text-cf-pos'
-                    : 'text-cf-neg'
-                }`}
-              >
-                {periodStats.isPositive ? (
-                  <TrendingUp className="h-4 w-4 shrink-0" />
-                ) : (
-                  <TrendingDown className="h-4 w-4 shrink-0" />
-                )}
-                <span>
-                  <MoneyText value={fmt(periodStats.diff, {signed: true})} />
+            <div
+              aria-hidden={privacyMode}
+              className={`mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-medium tabular-nums ${
+                privacyMode ? 'invisible select-none' : ''
+              } ${
+                periodStats.isPositive
+                  ? 'text-cf-pos'
+                  : 'text-cf-neg'
+              }`}
+            >
+              {periodStats.isPositive ? (
+                <TrendingUp className="h-4 w-4 shrink-0" />
+              ) : (
+                <TrendingDown className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                <MoneyText value={fmt(periodStats.diff, {signed: true})} />
+              </span>
+              {periodStats.pct !== null && (
+                <span className="font-semibold">
+                  ({formatPercent(periodStats.pct, true)})
                 </span>
-                {periodStats.pct !== null && (
-                  <span className="font-semibold">
-                    ({formatPercent(periodStats.pct, true)})
-                  </span>
-                )}
-                <span className="font-sans text-xs font-normal text-[#738291] dark:text-[#9A9AA3]">
-                  · vs {periodStats.startLabel}
-                </span>
-              </div>
-            )}
+              )}
+              <span className="font-sans text-xs font-normal text-[#738291] dark:text-[#9A9AA3]">
+                · vs {periodStats.startLabel}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-7 sm:inline-flex rounded-2xl surface-recessed filter-track-compact p-1 w-full sm:w-auto shrink-0">
@@ -761,7 +762,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         </div>
 
         {investmentsEnabled && (
-          <div className="surface-card rounded-[24px] p-4 sm:p-5">
+          <div className="surface-card min-w-0 rounded-[24px] p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF3FA] dark:bg-[#15283A] text-[#2563A8] dark:text-[#75B4F8]">
@@ -803,7 +804,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
         )}
 
-        <div className="surface-card rounded-[24px] p-4 sm:p-5">
+        <div className="surface-card min-w-0 rounded-[24px] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E5] dark:bg-[#2F2312] text-[#B87318] dark:text-[#F0B95B]">

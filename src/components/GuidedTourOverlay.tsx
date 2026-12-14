@@ -357,7 +357,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                       }}
                       transition={
                         prefersReduced
-                          ? {duration: 0.1}
+                          ? {duration: 0}
                           : {type: 'spring', stiffness: 420, damping: 34}
                       }
                       fill="black"
@@ -561,7 +561,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           </kbd>
                         )}
                       </div>
-                      <h3 className="mt-0.5 font-display text-base font-bold text-[#141224] dark:text-[#F3F2FA] truncate">
+                      <h3 className="mt-0.5 font-display text-base font-semibold text-[#141224] dark:text-[#F3F2FA] truncate">
                         {step.title}
                       </h3>
                     </div>
@@ -581,14 +581,13 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                 <AnimatePresence initial={false}>
                   {jumpOpen && (
                     <motion.div
-                      initial={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0, scale: 0.97}}
-                      animate={prefersReduced ? {opacity: 1} : {opacity: 1, height: 'auto', scale: 1}}
-                      exit={prefersReduced ? {opacity: 0} : {opacity: 0, height: 0, scale: 0.97}}
+                      initial={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4, scale: 0.97}}
+                      animate={prefersReduced ? {opacity: 1} : {opacity: 1, y: 0, scale: 1}}
+                      exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4, scale: 0.97}}
                       transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                       style={{transformOrigin: 'top left'}}
-                      className="overflow-hidden"
                     >
-                      <div className="max-h-48 overflow-y-auto rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-1.5 space-y-0.5">
+                      <div className="max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-1.5 space-y-0.5">
                         {LIVE_TOUR_STEPS.map((item, idx) => {
                           const Icon = item.icon;
                           const active = idx === safeIdx;

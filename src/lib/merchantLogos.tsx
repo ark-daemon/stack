@@ -646,7 +646,7 @@ export const MerchantLogo: React.FC<MerchantLogoProps> = ({
       <span
         data-merchant-domain={spec.domain}
         data-logo-layer="cdn"
-        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none bg-white dark:bg-[#1E1B30] ring-1 ring-inset ring-[#15102A]/[0.08] dark:ring-white/[0.12] ${dims.box} ${className}`}
+        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none bg-white ring-1 ring-inset ring-[#15102A]/[0.08] dark:ring-white/[0.16] ${dims.box} ${className}`}
       >
         <img
           src={cdnUrl}

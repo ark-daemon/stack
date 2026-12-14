@@ -22,6 +22,7 @@ import {MoneyText} from '../components/MoneyText';
 import {PocketModal} from '../components/PocketModal';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SpaceDropdown} from '../components/SpaceDropdown';
+import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {
@@ -38,6 +39,7 @@ import {
   type NavTab,
   type Pocket,
   type ScopeFilter,
+  type Transaction,
 } from '../types/finance';
 
 interface AccountsViewProps {
@@ -243,12 +245,39 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     setPocketModalOpen(true);
   };
 
+  const pocketsByAccount = useMemo(() => {
+    const map = new Map<string, Pocket[]>();
+    for (const p of pockets) {
+      const list = map.get(p.accountId);
+      if (list) list.push(p);
+      else map.set(p.accountId, [p]);
+    }
+    return map;
+  }, [pockets]);
+
+  const txByAccount = useMemo(() => {
+    const map = new Map<string, Transaction[]>();
+    for (const t of transactions) {
+      if (t.accountId) {
+        const list = map.get(t.accountId);
+        if (list) list.push(t);
+        else map.set(t.accountId, [t]);
+      }
+      if (t.toAccountId && t.toAccountId !== t.accountId) {
+        const list = map.get(t.toAccountId);
+        if (list) list.push(t);
+        else map.set(t.toAccountId, [t]);
+      }
+    }
+    return map;
+  }, [transactions]);
+
   const renderAccountCard = (acc: Account) => {
     const isOwner = !user || acc.ownerId === user.uid;
     const accPockets =
-      acc.scope !== 'together' ? pockets.filter((p) => p.accountId === acc.id) : [];
+      acc.scope !== 'together' ? (pocketsByAccount.get(acc.id) ?? []) : [];
     const pocketsSum = accPockets.reduce((sum, p) => sum + p.balance, 0);
-    const allAccTx = transactions.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id);
+    const allAccTx = txByAccount.get(acc.id) ?? [];
     const accLedger = allAccTx.slice(0, 4);
     const extraTxCount = Math.max(0, allAccTx.length - accLedger.length);
     const isExpanded = expandedAccountId === acc.id;
@@ -639,7 +668,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           <span
                             className={`shrink-0 font-medium tabular-nums ${
                               isPositive
-                                ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                                ? 'text-cf-pos'
                                 : 'text-[#111820] dark:text-[#F1F5F9]'
                             }`}
                           >
@@ -982,7 +1011,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <span
                       className={`shrink-0 font-medium tabular-nums ${
                         isPositive
-                          ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                          ? 'text-cf-pos'
                           : 'text-[#111820] dark:text-[#F1F5F9]'
                       }`}
                     >
@@ -1111,7 +1140,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </div>
               </div>
               {card.note && (
-                <p className="text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6]">{card.note}</p>
+                <p className="text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6] break-words [overflow-wrap:anywhere]">
+                  {card.note}
+                </p>
               )}
             </div>
           )}
@@ -1163,15 +1194,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </div>
 
             {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('credit_cards')}
-                aria-label={`Manage ${card.name} in Credit Cards`}
-                title="Manage in Credit Cards"
-                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
+              <Tooltip label="Manage in Credit Cards">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('credit_cards')}
+                  aria-label={`Manage ${card.name} in Credit Cards`}
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                </button>
+              </Tooltip>
             )}
           </div>
 

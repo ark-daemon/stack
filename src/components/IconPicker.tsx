@@ -153,6 +153,8 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                       placeholder="Search icons..."
                       aria-label="Search icons"
                       enterKeyHint="search"
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141417] pl-8 pr-7 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
                     />
                     {search && (

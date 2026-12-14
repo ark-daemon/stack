@@ -16,6 +16,7 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
@@ -121,6 +122,7 @@ export interface DesktopSidebarProps {
   onOpenSpaceSwitcher: () => void;
   onToggleTheme: () => void;
   onOpenTrackMore: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 const SidebarDueSoonBadge: React.FC = React.memo(() => {
@@ -156,7 +158,7 @@ const SidebarOpenReceivablesBadge: React.FC = React.memo(() => {
   }, [receivables]);
   if (count <= 0) return null;
   return (
-    <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-bold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+    <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-cf-pos-soft px-1.5 text-[10px] font-bold tabular-nums text-cf-pos">
       {count}
     </span>
   );
@@ -177,6 +179,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   onOpenSpaceSwitcher,
   onToggleTheme,
   onOpenTrackMore,
+  onOpenCommandPalette,
 }) => {
   const [prefs, setPrefs] = useState<SidebarPrefs>(readSidebarPrefs);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -274,7 +277,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
     <aside
       aria-label="Desktop navigation"
       data-desktop-sidebar
-      className="hidden lg:flex lg:flex-col fixed inset-y-0 left-0 z-30 w-[240px] shrink-0 bg-white dark:bg-[#141417] border-r border-[#ECEBF5] dark:border-white/[0.07]"
+      className="hidden lg:flex lg:flex-col fixed inset-y-0 left-0 z-30 w-[240px] shrink-0 bg-white dark:bg-[var(--surface-card)] border-r border-[#ECEBF5] dark:border-[var(--border-subtle)]"
     >
       {/* Top Section: Brand + Space Switcher + Primary CTA */}
       <div className="shrink-0 px-3.5 pt-4 pb-3 space-y-2.5 border-b border-[rgba(23,21,46,0.08)] dark:border-white/[0.06]">
@@ -308,7 +311,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           }}
           aria-label="Switch active space"
           title={togetherSpace ? togetherSpace.name : 'Personal (Just Me)'}
-          className="w-full min-h-[36px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
+          className="w-full min-h-[36px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-[var(--border-subtle)] bg-[#F8F8FC] dark:bg-[var(--surface-recessed)] px-2.5 text-xs font-medium text-[#1E1D26] dark:text-[#E5E3F5] hover:border-brand-ink/40 transition-colors"
         >
           <span className="flex items-center gap-2 min-w-0">
             {togetherSpace ? (
@@ -336,12 +339,38 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           <Plus className="h-4 w-4" weight="bold" />
           <span>Log Entry</span>
         </button>
+
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            data-trigger="command-palette"
+            onClick={() => {
+              triggerHaptic('selection');
+              onOpenCommandPalette();
+            }}
+            className="w-full min-h-[34px] pointer-coarse:min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-[var(--border-subtle)] bg-[#F8F8FC]/85 dark:bg-[var(--surface-recessed)] px-2.5 text-xs text-[#6E6C7A] dark:text-[#8E89A8] hover:border-brand-ink/35 hover:text-[#1E1D26] dark:hover:text-[#E5E3F5] transition-colors"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Search className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="truncate">Quick jump…</span>
+            </span>
+            <kbd className="shrink-0 rounded-md border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5E5B70] dark:text-[#B4B0C8]">
+              ⌘K
+            </kbd>
+          </button>
+        )}
       </div>
 
       {/* Scrollable Navigation Groups: Core · Plan & Tools · Track More */}
       <nav
         aria-label="Primary navigation"
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3.5 space-y-5"
+        style={{
+          WebkitMaskImage:
+            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%)',
+          maskImage:
+            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%)',
+        }}
       >
         {/* Group 1: Core */}
         <div className="space-y-0.5">
@@ -495,7 +524,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
       </nav>
 
       {/* Grounded Profile & Controls Footer */}
-      <div className="shrink-0 p-2.5 border-t border-[rgba(23,21,46,0.08)] dark:border-white/[0.07] bg-white dark:bg-[#141417]">
+      <div className="shrink-0 p-2.5 border-t border-[rgba(23,21,46,0.08)] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)]">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -536,13 +565,16 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
               data-sidebar-theme-btn
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[#0E0E11] border border-[var(--border-subtle)] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[#1B1B24]"
+              className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F4FA] dark:bg-[var(--surface-recessed)] border border-[var(--border-subtle)] text-[#4A4858] dark:text-[#D9D6EC] hover:bg-accent hover:text-brand-ink dark:hover:bg-[var(--surface-elevated)]"
             >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              <span className="icon-morph-stack">
+                <span data-hidden={theme === 'dark' ? undefined : 'true'}>
+                  <Sun className="h-4 w-4" />
+                </span>
+                <span data-hidden={theme === 'dark' ? 'true' : undefined}>
+                  <Moon className="h-4 w-4" />
+                </span>
+              </span>
             </button>
           </Tooltip>
         </div>
@@ -588,10 +620,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                 <div
                   key={item.key}
                   data-customize-row={item.key}
-                  className={`flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${
                     isHidden
                       ? 'bg-[#F8F7FC]/60 dark:bg-white/[0.02] opacity-60'
-                      : 'bg-[#F8F7FC] dark:bg-[#0E0E11]'
+                      : 'bg-[#F8F7FC] dark:bg-[var(--surface-recessed)]'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
@@ -609,7 +641,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                         disabled={idx === 0}
                         onClick={() => moveTool(item.key, -1)}
                         aria-label={`Move ${item.label} up`}
-                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30"
+                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[6px] text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[var(--surface-elevated)] disabled:opacity-30"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -621,7 +653,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                         disabled={idx === orderedTools.length - 1}
                         onClick={() => moveTool(item.key, 1)}
                         aria-label={`Move ${item.label} down`}
-                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30"
+                        className="flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[6px] text-[#514E66] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[var(--surface-elevated)] disabled:opacity-30"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -633,9 +665,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
                         aria-pressed={!isHidden}
                         aria-label={isHidden ? `Show ${item.label}` : `Hide ${item.label}`}
                         onClick={() => toggleToolVisibility(item.key)}
-                        className={`flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-lg ${
+                        className={`flex h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[6px] ${
                           isHidden
-                            ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[#1C1C21]'
+                            ? 'text-[#9A95B2] hover:text-brand-ink hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
                             : 'text-brand-ink bg-accent/70 hover:bg-accent'
                         }`}
                       >

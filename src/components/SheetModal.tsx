@@ -100,7 +100,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 min-h-[44px] select-none touch-none bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md ${
+          className={`shrink-0 min-h-[44px] select-none touch-none sm:touch-auto bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -116,11 +116,18 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
           <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-2.5 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F1F5F9] truncate">
+              <h2
+                dir="auto"
+                title={displayTitle}
+                className="text-base sm:text-lg font-semibold tracking-[-0.015em] text-[#111820] dark:text-[#F1F5F9] truncate"
+              >
                 {displayTitle}
               </h2>
               {displaySubtitle && (
-                <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p
+                  dir="auto"
+                  className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] text-pretty break-words [overflow-wrap:anywhere]"
+                >
                   {displaySubtitle}
                 </p>
               )}
@@ -129,7 +136,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.07] transition-colors"
+              className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.07] transition-colors"
             >
               <X className="h-5 w-5" />
             </button>

@@ -593,7 +593,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
 
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C1C21] gap-0.5"
-              onMouseLeave={() => setHoveredSlice(null)}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') setHoveredSlice(null);
+              }}
             >
               {summary.slices.map((slice) => {
                 const isSelected = classFilter === slice.assetClass;
@@ -603,7 +605,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     key={slice.assetClass}
                     type="button"
                     aria-label={`${slice.meta.label}: ${formatPercent(slice.pct)}`}
-                    onMouseEnter={() => setHoveredSlice(slice.assetClass)}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredSlice(slice.assetClass);
+                    }}
                     onFocus={() => setHoveredSlice(slice.assetClass)}
                     onBlur={() => setHoveredSlice(null)}
                     onClick={() => {
@@ -631,8 +635,12 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   <button
                     key={slice.assetClass}
                     type="button"
-                    onMouseEnter={() => setHoveredSlice(slice.assetClass)}
-                    onMouseLeave={() => setHoveredSlice(null)}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredSlice(slice.assetClass);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredSlice(null);
+                    }}
                     onClick={() => {
                       triggerHaptic('selection');
                       setClassFilter((prev) =>
@@ -777,7 +785,10 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {h.symbol && (
-                                <span className="hidden sm:inline-flex shrink-0 rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tight text-brand-ink">
+                                <span
+                                  title={h.symbol}
+                                  className="hidden sm:inline-flex shrink-0 max-w-[120px] truncate rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tight text-brand-ink"
+                                >
                                   {h.symbol}
                                 </span>
                               )}
@@ -795,14 +806,14 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                   {h.symbol}
                                 </span>
                               )}
-                              <span className="leading-snug">
+                              <span className="leading-snug break-words [overflow-wrap:anywhere] min-w-0">
                                 {h.institution ? `${h.institution} · ` : `${meta.shortLabel} · `}
                                 {item.usesUnits && !privacyMode ? (
                                   <>
                                     {h.quantity.toLocaleString('en-US', {
                                       maximumFractionDigits: 6,
                                     })}{' '}
-                                    units
+                                    {h.quantity === 1 ? 'unit' : 'units'}
                                     {item.avgBuyNative !== null && (
                                       <>
                                         {' '}
@@ -979,7 +990,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 </div>
               </div>
               {selectedItem.holding.note && (
-                <p className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs text-[#4E5D6C] dark:text-[#9AA8B6] break-words [overflow-wrap:anywhere]">
                   {selectedItem.holding.note}
                 </p>
               )}
@@ -1016,8 +1027,11 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   disabled={busyDetailAction !== null}
                   className="btn-primary min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap disabled:opacity-60"
                 >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{busyDetailAction === 'price' ? 'Saving…' : 'Update'}</span>
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  <span className="btn-label-stack">
+                    <span data-hidden={busyDetailAction === 'price' ? 'true' : undefined}>Update</span>
+                    <span data-hidden={busyDetailAction === 'price' ? undefined : 'true'}>Saving…</span>
+                  </span>
                 </button>
               </div>
             </form>

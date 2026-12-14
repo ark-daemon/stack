@@ -27,6 +27,7 @@ import {toast} from 'sonner';
 import {computeNextPaydayDate} from '../lib/financeMetrics';
 import {getRoutineTotal} from '../lib/routines';
 import {
+  formatAppDate,
   formatCurrency,
   formatMonthLabel,
   formatRelativeDate,
@@ -337,7 +338,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     overdue
                       ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
                       : isIncome
-                        ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                        ? 'bg-cf-pos-soft text-cf-pos'
                         : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
                   }`}
                 >
@@ -353,7 +354,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   : overdue
                     ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
                     : isIncome
-                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+                      ? 'bg-cf-pos-soft text-cf-pos'
                       : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
               }`}
             >
@@ -388,7 +389,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           <span
             className={`text-sm font-medium tabular-nums whitespace-nowrap ${
               isIncome
-                ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                ? 'text-cf-pos'
                 : 'text-[#1E1D26] dark:text-[#F2F1FA]'
             }`}
           >
@@ -404,7 +405,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               <div className="inline-flex items-center gap-1.5 shrink-0">
                 <span
                   data-paid-badge={item.id}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-[#EAF5F0] dark:bg-[#132C23] border border-[#1F7A5A]/15 dark:border-[#4ADEA8]/20 px-3 text-xs font-semibold text-[#1F7A5A] dark:text-[#4ADEA8] whitespace-nowrap"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-cf-pos-soft border border-[var(--cf-pos)]/20 px-3 text-xs font-semibold text-cf-pos whitespace-nowrap"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   {isIncome ? `Received · ${currentMonthShort}` : `Paid for ${currentMonthShort}`}
@@ -417,7 +418,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[#1B1B20] px-2.5 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#242429] disabled:opacity-50 transition whitespace-nowrap"
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
-                  {revertingId === item.id ? 'Undoing…' : 'Undo'}
+                  <span className="btn-label-stack">
+                    <span data-hidden={revertingId === item.id ? 'true' : undefined}>Undo</span>
+                    <span data-hidden={revertingId === item.id ? undefined : 'true'}>Undoing…</span>
+                  </span>
                 </button>
               </div>
             ) : (
@@ -429,7 +433,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F4F3FA] dark:bg-[#1B1B20] px-3.5 text-xs font-medium text-[#2B2840] dark:text-[#E5E5EC] hover:bg-primary hover:text-primary-foreground hover:border-transparent dark:hover:bg-[#25252C] disabled:opacity-50 transition whitespace-nowrap shrink-0"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                {payingId === item.id ? 'Logging…' : isIncome ? 'Log Received' : 'Mark Paid'}
+                <span className="btn-label-stack">
+                  <span data-hidden={payingId === item.id ? 'true' : undefined}>
+                    {isIncome ? 'Log Received' : 'Mark Paid'}
+                  </span>
+                  <span data-hidden={payingId === item.id ? undefined : 'true'}>Logging…</span>
+                </span>
               </button>
             ))}
         </div>
@@ -492,14 +501,15 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 if (sectionTab !== 'bills') triggerHaptic('selection');
                 setSectionTab('bills');
               }}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'bills'
                   ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
               }`}
             >
-              <Repeat className="h-3.5 w-3.5" />
-              <span>Scheduled Bills</span>
+              <Repeat className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Bills</span>
+              <span className="hidden sm:inline">Scheduled Bills</span>
             </button>
             <button
               type="button"
@@ -509,14 +519,15 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 if (sectionTab !== 'routines') triggerHaptic('selection');
                 setSectionTab('routines');
               }}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition-colors ${
                 sectionTab === 'routines'
                   ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
               }`}
             >
-              <Layers className="h-3.5 w-3.5" />
-              <span>1-Tap Routines ({routines.length})</span>
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Routines ({routines.length})</span>
+              <span className="hidden sm:inline">1-Tap Routines ({routines.length})</span>
             </button>
           </div>
 
@@ -625,7 +636,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                       setDraggingRoutineId(null);
                       setDragOverRoutineId(null);
                     }}
-                    className={`rounded-2xl border p-4 space-y-3 transition ${
+                    className={`min-w-0 rounded-2xl border p-4 space-y-3 transition ${
                       isDragOver
                         ? 'border-brand-ink bg-accent/40'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]'
@@ -645,7 +656,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                           <CategoryIcon icon={routine.icon} className="h-4.5 w-4.5" />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate text-[#111820] dark:text-[#F1F5F9]">
+                          <p
+                            dir="auto"
+                            title={routine.name}
+                            className="text-sm font-semibold truncate text-[#111820] dark:text-[#F1F5F9]"
+                          >
                             {routine.name}
                           </p>
                           <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
@@ -691,8 +706,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
-                      <p className="truncate text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#15102A]/[0.05] dark:border-white/[0.06] min-w-0">
+                      <p
+                        title={routine.legs.map((l) => l.label).join(' + ')}
+                        className="truncate text-[11px] text-[#738291] dark:text-[#8A99A8] min-w-0"
+                      >
                         {routine.legs.map((l) => l.label).join(' + ')}
                       </p>
                       <button
@@ -746,7 +764,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Monthly Bills Run Rate</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
-            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words"
           >
             <span className="xl:hidden">
               <MoneyText
@@ -757,7 +775,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               />
             </span>
             <span className="hidden xl:inline">
-              <MoneyText value={formatCurrency(summary.monthlyBills, currency, {masked: privacyMode})} />
+              <MoneyText
+                value={formatCurrency(summary.monthlyBills, currency, {
+                  compact: Math.abs(summary.monthlyBills) >= 100_000_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
           </p>
         </div>
@@ -765,7 +788,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           <p className="text-xs font-medium text-[#6E6C7A] dark:text-[#6E7E8F]">12-Month Commitment</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.annualBills, currency)}
-            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] truncate"
+            className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words"
           >
             <span className="xl:hidden">
               <MoneyText
@@ -776,7 +799,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               />
             </span>
             <span className="hidden xl:inline">
-              <MoneyText value={formatCurrency(summary.annualBills, currency, {masked: privacyMode})} />
+              <MoneyText
+                value={formatCurrency(summary.annualBills, currency, {
+                  compact: Math.abs(summary.annualBills) >= 100_000_000,
+                  masked: privacyMode,
+                })}
+              />
             </span>
           </p>
         </div>
@@ -940,7 +968,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 return (
                   <div
                     key={cell.day}
-                    className={`min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
+                    className={`min-w-0 min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
                       isSelected
                         ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0E0E11]'
                         : isToday
@@ -1067,7 +1095,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                       {selectedDay !== null
-                        ? `${new Date(`${monthKey}-${String(selectedDay).padStart(2, '0')}T00:00:00`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})} (${itemsToShow.length})`
+                        ? `${formatAppDate(`${monthKey}-${String(selectedDay).padStart(2, '0')}`, {style: 'full'})} (${itemsToShow.length})`
                         : `All Scheduled in ${formatMonthLabel(monthKey, true)} (${itemsToShow.length})`}
                     </h3>
                     {selectedDay !== null && (

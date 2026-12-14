@@ -736,11 +736,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                               <div className="flex items-center gap-1.5">
                                 <span
                                   dir="auto"
+                                  title={grp.name}
                                   className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
                                 >
                                   {grp.name}
                                 </span>
-                                <span className="rounded-full bg-[#EAE6FF] dark:bg-[#242429] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#4C3F99] dark:text-[#C5BEE8]">
+                                <span className="shrink-0 rounded-full bg-[#EAE6FF] dark:bg-[#242429] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#4C3F99] dark:text-[#C5BEE8]">
                                   {grp.activeItems.length}/{grp.items.length}
                                 </span>
                               </div>
@@ -923,15 +924,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                         <button
                           key={cat.id}
                           type="button"
+                          title={cat.name}
                           onClick={() => onEditCategory(cat)}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45 transition"
+                          className="inline-flex max-w-full min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45 transition"
                         >
                           <span
-                            className={`flex h-5 w-5 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
                           >
                             <CategoryIcon icon={cat.icon} className="h-3 w-3" />
                           </span>
-                          <span>{cat.name}</span>
+                          <span className="truncate">{cat.name}</span>
                         </button>
                       );
                     })}
@@ -961,7 +963,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 lg:left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 lg:h-3.5 lg:w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
                 maxLength={LIMITS.MERCHANT_MAX}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

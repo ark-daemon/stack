@@ -339,7 +339,7 @@ export const GoalsView: React.FC = () => {
             return (
               <article
                 key={`${goal.scope ?? 'mine'}_${goal.id}`}
-                className="relative surface-card surface-interactive rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-3 sm:space-y-4"
+                className="relative surface-card surface-interactive min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-3 sm:space-y-4"
               >
                 {justCompletedId === goal.id && !prefersReducedMotion && (
                   <span
@@ -562,7 +562,7 @@ export const GoalsView: React.FC = () => {
                     onClick={() => setContribAmount(String(preset))}
                     className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
                   >
-                    +{preset.toLocaleString()}
+                    +{new Intl.NumberFormat('en-US').format(preset)}
                   </button>
                 ))}
                 {contributingGoal.targetAmount > contributingGoal.currentAmount && (

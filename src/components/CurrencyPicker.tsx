@@ -84,6 +84,8 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
           aria-label="Search currency, country, or code"
           enterKeyHint="search"
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           className="focus-ring-none w-full bg-transparent text-xs text-[#1E1D26] dark:text-[#F2F1FA] placeholder:text-[#6E6C7A] dark:placeholder:text-[#8A86A0] focus:outline-none"
         />
         {query && (

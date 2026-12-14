@@ -277,12 +277,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
           <motion.div
             ref={panelRef}
             style={panelStyle}
-            className="w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.07] dark:border-white/[0.08] p-6 pb-8 sm:pb-6 glass-sheet"
+            className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.07] dark:border-white/[0.08] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:pb-6 glass-sheet"
             onClick={(e) => e.stopPropagation()}
           >
             <div
               {...dragHandlers}
-              className={`sm:hidden pb-4 -mt-2 flex justify-center select-none touch-none ${
+              data-sheet-handle
+              className={`sm:hidden pb-4 -mt-2 flex justify-center select-none touch-none sm:touch-auto ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
@@ -353,7 +354,7 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-5 left-4 right-4 sm:right-auto z-50 flex items-center gap-2.5 rounded-2xl bg-[#B87318] px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] sm:right-auto z-50 flex items-center gap-2.5 rounded-2xl bg-[#B87318] px-4 py-2.5 text-xs font-medium text-white shadow-lg"
     >
       <WifiOff className="h-4 w-4 shrink-0" />
       <span>Offline mode: changes are cached locally and will sync automatically.</span>

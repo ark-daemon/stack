@@ -233,7 +233,7 @@ const SwipeableTxRow: React.FC<{
     const contentEl = contentRef.current;
     if (contentEl) {
       contentEl.style.willChange = isDragging ? 'transform' : '';
-      contentEl.style.transition = isDragging ? 'none' : 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1)';
+      contentEl.style.transition = isDragging ? 'none' : 'transform 150ms cubic-bezier(0.23, 1, 0.32, 1)';
       contentEl.style.transform = Math.abs(next) > 0.5 ? `translate3d(${next}px, 0, 0)` : '';
     }
     const rowEl = rowRef.current;
@@ -1269,7 +1269,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
     const calendarHeader = (
       <div
-        className={`flex items-center justify-between gap-2 min-h-[32px] ${
+        className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 min-h-[32px] ${
           variant === 'desktop' ? 'pb-3' : 'mb-3.5'
         }`}
       >
@@ -1333,16 +1333,31 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <X className="h-3 w-3" />
             </button>
           ) : calendarData.avgDailyExpense > 0 ? (
-            <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap">
+            <span
+              title={formatCurrency(calendarData.avgDailyExpense, currency, {whole: true, masked: privacyMode})}
+              className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3] whitespace-nowrap"
+            >
               Avg{' '}
               <span className="font-semibold text-[#1E1D26] dark:text-[#E5E3F5]">
-                <MoneyText
-                  value={formatCurrency(calendarData.avgDailyExpense, currency, {
-                    whole: true,
-                    masked: privacyMode,
-                  })}
-                  muteCents={false}
-                />
+                <span className="sm:hidden">
+                  <MoneyText
+                    value={formatCurrency(calendarData.avgDailyExpense, currency, {
+                      whole: true,
+                      compact: calendarData.avgDailyExpense >= 100_000,
+                      masked: privacyMode,
+                    })}
+                    muteCents={false}
+                  />
+                </span>
+                <span className="hidden sm:inline">
+                  <MoneyText
+                    value={formatCurrency(calendarData.avgDailyExpense, currency, {
+                      whole: true,
+                      masked: privacyMode,
+                    })}
+                    muteCents={false}
+                  />
+                </span>
               </span>
               /day
             </span>
@@ -1733,7 +1748,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     {!isTransfer && displayAccountName && (
                       <>
                         {displayCategoryName && <span aria-hidden="true" className="opacity-50">·</span>}
-                        <span className="inline-flex max-w-[130px] items-center gap-1 rounded-md bg-[#F1F0F6] dark:bg-[#1B1B20] px-1.5 py-0.5 text-[10px] font-medium text-[#4E5D6C] dark:text-[#C4C4CC] shrink-0">
+                        <span
+                          title={displayAccountName}
+                          className="inline-flex max-w-[130px] items-center gap-1 rounded-md bg-[#F1F0F6] dark:bg-[#1B1B20] px-1.5 py-0.5 text-[10px] font-medium text-[#4E5D6C] dark:text-[#C4C4CC] shrink-0"
+                        >
                           <Wallet className="h-2.5 w-2.5 shrink-0 opacity-70" />
                           <span className="truncate">{displayAccountName}</span>
                         </span>
@@ -1798,7 +1816,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     {spaceMembers.length > 1 && (
                       <span
                         title={actorName}
-                        className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
                       >
                         {getInitials(actorName)}
                       </span>
@@ -1847,7 +1865,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onClick={(e) => e.stopPropagation()}
               className="mt-2 ml-10 flex items-start justify-between gap-2 rounded-xl border border-brand-ink/15 bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-2 text-xs text-[#4E5D6C] dark:text-[#CBD5E1]"
             >
-              <p className="leading-relaxed whitespace-pre-wrap break-words flex-1">
+              <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1">
                 <HighlightText text={tx.note} tokens={queryTokens} />
               </p>
               <button
@@ -2288,8 +2306,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="space-y-1 border-b border-[#ECEBF5] dark:border-white/[0.08] pb-3.5 pt-0.5">
             <div className="grid grid-cols-3 gap-x-2.5 sm:gap-x-4 xl:gap-x-5 items-end min-w-0">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-                  Net Cash Flow
+                <p
+                  title="Net Cash Flow"
+                  className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
+                >
+                  <span className="sm:hidden">Net</span>
+                  <span className="hidden sm:inline">Net Cash Flow</span>
                 </p>
                 <p
                   data-activity-kpi-amount="net"
@@ -2331,8 +2353,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </div>
 
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-                  Income
+                <p
+                  title="Income"
+                  className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
+                >
+                  <span className="sm:hidden">In</span>
+                  <span className="hidden sm:inline">Income</span>
                 </p>
                 <p
                   data-activity-kpi-amount="income"
@@ -2369,8 +2395,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate">
-                      Expenses
+                    <p
+                      title="Expenses"
+                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
+                    >
+                      <span className="sm:hidden">Out</span>
+                      <span className="hidden sm:inline">Expenses</span>
                     </p>
                     {kpis.expenseDeltaPct !== null && !privacyMode && (
                       <span
@@ -2386,7 +2416,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap shrink-0">
+                  <span className="hidden sm:inline min-w-[70px] text-right text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap shrink-0">
                     {visibleTransactions.length}{' '}
                     {visibleTransactions.length === 1 ? 'entry' : 'entries'}
                   </span>
@@ -2424,6 +2454,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 </p>
               </div>
             </div>
+            <p className="sm:hidden text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8]">
+              {visibleTransactions.length}{' '}
+              {visibleTransactions.length === 1 ? 'entry' : 'entries'}
+            </p>
           </div>
 
           {/* Mobile Collapsible Calendar */}
@@ -2490,7 +2524,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   {sortBy === 'amount_desc' ? 'Highest Amount First' : 'Lowest Amount First'}
                 </span>
                 <span className="text-[11px] font-medium tabular-nums text-[#8E96A4] dark:text-[#787882]">
-                  {sortedTransactions.length} items
+                  {sortedTransactions.length}{' '}
+                  {sortedTransactions.length === 1 ? 'item' : 'items'}
                 </span>
               </div>
               <div className="space-y-0.5">
@@ -2640,7 +2675,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             No #tags logged yet. Add tags like #coffee or #commute in New Entry.
           </p>
         ) : (
-          <div className="max-h-56 overflow-y-auto space-y-0.5 pr-0.5">
+          <div className="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 pr-0.5">
             {availableTags.map(({tag, count}) => {
               const checked = selectedTags.includes(tag);
               return (

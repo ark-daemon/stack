@@ -71,7 +71,8 @@ export function formatHoursOfWork(amountBase: number, hourlyRate: number | null)
     return `~${Math.max(1, Math.round(hours * 60))}m of work`;
   }
   if (hours < 10) {
-    return `${hours.toFixed(1).replace(/\.0$/, '')} hrs of work`;
+    const label = hours.toFixed(1).replace(/\.0$/, '');
+    return `${label} ${label === '1' ? 'hr' : 'hrs'} of work`;
   }
   if (hours < 40) {
     return `${Math.round(hours)} hrs of work`;

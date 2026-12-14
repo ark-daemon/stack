@@ -19,7 +19,15 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
-import {formatCurrency, formatRelativeDate, formatShortDate, getTodayISO} from '../lib/format';
+import {
+  collapseWhitespace,
+  formatCurrency,
+  formatRelativeDate,
+  formatShortDate,
+  getInitials,
+  getTodayISO,
+  isValidIsoDate,
+} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   CURRENCIES,
@@ -29,15 +37,10 @@ import {
   type ReceivableStatus,
 } from '../types/finance';
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+const RECEIVABLES_PAGE_SIZE = 50;
 
 function getDueBadge(dueDate?: string): {label: string; tone: 'overdue' | 'soon' | 'normal'} | null {
-  if (!dueDate) return null;
+  if (!dueDate || !isValidIsoDate(dueDate)) return null;
   const today = getTodayISO();
   if (dueDate < today) {
     return {label: `Overdue · ${formatShortDate(dueDate)}`, tone: 'overdue'};
@@ -70,6 +73,7 @@ export const ReceivablesView: React.FC = () => {
   } = useFinance();
 
   const [statusTab, setStatusTab] = useState<ReceivableStatus>('open');
+  const [visibleCount, setVisibleCount] = useState(RECEIVABLES_PAGE_SIZE);
 
   // Add / Edit modal state
   const [formOpen, setFormOpen] = useState(false);
@@ -112,6 +116,10 @@ export const ReceivablesView: React.FC = () => {
   );
 
   const visibleItems = statusTab === 'open' ? openItems : settledItems;
+  const paginatedItems = useMemo(
+    () => visibleItems.slice(0, visibleCount),
+    [visibleItems, visibleCount]
+  );
 
   const totals = useMemo(() => {
     const openTotal = openItems.reduce((sum, r) => sum + convertToBase(r.amount, r.currency), 0);
@@ -402,15 +410,16 @@ export const ReceivablesView: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {visibleItems.map((item) => {
+          {paginatedItems.map((item) => {
             const dueBadge = item.status === 'open' ? getDueBadge(item.dueDate) : null;
+            const displayName = collapseWhitespace(item.personName) || 'Unnamed';
             return (
               <div
                 key={item.id}
-                className="surface-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3"
+                className="surface-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 min-w-0"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+                <div className="flex items-start justify-between gap-3 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold ${
                         item.status === 'open'
@@ -418,16 +427,20 @@ export const ReceivablesView: React.FC = () => {
                           : 'bg-[#EAE6FF] dark:bg-[#221D3A] text-[#432EA8] dark:text-[#C4B5FD]'
                       }`}
                     >
-                      {getInitials(item.personName)}
+                      {getInitials(displayName)}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
-                          {item.personName}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start gap-1.5 min-w-0">
+                        <p
+                          dir="auto"
+                          title={displayName}
+                          className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words [overflow-wrap:anywhere] min-w-0"
+                        >
+                          {displayName}
                         </p>
                         {dueBadge && (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                               dueBadge.tone === 'overdue'
                                 ? 'bg-[#FCEEEF] dark:bg-[#3A1E24] text-[#C84050] dark:text-[#F87D8A]'
                                 : dueBadge.tone === 'soon'
@@ -435,29 +448,48 @@ export const ReceivablesView: React.FC = () => {
                                   : 'bg-[#F2F0FA] dark:bg-[#1E1A33] text-[#5B5578] dark:text-[#B3ACC9]'
                             }`}
                           >
-                            <Clock className="h-2.5 w-2.5" />
+                            <Clock className="h-2.5 w-2.5 shrink-0" />
                             {dueBadge.label}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
-                        {item.description}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#738291] dark:text-[#7D8C9C]">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
+                      {item.description && (
+                        <p
+                          dir="auto"
+                          title={item.description}
+                          className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6] truncate"
+                        >
+                          {item.description}
+                        </p>
+                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#738291] dark:text-[#7D8C9C] min-w-0">
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          <Calendar className="h-3 w-3 shrink-0" />
                           {formatRelativeDate(item.date)}
                         </span>
                         {item.status === 'settled' && item.settledDate && (
-                          <span className="inline-flex items-center gap-1 text-[#432EA8] dark:text-[#C4B5FD] font-medium">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Paid {formatShortDate(item.settledDate)}
-                            {item.settledAccountName ? ` into ${item.settledAccountName}` : ''}
+                          <span
+                            title={
+                              item.settledAccountName
+                                ? `Paid ${formatShortDate(item.settledDate)} into ${item.settledAccountName}`
+                                : `Paid ${formatShortDate(item.settledDate)}`
+                            }
+                            className="inline-flex items-center gap-1 text-[#432EA8] dark:text-[#C4B5FD] font-medium min-w-0 max-w-full"
+                          >
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              Paid {formatShortDate(item.settledDate)}
+                              {item.settledAccountName ? ` into ${item.settledAccountName}` : ''}
+                            </span>
                           </span>
                         )}
                       </div>
                       {item.note && (
-                        <p className="mt-1.5 text-xs text-[#5A6978] dark:text-[#8E9CAC] line-clamp-2">
+                        <p
+                          dir="auto"
+                          title={item.note}
+                          className="mt-1.5 text-xs text-[#5A6978] dark:text-[#8E9CAC] line-clamp-2 break-words [overflow-wrap:anywhere]"
+                        >
                           {item.note}
                         </p>
                       )}
@@ -486,23 +518,23 @@ export const ReceivablesView: React.FC = () => {
                 </div>
 
                 {/* Row Actions */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => openEditForm(item)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F2F0FA] dark:hover:bg-[#1E1A33] transition"
+                      className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F2F0FA] dark:hover:bg-[#1E1A33] transition"
                     >
-                      <Edit3 className="h-3.5 w-3.5" />
+                      <Edit3 className="h-3.5 w-3.5 shrink-0" />
                       Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDelete(item)}
-                      aria-label={`Delete entry for ${item.personName}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
+                      aria-label={`Delete entry for ${displayName}`}
+                      className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       Delete
                     </button>
                   </div>
@@ -511,18 +543,18 @@ export const ReceivablesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openSettleModal(item)}
-                      className="btn-card-action inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition"
+                      className="btn-card-action inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-3.5 text-xs font-semibold transition"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       Mark Settled
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => void handleReopen(item)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DFDCEA] dark:border-[#2C2745] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#B9B3CC] hover:bg-[#F5F3FC] dark:hover:bg-[#1E1A33] transition"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#DFDCEA] dark:border-[#2C2745] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#B9B3CC] hover:bg-[#F5F3FC] dark:hover:bg-[#1E1A33] transition"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                       Reopen
                     </button>
                   )}
@@ -530,6 +562,17 @@ export const ReceivablesView: React.FC = () => {
               </div>
             );
           })}
+          {visibleItems.length > paginatedItems.length && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + RECEIVABLES_PAGE_SIZE)}
+                className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-recessed)]"
+              >
+                Show {Math.min(RECEIVABLES_PAGE_SIZE, visibleItems.length - paginatedItems.length)} more ({paginatedItems.length} of {visibleItems.length})
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -575,20 +618,21 @@ export const ReceivablesView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount
               </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
-                  {CURRENCIES.find((c) => c.code === itemCurrency)?.symbol ?? '₱'}
+              <div className="flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 focus-within:border-brand-ink">
+                <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {(CURRENCIES.find((c) => c.code === itemCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
                   type="number"
                   inputMode="decimal"
                   step="any"
                   min="0.01"
+                  max={LIMITS.AMOUNT_MAX}
                   required
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] pl-8 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+                  className="w-full min-w-0 min-h-[42px] bg-transparent text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
             </div>

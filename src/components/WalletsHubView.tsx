@@ -25,9 +25,21 @@ interface WalletsHubViewProps {
 }
 
 const SubTabFallback: React.FC = () => (
-  <div className="space-y-3" aria-busy="true">
-    <div className="shimmer-block h-28 rounded-3xl" />
-    <div className="shimmer-block h-40 rounded-3xl" />
+  <div className="space-y-4 sm:space-y-6 pb-6" aria-busy="true">
+    <div className="surface-hero rounded-2xl sm:rounded-[28px] p-4 sm:p-6 min-h-[260px] space-y-4">
+      <div className="shimmer-block h-4 w-32 rounded-md" />
+      <div className="shimmer-block h-9 w-52 rounded-xl" />
+      <div className="shimmer-block h-36 w-full rounded-2xl" />
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="surface-card rounded-[24px] p-4 min-h-[120px] space-y-2.5">
+          <div className="shimmer-block h-4 w-28 rounded-md" />
+          <div className="shimmer-block h-7 w-36 rounded-lg" />
+          <div className="shimmer-block h-1.5 w-full rounded-full" />
+        </div>
+      ))}
+    </div>
   </div>
 );
 

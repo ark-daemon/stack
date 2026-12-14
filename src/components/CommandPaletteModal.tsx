@@ -89,6 +89,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lastPointerPosRef = useRef<{x: number; y: number} | null>(null);
 
   const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
     open,
@@ -103,6 +104,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     if (!open) return;
     setQueryText('');
     setSelectedIndex(0);
+    lastPointerPosRef.current = null;
     inputRef.current?.focus();
   }, [open]);
 
@@ -442,12 +444,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       <motion.div
         ref={panelRef}
         style={panelStyle}
-        className="w-full sm:max-w-xl max-h-[85dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.075] dark:border-white/[0.085] glass-sheet"
+        className="w-full sm:max-w-xl max-h-[85dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.075] dark:border-[var(--border-subtle)] glass-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <div
           {...dragHandlers}
-          className={`pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 select-none touch-none ${
+          data-sheet-handle
+          className={`pt-2.5 pb-1 sm:hidden flex justify-center shrink-0 select-none touch-none sm:touch-auto ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         >
@@ -460,7 +463,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/75 focus-within:border-brand-ink/40 transition-colors px-4 py-3 shrink-0">
+        <div className="flex items-center gap-3 border-b border-[#15102A]/[0.06] dark:border-[var(--border-subtle)] bg-[#F8F7FC]/70 dark:bg-[var(--surface-recessed)]/75 focus-within:border-brand-ink/40 transition-colors px-4 py-3 shrink-0">
           <Search className="h-4.5 w-4.5 shrink-0 text-[#4E5D6C] dark:text-[#9AA8B6]" />
           <input
             ref={inputRef}
@@ -484,7 +487,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
         <div data-sheet-body className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:pb-2 sm:max-h-[60dvh]">
           {items.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <div className="py-10 px-4 text-center text-sm text-[#4E5D6C] dark:text-[#9AA8B6] break-words [overflow-wrap:anywhere]">
               No matches for “{queryText}”
             </div>
           ) : (
@@ -505,7 +508,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       itemRefs.current[idx] = el;
                     }}
                     type="button"
-                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onPointerMove={(e) => {
+                      if (e.pointerType !== 'mouse') return;
+                      const prev = lastPointerPosRef.current;
+                      if (prev && prev.x === e.clientX && prev.y === e.clientY) return;
+                      lastPointerPosRef.current = {x: e.clientX, y: e.clientY};
+                      setSelectedIndex(idx);
+                    }}
                     onClick={item.action}
                     className={`no-press flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left ${
                       active
@@ -548,9 +557,36 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           )}
         </div>
 
-        <div className="hidden lg:flex items-center justify-between border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/65 px-4 py-2.5 text-[11px] text-[#738291] dark:text-[#6E7E8F] shrink-0">
-          <span>↑↓ Navigate · Enter to select · N New Entry · H Privacy</span>
-          <span className="tabular-nums">ESC</span>
+        <div className="hidden lg:flex items-center justify-between gap-2 border-t border-[#15102A]/[0.06] dark:border-[var(--border-subtle)] bg-[#F8F7FC]/70 dark:bg-[var(--surface-recessed)]/65 px-4 py-2 text-[11px] text-[#738291] dark:text-[#8E89A8] shrink-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4A4858] dark:text-[#D5D2E4]">
+                ↑↓
+              </kbd>
+              <span>Navigate</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4A4858] dark:text-[#D5D2E4]">
+                ↵
+              </kbd>
+              <span>Select</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4A4858] dark:text-[#D5D2E4]">
+                N
+              </kbd>
+              <span>New Entry</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4A4858] dark:text-[#D5D2E4]">
+                H
+              </kbd>
+              <span>Privacy</span>
+            </span>
+          </div>
+          <kbd className="rounded border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#4A4858] dark:text-[#D5D2E4]">
+            ESC
+          </kbd>
         </div>
       </motion.div>
     </motion.div>

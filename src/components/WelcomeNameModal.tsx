@@ -738,7 +738,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
             </div>
 
             {/* Sticky Footer */}
-            <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#141417]/95 px-5 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#141417]/95 px-5 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
               {step < 4 ? (
                 <div className="flex items-center justify-between gap-2.5">
                   {step > 1 ? (

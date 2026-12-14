@@ -211,14 +211,14 @@ export const ForexView: React.FC = () => {
           {enriched.map((row) => (
             <div
               key={row.id}
-              className="surface-card rounded-[28px] p-4 sm:p-5"
+              className="surface-card min-w-0 rounded-[28px] p-4 sm:p-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     {row.foreignCurrency} / {row.quoteCurrency}
                   </h3>
-                  <p className="break-words tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <p className="break-words [overflow-wrap:anywhere] tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
                     {row.location || 'Cash Reserve'} · Entry {formatFxRate(row.entryRate)} · Live{' '}
                     {formatFxRate(row.liveRate)}
                   </p>
@@ -397,9 +397,9 @@ export const ForexView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount ({foreignCurrency})
               </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
-                  {CURRENCIES.find((c) => c.code === foreignCurrency)?.symbol ?? foreignCurrency}
+              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {(CURRENCIES.find((c) => c.code === foreignCurrency)?.symbol ?? foreignCurrency).trim()}
                 </span>
                 <input
                   type="number"
@@ -415,7 +415,7 @@ export const ForexView: React.FC = () => {
                       ? '50000'
                       : '500'
                   }
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-w-0 min-h-[44px] bg-transparent text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
             </div>

@@ -158,7 +158,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none px-4 pt-2.5 sm:pt-3 pb-1 flex items-center justify-between ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 pt-2.5 sm:pt-3 pb-1 flex items-center justify-between ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >

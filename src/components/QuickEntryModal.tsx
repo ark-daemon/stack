@@ -287,13 +287,16 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     let rafId: number | null = null;
     const syncViewport = () => {
       rafId = null;
-      if (window.innerWidth >= 640) {
-        setMobileViewport(null);
-        return;
-      }
+      const isCoarse =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches;
       const height = Math.round(vv.height);
       const top = Math.max(0, Math.round(vv.offsetTop));
       const keyboardOpen = window.innerHeight - height > 120;
+      if (window.innerWidth >= 640 && !(isCoarse && keyboardOpen)) {
+        setMobileViewport(null);
+        return;
+      }
       setMobileViewport((prev) =>
         prev &&
         prev.top === top &&
@@ -325,6 +328,15 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [justSaved, setJustSaved] = useState(false);
+  const justSavedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+    };
+  }, []);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const spaceBtnRef = useRef<HTMLButtonElement>(null);
@@ -345,10 +357,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     writeQuickEntryDraft({rawInput, noteInput, typeOverride, currencyOverride});
   }, [open, rawInput, noteInput, typeOverride, currencyOverride]);
 
-  // Focus smart input once on open without resetting active draft on background profile/space sync
+  // Focus smart input once on open only on fine-pointer hover devices (avoids popping mobile/tablet keyboards)
   useEffect(() => {
     if (!open) return;
-    if (typeof window !== 'undefined' && window.innerWidth >= 640) {
+    const isFinePointer =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (isFinePointer) {
       if (instant) {
         inputRef.current?.focus();
       } else {
@@ -1157,6 +1173,15 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setCategoryIdOverride(null);
       setTimeInput(getCurrentTimeHHMM());
       setError('');
+      setSaving(false);
+      setJustSaved(true);
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+      justSavedTimerRef.current = window.setTimeout(() => {
+        setJustSaved(false);
+        justSavedTimerRef.current = null;
+      }, 650);
       window.setTimeout(() => inputRef.current?.focus(), 20);
     } else {
       setJustSaved(true);
@@ -1188,13 +1213,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         ? 'Save Transfer'
         : 'Save Expense';
 
+  const showSavedState = justSaved && !hasContent;
+
   const submitLabel = !parsed.valid
     ? baseActionVerb
-    : justSaved
-      ? 'Saved'
-      : saving
-        ? 'Saving…'
-        : `${baseActionVerb} · ${formatCurrency(parsed.amount, effectiveCurrency)}`;
+    : saving
+      ? 'Saving…'
+      : `${baseActionVerb} · ${formatCurrency(parsed.amount, effectiveCurrency)}`;
 
   const fromBalInfo = effectiveFromAccount ? accountBalanceById.get(effectiveFromAccount.id) : undefined;
   const toBalInfo = effectiveToAccount ? accountBalanceById.get(effectiveToAccount.id) : undefined;
@@ -1267,7 +1292,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           ? {...backdropStyle, ...mobileBackdropViewportStyle}
           : backdropStyle
       }
-      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:justify-center bg-[#15102A]/24 dark:bg-black/52 backdrop-blur-[3px] sm:backdrop-blur-none p-0 sm:p-4 ${
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:justify-center glass-backdrop p-0 sm:p-4 ${
         open ? '' : 'pointer-events-none'
       }`}
       onClick={() => {
@@ -1283,14 +1308,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         style={panelStyle}
         className={`w-full ${
           isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
-        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#1B1B20] border-t sm:border border-[#15102A]/[0.08] dark:border-white/[0.09] glass-sheet overflow-hidden`}
+        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-elevated)] border-t sm:border border-[#15102A]/[0.08] dark:border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2.5 bg-white/95 dark:bg-[#141417]/95 ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2.5 bg-white dark:bg-[var(--surface-elevated)] ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -1459,12 +1484,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     onClick={() => togglePopover('currency')}
                     aria-expanded={activePopover === 'currency'}
                     aria-label="Select currency"
-                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-xs tabular-nums font-semibold transition ${
+                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs tabular-nums font-semibold transition ${
                       activePopover === 'currency'
                         ? 'border-brand-ink bg-accent text-brand-ink'
                         : parsed.currencyMatched && !currencyOverride
                           ? 'border-brand-ink/40 bg-accent/70 text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#34364A] dark:text-[#E5E3F5]'
+                          : 'border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] text-[#34364A] dark:text-[#E5E3F5]'
                     }`}
                   >
                     <CurrencyFlag code={effectiveCurrency} size="sm" />
@@ -1484,7 +1509,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       <span
                         className={`font-semibold ${
                           effectiveType === 'income'
-                            ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                            ? 'text-cf-pos'
                             : effectiveType === 'transfer'
                               ? 'text-[#6355D8] dark:text-[#C7BFFE]'
                               : 'text-[#1E1D26] dark:text-[#F2F1FA]'
@@ -1530,7 +1555,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 {merchantSuggestions.length > 0 && (
                   <div
                     data-qe-autocomplete-bar
-                    className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"
+                    className="mobile-h-scroll scroll-fade-x flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pr-5"
                   >
                     {merchantSuggestions.map((s) => (
                       <button
@@ -1586,7 +1611,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
               {/* Slim Uniform Horizontal Strip: 1-Tap Routines + Frequent/Starter Chips */}
               {!hasContent && (
-                <div className="mobile-h-scroll snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-0.5 px-0.5">
+                <div className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-5 -mx-0.5 px-0.5">
                   {effectiveType === 'expense' &&
                     savedRoutines.map((routine) => {
                       const total = getRoutineTotal(routine);
@@ -2278,7 +2303,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   htmlFor="qe-cashback-input"
                                   className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
                                 >
-                                  <Gift className="h-3 w-3 text-[#1F7A5A] dark:text-[#4ADEA8]" />
+                                  <Gift className="h-3 w-3 text-cf-pos" />
                                   <span>Cashback</span>
                                 </label>
                                 <div className="inline-flex rounded-lg bg-[#EFEFF6] dark:bg-[#1E1B30] p-0.5 text-[10px] font-semibold">
@@ -2318,7 +2343,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                               />
                               {computedCashback > 0 && (
-                                <p className="mt-1 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+                                <p className="mt-1 text-[10px] font-semibold tabular-nums text-cf-pos">
                                   +{formatCurrency(computedCashback, effectiveCurrency)} to{' '}
                                   {effectiveCashbackAccount?.name ?? 'wallet'}
                                 </p>
@@ -2550,7 +2575,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
           {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
           <div
-            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-4 sm:px-5 ${
+            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-elevated)] px-4 sm:px-5 ${
               isMobileKeyboardOpen
                 ? 'py-2 space-y-0'
                 : 'pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2'
@@ -2603,24 +2628,23 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
             <button
               type="submit"
-              disabled={!parsed.valid || saving || justSaved}
-              className={`w-full inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-semibold tabular-nums ${
-                justSaved
+              disabled={!parsed.valid || saving || showSavedState}
+              className={`w-full inline-flex min-h-[46px] items-center justify-center rounded-2xl px-4 text-sm font-semibold tabular-nums transition-colors duration-150 ${
+                showSavedState
                   ? 'bg-[var(--cf-pos)] text-white dark:text-[#0B1220]'
                   : 'btn-primary'
               }`}
             >
-              {justSaved ? (
-                <>
-                  <Check className="h-4 w-4" weight="bold" />
-                  <span>Saved</span>
-                </>
-              ) : (
-                <>
+              <span className="btn-label-stack">
+                <span data-hidden={showSavedState ? 'true' : undefined}>
                   <span className="truncate">{submitLabel}</span>
                   {parsed.valid && !saving && <ChevronRight className="h-4 w-4 shrink-0" />}
-                </>
-              )}
+                </span>
+                <span data-hidden={showSavedState ? undefined : 'true'}>
+                  <Check className="h-4 w-4 shrink-0" weight="bold" />
+                  <span>Saved</span>
+                </span>
+              </span>
             </button>
           </div>
         </form>
@@ -2707,7 +2731,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2.5"
       >
-        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
+        <div className="shrink-0 flex items-center gap-2 rounded-[12px] border border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={categorySearchRef}
@@ -2766,6 +2790,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             <div className="flex items-center gap-1.5">
               <input
                 type="text"
+                maxLength={LIMITS.CATEGORY_NAME_MAX}
                 value={inlineCatName}
                 onChange={(e) => setInlineCatName(e.target.value)}
                 onKeyDown={(e) => {
@@ -2809,7 +2834,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         maxWidth={340}
         className="p-2.5 space-y-2"
       >
-        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5">
+        <div className="shrink-0 flex items-center gap-2 rounded-[12px] border border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-2.5 py-1.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
           <input
             ref={accountSearchRef}

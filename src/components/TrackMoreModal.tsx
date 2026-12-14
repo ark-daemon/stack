@@ -103,14 +103,27 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
               <button
                 type="button"
                 onClick={() => void toggleModule(mod.key)}
-                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl border px-3.5 text-xs font-medium transition ${
                   isActive
-                    ? 'btn-card-action'
-                    : 'bg-white dark:bg-[#1C1C21] border border-[#E2E0EC] dark:border-[#26262C] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#242429]'
+                    ? 'btn-card-action border-transparent'
+                    : 'bg-white dark:bg-[#1C1C21] border-[#E2E0EC] dark:border-[#26262C] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#242429]'
                 }`}
               >
-                {isActive && <Check className="h-3.5 w-3.5" />}
-                {isActive ? 'Enabled' : 'Enable'}
+                <span className="btn-label-stack">
+                  <span
+                    data-hidden={isActive ? undefined : 'true'}
+                    className="inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    Enabled
+                  </span>
+                  <span
+                    data-hidden={isActive ? 'true' : undefined}
+                    className="inline-flex items-center justify-center"
+                  >
+                    Enable
+                  </span>
+                </span>
               </button>
             </div>
           );

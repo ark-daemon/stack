@@ -1900,6 +1900,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </label>
               <input
                 type="text"
+                autoCapitalize="none"
+                autoCorrect="off"
+                maxLength={LIMITS.MAX_TAGS * (LIMITS.TAG_MAX + 2)}
                 disabled={isReadOnlyMemberTx}
                 value={tagsRaw}
                 onChange={(e) => setTagsRaw(e.target.value)}

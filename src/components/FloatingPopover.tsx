@@ -43,7 +43,15 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
   const lastChildrenRef = useRef<React.ReactNode>(null);
   const closeOnEscapeRef = useRef(false);
 
-  const reduced = prefersReducedMotion();
+  const [reduced, setReduced] = useState<boolean>(() => prefersReducedMotion());
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (exitTimerRef.current !== null) {

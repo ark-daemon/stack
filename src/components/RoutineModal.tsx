@@ -26,6 +26,7 @@ import {
 } from '../lib/routines';
 import {
   CATEGORY_COLOR_META,
+  CURRENCIES,
   LIMITS,
   type CategoryColor,
   type CategoryIconKey,
@@ -374,13 +375,16 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 key={tpl.id}
                 type="button"
                 onClick={() => loadTemplateIntoEditor(tpl, true)}
-                className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-2.5 text-left hover:border-brand-ink/45 hover:bg-[#E6E6FA]/50 dark:hover:bg-[#21203B]/70 transition"
+                className="min-w-0 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-2.5 text-left hover:border-brand-ink/45 hover:bg-[#E6E6FA]/50 dark:hover:bg-[#21203B]/70 transition"
               >
-                <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                <p
+                  title={tpl.name}
+                  className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                >
                   {tpl.name}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9A9AA3]">
-                  {tpl.legs.length} legs ·{' '}
+                  {tpl.legs.length} {tpl.legs.length === 1 ? 'leg' : 'legs'} ·{' '}
                   <MoneyText value={formatCurrency(getRoutineTotal(tpl), currency)} muteCents={false} />
                 </p>
               </button>
@@ -465,6 +469,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
+                      maxLength={LIMITS.MERCHANT_MAX}
                       value={leg.label}
                       onChange={(e) =>
                         setLegs((prev) =>
@@ -477,17 +482,18 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                       aria-label={`Leg ${idx + 1} label`}
                       className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3 text-xs font-medium text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none"
                     />
-                    <div className="relative w-28 shrink-0">
+                    <div className="flex min-h-[38px] w-32 shrink-0 items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-2.5 focus-within:border-brand-ink">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-normal text-[#6E6C7A] dark:text-[#9A9AA3]"
+                        className="pointer-events-none shrink-0 text-xs font-normal text-[#6E6C7A] dark:text-[#9A9AA3]"
                       >
-                        {currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : currency}
+                        {(CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency).trim()}
                       </span>
                       <input
                         type="number"
                         inputMode="decimal"
                         min="0"
+                        max={LIMITS.AMOUNT_MAX}
                         step="any"
                         value={leg.amount}
                         onChange={(e) =>
@@ -499,7 +505,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         }
                         placeholder="0.00"
                         aria-label={`Leg ${idx + 1} amount`}
-                        className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] pl-7 pr-2.5 text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none"
+                        className="w-full min-w-0 min-h-[36px] bg-transparent text-right text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:outline-none"
                       />
                     </div>
                     {legs.length > 1 && (
@@ -550,6 +556,9 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                     <Hash className="h-3 w-3 shrink-0 text-[#738291]" />
                     <input
                       type="text"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      maxLength={LIMITS.MAX_TAGS * (LIMITS.TAG_MAX + 2)}
                       value={leg.tags}
                       onChange={(e) =>
                         setLegs((prev) =>

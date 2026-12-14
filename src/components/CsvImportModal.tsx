@@ -341,7 +341,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     setImportProgress({
       completed: 0,
       total: selectedInputs.length,
-      stage: `Preparing ${selectedInputs.length} transactions…`,
+      stage: `Preparing ${selectedInputs.length} ${selectedInputs.length === 1 ? 'transaction' : 'transactions'}…`,
     });
 
     const finalNewCategories = createMissingCategories
@@ -1160,7 +1160,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
             {/* Desktop Table */}
             <div className="hidden sm:block rounded-2xl border border-[#15102A]/[0.08] dark:border-white/[0.08] overflow-hidden">
-              <div className="max-h-72 overflow-y-auto">
+              <div className="max-h-72 overflow-y-auto overscroll-contain">
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 z-10 bg-[#F4F3F9] dark:bg-[#0E0E11] text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
                     <tr>
@@ -1271,7 +1271,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
             </div>
 
             {/* Mobile Stacked Preview Cards (< 640px) */}
-            <div className="sm:hidden space-y-2 max-h-72 overflow-y-auto">
+            <div className="sm:hidden space-y-2 max-h-72 overflow-y-auto overscroll-contain">
               {visiblePreviewRows.map((row) => {
                 const included = isRowIncluded(row);
                 const inp = row.input;

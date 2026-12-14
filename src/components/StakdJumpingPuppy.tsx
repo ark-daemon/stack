@@ -470,32 +470,13 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
             >
               <svg
                 viewBox="0 0 112 100"
+                width={90}
+                height={82}
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
                 className="w-full h-full overflow-visible"
                 aria-hidden="true"
               >
-                <defs>
-                  <filter id={`${uid}-head-shadow`} x="-14%" y="-10%" width="132%" height="135%">
-                    <feDropShadow
-                      dx="0"
-                      dy="3"
-                      stdDeviation="2.8"
-                      floodColor="#282329"
-                      floodOpacity="0.11"
-                    />
-                  </filter>
-                  <filter id={`${uid}-ear-shadow`} x="-15%" y="-10%" width="135%" height="135%">
-                    <feDropShadow
-                      dx="1"
-                      dy="2"
-                      stdDeviation="1.6"
-                      floodColor="#282329"
-                      floodOpacity="0.1"
-                    />
-                  </filter>
-                </defs>
-
                 {/* Stubby matte cream tail */}
                 <g ref={tailRef} style={{transformOrigin: '27px 69px'}}>
                   <path
@@ -522,7 +503,7 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
                 />
 
                 {/* Head group faithful to stakd-puppy-icon.webp */}
-                <g filter={`url(#${uid}-head-shadow)`}>
+                <g>
                   <g ref={earFarRef} style={{transformOrigin: '74px 18px'}}>
                     <path
                       d="M72 15 C84 17, 92 29, 95 43 C96 51, 91 57, 84 56 C79 55, 77 45, 75 33 Z"
@@ -537,7 +518,6 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
 
                   <g
                     ref={earNearRef}
-                    filter={`url(#${uid}-ear-shadow)`}
                     style={{transformOrigin: '40px 18px'}}
                   >
                     <path

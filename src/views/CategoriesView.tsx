@@ -13,6 +13,7 @@ import {CategoryGroupModal} from '../components/CategoryGroupModal';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {CategoryModal} from '../components/CategoryModal';
 import {MoneyText} from '../components/MoneyText';
+import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
@@ -469,7 +470,10 @@ export const CategoriesView: React.FC = () => {
                 className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                {seedingStarter ? 'Loading…' : 'Starter Pack'}
+                <span className="btn-label-stack">
+                  <span data-hidden={seedingStarter ? 'true' : undefined}>Starter Pack</span>
+                  <span data-hidden={seedingStarter ? undefined : 'true'}>Loading…</span>
+                </span>
               </button>
             )}
             <button
@@ -714,33 +718,35 @@ export const CategoriesView: React.FC = () => {
                       </div>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingCat(null);
-                        setDefaultGroupId(group.id);
-                        setDefaultCatType(group.groupType);
-                        setCatModalOpen(true);
-                      }}
-                      title="Add category to group"
-                      aria-label={`Add category to ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+                    <Tooltip label="Add category to group">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCat(null);
+                          setDefaultGroupId(group.id);
+                          setDefaultCatType(group.groupType);
+                          setCatModalOpen(true);
+                        }}
+                        aria-label={`Add category to ${group.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingGroup(group);
-                        setGroupModalOpen(true);
-                      }}
-                      title="Edit group"
-                      aria-label={`Edit ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
+                    <Tooltip label="Edit group">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingGroup(group);
+                          setGroupModalOpen(true);
+                        }}
+                        aria-label={`Edit ${group.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </Tooltip>
 
                     <button
                       type="button"

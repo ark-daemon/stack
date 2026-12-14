@@ -17,12 +17,15 @@ export function lockPageScroll(): () => void {
     prevHtmlOverflow = document.documentElement.style.overflow;
     prevBodyOverflow = document.body.style.overflow;
     prevBodyPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    const beforeWidth = window.innerWidth - document.documentElement.clientWidth;
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    if (scrollbarWidth > 0) {
+    const afterWidth = window.innerWidth - document.documentElement.clientWidth;
+    const collapsedDelta = Math.max(0, beforeWidth - afterWidth);
+    if (collapsedDelta > 0) {
       const currentPad = Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0;
-      document.body.style.paddingRight = `${currentPad + scrollbarWidth}px`;
+      document.body.style.paddingRight = `${currentPad + collapsedDelta}px`;
+      document.documentElement.style.setProperty('--scrollbar-comp', `${collapsedDelta}px`);
     }
   }
   activeLocks += 1;
@@ -36,6 +39,7 @@ export function lockPageScroll(): () => void {
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
       document.body.style.paddingRight = prevBodyPaddingRight;
+      document.documentElement.style.removeProperty('--scrollbar-comp');
       if (Math.abs(window.scrollY - savedScrollY) > 2) {
         window.scrollTo({top: savedScrollY, behavior: 'instant' as ScrollBehavior});
       }

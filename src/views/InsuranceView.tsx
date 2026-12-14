@@ -335,7 +335,7 @@ export const InsuranceView: React.FC = () => {
             return (
               <div
                 key={pol.id}
-                className="surface-card rounded-[28px] p-4 sm:p-5"
+                className="surface-card min-w-0 rounded-[28px] p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
@@ -744,9 +744,9 @@ export const InsuranceView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Coverage
               </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
-                  {CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱'}
+              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
                   type="number"
@@ -758,7 +758,7 @@ export const InsuranceView: React.FC = () => {
                   placeholder="1000000"
                   value={coverageAmount}
                   onChange={(e) => setCoverageAmount(e.target.value)}
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
             </div>
@@ -766,9 +766,9 @@ export const InsuranceView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Premium
               </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
-                  {CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱'}
+              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
+                  {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
                   type="number"
@@ -780,7 +780,7 @@ export const InsuranceView: React.FC = () => {
                   placeholder="2500"
                   value={premiumAmount}
                   onChange={(e) => setPremiumAmount(e.target.value)}
-                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
             </div>

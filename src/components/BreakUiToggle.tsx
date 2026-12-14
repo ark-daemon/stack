@@ -16,7 +16,9 @@ const SEGMENTS: {value: BreakUiMode | null; label: string}[] = [
 ];
 
 export const BreakUiToggle: React.FC<BreakUiToggleProps> = ({mode, onChange}) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 400
+  );
 
   if (collapsed) {
     return (
@@ -39,7 +41,7 @@ export const BreakUiToggle: React.FC<BreakUiToggleProps> = ({mode, onChange}) =>
     <div
       role="region"
       aria-label="Break-UI fixture switcher"
-      className="fixed bottom-[84px] lg:bottom-2 left-1/2 -translate-x-1/2 z-[95] max-w-[calc(100vw-0.75rem)] overflow-x-auto no-scrollbar rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[#1C1C21]/95 p-0.5 shadow-md"
+      className="fixed bottom-[84px] lg:bottom-2 left-1/2 -translate-x-1/2 z-[95] max-w-[calc(100vw-0.75rem)] overflow-x-auto overscroll-x-contain no-scrollbar rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[#1C1C21]/95 p-0.5 shadow-md"
       style={{fontFamily: 'system-ui, -apple-system, sans-serif'}}
     >
       <div className="inline-flex items-center gap-0.5 whitespace-nowrap">
@@ -51,7 +53,7 @@ export const BreakUiToggle: React.FC<BreakUiToggleProps> = ({mode, onChange}) =>
               type="button"
               aria-pressed={active}
               onClick={() => onChange(seg.value)}
-              className={`no-press rounded-full px-2 py-1 sm:px-2.5 text-[10px] sm:text-[11px] font-medium ${
+              className={`no-press rounded-full px-1.5 py-1 sm:px-2.5 text-[10px] sm:text-[11px] font-medium ${
                 active
                   ? 'bg-white dark:bg-white/15 text-[#111827] dark:text-white shadow-xs'
                   : 'text-[#4b5563] dark:text-[#a8a4bc] hover:text-[#111827] dark:hover:text-white'

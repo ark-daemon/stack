@@ -508,7 +508,7 @@ export const LoansView: React.FC = () => {
             return (
               <div
                 key={loan.id}
-                className="surface-card rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5"
+                className="surface-card min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-3 min-w-0">

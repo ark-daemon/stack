@@ -11,26 +11,45 @@
 @font-face {
   font-family: "Figtree Fallback";
   src: local("Arial");
-  size-adjust: 99.75%;
-  ascent-override: 95.23%;
-  descent-override: 25.06%;
+  size-adjust: 99.65%;
+  ascent-override: 95.33%;
+  descent-override: 25.09%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Figtree Fallback Roboto";
+  src: local("Roboto");
+  size-adjust: 99.8%;
+  ascent-override: 95.19%;
+  descent-override: 25.05%;
   line-gap-override: 0%;
 }
 
 @font-face {
   font-family: "Lexend Fallback";
   src: local("Arial");
-  size-adjust: 112.5%;
-  ascent-override: 88.89%;
-  descent-override: 22.22%;
+  size-adjust: 111.0%;
+  ascent-override: 90.09%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Lexend Fallback Roboto";
+  src: local("Roboto");
+  size-adjust: 111.2%;
+  ascent-override: 89.93%;
+  descent-override: 22.48%;
   line-gap-override: 0%;
 }
 
 @theme {
-  --font-display: "Lexend Variable", "Lexend Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Figtree Variable", "Figtree Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-numeric: "Figtree Variable", "Figtree Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Lexend Variable", "Lexend Fallback", "Lexend Fallback Roboto", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Figtree Variable", "Figtree Fallback", "Figtree Fallback Roboto", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-numeric: "Figtree Variable", "Figtree Fallback", "Figtree Fallback Roboto", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -88,12 +107,25 @@
   button,
   [role="button"],
   [role="tab"],
+  [role="menuitem"],
+  [role="option"],
   [role="switch"],
   [data-sheet-handle],
+  [data-swipeable-row],
+  header a,
+  nav a,
   .chip {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  button img,
+  [role="button"] img,
+  header a img,
+  nav a img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
 
   /* Snappy asymmetric pointer-down press feedback (100ms in, 150ms release, crisp tactile feel) */
@@ -111,11 +143,26 @@
     transition-timing-function: var(--ease-out);
   }
 
+  /* Calm opacity/tint press feedback for controls & links without scale transform (since tap-highlight is off) */
+  button.no-press:not(:disabled):active,
+  [role="button"].no-press:not([aria-disabled="true"]):active,
+  a:active {
+    opacity: 0.72;
+    transition-duration: 80ms;
+  }
+
   /* Keep full-width ledger/list rows calm on tap (iOS highlight without shrinking width) */
   .list-inset > button:not(:disabled):active,
   .list-inset-compact > button:not(:disabled):active,
   [data-holding-row]:active {
     transform: none !important;
+    background-color: rgba(99, 85, 216, 0.06);
+  }
+
+  .dark .list-inset > button:not(:disabled):active,
+  .dark .list-inset-compact > button:not(:disabled):active,
+  .dark [data-holding-row]:active {
+    background-color: rgba(213, 207, 255, 0.08);
   }
 
   /* Headings (Lexend Variable only): calm 500-600 weights with subtle -0.02em tracking */
@@ -351,6 +398,29 @@ html.dark,
   --status-positive: var(--cf-pos);
   --status-warning: var(--cf-warn);
   --status-danger: var(--cf-neg);
+
+  /* Canonical Tailwind/shadcn semantic aliases derived from matte dark surface scale */
+  --background: var(--surface-canvas);
+  --foreground: var(--text-primary);
+  --card: var(--surface-card);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--text-primary);
+  --secondary: var(--surface-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--surface-elevated);
+  --muted-foreground: var(--text-muted);
+  --accent: rgba(155, 135, 245, 0.16);
+  --accent-foreground: #D6CBFF;
+  --destructive: var(--cf-neg);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--accent-interactive);
+  --chart-1: #C6C6FA;
+  --chart-2: var(--cf-pos);
+  --chart-3: #75B4F8;
+  --chart-4: var(--cf-warn);
+  --chart-5: var(--cf-neg);
 }
 
 html[data-cashflow-palette="teal-coral"] {
@@ -434,7 +504,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .surface-hero-overview .safe-to-spend-lilac .money-cents {
-  color: #463B75;
+  color: #B4ACD6;
   opacity: 1;
 }
 
@@ -556,19 +626,17 @@ html.dark[data-cashflow-palette="teal-coral"] {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
 }
 
-/* Unified active segmented control pill (white in Light, calm translucent Soft Lilac in Dark) */
+/* Unified active segmented control pill (inset ring prevents 1-2px layout shift vs adding border only when active) */
 .seg-pill-active {
   background-color: var(--surface-card);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card);
 }
 
 .dark .seg-pill-active {
   background-color: rgba(150, 135, 226, 0.16);
   color: #DDD6FE;
-  border: 1px solid rgba(201, 191, 250, 0.28);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px rgba(201, 191, 250, 0.28);
 }
 
 /* Global Compact Desktop Micro-Filters (>= 1024px + fine pointer only; preserves >= 40px coarse-pointer touch targets on phones & landscape tablets) */
@@ -670,12 +738,12 @@ html.dark[data-cashflow-palette="teal-coral"] {
     border-radius: 9999px !important;
     font-size: 0.75rem !important;
     line-height: 1rem !important;
-    border-color: rgba(0, 0, 0, 0.08);
+    border-color: var(--border-subtle);
     box-shadow: none !important;
   }
 
   .dark .filter-input-compact {
-    border-color: rgba(255, 255, 255, 0.08);
+    border-color: var(--border-subtle);
     background-color: transparent !important;
     box-shadow: none !important;
   }
@@ -741,7 +809,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
   box-shadow: none;
 }
 
-/* Lock dynamic-label button width to its widest label so state swaps never jitter neighbors */
+/* Lock dynamic-label button width to its widest label and bridge swaps with a subtle blur-dissolve */
 .btn-label-stack {
   display: inline-grid;
   align-items: center;
@@ -754,11 +822,51 @@ html.dark[data-cashflow-palette="teal-coral"] {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    filter 160ms var(--ease-out);
 }
 
 .btn-label-stack > [data-hidden="true"] {
-  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.95);
+  filter: blur(2px);
   pointer-events: none;
+  user-select: none;
+}
+
+/* Tactile micro-morph stack for binary icon swaps (Eye/EyeOff, Sun/Moon, Copy/Check) */
+.icon-morph-stack {
+  display: inline-grid;
+  place-items: center;
+}
+
+.icon-morph-stack > * {
+  grid-area: 1 / 1;
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    filter 150ms var(--ease-out);
+}
+
+.icon-morph-stack > [data-hidden="true"] {
+  opacity: 0;
+  transform: scale(0.86);
+  filter: blur(1.5px);
+  pointer-events: none;
+}
+
+/* Soft trailing edge fade on horizontal scroll strips so clipped chips never end at a hard knife-edge */
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -864,7 +972,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
   -webkit-backdrop-filter: blur(16px) saturate(160%);
   backdrop-filter: blur(16px) saturate(160%);
   border-bottom: 1px solid rgba(21, 16, 42, 0.075);
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 .glass-chrome-top[data-scrolled="true"] {
@@ -996,15 +1104,40 @@ html.dark[data-cashflow-palette="teal-coral"] {
     inset 0 1px 0 rgba(213, 207, 255, 0.08);
 }
 
-/* Materialized modal backdrop */
+/* Materialized modal backdrop (avoid per-frame backdrop-filter re-blur during 1:1 touch drags on coarse pointers) */
 .glass-backdrop {
   background: rgba(16, 13, 30, 0.42);
   -webkit-backdrop-filter: blur(6px) saturate(115%);
   backdrop-filter: blur(6px) saturate(115%);
 }
 
+@media (pointer: coarse) {
+  .glass-backdrop {
+    background: rgba(16, 13, 30, 0.48);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .dark .glass-backdrop {
   background: rgba(5, 4, 10, 0.64);
+}
+
+/* Preserve snappy asymmetric 100ms press-in timing even when buttons also use Tailwind utility transitions */
+button:not(:disabled):not(.no-press):not([role="switch"]):active,
+[role="button"]:not([aria-disabled="true"]):not(.no-press):not([role="switch"]):active {
+  transition-duration: 100ms;
+  transition-timing-function: var(--ease-out);
+}
+
+/* Zero-rerender grab-handle feedback driven directly by useFluidSheet's data-dragging attribute */
+[data-dragging="true"] [data-sheet-handle] .h-1\.5.w-10 {
+  transform: scaleX(1.2);
+  background-color: #9A95B2;
+}
+
+.dark [data-dragging="true"] [data-sheet-handle] .h-1\.5.w-10 {
+  background-color: #5B5578;
 }
 
 /* Sonner toast system — DESIGN.md lilac-tinted Light & Matte Dark surfaces (richColors OFF) */
@@ -1285,7 +1418,9 @@ html.dark[data-cashflow-palette="teal-coral"] {
   }
 
   button:not(:disabled):not(.no-press):active,
-  [role="button"]:not([aria-disabled="true"]):not(.no-press):active {
+  [role="button"]:not([aria-disabled="true"]):not(.no-press):active,
+  [data-sonner-toast] [data-button]:active,
+  [data-sonner-toast] [data-cancel]:active {
     transform: none !important;
   }
 
@@ -1320,6 +1455,13 @@ html.dark[data-cashflow-palette="teal-coral"] {
   .shimmer-block::after {
     animation: none !important;
     display: none;
+  }
+
+  .btn-label-stack > *,
+  .icon-morph-stack > * {
+    transform: none !important;
+    filter: none !important;
+    transition: opacity 120ms var(--ease-out) !important;
   }
 
   * {
@@ -1455,34 +1597,4 @@ html.dark[data-cashflow-palette="teal-coral"] {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-.dark {
-  --background: #141417;
-  --foreground: #F4F4F6;
-  --card: #141417;
-  --card-foreground: #F4F4F6;
-  --popover: #141417;
-  --popover-foreground: #F4F4F6;
-  --primary: #D5CFFF;
-  --primary-hover: #DFDAFF;
-  --primary-foreground: #181626;
-  --brand-ink: #C4B5FD;
-  --brand-ink-hover: #DDD6FE;
-  --brand-track: #A78BFA;
-  --secondary: #1C1C21;
-  --secondary-foreground: #F4F4F6;
-  --muted: #1C1C21;
-  --muted-foreground: #A6A6B2;
-  --accent: rgba(155, 135, 245, 0.16);
-  --accent-foreground: #D6CBFF;
-  --destructive: #F87D8A;
-  --border: #26262C;
-  --input: #26262C;
-  --ring: #D5CFFF;
-  --chart-1: #C6C6FA;
-  --chart-2: #4ADEA8;
-  --chart-3: #75B4F8;
-  --chart-4: #F0B95B;
-  --chart-5: #F87D8A;
 }

@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {getInitials} from './format';
 import {
   Bitcoin,
   Briefcase,
@@ -738,11 +739,7 @@ export const PlatformLogo: React.FC<{
   // Custom user-typed broker name -> clean tinted monogram badge
   const trimmed = (institution ?? '').trim();
   if (trimmed) {
-    const words = trimmed.split(/\s+/).filter(Boolean);
-    const mono =
-      words.length >= 2
-        ? (words[0][0] + words[1][0]).toUpperCase()
-        : trimmed.slice(0, 2).toUpperCase();
+    const mono = getInitials(trimmed);
     return (
       <span
         className={`inline-flex shrink-0 items-center justify-center font-display text-xs font-bold tracking-tight ${meta.softBg} ${meta.softText} ${sizeClass} ${className}`}

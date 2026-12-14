@@ -148,7 +148,7 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
 }) => {
   const badgeClasses =
     badgeTone === 'success'
-      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
+      ? 'bg-cf-pos-soft text-cf-pos'
       : badgeTone === 'brand'
         ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
         : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]';
@@ -1472,7 +1472,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             </span>
                             <span data-hidden={!copiedLink ? 'true' : undefined}>
                               <Check className="h-3.5 w-3.5" />
-                              <span>Copied ✓</span>
+                              <span>Copied</span>
                             </span>
                           </span>
                         </button>
@@ -1729,7 +1729,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div
                 data-appearance-control
-                className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-68"
+                className="relative grid grid-cols-3 rounded-2xl surface-recessed p-1 w-full sm:w-68"
               >
                 {(
                   [
@@ -1747,18 +1747,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       if (themePreference !== key) triggerHaptic('selection');
                       updatePreferences({theme: key});
                     }}
-                    className={`relative min-h-[36px] inline-flex items-center justify-center rounded-xl text-xs font-medium transition-colors duration-150 ${
-                      themePreference === key
-                        ? 'seg-pill-active'
-                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
-                    }`}
+                    className="no-press relative min-h-[36px] inline-flex items-center justify-center rounded-xl text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
                   >
-                    <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                    <span className="inline-flex items-center justify-center gap-1.5">
                       <Icon className="h-3.5 w-3.5" />
                       {label}
                     </span>
                   </button>
                 ))}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 grid grid-cols-3 rounded-xl bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
+                  style={{
+                    clipPath:
+                      themePreference === 'light'
+                        ? 'inset(0 66.667% 0 0 round 14px)'
+                        : themePreference === 'system'
+                          ? 'inset(0 33.333% 0 33.333% round 14px)'
+                          : 'inset(0 0 0 66.667% round 14px)',
+                    transition: prefersReduced
+                      ? 'none'
+                      : 'clip-path 180ms var(--ease-out)',
+                  }}
+                >
+                  {(
+                    [
+                      {key: 'light', label: 'Light', Icon: Sun},
+                      {key: 'system', label: 'System', Icon: Monitor},
+                      {key: 'dark', label: 'Dark', Icon: Moon},
+                    ] as const
+                  ).map(({key, label, Icon}) => (
+                    <span
+                      key={key}
+                      className="min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1778,7 +1805,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div
                 role="group"
                 aria-label="Cashflow Colors"
-                className="grid grid-cols-2 gap-1 rounded-2xl surface-recessed p-1 w-full sm:w-64 shrink-0"
+                className="relative grid grid-cols-2 rounded-2xl surface-recessed p-1 w-full sm:w-64 shrink-0"
               >
                 {(
                   [
@@ -1807,13 +1834,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         if (!selected) triggerHaptic('selection');
                         setCashflowPalette(opt.key);
                       }}
-                      className={`relative min-h-[36px] inline-flex items-center justify-center rounded-xl px-2 text-xs font-medium transition-colors duration-150 ${
-                        selected
-                          ? 'seg-pill-active'
-                          : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
-                      }`}
+                      className="no-press relative min-h-[36px] inline-flex items-center justify-center rounded-xl px-2 text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
                     >
-                      <span className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                      <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
                         <span className="inline-flex items-center gap-0.5" aria-hidden="true">
                           <span className={`h-2 w-2 rounded-full ${opt.posDot}`} />
                           <span className={`h-2 w-2 rounded-full ${opt.negDot}`} />
@@ -1823,6 +1846,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   );
                 })}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 grid grid-cols-2 rounded-xl bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
+                  style={{
+                    clipPath:
+                      cashflowPalette === 'blue-coral'
+                        ? 'inset(0 50% 0 0 round 14px)'
+                        : 'inset(0 0 0 50% round 14px)',
+                    transition: prefersReduced
+                      ? 'none'
+                      : 'clip-path 180ms var(--ease-out)',
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        key: 'blue-coral' as CashflowPalette,
+                        label: 'Blue & Coral',
+                        posDot: 'bg-[#2563EB] dark:bg-[#60A5FA]',
+                        negDot: 'bg-[#DC4C4C] dark:bg-[#FB7185]',
+                      },
+                      {
+                        key: 'teal-coral' as CashflowPalette,
+                        label: 'Teal & Coral',
+                        posDot: 'bg-[#0F766E] dark:bg-[#2DD4BF]',
+                        negDot: 'bg-[#DC4C4C] dark:bg-[#FB7185]',
+                      },
+                    ] as const
+                  ).map((opt) => (
+                    <span
+                      key={opt.key}
+                      className="min-h-[36px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-medium"
+                    >
+                      <span className="inline-flex items-center gap-0.5">
+                        <span className={`h-2 w-2 rounded-full ${opt.posDot}`} />
+                        <span className={`h-2 w-2 rounded-full ${opt.negDot}`} />
+                      </span>
+                      <span>{opt.label}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -2022,7 +2086,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Smart Daily Log Reminder */}
             <div
               data-daily-reminder-card
-              className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-3"
+              className="rounded-xl border border-[#111820]/[0.07] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] p-3.5 space-y-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5 min-w-0">
@@ -2123,7 +2187,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Device Push Status Card */}
-            <div className="rounded-2xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F7F4FF] dark:bg-[#181230] p-3.5 space-y-2.5">
+            <div className="rounded-xl border border-[#DDD5FE] dark:border-[#372B63] bg-[#F7F4FF] dark:bg-[#181230] p-3.5 space-y-2.5">
               <div className="flex items-start gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
                   <Smartphone className="h-4 w-4" />
@@ -2548,7 +2612,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <SettingsAccordionCard
             id="data"
             title="Import, Export & Backup"
-            subtitle={`${exportTransactions.length} transactions · ${exportAccounts.length} accounts matched (${resolvedExportBounds.label})`}
+            subtitle={`${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} · ${exportAccounts.length} ${exportAccounts.length === 1 ? 'account' : 'accounts'} matched (${resolvedExportBounds.label})`}
             icon={Download}
             open={openPersonalSection === 'data'}
             onToggle={togglePersonalSection}
@@ -2666,7 +2730,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Combined Export (CSV)
                     </p>
                     <p className="text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6] tabular-nums">
-                      {exportTransactions.length} tx ({resolvedExportBounds.label}) · {holdings.length} holdings
+                      {exportTransactions.length} tx ({resolvedExportBounds.label}) · {holdings.length}{' '}
+                      {holdings.length === 1 ? 'holding' : 'holdings'}
                     </p>
                   </div>
                 </div>
@@ -2676,22 +2741,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={handleExportCombinedCsv}
                   className="btn-primary min-h-[38px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-wait"
                 >
-                  {exportState?.kind === 'combined' && !exportState.done ? (
-                    <>
+                  <span className="btn-label-stack">
+                    <span
+                      data-hidden={
+                        exportState?.kind === 'combined' && !exportState.done ? undefined : 'true'
+                      }
+                    >
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       Exporting…
-                    </>
-                  ) : exportState?.kind === 'combined' && exportState.done ? (
-                    <>
+                    </span>
+                    <span
+                      data-hidden={
+                        exportState?.kind === 'combined' && exportState.done ? undefined : 'true'
+                      }
+                    >
                       <Check className="h-3.5 w-3.5" />
                       Exported
-                    </>
-                  ) : (
-                    <>
+                    </span>
+                    <span
+                      data-hidden={exportState?.kind === 'combined' ? 'true' : undefined}
+                    >
                       <Download className="h-3.5 w-3.5" />
                       Export CSV
-                    </>
-                  )}
+                    </span>
+                  </span>
                 </button>
               </div>
 

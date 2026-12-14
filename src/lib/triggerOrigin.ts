@@ -947,13 +947,16 @@ export function useFluidSheet({
     const syncViewport = () => {
       const panelEl = panelRef.current;
       if (!panelEl) return;
-      if (window.innerWidth >= 640) {
+      const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const isCoarse =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches;
+      if (window.innerWidth >= 640 && !(isCoarse && keyboardHeight > 80)) {
         panelEl.style.maxHeight = '';
         return;
       }
-      const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       if (keyboardHeight > 80) {
-        panelEl.style.maxHeight = `${Math.max(280, Math.floor(vv.height - 16))}px`;
+        panelEl.style.maxHeight = `${Math.max(240, Math.floor(vv.height - 16))}px`;
       } else {
         panelEl.style.maxHeight = '';
       }
