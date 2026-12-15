@@ -138,7 +138,7 @@ const WelcomeBackdropShell: React.FC<{children: React.ReactNode}> = ({children})
       aria-modal="true"
       aria-labelledby="welcome-wizard-heading"
       style={{pointerEvents: isPresent ? 'auto' : 'none'}}
-      className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4"
+      className="fixed inset-0 w-screen z-[65] flex items-end sm:items-center justify-center bg-[#0C0A18]/68 dark:bg-[#05040B]/82 p-0 sm:p-4"
     >
       {children}
     </motion.div>

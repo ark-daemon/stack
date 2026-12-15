@@ -166,8 +166,8 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
         className="w-full flex items-center justify-between gap-3 px-3.5 py-3 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#1C1C21]/50 transition"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
-            <Icon className="h-4 w-4" />
+          <span className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
+            <Icon className="h-4.5 w-4.5" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -483,7 +483,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSendTestAlert = async () => {
     const testPromise = sendLocalSystemNotification(
-      'stakd alerts are active',
+      'Stakd alerts are active',
       'Bills due soon, loan reminders, and auto-deducted entries will appear right here.',
       '/'
     ).then((ok) => {
@@ -1050,9 +1050,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const inviteIsUsable = Boolean(togetherSpace && !inviteIsRevoked && !inviteIsExpired);
 
+  const inviteOrigin =
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+      ? window.location.origin
+      : (
+          (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined) || 'https://stakd.app'
+        ).replace(/\/+$/, '');
+
   const inviteUrl =
-    togetherSpace && inviteIsUsable && typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}?space=${encodeURIComponent(
+    togetherSpace && inviteIsUsable
+      ? `${inviteOrigin}/?space=${encodeURIComponent(
           togetherSpace.id
         )}&code=${encodeURIComponent(togetherSpace.inviteCode)}`
       : '';
@@ -1074,8 +1083,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `Join "${togetherSpace.name}" on stakd`,
-          text: `Track shared expenses together in "${togetherSpace.name}" on stakd.`,
+          title: `Join "${togetherSpace.name}" on Stakd`,
+          text: `Track shared expenses together in "${togetherSpace.name}" on Stakd.`,
           url: inviteUrl,
         });
         return;
@@ -1144,10 +1153,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
-          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate">
+          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
             <Users className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
-            <span className="truncate tabular-nums">
-              Shared Spaces{spaces.length > 0 ? ` (${spaces.length})` : ''}
+            <span className="tabular-nums whitespace-nowrap">
+              <span className="min-[480px]:hidden">Spaces</span>
+              <span className="hidden min-[480px]:inline">Shared Spaces</span>
+              {spaces.length > 0 ? ` (${spaces.length})` : ''}
             </span>
           </span>
         </button>
@@ -2071,7 +2082,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ? formatReminderTime(dailyReminder.reminderHour, dailyReminder.reminderMinute)
                   : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
                     ? 'Push On'
-                    : 'In-App'
+                    : undefined
             }
             badgeTone={
               dailyReminder.enabled || (pushStatus?.permission === 'granted' && notifPrefs.pushEnabled)
@@ -2158,7 +2169,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   {pushStatus?.permission === 'denied' && (
                     <p className="rounded-xl bg-[#FCEEEF] dark:bg-[#2D161C] px-3 py-2 text-[11px] text-[#B43848] dark:text-[#FCA5B0] leading-relaxed">
-                      Notifications are blocked in your browser or iOS Settings. Allow Notifications for stakd there to turn this on.
+                      Notifications are blocked in your browser or iOS Settings. Allow Notifications for Stakd there to turn this on.
                     </p>
                   )}
 
@@ -2198,13 +2209,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                   <p className="mt-0.5 text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed">
                     {pushStatus?.needsIosHomeScreen
-                      ? 'Apple requires web apps to live on your Home Screen before sending outside-app alerts. In Safari, tap Share → Add to Home Screen, then reopen stakd from that icon.'
+                      ? 'Apple requires web apps to live on your Home Screen before sending outside-app alerts. In Safari, tap Share → Add to Home Screen, then reopen Stakd from that icon.'
                       : pushStatus?.permission === 'granted' && notifPrefs.pushEnabled
                         ? pushStatus.subscribed
                           ? 'Connected for device alerts and scheduled background Web Push reminders.'
                           : 'Device alerts are allowed! Scheduled push while closed activates once VAPID push keys are added to your host.'
                         : pushStatus?.permission === 'denied'
-                          ? 'Alerts are currently blocked in your browser or iOS Settings. Re-allow Notifications for stakd there first.'
+                          ? 'Alerts are currently blocked in your browser or iOS Settings. Re-allow Notifications for Stakd there first.'
                           : 'Get bill due reminders, twice-monthly loan alerts, and auto-deduct notices right on your phone.'}
                   </p>
                 </div>
@@ -3081,12 +3092,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       ) : (
         <div className="space-y-4 sm:space-y-5" data-tutorial-tab>
-          {/* Pocket Deck Interactive Walkthrough Hero */}
+          {/* Quick Start Interactive Walkthrough Hero */}
           <section className="surface-hero rounded-2xl sm:rounded-[28px] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 max-w-lg">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
                 <Compass className="h-4 w-4" />
-                <span>Pocket Deck Guide</span>
+                <span>Quick Start</span>
               </div>
               <h2 className="text-base sm:text-xl font-semibold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
                 Master Stakd in 2 minutes
@@ -3131,7 +3142,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   bullets: [
                     'Desktop left sidebar: Jump in one click to Core pages (Overview, Wallets, Activity, Bills & Routines), Plan & Tools (Budget, Goals, Owed to You, Insights, Categories), and enabled Track More modules, or click Customize to hide and reorder tools.',
                     'Overview hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets drawer to filter recent activity by any bank or e-wallet.',
-                    'Mobile dock & More hub: On phones, switch between Overview, Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
+                    'Mobile dock & More hub: On phones, switch between Home (Overview), Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
                   ],
                 },
                 {
@@ -3219,15 +3230,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {isOpen && (
                     <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] px-4 py-3.5 sm:px-5 sm:py-4">
                       <ul className="space-y-2.5">
-                        {guide.bullets.map((line) => (
-                          <li
-                            key={line}
-                            className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed"
-                          >
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-track" />
-                            <span>{line}</span>
-                          </li>
-                        ))}
+                        {guide.bullets.map((line) => {
+                          const colonIdx = line.indexOf(':');
+                          const hasLeadIn = colonIdx > 0 && colonIdx <= 42;
+                          return (
+                            <li
+                              key={line}
+                              className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed"
+                            >
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-track" />
+                              <span>
+                                {hasLeadIn ? (
+                                  <>
+                                    <strong className="font-semibold text-[#1E1D26] dark:text-[#F4F3FA]">
+                                      {line.slice(0, colonIdx + 1)}
+                                    </strong>
+                                    {line.slice(colonIdx + 1)}
+                                  </>
+                                ) : (
+                                  line
+                                )}
+                              </span>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   )}

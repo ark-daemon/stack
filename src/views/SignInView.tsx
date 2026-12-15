@@ -418,12 +418,10 @@ const HeroPage: React.FC<{
               <StakdJumpingPuppy exciteSignal={puppyExcite} bounds={[10, 88]} />
             </div>
 
+            {/* Clean unified 4-layer deck (zero corner-notch seams, crisp 1px dividers) */}
+            <div className="overflow-hidden rounded-3xl border border-[#2B2166]/[0.09] bg-white shadow-[0_22px_48px_-26px_rgba(43,33,102,0.22)] divide-y divide-[#2B2166]/[0.08]">
             {/* LAYER 1: Safe to spend */}
-            <div
-              className={`relative z-40 rounded-[22px] bg-[#E6E1FF] border border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_18px_40px_-24px_rgba(43,33,102,0.26)] transition-transform duration-150 ease-[var(--ease-out)] ${
-                openLayer !== 'spend' ? 'hero-stack-hover' : ''
-              }`}
-            >
+            <div className="relative bg-[#E6E1FF] text-[#1E1D26]">
               <button
                 type="button"
                 aria-expanded={openLayer === 'spend'}
@@ -486,9 +484,9 @@ const HeroPage: React.FC<{
                               icon: preset.icon,
                             })
                           }
-                          className="rounded-full bg-white/85 dark:bg-[#1B1B20] dark:border dark:border-white/[0.08] px-3.5 py-1 text-[13.5px] font-medium text-[#161329] dark:text-[#E6E4F0] hover:bg-white dark:hover:bg-[#24242B] transition-[background-color,transform] duration-150"
+                          className="rounded-full bg-white/90 px-3.5 py-1 text-[13.5px] font-medium text-[#1E1D26] hover:bg-white transition-[background-color,transform] duration-120"
                         >
-                          + {preset.chip}
+                          -₱{preset.chip}
                         </button>
                       ))}
                     </div>
@@ -591,11 +589,7 @@ const HeroPage: React.FC<{
             </div>
 
             {/* LAYER 2: Bills */}
-            <div
-              className={`relative z-30 -mt-3 pt-3 rounded-b-[22px] bg-white border border-t-0 border-[#1E1D26]/[0.08] text-[#1E1D26] shadow-[0_14px_34px_-22px_rgba(23,21,46,0.16)] transition-transform duration-150 ease-[var(--ease-out)] ${
-                openLayer !== 'bills' ? 'hero-stack-hover' : ''
-              }`}
-            >
+            <div className="relative bg-white text-[#1E1D26]">
               <button
                 type="button"
                 aria-expanded={openLayer === 'bills'}
@@ -640,11 +634,7 @@ const HeroPage: React.FC<{
             </div>
 
             {/* LAYER 3: Shared space */}
-            <div
-              className={`relative z-20 -mt-3 pt-3 rounded-b-[22px] bg-[#F2F0FE] border border-t-0 border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_14px_34px_-22px_rgba(43,33,102,0.18)] transition-transform duration-150 ease-[var(--ease-out)] ${
-                openLayer !== 'shared' ? 'hero-stack-hover' : ''
-              }`}
-            >
+            <div className="relative bg-[#F2F0FE] text-[#1E1D26]">
               <button
                 type="button"
                 aria-expanded={openLayer === 'shared'}
@@ -706,11 +696,7 @@ const HeroPage: React.FC<{
             </div>
 
             {/* LAYER 4: Savings & tools */}
-            <div
-              className={`relative z-10 -mt-3 pt-3 rounded-b-[22px] bg-[#E6E1FF] border border-t-0 border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_20px_42px_-24px_rgba(43,33,102,0.22)] transition-transform duration-150 ease-[var(--ease-out)] ${
-                openLayer !== 'savings' ? 'hero-stack-hover' : ''
-              }`}
-            >
+            <div className="relative bg-[#ECE8FF] text-[#1E1D26]">
               <button
                 type="button"
                 aria-expanded={openLayer === 'savings'}
@@ -718,11 +704,14 @@ const HeroPage: React.FC<{
                 className="no-press w-full px-5 sm:px-8 py-5 flex items-center justify-between gap-4 text-left"
               >
                 <div>
-                  <span className="block font-display text-[17px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F4F4F6]">
+                  <span className="block font-display text-[17px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#1E1D26]">
                     Savings &amp; tools
                   </span>
+                  <span className="block text-[14px] text-[#564D87]">
+                    Stocks, forex &amp; cards
+                  </span>
                 </div>
-                <span className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] shrink-0">
+                <span className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-[#1E1D26] shrink-0">
                   <AnimatedCurrency value={savingsTotal} currency="PHP" masked={masked} />
                 </span>
               </button>
@@ -763,6 +752,7 @@ const HeroPage: React.FC<{
                   })}
                 </div>
               </StackLayerBody>
+            </div>
             </div>
           </div>
         </section>
@@ -925,8 +915,6 @@ const SignInPage: React.FC<{
     ? {duration: 0.1, ease: MOTION_EASINGS.easeOut}
     : {duration: 0.13, ease: MOTION_EASINGS.easeOut};
 
-  const isSent = Boolean(sentEmail);
-
   return (
     <div
       style={{colorScheme: 'light'}}
@@ -975,27 +963,8 @@ const SignInPage: React.FC<{
             <StakdJumpingPuppy exciteSignal={puppyExcite} bounds={[18, 82]} />
           </div>
 
-          {/* Physical stacked back sheets */}
-          <div className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-6 -bottom-3.5 h-10 rounded-b-[22px] bg-[#D6CEFC] dark:bg-[#1D1A2E] dark:border dark:border-[#C4B5FD]/14"
-              style={{
-                transform: isSent && !prefersReduced ? 'translateY(-3px)' : 'translateY(0px)',
-                transition: prefersReduced ? 'none' : 'transform 240ms var(--ease-out)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-3 -bottom-1.5 h-10 rounded-b-[24px] bg-[#F7F5FF] dark:bg-[#1A1A20] dark:border dark:border-white/[0.07] shadow-[0_14px_30px_-14px_rgba(42,31,110,0.22)] dark:shadow-none"
-              style={{
-                transform: isSent && !prefersReduced ? 'translateY(-2px)' : 'translateY(0px)',
-                transition: prefersReduced ? 'none' : 'transform 240ms var(--ease-out)',
-              }}
-            />
-
-            {/* Primary Passbook Sheet */}
-            <div className="relative z-10 overflow-hidden rounded-[24px] bg-white dark:bg-[#141417] dark:border dark:border-white/[0.09] shadow-[0_26px_60px_-28px_rgba(32,24,78,0.28)] dark:shadow-[0_26px_60px_-28px_rgba(0,0,0,0.75)]">
+          {/* Primary Passbook Sheet (clean bottom edge, zero stray peeking lip) */}
+          <div className="relative z-10 overflow-hidden rounded-[24px] bg-white border border-[#1E1D26]/[0.08] shadow-[0_24px_56px_-26px_rgba(32,24,78,0.22)]">
               <div ref={contentMeasureRef} className="px-6 py-8 sm:px-9 sm:py-10">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {sentEmail ? (
@@ -1180,9 +1149,8 @@ const SignInPage: React.FC<{
                 </AnimatePresence>
               </div>
             </div>
-          </div>
 
-          <p className="mt-9 text-center text-[13.5px] text-[#3B3654]">
+          <p className="mt-8 text-center text-[13.5px] text-[#3B3654]">
             By signing in, you agree to our{' '}
             <button
               type="button"
@@ -1274,40 +1242,8 @@ export const SignInView: React.FC = () => {
   return (
     <div className="relative">
       <style>{`
-        @media (hover: hover) and (pointer: fine) {
-          .hero-stack-hover:hover {
-            transform: translateY(-2px);
-          }
-        }
-        @keyframes hero-enter-rise {
-          from {
-            opacity: 0;
-            transform: translate3d(0, 8px, 0);
-          }
-          to {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
         .hero-stagger {
-          animation: hero-enter-rise 260ms var(--ease-out) both;
-        }
-        .hero-stagger-1 { animation-delay: 0ms; }
-        .hero-stagger-2 { animation-delay: 45ms; }
-        .hero-stagger-3 { animation-delay: 85ms; }
-        .hero-stagger-4 { animation-delay: 135ms; }
-        @media (prefers-reduced-motion: reduce) {
-          .hero-stack-hover:hover {
-            transform: none;
-          }
-          @keyframes hero-enter-fade {
-            from { opacity: 0; }
-            to { opacity: 1; }
-          }
-          .hero-stagger {
-            animation: hero-enter-fade 160ms var(--ease-out) both;
-            animation-delay: 0ms;
-          }
+          opacity: 1;
         }
       `}</style>
 

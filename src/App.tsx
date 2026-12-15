@@ -75,9 +75,7 @@ import {
   type TransactionType,
 } from './types/finance';
 
-const SignInView = lazy(() =>
-  import('./views/SignInView').then((m) => ({default: m.SignInView}))
-);
+import {SignInView} from './views/SignInView';
 
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({default: m.AccountModal}))
@@ -655,7 +653,8 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
       {notificationAlertCount > 0 && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+          data-mobile-bell-badge
+          className="pointer-events-none absolute top-1 right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F7FC] dark:ring-[#0B0B0F]"
         >
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
@@ -1198,17 +1197,7 @@ const StakdShell: React.FC = () => {
   }
 
   if (!user) {
-    return (
-      <Suspense
-        fallback={
-          <div className="min-h-[100svh] bg-[var(--surface-canvas)] flex items-center justify-center">
-            <StakdMark className="h-11 w-11" />
-          </div>
-        }
-      >
-        <SignInView />
-      </Suspense>
-    );
+    return <SignInView />;
   }
 
   const handleInlineTourAction = (type: TourActionType) => {
@@ -1302,7 +1291,7 @@ const StakdShell: React.FC = () => {
         data-scrolled="false"
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
-        <div className="h-[52px] px-safe flex items-center justify-between gap-2">
+        <div className="h-[56px] px-safe flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {showMobileBackHeader ? (
               <button
@@ -1364,7 +1353,7 @@ const StakdShell: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className={`mx-auto pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 pt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none ${
+          className={`mx-auto pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] lg:pt-6 lg:pb-8 focus:outline-none ${
             activeTab === 'transactions' ? 'max-w-[1440px]' : 'max-w-[1380px]'
           }`}
         >
@@ -1531,7 +1520,7 @@ const StakdShell: React.FC = () => {
       {/* Mobile Floating Oblong Split Dock: 4-Tab Frosted Capsule + Detached Circular Quick-Add */}
       <div
         aria-hidden="true"
-        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(5.75rem+env(safe-area-inset-bottom,0px))] glass-dock-scrim"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(6.5rem+env(safe-area-inset-bottom,0px))] glass-dock-scrim"
       />
       <nav
         aria-label="Mobile navigation"
@@ -1559,10 +1548,10 @@ const StakdShell: React.FC = () => {
                   onPointerDown={() => prefetchTabChunk(item.key)}
                   onClick={() => navigateTo(item.key)}
                   aria-current={item.active ? 'page' : undefined}
-                  className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border ${
+                  className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full ${
                     item.active
-                      ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                      : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
+                      ? 'border border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                      : 'border-0 text-[#5A6978] dark:text-[#A99EC9]'
                   }`}
                 >
                   <Icon
@@ -1585,10 +1574,10 @@ const StakdShell: React.FC = () => {
               }}
               aria-expanded={mobileMoreOpen}
               aria-label="More"
-              className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
+              className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
                 isMobileMoreTabActive
-                  ? 'border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                  : 'border-transparent text-[#5A6978] dark:text-[#A99EC9]'
+                  ? 'border border-transparent bg-accent text-brand-ink dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
+                  : 'border-0 text-[#5A6978] dark:text-[#A99EC9]'
               }`}
             >
               <span className="relative z-10 flex items-center justify-center">

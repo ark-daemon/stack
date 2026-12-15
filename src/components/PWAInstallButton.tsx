@@ -12,7 +12,19 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'compact'}) => {
   const {isInstallable, isInstalled, os, browser, deviceLabel, isMobile, install} = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768
+  );
   const triggerBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsNarrowViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   const {rendered, isDragging, panelRef, panelStyle, backdropStyle, dragHandlers} = useFluidSheet({
     open: showGuide,
@@ -41,7 +53,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
         <div className="rounded-[28px] bg-[#E6E6FA] dark:bg-[#21203B] border border-brand-ink/18 p-5 text-sm text-brand-ink">
           <p className="font-medium">Installed on this {deviceLabel}</p>
           <p className="mt-1 text-xs opacity-85">
-            stakd is running in standalone app mode with offline support enabled.
+            Stakd is running in standalone app mode with offline support enabled.
           </p>
         </div>
       );
@@ -57,30 +69,38 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
     }
   };
 
-  const DeviceIcon = isMobile ? Smartphone : Monitor;
+  const treatAsMobile = isMobile || isNarrowViewport;
+  const DeviceIcon = treatAsMobile ? Smartphone : Monitor;
 
-  const headline =
-    deviceLabel === 'this device'
-      ? 'Install stakd on your phone or desktop'
-      : `Install stakd on your ${deviceLabel}`;
-
-  const cardDescription = isInstallable
-    ? `Detected ${deviceLabel}. Install stakd in one click for fast launch and offline access.`
-    : os === 'ios'
-      ? 'Add stakd to your iPhone or iPad Home Screen for full-screen access and offline logging.'
-      : os === 'macos' && browser === 'safari'
-        ? 'Add stakd to your Mac Dock directly from Safari for instant launch and offline syncing.'
-        : os === 'android'
-          ? 'Install stakd to your Android home screen for a fast app experience and offline syncing.'
-          : 'Pin stakd as a lightweight desktop app for one-click launch and offline syncing.';
-
-  const cardButtonLabel = isInstallable
-    ? deviceLabel === 'this device'
-      ? 'Install App'
-      : `Install on ${deviceLabel}`
+  const headline = treatAsMobile
+    ? os === 'ios'
+      ? 'Add Stakd to your iPhone Home Screen'
+      : os === 'android'
+        ? 'Install Stakd on your Android'
+        : 'Add Stakd to your Home Screen'
     : deviceLabel === 'this device'
-      ? 'How to Install'
-      : `Install on ${deviceLabel}`;
+      ? 'Install Stakd on your phone or desktop'
+      : `Install Stakd on your ${deviceLabel}`;
+
+  const cardDescription = treatAsMobile
+    ? 'Add Stakd to your Home Screen for full-screen access and offline logging.'
+    : isInstallable
+      ? `Detected ${deviceLabel}. Install Stakd in one click for fast launch and offline access.`
+      : os === 'macos' && browser === 'safari'
+        ? 'Add Stakd to your Mac Dock directly from Safari for instant launch and offline syncing.'
+        : 'Pin Stakd as a lightweight desktop app for one-click launch and offline syncing.';
+
+  const cardButtonLabel = treatAsMobile
+    ? isInstallable
+      ? 'Install App'
+      : 'Add to Home Screen'
+    : isInstallable
+      ? deviceLabel === 'this device'
+        ? 'Install App'
+        : `Install on ${deviceLabel}`
+      : deviceLabel === 'this device'
+        ? 'How to Install'
+        : `Install on ${deviceLabel}`;
 
   const renderTailoredSteps = () => {
     if (os === 'ios') {
@@ -115,7 +135,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               3
             </span>
             <span className="pt-0.5">
-              Tap <strong className="text-[#111820] dark:text-[#F1F5F9]">Add</strong> in the top-right corner to launch stakd full-screen.
+              Tap <strong className="text-[#111820] dark:text-[#F1F5F9]">Add</strong> in the top-right corner to launch Stakd full-screen.
             </span>
           </li>
         </ol>
@@ -147,7 +167,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               3
             </span>
             <span className="pt-0.5">
-              Confirm <strong className="text-[#111820] dark:text-[#F1F5F9]">Install</strong> to launch stakd cleanly from your app drawer.
+              Confirm <strong className="text-[#111820] dark:text-[#F1F5F9]">Install</strong> to launch Stakd cleanly from your app drawer.
             </span>
           </li>
         </ol>
@@ -182,7 +202,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
       return (
         <div className="mt-4 space-y-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
           <p>
-            Desktop Firefox does not natively support app installation. To install stakd on your{' '}
+            Desktop Firefox does not natively support app installation. To install Stakd on your{' '}
             <strong className="text-[#111820] dark:text-[#F1F5F9]">{deviceLabel}</strong>, open this page in{' '}
             <strong className="text-[#111820] dark:text-[#F1F5F9]">
               {os === 'windows' ? 'Edge or Chrome' : 'Chrome, Edge, or Safari'}
@@ -223,17 +243,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
   return (
     <>
       {variant === 'card' ? (
-        <div className="surface-card rounded-[28px] p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="icon-squircle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+        <div className="surface-card rounded-2xl sm:rounded-[24px] px-3.5 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+            <div className="flex items-start gap-3">
+              <div className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
                 <DeviceIcon className="h-5 w-5" />
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-[15px] font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   {headline}
                 </h3>
-                <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p className="mt-0.5 text-xs sm:text-[13px] text-[#4E5D6C] dark:text-[#9AA8B6]">
                   {cardDescription}
                 </p>
               </div>
@@ -242,7 +262,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               ref={triggerBtnRef}
               type="button"
               onClick={handleClick}
-              className="btn-primary inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-medium transition whitespace-nowrap"
+              className="btn-primary inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
             >
               <Download className="h-4 w-4" />
               {cardButtonLabel}
@@ -264,7 +284,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
       {rendered && (
         <motion.div
           style={backdropStyle}
-          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
+          className={`fixed inset-0 w-screen z-50 flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
             showGuide ? '' : 'pointer-events-none'
           }`}
           onClick={() => {

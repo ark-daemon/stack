@@ -73,7 +73,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   return createPortal(
     <motion.div
       style={backdropStyle}
-      className={`fixed inset-0 z-50 flex ${
+      className={`fixed inset-0 w-screen z-50 flex ${
         isDrawer
           ? 'items-end justify-center sm:items-stretch sm:justify-end p-0 glass-backdrop sm:backdrop-blur-none sm:bg-[#15102A]/20 dark:sm:bg-black/45'
           : 'items-end sm:items-center justify-center p-0 sm:p-4 glass-backdrop'

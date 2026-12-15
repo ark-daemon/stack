@@ -1292,7 +1292,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           ? {...backdropStyle, ...mobileBackdropViewportStyle}
           : backdropStyle
       }
-      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:justify-center glass-backdrop p-0 sm:p-4 ${
+      className={`fixed inset-0 w-screen z-50 flex items-end justify-center sm:items-center sm:justify-center glass-backdrop p-0 sm:p-4 ${
         open ? '' : 'pointer-events-none'
       }`}
       onClick={() => {

@@ -1,44 +1,41 @@
 # Session Handoff Card
-**Generated:** 2026-12-15 10:35  
-**Last Checkpoint Message:** `checkpoint: lock Hero/Sign-In light mode, outlined mascot tricks, onboarding colors, remove Quick Jump, speed sweep`
+**Generated:** 2026-12-15 10:50  
+**Last Checkpoint Message:** `checkpoint: complete Visual QA Fix Pass 1B (dev bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar Core pinning, mobile bell/dock, Settings cleanup)`
 
 ---
 
 ## 1. What Was Just Completed
-- checkpoint: lock Hero/Sign-In light mode, outlined mascot tricks, onboarding colors, remove Quick Jump, speed sweep
+- checkpoint: complete Visual QA Fix Pass 1B (dev bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar Core pinning, mobile bell/dock, Settings cleanup)
 - Files modified in this session:
-  - `M .gitignore`
-  - `M index.html`
-  - `M public/theme-init.js`
   - `M src/App.tsx`
-  - `D src/components/CommandPaletteModal.tsx`
+  - `M src/components/BreakUiToggle.tsx`
   - `M src/components/DesktopSidebar.tsx`
-  - `M src/components/GoogleSignInButton.tsx`
-  - `M src/components/StakdJumpingPuppy.tsx`
+  - `M src/components/LegalCenterModal.tsx`
+  - `M src/components/PWAInstallButton.tsx`
+  - `M src/components/QuickEntryModal.tsx`
+  - `M src/components/SheetModal.tsx`
   - `M src/components/WelcomeNameModal.tsx`
-  - `M src/context/FinanceContext.tsx`
   - `M src/index.css`
-  - `M src/lib/fluidPhysics.ts`
-  - `M src/lib/tourSteps.ts`
+  - `M src/lib/scrollLock.ts`
   - `M src/views/SettingsView.tsx`
   - `M src/views/SignInView.tsx`
 
 ## 2. Immediate Next Task
-- Complete Visual QA Fix Pass 1B (dev fixture bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar pinning/fade, mobile bell/dock, Settings chrome cleanup)
+- Execute Visual QA Fix Pass 2 (opaque flush modals/sheets, HoldingModal/TransactionModal/NotificationsSheet/tall modal fixes, and 360px/768px/1024px responsive fixes)
 
 ## 3. Anti-Regression Guardrails
-- **Avoid (Dead Ends):** Do not put prefersReducedMotion early-return in StakdJumpingPuppy; do not add dark theme toggle back to Hero/Sign-In
-- **Locked (Do Not Touch):** Light-locked Hero/Sign-In, outlined StakdJumpingPuppy with 3 click tricks, Stakd browser title, Quick Jump removed (Activity search kept), WelcomeNameModal Cashflow Colors picker, tightened fluidPhysics/index.css speeds
+- **Avoid (Dead Ends):** Do not alter Soft Lilac tokens, Matte Dark Mode (#0B0B0F/#13131A/#1B1B24), Blue & Coral defaults, Pass B ledgerEngine.ts, or Pass 1A/1B fixes
+- **Locked (Do Not Touch):** Light-locked Hero/Sign-In, outlined puppy tricks, Stakd title, Quick Jump removed, onboarding Cashflow Colors, gated BreakUiToggle, scrollbar-gutter modal fix, pinned sidebar Core, mobile bell/dock, Settings cleanup
 
 ## 4. How to Resume in a Fresh Chat
 Copy and paste this into your next chat session:
 
 ```markdown
 Resume from HANDOFF.md.
-Last checkpoint: checkpoint: lock Hero/Sign-In light mode, outlined mascot tricks, onboarding colors, remove Quick Jump, speed sweep
-Next task: Complete Visual QA Fix Pass 1B (dev fixture bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar pinning/fade, mobile bell/dock, Settings chrome cleanup)
-Avoid: Do not put prefersReducedMotion early-return in StakdJumpingPuppy; do not add dark theme toggle back to Hero/Sign-In
-Locked: Light-locked Hero/Sign-In, outlined StakdJumpingPuppy with 3 click tricks, Stakd browser title, Quick Jump removed (Activity search kept), WelcomeNameModal Cashflow Colors picker, tightened fluidPhysics/index.css speeds
+Last checkpoint: checkpoint: complete Visual QA Fix Pass 1B (dev bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar Core pinning, mobile bell/dock, Settings cleanup)
+Next task: Execute Visual QA Fix Pass 2 (opaque flush modals/sheets, HoldingModal/TransactionModal/NotificationsSheet/tall modal fixes, and 360px/768px/1024px responsive fixes)
+Avoid: Do not alter Soft Lilac tokens, Matte Dark Mode (#0B0B0F/#13131A/#1B1B24), Blue & Coral defaults, Pass B ledgerEngine.ts, or Pass 1A/1B fixes
+Locked: Light-locked Hero/Sign-In, outlined puppy tricks, Stakd title, Quick Jump removed, onboarding Cashflow Colors, gated BreakUiToggle, scrollbar-gutter modal fix, pinned sidebar Core, mobile bell/dock, Settings cleanup
 Please read HANDOFF.md, verify current status, and proceed with the next task.
 ```
 
@@ -46,5 +43,5 @@ Please read HANDOFF.md, verify current status, and proceed with the next task.
 Copy and paste this if you need to undo future changes back to this save point:
 
 ```markdown
-Roll back our working files to the last verified checkpoint (`checkpoint: lock Hero/Sign-In light mode, outlined mascot tricks, onboarding colors, remove Quick Jump, speed sweep`) without losing our commit history, and confirm the app still builds.
+Roll back our working files to the last verified checkpoint (`checkpoint: complete Visual QA Fix Pass 1B (dev bar gating, Hero/Sign-In polish, desktop modal scrollbar gutter, sidebar Core pinning, mobile bell/dock, Settings cleanup)`) without losing our commit history, and confirm the app still builds.
 ```

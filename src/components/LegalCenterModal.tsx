@@ -85,7 +85,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"
-      className={`fixed inset-0 z-[70] flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
+      className={`fixed inset-0 w-screen z-[70] flex items-end sm:items-center justify-center glass-backdrop p-0 sm:p-4 ${
         open ? '' : 'pointer-events-none'
       }`}
     >

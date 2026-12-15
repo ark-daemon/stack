@@ -338,19 +338,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
         </button>
       </div>
 
-      {/* Scrollable Navigation Groups: Core · Plan & Tools · Track More */}
-      <nav
-        aria-label="Primary navigation"
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3.5 space-y-5"
-        style={{
-          WebkitMaskImage:
-            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%)',
-          maskImage:
-            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%)',
-        }}
-      >
-        {/* Group 1: Core */}
-        <div className="space-y-0.5">
+      {/* Pinned Group 1: Core (Overview never scrolls off-screen when browsing Track More) */}
+      <nav aria-label="Core navigation" className="shrink-0 px-3 pt-3 pb-2.5 border-b border-[rgba(23,21,46,0.06)] dark:border-white/[0.06]">
+        <div className="space-y-0.5" data-sidebar-core-group>
           <p className="px-2.5 pb-1 text-[11px] font-semibold text-[#76728C] dark:text-[#7E7998]">
             Core
           </p>
@@ -381,6 +371,19 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             );
           })}
         </div>
+      </nav>
+
+      {/* Scrollable Secondary Navigation Groups: Plan & Tools · Track More */}
+      <nav
+        aria-label="Tools and modules navigation"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-7 space-y-4"
+        style={{
+          WebkitMaskImage:
+            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%)',
+          maskImage:
+            'linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%)',
+        }}
+      >
 
         {/* Group 2: Plan & Tools (with Customize popover for Hide & Reorder) */}
         <div className="space-y-0.5" data-sidebar-tools-group>
