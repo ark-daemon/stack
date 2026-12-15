@@ -113,17 +113,17 @@ export class VelocityTracker {
  */
 export const FLUID_SPRINGS = {
   /** Snappy critically damped default for sheets, modals, and trigger-origin pop-ins */
-  sheetEnter: {type: 'spring' as const, bounce: 0, visualDuration: 0.19},
+  sheetEnter: {type: 'spring' as const, bounce: 0, visualDuration: 0.145},
   /** Brisk critically damped symmetric exit */
-  sheetExit: {type: 'spring' as const, bounce: 0, visualDuration: 0.13},
+  sheetExit: {type: 'spring' as const, bounce: 0, visualDuration: 0.1},
   /** Slight bounce reserved exclusively for momentum-driven drag/flick release */
-  momentumBounce: {type: 'spring' as const, bounce: 0.12, visualDuration: 0.2},
+  momentumBounce: {type: 'spring' as const, bounce: 0.1, visualDuration: 0.16},
   /** Critically damped snap for gentle (low-velocity) release */
-  gentleSettle: {type: 'spring' as const, bounce: 0, visualDuration: 0.18},
+  gentleSettle: {type: 'spring' as const, bounce: 0, visualDuration: 0.14},
   /** Crisp critically damped spring for inline disclosures & trays */
-  disclosure: {type: 'spring' as const, bounce: 0, visualDuration: 0.14},
+  disclosure: {type: 'spring' as const, bounce: 0, visualDuration: 0.11},
   /** Snappy glide for segmented/nav active indicators */
-  indicator: {type: 'spring' as const, bounce: 0, visualDuration: 0.15},
+  indicator: {type: 'spring' as const, bounce: 0, visualDuration: 0.11},
 };
 
 /**

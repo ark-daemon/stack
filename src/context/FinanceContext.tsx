@@ -1515,16 +1515,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Apply theme class to document root without DOM-wide CSS transition repaints
+  // Apply theme class to document root without DOM-wide CSS transition repaints.
+  // Public Hero/Sign-In screens stay locked to Light Mode without overwriting saved user preferences.
   useEffect(() => {
     const root = document.documentElement;
-    if (effectiveTheme === 'dark') root.classList.add('dark');
+    const isPublicAuthScreen = !user && !(ALLOW_DEMO_FIXTURE && breakUiMode);
+    const appliedDark = !isPublicAuthScreen && effectiveTheme === 'dark';
+
+    if (appliedDark) root.classList.add('dark');
     else root.classList.remove('dark');
-    if (!(ALLOW_DEMO_FIXTURE && breakUiMode)) {
+    root.style.colorScheme = appliedDark ? 'dark' : 'light';
+
+    if (!isPublicAuthScreen && !(ALLOW_DEMO_FIXTURE && breakUiMode)) {
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
-    const activeHeaderColor = effectiveTheme === 'dark' ? '#0B0B0F' : '#F8F7FC';
+    const activeHeaderColor = appliedDark ? '#0B0B0F' : '#F8F7FC';
     const themeMetas = Array.from(
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     );
@@ -1533,7 +1539,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       meta.name = 'theme-color';
       meta.content = activeHeaderColor;
       document.head.appendChild(meta);
-    } else if (effectiveThemePreference === 'system') {
+    } else if (!isPublicAuthScreen && effectiveThemePreference === 'system') {
       // Restore OS-aware scheme colors when following system preference
       for (const meta of themeMetas) {
         if (meta.media.includes('dark')) meta.content = '#0B0B0F';
@@ -1541,7 +1547,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         else meta.content = activeHeaderColor;
       }
     } else {
-      // Explicit Light/Dark override: sync all theme-color tags so media-scoped tags never fight it
+      // Explicit Light/Dark override or public Light Mode lock
       for (const meta of themeMetas) {
         meta.content = activeHeaderColor;
       }
@@ -1551,9 +1557,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       'meta[name="apple-mobile-web-app-status-bar-style"]'
     );
     if (appleStatusMeta) {
-      appleStatusMeta.content = effectiveTheme === 'dark' ? 'black-translucent' : 'default';
+      appleStatusMeta.content = appliedDark ? 'black-translucent' : 'default';
     }
-  }, [effectiveTheme, effectiveThemePreference, themePreference, breakUiMode]);
+  }, [user, effectiveTheme, effectiveThemePreference, themePreference, breakUiMode]);
 
   useEffect(() => {
     const effectivePriv = ALLOW_DEMO_FIXTURE && breakUiMode ? devPrivacy : privacyMode;

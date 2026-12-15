@@ -19,6 +19,7 @@ import {
 } from './icons';
 import {AnimatePresence, motion, useIsPresent, useReducedMotion} from 'motion/react';
 import type {OnboardingSetupInput} from '../context/FinanceContext';
+import {useCashflowPalette, type CashflowPalette} from '../lib/cashflowPalette';
 import {FLUID_SPRINGS, MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
@@ -169,6 +170,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
   );
   const [walletBalances, setWalletBalances] = useState<Record<string, string>>({});
   const [commuteStyle, setCommuteStyle] = useState<CommuteStyle>(initialCommuteStyle);
+  const [cashflowPalette, setCashflowPalette] = useCashflowPalette();
   const [savingMode, setSavingMode] = useState<'quick' | 'overview' | 'skip' | null>(null);
 
   const currencyOptions = useMemo(() => buildCurrencyOptions(true), []);
@@ -716,6 +718,80 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* 1-Tap Cashflow Colors Picker */}
+                  <div className="space-y-2" data-onboarding-cashflow-colors>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#141224] dark:text-[#F3F2FA]">
+                        Cashflow Colors
+                      </span>
+                      <span className="text-[11px] text-[#5B586B] dark:text-[#9895A8]">
+                        Change anytime in Settings
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          {
+                            key: 'blue-coral' as CashflowPalette,
+                            label: 'Blue & Coral',
+                            badge: 'Default',
+                            posCls:
+                              'bg-[#EFF6FF] dark:bg-[#13223A] text-[#2563EB] dark:text-[#60A5FA]',
+                            negCls:
+                              'bg-[#FEF2F2] dark:bg-[#351822] text-[#DC4C4C] dark:text-[#FB7185]',
+                          },
+                          {
+                            key: 'teal-coral' as CashflowPalette,
+                            label: 'Red & Green',
+                            badge: null,
+                            posCls:
+                              'bg-[#E6F7F5] dark:bg-[#102A29] text-[#0F766E] dark:text-[#2DD4BF]',
+                            negCls:
+                              'bg-[#FEF2F2] dark:bg-[#351822] text-[#DC4C4C] dark:text-[#FB7185]',
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const active = cashflowPalette === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            data-onboarding-palette={opt.key}
+                            aria-pressed={active}
+                            onClick={() => {
+                              triggerHaptic('selection');
+                              setCashflowPalette(opt.key);
+                            }}
+                            className={`rounded-2xl border p-3 text-left space-y-2 transition-colors duration-150 ${
+                              active
+                                ? 'border-brand-ink bg-[#EAE6FF]/65 dark:bg-[#21203B]'
+                                : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#171720] hover:border-brand-ink/40'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-semibold text-[#1E1D26] dark:text-[#F4F3FA]">
+                                {opt.label}
+                              </span>
+                              {opt.badge && (
+                                <span className="rounded-full bg-[#D5CFFF] dark:bg-[#D1CBFA]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#2B2166] dark:text-[#D5CFFF]">
+                                  {opt.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 tabular-nums text-[11px] font-semibold">
+                              <span className={`rounded-full px-2 py-0.5 ${opt.posCls}`}>
+                                +₱1,500
+                              </span>
+                              <span className={`rounded-full px-2 py-0.5 ${opt.negCls}`}>
+                                -₱250
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="surface-recessed rounded-2xl p-3.5 space-y-2">

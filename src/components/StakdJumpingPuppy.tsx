@@ -1,5 +1,4 @@
-import React, {useEffect, useId, useRef} from 'react';
-import {prefersReducedMotion} from '../lib/fluidPhysics';
+import React, {useEffect, useRef} from 'react';
 
 export interface StakdJumpingPuppyProps {
   /** Increment to trigger a cheerful celebration hop (e.g. after logging an expense). */
@@ -11,6 +10,7 @@ export interface StakdJumpingPuppyProps {
 }
 
 type JumpPhase = 'idle' | 'crouch' | 'airborne' | 'land';
+type TrickKind = 'roam' | 'high-jump' | 'spin-flip' | 'double-hop';
 
 interface PhysicsState {
   phase: JumpPhase;
@@ -25,6 +25,9 @@ interface PhysicsState {
   crouchDuration: number;
   landDuration: number;
   isExcited: boolean;
+  trick: TrickKind;
+  nextTrickIndex: number;
+  clickCount: number;
   hopsRemainingInBurst: number;
   nextAutoHopAt: number;
   queuedClickHop: boolean;
@@ -37,6 +40,7 @@ interface PhysicsState {
 
 const SPRITE_W = 92;
 const SPRITE_H = 84;
+const TRICK_CYCLE: TrickKind[] = ['high-jump', 'spin-flip', 'double-hop'];
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -44,27 +48,23 @@ function clamp(v: number, min: number, max: number) {
 
 /**
  * 1:1 minimalist mascot faithful to `stakd-puppy-icon.webp`:
- * flat matte warm ivory (#F9F8EE), solid espresso-charcoal floppy ears,
- * round eyes & small oval nose (#282329), subtle chin shadow.
+ * warm cream coat (#F9F8EE) with crisp charcoal-espresso outline (#282329) so it
+ * reads sharply against both lavender and pure white Light Mode surfaces.
  *
- * Driven by a single unified `requestAnimationFrame` gravity physics engine
- * directly mutating GPU transforms on refs (zero React re-renders per frame):
- * - Planted anticipation crouch (never slides on ice)
- * - True gravity parabola `y = -4 * H * t * (1 - t)` while airborne
- * - Smooth continuous turn (`facingScale`) + spring-lagged floppy ears
- * - Automatic `rAF` pause when tab is hidden or scrolled offscreen
- * - Overlap-proof state machine: clicking resets the auto-hop timer cleanly
- *   and queues one follow-up hop if clicked mid-air instead of interrupting.
+ * Driven by a unified `requestAnimationFrame` gravity physics engine directly
+ * mutating GPU transforms on refs (zero React re-renders per frame):
+ * - Roams autonomously along the card rim (gentle breathing, blinking, wagging, hopping)
+ * - Cycles through playful tricks on click/tap (high jump, 360° spin flip, double-hop)
+ * - Pauses automatically when tab is hidden or scrolled offscreen
  */
 export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
   exciteSignal = 0,
   bounds = [12, 86],
-  label = 'Stakd puppy, click to jump',
+  label = 'Stakd puppy, click to jump or do a trick',
 }) => {
-  const uid = useId().replace(/:/g, '');
-
   const trackRef = useRef<HTMLDivElement | null>(null);
   const posRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const flipRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
@@ -92,10 +92,11 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
   const launchHop = (
     p: PhysicsState,
     now: number,
-    opts: {excited: boolean; inPlace?: boolean}
+    opts: {excited: boolean; inPlace?: boolean; trick?: TrickKind}
   ) => {
     const {minX, maxX} = getTrackLimits();
     const span = maxX - minX;
+    const trick: TrickKind = opts.trick ?? (opts.excited ? 'high-jump' : 'roam');
 
     let targetX = p.x;
     if (!opts.inPlace && span > 40) {
@@ -103,7 +104,7 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
       let dir: 1 | -1 = p.facing;
       if (p.x + dir * hopDist > maxX - 6) dir = -1;
       else if (p.x + dir * hopDist < minX + 6) dir = 1;
-      else if (Math.random() < 0.24) dir = dir === 1 ? -1 : 1;
+      else if (Math.random() < 0.28) dir = dir === 1 ? -1 : 1;
 
       p.facing = dir;
       targetX = clamp(p.x + dir * hopDist, minX, maxX);
@@ -120,10 +121,33 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
     p.startX = p.x;
     p.targetX = targetX;
     p.isExcited = opts.excited;
-    p.crouchDuration = opts.excited ? 105 : 95;
-    p.airDuration = opts.excited ? 450 : 370;
-    p.landDuration = opts.excited ? 175 : 145;
-    p.jumpHeight = opts.excited ? 46 : 26 + Math.random() * 8;
+    p.trick = trick;
+
+    if (trick === 'spin-flip') {
+      p.crouchDuration = 95;
+      p.airDuration = 480;
+      p.landDuration = 165;
+      p.jumpHeight = 52;
+    } else if (trick === 'double-hop') {
+      p.crouchDuration = 80;
+      p.airDuration = 320;
+      p.landDuration = 115;
+      p.jumpHeight = 36;
+    } else if (trick === 'high-jump') {
+      p.crouchDuration = 95;
+      p.airDuration = 430;
+      p.landDuration = 160;
+      p.jumpHeight = 48;
+    } else {
+      p.crouchDuration = 90;
+      p.airDuration = 360;
+      p.landDuration = 140;
+      p.jumpHeight = 26 + Math.random() * 8;
+    }
+
+    if (btnRef.current) {
+      btnRef.current.dataset.puppyTrick = trick;
+    }
   };
 
   const requestUserHop = () => {
@@ -131,11 +155,19 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
     if (!p) return;
     const now = performance.now();
 
-    p.nextAutoHopAt = now + 2700;
-    p.hopsRemainingInBurst = 0;
+    p.clickCount += 1;
+    p.nextAutoHopAt = now + 2600;
+    const trick = TRICK_CYCLE[p.nextTrickIndex % TRICK_CYCLE.length];
+    p.nextTrickIndex = (p.nextTrickIndex + 1) % TRICK_CYCLE.length;
+    p.hopsRemainingInBurst = trick === 'double-hop' ? 1 : 0;
+
+    if (btnRef.current) {
+      btnRef.current.dataset.puppyJumps = String(p.clickCount);
+      btnRef.current.dataset.puppyTrick = trick;
+    }
 
     if (p.phase === 'idle') {
-      launchHop(p, now, {excited: true, inPlace: true});
+      launchHop(p, now, {excited: true, inPlace: true, trick});
     } else {
       p.queuedClickHop = true;
     }
@@ -177,15 +209,6 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
     const {minX, maxX} = getTrackLimits();
     const initialX = minX + (maxX - minX) * 0.28;
 
-    if (prefersReducedMotion()) {
-      if (posRef.current) {
-        posRef.current.style.transform = `translate3d(${initialX.toFixed(2)}px, 0, 0)`;
-      }
-      return () => {
-        ro?.disconnect();
-      };
-    }
-
     const p: PhysicsState = {
       phase: 'idle',
       phaseStart: now0,
@@ -195,15 +218,18 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
       facing: 1,
       facingScale: 1,
       jumpHeight: 28,
-      airDuration: 370,
-      crouchDuration: 95,
-      landDuration: 145,
+      airDuration: 360,
+      crouchDuration: 90,
+      landDuration: 140,
       isExcited: false,
+      trick: 'roam',
+      nextTrickIndex: 0,
+      clickCount: 0,
       hopsRemainingInBurst: 1,
-      nextAutoHopAt: now0 + 750,
+      nextAutoHopAt: now0 + 650,
       queuedClickHop: false,
       blinkUntil: 0,
-      nextBlinkAt: now0 + 2200,
+      nextBlinkAt: now0 + 2100,
       earAngle: 0,
       earVel: 0,
       tailPhase: 0,
@@ -223,21 +249,30 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
       let scaleX = 1;
       let scaleY = 1;
       let tilt = 0;
+      let spinDeg = 0;
       let pawSwing = 0;
       let targetEarAngle = 0;
 
       if (p.phase === 'idle') {
-        const breath = Math.sin(now * 0.0034);
-        scaleY = 1 + breath * 0.015;
+        const breath = Math.sin(now * 0.0036);
+        scaleY = 1 + breath * 0.016;
         scaleX = 1 - breath * 0.01;
         y = 0;
 
         if (p.queuedClickHop) {
           p.queuedClickHop = false;
           p.nextAutoHopAt = now + 2600;
-          launchHop(p, now, {excited: true, inPlace: true});
+          const nextTrick = TRICK_CYCLE[p.nextTrickIndex % TRICK_CYCLE.length];
+          p.nextTrickIndex = (p.nextTrickIndex + 1) % TRICK_CYCLE.length;
+          p.hopsRemainingInBurst = nextTrick === 'double-hop' ? 1 : 0;
+          launchHop(p, now, {excited: true, inPlace: true, trick: nextTrick});
         } else if (now >= p.nextAutoHopAt) {
-          launchHop(p, now, {excited: false});
+          const isFollowUpDouble = p.trick === 'double-hop' && p.isExcited;
+          launchHop(p, now, {
+            excited: isFollowUpDouble,
+            inPlace: isFollowUpDouble,
+            trick: isFollowUpDouble ? 'double-hop' : 'roam',
+          });
         }
       } else if (p.phase === 'crouch') {
         const t = clamp((now - p.phaseStart) / p.crouchDuration, 0, 1);
@@ -257,14 +292,21 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
         y = -4 * p.jumpHeight * t * (1 - t);
 
         const vNorm = 1 - 2 * t;
-        tilt = vNorm * (p.isExcited ? 10 : 7.5);
+        if (p.trick === 'spin-flip') {
+          // Smooth eased 360-degree mid-air somersault
+          const spinEase = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          spinDeg = 360 * spinEase;
+          tilt = 0;
+        } else {
+          tilt = vNorm * (p.isExcited ? 11 : 7.5);
+        }
 
         const stretch = Math.abs(vNorm) * 0.075;
         scaleY = 1 + stretch;
         scaleX = 1 - stretch * 0.8;
 
-        targetEarAngle = (1 - vNorm) * 14 + Math.sin(t * Math.PI) * 12;
-        pawSwing = Math.sin(t * Math.PI) * 24;
+        targetEarAngle = (1 - vNorm) * 14 + Math.sin(t * Math.PI) * 13;
+        pawSwing = Math.sin(t * Math.PI) * 26;
 
         if (t >= 1) {
           p.x = p.targetX;
@@ -286,13 +328,18 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
           if (p.queuedClickHop) {
             p.queuedClickHop = false;
             p.nextAutoHopAt = now + 2600;
-            launchHop(p, now, {excited: true, inPlace: true});
+            const nextTrick = TRICK_CYCLE[p.nextTrickIndex % TRICK_CYCLE.length];
+            p.nextTrickIndex = (p.nextTrickIndex + 1) % TRICK_CYCLE.length;
+            p.hopsRemainingInBurst = nextTrick === 'double-hop' ? 1 : 0;
+            launchHop(p, now, {excited: true, inPlace: true, trick: nextTrick});
           } else if (p.hopsRemainingInBurst > 0) {
             p.hopsRemainingInBurst -= 1;
-            p.nextAutoHopAt = now + 240;
+            p.nextAutoHopAt = now + (p.trick === 'double-hop' ? 110 : 220);
           } else {
+            p.isExcited = false;
+            p.trick = 'roam';
             p.hopsRemainingInBurst = Math.random() < 0.55 ? 1 : 0;
-            p.nextAutoHopAt = now + 1850 + Math.random() * 1450;
+            p.nextAutoHopAt = now + 1750 + Math.random() * 1450;
           }
         }
       }
@@ -315,9 +362,9 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
       p.earVel += (earForce - p.earVel * earDamping) * dt;
       p.earAngle += p.earVel * dt;
 
-      const tailSpeed = p.phase === 'airborne' || p.isExcited ? 21 : 10.5;
+      const tailSpeed = p.phase === 'airborne' || p.isExcited ? 22 : 11;
       p.tailPhase += dt * tailSpeed;
-      const tailAngle = Math.sin(p.tailPhase) * (p.isExcited ? 22 : 13);
+      const tailAngle = Math.sin(p.tailPhase) * (p.isExcited ? 23 : 13);
 
       if (now >= p.nextBlinkAt) {
         p.blinkUntil = now + 115;
@@ -327,8 +374,11 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
 
       const liftRatio = clamp(-y / 52, 0, 1);
       const shadowScale = 1 - liftRatio * 0.48 + (scaleX - 1) * 0.6;
-      const shadowOpacity = 0.9 - liftRatio * 0.55;
+      const shadowOpacity = 0.92 - liftRatio * 0.55;
 
+      if (btnRef.current) {
+        btnRef.current.dataset.puppyPhase = p.phase;
+      }
       if (posRef.current) {
         posRef.current.style.transform = `translate3d(${p.x.toFixed(2)}px, 0, 0)`;
       }
@@ -336,7 +386,7 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
         bodyRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scaleX(${scaleX.toFixed(4)}) scaleY(${scaleY.toFixed(4)})`;
       }
       if (flipRef.current) {
-        flipRef.current.style.transform = `scaleX(${renderScaleX.toFixed(4)}) rotate(${(-tilt).toFixed(2)}deg)`;
+        flipRef.current.style.transform = `scaleX(${renderScaleX.toFixed(4)}) rotate(${(spinDeg - tilt).toFixed(2)}deg)`;
       }
       if (shadowRef.current) {
         shadowRef.current.style.transform = `translateX(-50%) scaleX(${shadowScale.toFixed(3)})`;
@@ -432,11 +482,16 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
         className="pointer-events-auto"
       >
         <button
+          ref={btnRef}
           type="button"
+          data-puppy-mascot
+          data-puppy-phase="idle"
+          data-puppy-trick="roam"
+          data-puppy-jumps="0"
           onClick={requestUserHop}
           aria-label={label}
-          title="Click to jump"
-          className="no-press relative block w-full h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A39B8]/40 dark:focus-visible:ring-[#C4B5FD]/50 rounded-full"
+          title="Click for a trick"
+          className="no-press relative block w-full h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5343C0]/45 rounded-full"
         >
           {/* Pre-softened radial contact shadow (zero per-frame blur pass) */}
           <div
@@ -445,21 +500,22 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
             className="absolute bottom-0 left-1/2 h-[11px] w-[62px] rounded-full"
             style={{
               background:
-                'radial-gradient(ellipse at center, rgba(42, 31, 110, 0.34) 0%, rgba(42, 31, 110, 0.14) 52%, rgba(42, 31, 110, 0) 76%)',
+                'radial-gradient(ellipse at center, rgba(43, 33, 102, 0.36) 0%, rgba(43, 33, 102, 0.16) 52%, rgba(43, 33, 102, 0) 76%)',
               transform: 'translateX(-50%)',
-              opacity: 0.85,
+              opacity: 0.88,
             }}
           />
 
           {/* Vertical gravity arc + squash and stretch */}
           <div
             ref={bodyRef}
+            data-puppy-body
             style={{
               transformOrigin: '50% 94%',
             }}
             className="w-full h-full flex items-end justify-center"
           >
-            {/* Facing direction and flight pitch */}
+            {/* Facing direction, flight pitch, and spin trick */}
             <div
               ref={flipRef}
               style={{
@@ -477,29 +533,71 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
                 className="w-full h-full overflow-visible"
                 aria-hidden="true"
               >
-                {/* Stubby matte cream tail */}
+                {/* Stubby matte cream tail with crisp ink outline */}
                 <g ref={tailRef} style={{transformOrigin: '27px 69px'}}>
                   <path
                     d="M28 70 C18 67, 15 58, 21 54 C25 51, 30 57, 30 66 Z"
                     fill="#F9F8EE"
+                    stroke="#282329"
+                    strokeWidth="2.1"
+                    strokeLinejoin="round"
                   />
                 </g>
 
-                {/* Paws */}
+                {/* Paws with subtle ink outlines */}
                 <g ref={pawBackRef} style={{transformOrigin: '36px 76px'}}>
-                  <rect x="29" y="75" width="12.5" height="17" rx="6.25" fill="#ECE9D8" />
-                  <rect x="35" y="76" width="13.5" height="18" rx="6.75" fill="#F9F8EE" />
+                  <rect
+                    x="29"
+                    y="75"
+                    width="12.5"
+                    height="17"
+                    rx="6.25"
+                    fill="#ECE9D8"
+                    stroke="#282329"
+                    strokeWidth="2"
+                  />
+                  <rect
+                    x="35"
+                    y="76"
+                    width="13.5"
+                    height="18"
+                    rx="6.75"
+                    fill="#F9F8EE"
+                    stroke="#282329"
+                    strokeWidth="2"
+                  />
                 </g>
 
                 <g ref={pawFrontRef} style={{transformOrigin: '64px 76px'}}>
-                  <rect x="64" y="75" width="12.5" height="17" rx="6.25" fill="#ECE9D8" />
-                  <rect x="57" y="76" width="13.5" height="18" rx="6.75" fill="#F9F8EE" />
+                  <rect
+                    x="64"
+                    y="75"
+                    width="12.5"
+                    height="17"
+                    rx="6.25"
+                    fill="#ECE9D8"
+                    stroke="#282329"
+                    strokeWidth="2"
+                  />
+                  <rect
+                    x="57"
+                    y="76"
+                    width="13.5"
+                    height="18"
+                    rx="6.75"
+                    fill="#F9F8EE"
+                    stroke="#282329"
+                    strokeWidth="2"
+                  />
                 </g>
 
-                {/* Plump smooth matte cream body */}
+                {/* Plump smooth matte cream body with crisp charcoal outline */}
                 <path
                   d="M23 73 C23 55, 36 47, 53 48 C70 49, 77 58, 76 72 C75 82, 65 86, 49 86 C32 86, 23 82, 23 73 Z"
                   fill="#F9F8EE"
+                  stroke="#282329"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
                 />
 
                 {/* Head group faithful to stakd-puppy-icon.webp */}
@@ -514,12 +612,12 @@ export const StakdJumpingPuppy: React.FC<StakdJumpingPuppyProps> = ({
                   <path
                     d="M34 34 C34 15, 46 8, 60 8 C74 8, 84 16, 86 32 C87 39, 90 44, 87 51 C82 60, 71 63, 59 63 C46 63, 35 58, 34 45 Z"
                     fill="#F9F8EE"
+                    stroke="#282329"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
                   />
 
-                  <g
-                    ref={earNearRef}
-                    style={{transformOrigin: '40px 18px'}}
-                  >
+                  <g ref={earNearRef} style={{transformOrigin: '40px 18px'}}>
                     <path
                       d="M42 15 C32 14, 21 26, 17 42 C14 54, 22 61, 31 58 C38 55, 42 44, 44 31 C45 22, 46 16, 42 15 Z"
                       fill="#282329"

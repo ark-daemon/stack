@@ -3252,7 +3252,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {[
                   {label: 'Open Log Entry', keys: 'N'},
                   {label: 'Toggle Global Privacy Eye', keys: 'H'},
-                  {label: 'Open Quick Jump Search', keys: '⌘K'},
                   {label: 'Step through Spotlight Tour', keys: '← / →'},
                   {label: 'Close modal or sheet', keys: 'ESC'},
                 ].map((row) => (

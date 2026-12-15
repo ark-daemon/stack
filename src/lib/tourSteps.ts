@@ -16,8 +16,7 @@ export type TourActionType =
   | 'track-more'
   | 'toggle-privacy'
   | 'toggle-theme'
-  | 'open-notifications'
-  | 'command-palette';
+  | 'open-notifications';
 
 export interface LiveTourStep {
   id: string;

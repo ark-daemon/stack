@@ -132,14 +132,14 @@
   button:not(:disabled):not(.no-press):not([role="switch"]),
   [role="button"]:not([aria-disabled="true"]):not(.no-press):not([role="switch"]) {
     transition-property: transform, background-color, border-color, color, opacity;
-    transition-duration: 150ms;
+    transition-duration: 120ms;
     transition-timing-function: var(--ease-out);
   }
 
   button:not(:disabled):not(.no-press):not([role="switch"]):active,
   [role="button"]:not([aria-disabled="true"]):not(.no-press):not([role="switch"]):active {
     transform: scale(0.97);
-    transition-duration: 100ms;
+    transition-duration: 85ms;
     transition-timing-function: var(--ease-out);
   }
 
@@ -969,8 +969,8 @@ html.dark[data-cashflow-palette="teal-coral"] {
 /* Frosted-glass top chrome for desktop pill bar and mobile sticky header */
 .glass-chrome-top {
   background: rgba(255, 255, 255, 0.82);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
   border-bottom: 1px solid rgba(21, 16, 42, 0.075);
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
@@ -995,8 +995,8 @@ html.dark[data-cashflow-palette="teal-coral"] {
 /* Subtle frosted-glass floating mobile dock capsule */
 .glass-dock-pill {
   background: rgba(255, 255, 255, 0.82);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(10px) saturate(155%);
+  backdrop-filter: blur(10px) saturate(155%);
   border: 1px solid rgba(23, 21, 46, 0.10);
   box-shadow:
     0 12px 30px -10px rgba(27, 21, 58, 0.18),
@@ -1006,8 +1006,8 @@ html.dark[data-cashflow-palette="teal-coral"] {
 
 .dark .glass-dock-pill {
   background: rgba(19, 19, 26, 0.92);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 12px 28px -10px rgba(5, 4, 12, 0.78);
 }

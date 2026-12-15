@@ -85,9 +85,6 @@ const AccountModal = lazy(() =>
 const CategoryModal = lazy(() =>
   import('./components/CategoryModal').then((m) => ({default: m.CategoryModal}))
 );
-const CommandPaletteModal = lazy(() =>
-  import('./components/CommandPaletteModal').then((m) => ({default: m.CommandPaletteModal}))
-);
 const CsvImportModal = lazy(() =>
   import('./components/CsvImportModal').then((m) => ({default: m.CsvImportModal}))
 );
@@ -779,7 +776,6 @@ const StakdShell: React.FC = () => {
   const [paydaySplitOpen, setPaydaySplitOpen] = useState(false);
   const [reopenQuickEntryAfterRoutine, setReopenQuickEntryAfterRoutine] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [trackMoreOpen, setTrackMoreOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -946,7 +942,7 @@ const StakdShell: React.FC = () => {
     }
 
     const anyTourModalOpen =
-      quickEntryOpen || txModalOpen || accountModalOpen || trackMoreOpen || paletteOpen;
+      quickEntryOpen || txModalOpen || accountModalOpen || trackMoreOpen;
 
     if (anyTourModalOpen) {
       wasPausedModalOpenRef.current = true;
@@ -964,7 +960,7 @@ const StakdShell: React.FC = () => {
     }, 180);
 
     return () => window.clearTimeout(timer);
-  }, [pausedTour, quickEntryOpen, txModalOpen, accountModalOpen, trackMoreOpen, paletteOpen]);
+  }, [pausedTour, quickEntryOpen, txModalOpen, accountModalOpen, trackMoreOpen]);
 
   const navigateTo = useCallback((tab: NavTab) => {
     triggerHaptic('selection');
@@ -996,7 +992,6 @@ const StakdShell: React.FC = () => {
 
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
-    paletteOpen ||
     quickEntryOpen ||
     txModalOpen ||
     catModalOpen ||
@@ -1008,15 +1003,9 @@ const StakdShell: React.FC = () => {
     setupWizardOpen ||
     notificationsOpen;
 
-  // Global Cmd+K / Ctrl+K, N (Quick Entry), and H (Privacy Mode) shortcuts
+  // Global N (Quick Entry) and H (Privacy Mode) shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen((prev) => !prev);
-        return;
-      }
-
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !anyModalOpenRef.current) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
@@ -1091,8 +1080,6 @@ const StakdShell: React.FC = () => {
       setTrackMoreOpen(true);
     } else if (type === 'open-notifications') {
       setNotificationsOpen(true);
-    } else if (type === 'command-palette') {
-      setPaletteOpen(true);
     }
   }, []);
 
@@ -1105,10 +1092,6 @@ const StakdShell: React.FC = () => {
     setQuickEntryInstant(false);
     setQuickEntryOpen(true);
   }, [handlePauseForTourAction]);
-
-  const handleOpenCommandPalette = useCallback(() => {
-    setPaletteOpen(true);
-  }, []);
 
   const startTour = useCallback((stepId?: string) => {
     triggerHaptic('selection');
@@ -1246,7 +1229,6 @@ const StakdShell: React.FC = () => {
     setAccountModalOpen(false);
     setTrackMoreOpen(false);
     setNotificationsOpen(false);
-    setPaletteOpen(false);
     setPausedTour(null);
     setTourStepIdx(nextIdx);
     setTourOpen(true);
@@ -1311,7 +1293,6 @@ const StakdShell: React.FC = () => {
         onOpenSpaceSwitcher={handleOpenSpaceSwitcher}
         onToggleTheme={handleToggleTheme}
         onOpenTrackMore={handleOpenTrackMoreModal}
-        onOpenCommandPalette={handleOpenCommandPalette}
       />
 
       <div ref={registerAppCanvas} className="app-canvas min-h-[100svh] lg:pl-[240px]">
@@ -2001,19 +1982,6 @@ const StakdShell: React.FC = () => {
             open={accountModalOpen}
             editing={null}
             onClose={() => setAccountModalOpen(false)}
-          />
-        </LazyModalGate>
-        <LazyModalGate open={paletteOpen}>
-          <CommandPaletteModal
-            open={paletteOpen}
-            instant
-            onClose={() => setPaletteOpen(false)}
-            onNavigate={navigateTo}
-            onAddTransaction={openQuickEntry}
-            onAddAccount={() => setAccountModalOpen(true)}
-            onOpenTrackMore={() => setTrackMoreOpen(true)}
-            onOpenCsvImport={() => setCsvImportOpen(true)}
-            onStartTour={() => startTour()}
           />
         </LazyModalGate>
         <LazyModalGate open={csvImportOpen}>

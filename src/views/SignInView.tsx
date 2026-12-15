@@ -16,11 +16,9 @@ import {
   Loader2,
   Lock,
   Mail,
-  Moon,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
-  Sun,
   TrendingUp,
   Users,
   Zap,
@@ -197,13 +195,11 @@ const StackLayerBody: React.FC<{
  * ============================================================================ */
 
 const HeroPage: React.FC<{
-  isDark: boolean;
   authError: string;
-  onToggleTheme: () => void;
   onGoSignIn: () => void;
   onOpenLegal: (tab: LegalDocTab) => void;
   onOpenContact: () => void;
-}> = ({isDark, authError, onToggleTheme, onGoSignIn, onOpenLegal, onOpenContact}) => {
+}> = ({authError, onGoSignIn, onOpenLegal, onOpenContact}) => {
   const prefersReduced = useReducedMotion();
 
   const [openLayer, setOpenLayer] = useState<LayerId>('spend');
@@ -250,7 +246,10 @@ const HeroPage: React.FC<{
   };
 
   return (
-    <div className="min-h-[100svh] flex flex-col bg-[#FAF9FE] dark:bg-[#0B0B0D] text-[#161329] dark:text-[#F4F4F6] selection:bg-[#D8D0FF] selection:text-[#161329] dark:selection:bg-[#4A39B8] dark:selection:text-white">
+    <div
+      style={{colorScheme: 'light'}}
+      className="min-h-[100svh] flex flex-col bg-[#F8F7FC] text-[#1E1D26] selection:bg-[#D5CFFF] selection:text-[#2B2166]"
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] rounded-xl bg-[#D5CFFF] px-4 py-2.5 text-sm font-semibold text-[#2B2166]"
@@ -261,11 +260,10 @@ const HeroPage: React.FC<{
       {/* Soft top-edge lilac wash bleeding cleanly to y = 0 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] dark:opacity-75"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[420px]"
         style={{
-          background: isDark
-            ? 'radial-gradient(64% 58% at 50% 0%, rgba(155, 135, 245, 0.16) 0%, rgba(11, 11, 13, 0) 100%)'
-            : 'radial-gradient(64% 58% at 50% 0%, rgba(216, 208, 255, 0.42) 0%, rgba(250, 249, 254, 0) 100%)',
+          background:
+            'radial-gradient(64% 58% at 50% 0%, rgba(213, 207, 255, 0.45) 0%, rgba(248, 247, 252, 0) 100%)',
         }}
       />
 
@@ -281,7 +279,7 @@ const HeroPage: React.FC<{
             className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none"
           >
             <StakdMark className="h-8 w-8 shrink-0" />
-            <span className="font-display text-[20px] font-semibold tracking-[-0.035em] text-[#161329] dark:text-[#F4F4F6]">
+            <span className="font-display text-[20px] font-semibold tracking-[-0.035em] text-[#1E1D26]">
               stakd
             </span>
           </a>
@@ -290,35 +288,15 @@ const HeroPage: React.FC<{
             <button
               type="button"
               onClick={onOpenContact}
-              className="hidden sm:inline-flex min-h-[38px] items-center px-2 text-[14px] font-medium text-[#5A5575] dark:text-[#9A9AA3] hover:text-[#161329] dark:hover:text-[#F4F4F6] transition-colors duration-150"
+              className="hidden sm:inline-flex min-h-[38px] items-center px-2 text-[14px] font-medium text-[#5B586B] hover:text-[#1E1D26] transition-colors duration-150"
             >
               Contact
             </button>
-            <Tooltip label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  onToggleTheme();
-                }}
-                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#161329]/[0.1] dark:border-[var(--border-subtle)] bg-white/80 dark:bg-[var(--surface-card)] text-[#5A5575] dark:text-[#B8B6C8] hover:text-[#161329] dark:hover:text-[#F4F4F6] transition-[background-color,color,border-color,transform] duration-150"
-              >
-                <span className="icon-morph-stack">
-                  <span data-hidden={isDark ? undefined : 'true'}>
-                    <Sun className="h-4 w-4" weight="duotone" />
-                  </span>
-                  <span data-hidden={isDark ? 'true' : undefined}>
-                    <Moon className="h-4 w-4" weight="duotone" />
-                  </span>
-                </span>
-              </button>
-            </Tooltip>
             <button
               type="button"
               data-landing-signin-btn
               onClick={onGoSignIn}
-              className="inline-flex min-h-[40px] items-center rounded-full border border-[#161329]/[0.12] dark:border-white/[0.12] bg-white dark:bg-[#141417] px-5 text-[14px] font-semibold text-[#161329] dark:text-[#F4F4F6] hover:border-[#4A39B8]/40 dark:hover:border-[#C4B5FD]/35 hover:text-[#4A39B8] dark:hover:text-[#D5CFFF] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center rounded-full border border-[#1E1D26]/[0.12] bg-white px-5 text-[14px] font-semibold text-[#1E1D26] shadow-[0_1px_3px_rgba(23,21,46,0.06)] hover:border-[#5343C0]/35 hover:text-[#5343C0] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
             >
               Sign in
             </button>
@@ -404,8 +382,8 @@ const HeroPage: React.FC<{
               <span className="block mt-1">safe to spend today.</span>
             </h1>
 
-            <p className="hero-stagger hero-stagger-2 mx-auto mt-5 max-w-[38ch] text-[16px] sm:text-[18px] leading-[1.52] text-[#5A5575] dark:text-[#9A9AA3] text-pretty">
-              Accounts, bills, and shared budgets in one place. No bank login required.
+            <p className="hero-stagger hero-stagger-2 mx-auto mt-5 max-w-[40ch] text-[16px] sm:text-[18px] leading-[1.52] text-[#5B586B] text-pretty">
+              Wallets, bills, and shared budgets—finally in one calm place.
             </p>
 
             {authError && (
@@ -442,7 +420,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 1: Safe to spend */}
             <div
-              className={`relative z-40 rounded-[22px] bg-[#D5CFFF] dark:bg-[#141417] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(155,135,245,0.18)_0%,rgba(155,135,245,0.05)_40%,transparent_72%)] dark:border dark:border-[#C4B5FD]/22 text-[#1E1D26] dark:text-[#F4F4F6] shadow-[0_18px_40px_-24px_rgba(83,67,192,0.3)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-40 rounded-[22px] bg-[#E6E1FF] border border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_18px_40px_-24px_rgba(43,33,102,0.26)] transition-transform duration-150 ease-[var(--ease-out)] ${
                 openLayer !== 'spend' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -614,7 +592,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 2: Bills */}
             <div
-              className={`relative z-30 -mt-3 pt-3 rounded-b-[22px] bg-white dark:bg-[#141417] dark:border dark:border-white/[0.07] text-[#161329] dark:text-[#F4F4F6] shadow-[0_14px_34px_-22px_rgba(22,19,41,0.18)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-30 -mt-3 pt-3 rounded-b-[22px] bg-white border border-t-0 border-[#1E1D26]/[0.08] text-[#1E1D26] shadow-[0_14px_34px_-22px_rgba(23,21,46,0.16)] transition-transform duration-150 ease-[var(--ease-out)] ${
                 openLayer !== 'bills' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -663,7 +641,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 3: Shared space */}
             <div
-              className={`relative z-20 -mt-3 pt-3 rounded-b-[22px] bg-[#F1EEFC] dark:bg-[#181722] dark:border dark:border-[#C4B5FD]/14 text-[#161329] dark:text-[#F4F4F6] shadow-[0_14px_34px_-22px_rgba(42,31,110,0.2)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-20 -mt-3 pt-3 rounded-b-[22px] bg-[#F2F0FE] border border-t-0 border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_14px_34px_-22px_rgba(43,33,102,0.18)] transition-transform duration-150 ease-[var(--ease-out)] ${
                 openLayer !== 'shared' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -729,7 +707,7 @@ const HeroPage: React.FC<{
 
             {/* LAYER 4: Savings & tools */}
             <div
-              className={`relative z-10 -mt-3 pt-3 rounded-b-[22px] bg-[#E6E1FF] dark:bg-[#1D1C26] border border-[#2B2166]/[0.07] dark:border-white/[0.09] text-[#1E1D26] dark:text-[#F4F4F6] shadow-[0_20px_42px_-24px_rgba(83,67,192,0.28)] dark:shadow-none transition-[transform] duration-200 ease-[var(--ease-out)] ${
+              className={`relative z-10 -mt-3 pt-3 rounded-b-[22px] bg-[#E6E1FF] border border-t-0 border-[#2B2166]/[0.08] text-[#1E1D26] shadow-[0_20px_42px_-24px_rgba(43,33,102,0.22)] transition-transform duration-150 ease-[var(--ease-out)] ${
                 openLayer !== 'savings' ? 'hero-stack-hover' : ''
               }`}
             >
@@ -845,11 +823,9 @@ const HeroPage: React.FC<{
  * ============================================================================ */
 
 const SignInPage: React.FC<{
-  isDark: boolean;
-  onToggleTheme: () => void;
   onBackHero: () => void;
   onOpenLegal: (tab: LegalDocTab) => void;
-}> = ({isDark, onToggleTheme, onBackHero, onOpenLegal}) => {
+}> = ({onBackHero, onOpenLegal}) => {
   const prefersReduced = useReducedMotion();
   const {
     pendingInvite,
@@ -952,15 +928,17 @@ const SignInPage: React.FC<{
   const isSent = Boolean(sentEmail);
 
   return (
-    <div className="min-h-[100svh] flex flex-col bg-[#EEEAFF] dark:bg-[#0B0B0D] text-[#1E1D26] dark:text-[#F4F4F6] selection:bg-[#D5CFFF] selection:text-[#2B2166] dark:selection:bg-[#4A39B8] dark:selection:text-white">
+    <div
+      style={{colorScheme: 'light'}}
+      className="min-h-[100svh] flex flex-col bg-[#EEEAFF] text-[#1E1D26] selection:bg-[#D5CFFF] selection:text-[#2B2166]"
+    >
       {/* Soft top-edge atmosphere */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"
         style={{
-          background: isDark
-            ? 'radial-gradient(70% 55% at 50% 0%, rgba(155, 135, 245, 0.14) 0%, rgba(11, 11, 13, 0) 100%)'
-            : 'radial-gradient(75% 60% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(238, 234, 255, 0) 100%)',
+          background:
+            'radial-gradient(75% 60% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(238, 234, 255, 0) 100%)',
         }}
       />
 
@@ -970,53 +948,23 @@ const SignInPage: React.FC<{
           <button
             type="button"
             onClick={onBackHero}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-3 -ml-3 text-[14px] font-medium transition-[background-color,color,transform] duration-150 ${
-              isDark
-                ? 'text-[#CFC8EE] hover:bg-white/[0.06] hover:text-white'
-                : 'text-[#4A3F82] hover:bg-white/60 hover:text-[#161329]'
-            }`}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full px-3 -ml-3 text-[14px] font-semibold text-[#2B2166] hover:bg-white/75 hover:text-[#1E1D26] transition-[background-color,color,transform] duration-150"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to stakd</span>
           </button>
 
-          <div className="flex items-center gap-3">
-            <Tooltip label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  onToggleTheme();
-                }}
-                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,color,border-color,transform] duration-150 ${
-                  isDark
-                    ? 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[#C8C6D6] hover:text-white'
-                    : 'border-[#161329]/[0.1] bg-white/80 text-[#4A3F82] hover:text-[#161329]'
-                }`}
-              >
-                <span className="icon-morph-stack">
-                  <span data-hidden={isDark ? undefined : 'true'}>
-                    <Sun className="h-4 w-4" weight="duotone" />
-                  </span>
-                  <span data-hidden={isDark ? 'true' : undefined}>
-                    <Moon className="h-4 w-4" weight="duotone" />
-                  </span>
-                </span>
-              </button>
-            </Tooltip>
-            <button
-              type="button"
-              onClick={onBackHero}
-              className="inline-flex items-center gap-2"
-              aria-label="Return to stakd home"
-            >
-              <StakdMark className="h-7 w-7" />
-              <span className="font-display text-[18px] font-semibold tracking-[-0.03em] text-[#161329] dark:text-[#F4F4F6]">
-                stakd
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onBackHero}
+            className="inline-flex items-center gap-2"
+            aria-label="Return to stakd home"
+          >
+            <StakdMark className="h-7 w-7" />
+            <span className="font-display text-[18px] font-semibold tracking-[-0.03em] text-[#1E1D26]">
+              stakd
+            </span>
+          </button>
         </div>
       </header>
 
@@ -1144,9 +1092,9 @@ const SignInPage: React.FC<{
                         )}
                       </div>
 
-                      {/* Primary: Production Google GIS button with OAuth & iOS PWA fallback */}
+                      {/* Primary: Production Google GIS button with OAuth & iOS PWA fallback (locked to Light outline on #FFFFFF) */}
                       <GoogleSignInButton
-                        isDark={isDark}
+                        isDark={false}
                         disabled={sendingLink}
                         onCredential={signInWithGoogleToken}
                         onFallbackOAuth={signInWithGoogle}
@@ -1155,9 +1103,9 @@ const SignInPage: React.FC<{
 
                       {/* Hairline Divider */}
                       <div className="relative flex items-center" aria-hidden="true">
-                        <div className="flex-1 border-t border-[#161329]/[0.09] dark:border-white/[0.09]" />
-                        <span className="px-3 text-[13.5px] text-[#6B6587] dark:text-[#8E8E99]">or</span>
-                        <div className="flex-1 border-t border-[#161329]/[0.09] dark:border-white/[0.09]" />
+                        <div className="flex-1 border-t border-[#1E1D26]/[0.09]" />
+                        <span className="px-3 text-[13.5px] text-[#686578]">or</span>
+                        <div className="flex-1 border-t border-[#1E1D26]/[0.09]" />
                       </div>
 
                       {/* Secondary: Supabase Email Magic Link */}
@@ -1165,13 +1113,13 @@ const SignInPage: React.FC<{
                         <div>
                           <label
                             htmlFor="passbook-email"
-                            className="block text-[13.5px] font-medium text-[#4A4466] dark:text-[#B4B2C2] mb-1.5"
+                            className="block text-[13.5px] font-medium text-[#3B3654] mb-1.5"
                           >
                             Email address
                           </label>
                           <div className="relative">
                             <Mail
-                              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6587] dark:text-[#8E8E99]"
+                              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#686578]"
                               aria-hidden="true"
                             />
                             <input
@@ -1193,11 +1141,7 @@ const SignInPage: React.FC<{
                                 if (localError) setLocalError('');
                               }}
                               placeholder="you@example.com"
-                              className={`w-full min-h-[48px] rounded-2xl border pl-10 pr-4 text-base sm:text-[15px] transition-[border-color,background-color] duration-150 ${
-                                isDark
-                                  ? 'border-white/[0.12] bg-[#0E0E11] text-[#F4F4F6] placeholder:text-[#7B7B88] caret-[#C4B5FD] focus:border-[#9B87F5] focus:bg-[#15151A]'
-                                  : 'border-[#161329]/[0.12] bg-[#F8F7FC] text-[#161329] placeholder:text-[#86809E] caret-[#4A39B8] focus:border-[#4A39B8] focus:bg-white'
-                              }`}
+                              className="w-full min-h-[48px] rounded-2xl border border-[#1E1D26]/[0.15] bg-[#F8F7FC] pl-10 pr-4 text-base sm:text-[15px] text-[#1E1D26] placeholder:text-[#686578] caret-[#5343C0] focus:border-[#6355D8] focus:bg-white focus:ring-2 focus:ring-[#6355D8]/20 focus:outline-none transition-[border-color,background-color] duration-150"
                             />
                           </div>
                           <div className="min-h-[26px] pt-1.5">
@@ -1238,16 +1182,12 @@ const SignInPage: React.FC<{
             </div>
           </div>
 
-          <p className="mt-9 text-center text-[13.5px] text-[#524885] dark:text-[#9A9AA3]">
+          <p className="mt-9 text-center text-[13.5px] text-[#3B3654]">
             By signing in, you agree to our{' '}
             <button
               type="button"
               onClick={() => onOpenLegal('terms')}
-              className={`font-semibold underline underline-offset-4 transition-colors duration-150 ${
-                isDark
-                  ? 'text-[#DDD6FE] hover:text-white'
-                  : 'text-[#2A1F6E] hover:text-[#161329]'
-              }`}
+              className="font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
             >
               Terms
             </button>{' '}
@@ -1255,11 +1195,7 @@ const SignInPage: React.FC<{
             <button
               type="button"
               onClick={() => onOpenLegal('privacy')}
-              className={`font-semibold underline underline-offset-4 transition-colors duration-150 ${
-                isDark
-                  ? 'text-[#DDD6FE] hover:text-white'
-                  : 'text-[#2A1F6E] hover:text-[#161329]'
-              }`}
+              className="font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
             >
               Privacy Policy
             </button>
@@ -1277,11 +1213,7 @@ const SignInPage: React.FC<{
 
 export const SignInView: React.FC = () => {
   const prefersReduced = useReducedMotion();
-  const {theme, toggleTheme, pendingInvite, authError: contextAuthError} = useFinance();
-
-  const isDark =
-    theme === 'dark' ||
-    (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+  const {pendingInvite, authError: contextAuthError} = useFinance();
 
   const [page, setPage] = useState<PageRoute>(() => {
     if (typeof window === 'undefined') return 'hero';
@@ -1400,9 +1332,7 @@ export const SignInView: React.FC = () => {
             }
           >
             <HeroPage
-              isDark={isDark}
               authError={contextAuthError || ''}
-              onToggleTheme={toggleTheme}
               onGoSignIn={() => navigate('signin')}
               onOpenLegal={openLegal}
               onOpenContact={() => setContactOpen(true)}
@@ -1428,8 +1358,6 @@ export const SignInView: React.FC = () => {
             }
           >
             <SignInPage
-              isDark={isDark}
-              onToggleTheme={toggleTheme}
               onBackHero={() => navigate('hero')}
               onOpenLegal={openLegal}
             />

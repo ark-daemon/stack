@@ -16,4 +16,5 @@ desktop.ini
 !.env.example
 SCREENSHOTS/
 Mobile version screenshots/
+App Screenshots/
 supabase/.temp/

@@ -16,7 +16,6 @@ import {
   Plus,
   Repeat,
   RotateCcw,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
@@ -122,7 +121,6 @@ export interface DesktopSidebarProps {
   onOpenSpaceSwitcher: () => void;
   onToggleTheme: () => void;
   onOpenTrackMore: () => void;
-  onOpenCommandPalette?: () => void;
 }
 
 const SidebarDueSoonBadge: React.FC = React.memo(() => {
@@ -179,7 +177,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
   onOpenSpaceSwitcher,
   onToggleTheme,
   onOpenTrackMore,
-  onOpenCommandPalette,
 }) => {
   const [prefs, setPrefs] = useState<SidebarPrefs>(readSidebarPrefs);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -339,26 +336,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
           <Plus className="h-4 w-4" weight="bold" />
           <span>Log Entry</span>
         </button>
-
-        {onOpenCommandPalette && (
-          <button
-            type="button"
-            data-trigger="command-palette"
-            onClick={() => {
-              triggerHaptic('selection');
-              onOpenCommandPalette();
-            }}
-            className="w-full min-h-[34px] pointer-coarse:min-h-[40px] flex items-center justify-between gap-2 rounded-xl border border-[#ECEBF5] dark:border-[var(--border-subtle)] bg-[#F8F8FC]/85 dark:bg-[var(--surface-recessed)] px-2.5 text-xs text-[#6E6C7A] dark:text-[#8E89A8] hover:border-brand-ink/35 hover:text-[#1E1D26] dark:hover:text-[#E5E3F5] transition-colors"
-          >
-            <span className="inline-flex items-center gap-2 min-w-0">
-              <Search className="h-3.5 w-3.5 shrink-0 opacity-75" />
-              <span className="truncate">Quick jump…</span>
-            </span>
-            <kbd className="shrink-0 rounded-md border border-[#E2E0EC] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5E5B70] dark:text-[#B4B0C8]">
-              ⌘K
-            </kbd>
-          </button>
-        )}
       </div>
 
       {/* Scrollable Navigation Groups: Core · Plan & Tools · Track More */}

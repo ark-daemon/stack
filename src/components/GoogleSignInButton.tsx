@@ -233,13 +233,23 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   }
 
   return (
-    <div ref={wrapperRef} className="w-full space-y-2" data-google-auth-mode="gis">
-      <div className="relative flex min-h-[44px] w-full items-center justify-center">
+    <div
+      ref={wrapperRef}
+      className="w-full space-y-2"
+      data-google-auth-mode="gis"
+      data-google-theme={isDark ? 'filled_black' : 'outline'}
+      style={isDark ? undefined : {colorScheme: 'light', backgroundColor: '#FFFFFF'}}
+    >
+      <div
+        className="relative flex min-h-[44px] w-full items-center justify-center rounded-full"
+        style={isDark ? undefined : {colorScheme: 'light', backgroundColor: '#FFFFFF'}}
+      >
         {/* Official Google Identity Services pill button host */}
         <div
           ref={hostRef}
           data-gis-button-host
-          className={`flex w-full items-center justify-center transition-opacity duration-150 ${
+          style={isDark ? undefined : {colorScheme: 'light', backgroundColor: '#FFFFFF'}}
+          className={`flex w-full items-center justify-center rounded-full transition-opacity duration-150 ${
             verifying || disabled ? 'pointer-events-none opacity-45' : 'opacity-100'
           }`}
         />
