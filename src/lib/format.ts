@@ -171,6 +171,13 @@ export function formatCurrency(
       minimumFractionDigits: minDecimals,
     }).format(Math.abs(safeVal));
     formatted = `USDT ${num}`;
+  } else if (currency === 'PHP') {
+    const num = new Intl.NumberFormat('en-US', {
+      notation: opts?.compact ? 'compact' : 'standard',
+      maximumFractionDigits: maxDecimals,
+      minimumFractionDigits: minDecimals,
+    }).format(Math.abs(safeVal));
+    formatted = `₱${num}`;
   } else {
     try {
       formatted = new Intl.NumberFormat('en-US', {
@@ -228,6 +235,13 @@ export function formatCalendarCompact(
       minimumFractionDigits: minDecimals,
     }).format(absVal);
     formatted = `${num}U`;
+  } else if (currency === 'PHP') {
+    const num = new Intl.NumberFormat('en-US', {
+      notation: absVal >= 1_000 ? 'compact' : 'standard',
+      maximumFractionDigits: maxDecimals,
+      minimumFractionDigits: minDecimals,
+    }).format(absVal);
+    formatted = `₱${num}`;
   } else {
     try {
       formatted = new Intl.NumberFormat('en-US', {
@@ -258,6 +272,34 @@ export function formatPercent(value: number, signed = false): string {
   const safe = Number.isFinite(value) ? value : 0;
   const prefix = signed && safe > 0 ? '+' : '';
   return `${prefix}${safe.toFixed(1)}%`;
+}
+
+/** Formats a numeric input string with thousand separators while preserving decimals and optional leading minus. */
+export function formatNumericInput(raw: string | number, opts?: {allowNegative?: boolean}): string {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return '';
+    return new Intl.NumberFormat('en-US', {maximumFractionDigits: 6}).format(raw);
+  }
+  const trimmed = raw.replace(/,/g, '').replace(/\s+/g, '');
+  if (!trimmed) return '';
+  const isNeg = Boolean(opts?.allowNegative && trimmed.startsWith('-'));
+  const unsigned = trimmed.replace(/-/g, '');
+  const hasDot = unsigned.includes('.');
+  const [intRaw, ...fracParts] = unsigned.split('.');
+  const intDigits = intRaw.replace(/\D/g, '');
+  const fracDigits = fracParts.join('').replace(/\D/g, '');
+  if (!intDigits && !hasDot) return isNeg ? '-' : '';
+  const formattedInt = intDigits
+    ? intDigits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    : '0';
+  return `${isNeg ? '-' : ''}${formattedInt}${hasDot ? `.${fracDigits}` : ''}`;
+}
+
+/** Parses a comma-formatted numeric input string into a finite number (or NaN when empty/invalid). */
+export function parseNumericInput(raw: string): number {
+  const clean = (raw ?? '').replace(/,/g, '').trim();
+  if (!clean || clean === '-' || clean === '.') return Number.NaN;
+  return parseFloat(clean);
 }
 
 export function getTodayISO(): string {

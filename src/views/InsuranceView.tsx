@@ -7,8 +7,9 @@ import {InlineFormError} from '../components/InlineFormError';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency, formatShortDate, getTodayISO} from '../lib/format';
+import {formatCurrency, formatNumericInput, formatShortDate, getTodayISO, parseNumericInput} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {
@@ -68,12 +69,13 @@ export const InsuranceView: React.FC = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
-  const [policyType, setPolicyType] = useState<InsurancePolicyType>('health');
+  const [policyType, setPolicyType] = useState<InsurancePolicyType>('life');
   const [coverageAmount, setCoverageAmount] = useState('');
   const [premiumAmount, setPremiumAmount] = useState('');
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [renewalDate, setRenewalDate] = useState(getTodayISO());
   const [polCurrency, setPolCurrency] = useState<CurrencyCode>(currency);
+  const [polScope, setPolScope] = useState<'mine' | 'together'>('mine');
   const [presetGroupTab, setPresetGroupTab] =
     useState<InsuranceProviderPreset['group']>('Life / VUL');
   const [note, setNote] = useState('');
@@ -147,22 +149,25 @@ export const InsuranceView: React.FC = () => {
       setName(pol.name);
       setProvider(pol.provider);
       setPolicyType(pol.policyType);
-      setCoverageAmount(String(pol.coverageAmount));
-      setPremiumAmount(String(pol.premiumAmount));
+      setCoverageAmount(formatNumericInput(pol.coverageAmount));
+      setPremiumAmount(formatNumericInput(pol.premiumAmount));
       setCycle(pol.cycle);
       setRenewalDate(pol.renewalDate);
       setPolCurrency(pol.currency);
+      setPolScope(pol.scope ?? 'mine');
       setNote(pol.note);
     } else {
       setEditing(null);
       setName('');
       setProvider('');
-      setPolicyType('health');
-      setCoverageAmount('1000000');
-      setPremiumAmount('2500');
+      setPresetGroupTab('Life / VUL');
+      setPolicyType('life');
+      setCoverageAmount('1,000,000');
+      setPremiumAmount('2,500');
       setCycle('monthly');
       setRenewalDate(getTodayISO());
       setPolCurrency(currency);
+      setPolScope('mine');
       setNote('');
     }
     setModalOpen(true);
@@ -174,8 +179,8 @@ export const InsuranceView: React.FC = () => {
       setFormError('Enter a policy name.');
       return;
     }
-    const parsedCoverage = parseFloat(coverageAmount || '0');
-    const parsedPremium = parseFloat(premiumAmount || '0');
+    const parsedCoverage = parseNumericInput(coverageAmount || '0');
+    const parsedPremium = parseNumericInput(premiumAmount || '0');
     if (!Number.isFinite(parsedCoverage) || parsedCoverage < 0 || !Number.isFinite(parsedPremium) || parsedPremium < 0) {
       setFormError('Enter valid non-negative coverage and premium amounts.');
       return;
@@ -194,6 +199,7 @@ export const InsuranceView: React.FC = () => {
           renewalDate,
           currency: polCurrency,
           note: note.trim(),
+          scope: polScope,
         },
         editing?.id
       );
@@ -233,9 +239,9 @@ export const InsuranceView: React.FC = () => {
         <button
           type="button"
           onClick={() => openModal()}
-          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium"
+          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 shrink-0" />
           Add Policy
         </button>
       </div>
@@ -252,9 +258,11 @@ export const InsuranceView: React.FC = () => {
             <span className="sm:hidden">
               <MoneyText
                 value={formatCurrency(summary.totalCoverage, currency, {
-                  compact: true,
+                  compact: Math.abs(summary.totalCoverage) >= 1_000_000,
+                  whole: Math.abs(summary.totalCoverage) < 1_000_000,
                   masked: privacyMode,
                 })}
+                muteCents={false}
               />
             </span>
             <span className="hidden sm:inline">
@@ -274,9 +282,11 @@ export const InsuranceView: React.FC = () => {
             <span className="sm:hidden">
               <MoneyText
                 value={formatCurrency(summary.monthlyCost, currency, {
-                  compact: true,
+                  compact: Math.abs(summary.monthlyCost) >= 1_000_000,
+                  whole: Math.abs(summary.monthlyCost) < 1_000_000,
                   masked: privacyMode,
                 })}
+                muteCents={false}
               />
             </span>
             <span className="hidden sm:inline">
@@ -296,9 +306,11 @@ export const InsuranceView: React.FC = () => {
             <span className="sm:hidden">
               <MoneyText
                 value={formatCurrency(summary.annualCost, currency, {
-                  compact: true,
+                  compact: Math.abs(summary.annualCost) >= 1_000_000,
+                  whole: Math.abs(summary.annualCost) < 1_000_000,
                   masked: privacyMode,
                 })}
+                muteCents={false}
               />
             </span>
             <span className="hidden sm:inline">
@@ -329,127 +341,129 @@ export const InsuranceView: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
           {insurancePolicies.map((pol) => {
             const isOverdue = Boolean(pol.renewalDate && pol.renewalDate < getTodayISO());
             return (
               <div
                 key={pol.id}
-                className="surface-card min-w-0 rounded-[28px] p-4 sm:p-5"
+                className="surface-card min-w-0 rounded-[28px] p-4 sm:p-5 flex flex-col justify-between"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <AccountLogo
-                      name={pol.provider || pol.name}
-                      institution={pol.provider}
-                      size="md"
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0">
-                      <h3
-                        dir="auto"
-                        title={pol.name}
-                        className="truncate text-base font-semibold text-[#111820] dark:text-[#F4F4F6]"
-                      >
-                        {pol.name}
-                      </h3>
-                      <div
-                        title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
-                          isOverdue ? 'Overdue · ' : 'Renews '
-                        }${formatShortDate(pol.renewalDate)}`}
-                        className="flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9A9AA3] min-w-0"
-                      >
-                        <span className="truncate min-w-0">
-                          {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
-                        </span>
-                        <span aria-hidden="true" className="hidden sm:inline shrink-0">
-                          ·
-                        </span>
-                        {isOverdue ? (
-                          <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A]">
-                            Overdue · {formatShortDate(pol.renewalDate)}
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <AccountLogo
+                        name={pol.provider || pol.name}
+                        institution={pol.provider}
+                        size="md"
+                        className="mt-0.5 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3
+                          dir="auto"
+                          title={pol.name}
+                          className="text-base font-semibold leading-snug text-[#111820] dark:text-[#F4F4F6] line-clamp-2 break-words"
+                        >
+                          {pol.name}
+                        </h3>
+                        <div
+                          title={`${POLICY_LABELS[pol.policyType]} · ${pol.provider || 'Insurer'} · ${
+                            isOverdue ? 'Overdue · ' : 'Renews '
+                          }${formatShortDate(pol.renewalDate)}`}
+                          className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9A9AA3] min-w-0"
+                        >
+                          <span className="whitespace-normal break-words">
+                            {POLICY_LABELS[pol.policyType]} · {pol.provider || 'Insurer'}
                           </span>
-                        ) : (
-                          <span className="shrink-0 tabular-nums">
-                            Renews {formatShortDate(pol.renewalDate)}
+                          <span aria-hidden="true" className="shrink-0">
+                            ·
                           </span>
-                        )}
+                          {isOverdue ? (
+                            <span className="shrink-0 tabular-nums font-medium text-[#C84050] dark:text-[#F87D8A] whitespace-nowrap">
+                              Overdue · {formatShortDate(pol.renewalDate)}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 tabular-nums whitespace-nowrap">
+                              Renews {formatShortDate(pol.renewalDate)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => openModal(pol)}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                      aria-label={`Edit ${pol.name}`}
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openModal(pol)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
-                    aria-label={`Edit ${pol.name}`}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 items-end">
+                    <div className="min-w-0 text-left">
+                      <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Coverage</p>
+                      <p
+                        className="mt-0.5 text-lg sm:text-2xl font-semibold tabular-nums whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]"
+                        title={
+                          privacyMode
+                            ? undefined
+                            : formatCurrency(pol.coverageAmount, pol.currency)
+                        }
+                      >
+                        <span className="sm:hidden">
+                          <MoneyText
+                            value={formatCurrency(pol.coverageAmount, pol.currency, {
+                              compact: Math.abs(pol.coverageAmount) >= 1_000_000,
+                              masked: privacyMode,
+                            })}
+                          />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <MoneyText
+                            value={formatCurrency(pol.coverageAmount, pol.currency, {
+                              masked: privacyMode,
+                            })}
+                          />
+                        </span>
+                      </p>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Premium</p>
+                      <p
+                        className="mt-0.5 text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap text-brand-ink"
+                        title={
+                          privacyMode
+                            ? undefined
+                            : `${formatCurrency(pol.premiumAmount, pol.currency)} / ${CYCLE_LABELS[pol.cycle]}`
+                        }
+                      >
+                        <span className="sm:hidden">
+                          <MoneyText
+                            value={formatCurrency(pol.premiumAmount, pol.currency, {
+                              compact: Math.abs(pol.premiumAmount) >= 1_000_000,
+                              masked: privacyMode,
+                            })}
+                          />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <MoneyText
+                            value={formatCurrency(pol.premiumAmount, pol.currency, {
+                              masked: privacyMode,
+                            })}
+                          />
+                        </span>{' '}
+                        / {CYCLE_LABELS[pol.cycle]}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Coverage</p>
-                    <p
-                      className="text-xl sm:text-2xl font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
-                      title={
-                        privacyMode
-                          ? undefined
-                          : formatCurrency(pol.coverageAmount, pol.currency)
-                      }
-                    >
-                      <span className="sm:hidden">
-                        <MoneyText
-                          value={formatCurrency(pol.coverageAmount, pol.currency, {
-                            compact: Math.abs(pol.coverageAmount) >= 1_000_000,
-                            masked: privacyMode,
-                          })}
-                        />
-                      </span>
-                      <span className="hidden sm:inline">
-                        <MoneyText
-                          value={formatCurrency(pol.coverageAmount, pol.currency, {
-                            masked: privacyMode,
-                          })}
-                        />
-                      </span>
-                    </p>
-                  </div>
-                  <div className="min-w-0 text-left sm:text-right">
-                    <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Premium</p>
-                    <p
-                      className="text-xs sm:text-sm font-medium tabular-nums text-brand-ink"
-                      title={
-                        privacyMode
-                          ? undefined
-                          : `${formatCurrency(pol.premiumAmount, pol.currency)} / ${CYCLE_LABELS[pol.cycle]}`
-                      }
-                    >
-                      <span className="sm:hidden">
-                        <MoneyText
-                          value={formatCurrency(pol.premiumAmount, pol.currency, {
-                            compact: Math.abs(pol.premiumAmount) >= 1_000_000,
-                            masked: privacyMode,
-                          })}
-                        />
-                      </span>
-                      <span className="hidden sm:inline">
-                        <MoneyText
-                          value={formatCurrency(pol.premiumAmount, pol.currency, {
-                            masked: privacyMode,
-                          })}
-                        />
-                      </span>{' '}
-                      / {CYCLE_LABELS[pol.cycle]}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
                   <p
                     dir="auto"
                     title={pol.note || 'Active coverage'}
-                    className="truncate text-xs text-[#738291] dark:text-[#6E7E8F]"
+                    className="min-w-0 flex-1 text-xs leading-snug text-[#738291] dark:text-[#6E7E8F] line-clamp-2 break-words"
                   >
                     {pol.note || 'Active coverage'}
                   </p>
@@ -461,7 +475,7 @@ export const InsuranceView: React.FC = () => {
                       setPayingPolicy(pol);
                       setPayAccountId(ownedAccounts[0]?.id ?? '');
                     }}
-                    className="shrink-0 min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] disabled:opacity-40 transition"
+                    className="shrink-0 whitespace-nowrap min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] disabled:opacity-40 transition"
                   >
                     Log Premium
                   </button>
@@ -545,6 +559,13 @@ export const InsuranceView: React.FC = () => {
                     onClick={() => {
                       triggerHaptic('selection');
                       setPresetGroupTab(grp);
+                      setPolicyType(
+                        grp === 'Life / VUL'
+                          ? 'life'
+                          : grp === 'HMO'
+                            ? 'health'
+                            : 'auto'
+                      );
                     }}
                     className={`min-h-[34px] pointer-coarse:min-h-[40px] rounded-xl px-2 text-xs font-semibold transition ${
                       presetGroupTab === grp
@@ -556,23 +577,26 @@ export const InsuranceView: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-insurance-presets-grid>
+              <div className="flex flex-wrap gap-1.5" data-insurance-presets-grid>
                 {visibleTabInsurers.map((p, idx) => {
                   const selected = provider.toLowerCase() === p.provider.toLowerCase();
+                  const shortProvider = p.provider
+                    .replace(/\s+Philippines$/i, ' PH')
+                    .replace(/\s+Insurance$/i, '');
                   return (
                     <button
                       key={p.provider}
                       type="button"
                       data-insurance-preset={p.provider}
                       onClick={() => applyInsurerPreset(p)}
-                      className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-left text-xs font-medium transition min-w-0 ${
+                      className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
                         selected
                           ? 'border-brand-ink bg-primary text-primary-foreground'
                           : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                       }`}
                     >
                       <AccountLogo name={p.provider} institution={p.provider} size="xs" />
-                      <span className="truncate">{p.provider}</span>
+                      <span>{shortProvider}</span>
                     </button>
                   );
                 })}
@@ -581,7 +605,7 @@ export const InsuranceView: React.FC = () => {
                   type="button"
                   data-insurance-presets-more
                   onClick={() => setInsurerPickerOpen((v) => !v)}
-                  className="min-h-[36px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                  className="min-h-[36px] pointer-coarse:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 whitespace-nowrap transition"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                   <span>More</span>
@@ -676,6 +700,18 @@ export const InsuranceView: React.FC = () => {
             </div>
           )}
 
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={polScope}
+              onChange={setPolScope}
+              ariaLabel="Policy space"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -749,15 +785,12 @@ export const InsuranceView: React.FC = () => {
                   {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
-                  max={LIMITS.UNIT_PRICE_MAX}
                   required
-                  placeholder="1000000"
+                  placeholder="1,000,000"
                   value={coverageAmount}
-                  onChange={(e) => setCoverageAmount(e.target.value)}
+                  onChange={(e) => setCoverageAmount(formatNumericInput(e.target.value))}
                   className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
@@ -771,15 +804,12 @@ export const InsuranceView: React.FC = () => {
                   {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
-                  max={LIMITS.AMOUNT_MAX}
                   required
-                  placeholder="2500"
+                  placeholder="2,500"
                   value={premiumAmount}
-                  onChange={(e) => setPremiumAmount(e.target.value)}
+                  onChange={(e) => setPremiumAmount(formatNumericInput(e.target.value))}
                   className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
@@ -799,6 +829,18 @@ export const InsuranceView: React.FC = () => {
                 className="tabular-nums"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={polScope}
+              onChange={setPolScope}
+              ariaLabel="Policy space"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

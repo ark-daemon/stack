@@ -456,7 +456,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         </div>
       }
     >
-      <form id="holding-editor-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="holding-editor-form" onSubmit={handleSubmit} className="space-y-4 overflow-x-hidden pb-2">
         {/* 10 Real-World Asset Classes */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -572,7 +572,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 {INVESTMENT_PLATFORMS.length}+ brokers &amp; wallets
               </span>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-broker-presets-grid>
+            <div className="flex flex-wrap gap-1.5" data-broker-presets-grid>
               {TOP_BROKERS.map((p, idx) => {
                 const active = platformSelection === p.name;
                 return (
@@ -585,14 +585,14 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                       setPlatformSelection(p.name);
                       setCustomInstitution('');
                     }}
-                    className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[34px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-xs font-medium transition min-w-0 ${
+                    className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[34px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-left text-xs font-medium whitespace-nowrap transition ${
                       active
                         ? 'border-brand-ink bg-primary text-primary-foreground'
                         : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                     }`}
                   >
                     <PlatformLogo institution={p.name} size="xs" />
-                    <span className="truncate">{p.shortName ?? p.name}</span>
+                    <span>{p.shortName ?? p.name}</span>
                   </button>
                 );
               })}
@@ -601,7 +601,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 type="button"
                 data-broker-presets-more
                 onClick={() => setBrokerPickerOpen((v) => !v)}
-                className="min-h-[34px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                className="min-h-[34px] pointer-coarse:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 whitespace-nowrap transition"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>More</span>
@@ -700,9 +700,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           </div>
         )}
 
-        {/* Platform / Broker Picker + Currency + Space */}
+        {/* Platform / Broker Picker + Currency */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Platform / Broker
             </label>
@@ -729,7 +729,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             )}
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Position Currency
             </label>
@@ -743,50 +743,66 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           </div>
         </div>
 
-        {/* Input Mode Toggle (Units x Price vs Lump Sum Value) */}
-        {assetClass !== 'debt' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="grid grid-cols-2 flex-1 rounded-xl surface-recessed p-1 gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setEntryMode('units');
-                  if (quantity === '1' && !editing) setQuantity('');
-                }}
-                className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
-                  entryMode === 'units'
-                    ? 'seg-pill-active'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                Units × Price
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setEntryMode('lump_sum');
-                  setQuantity('1');
-                }}
-                className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
-                  entryMode === 'lump_sum'
-                    ? 'seg-pill-active'
-                    : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
-                }`}
-              >
-                Lump Sum Value
-              </button>
-            </div>
+        {/* Input Mode Toggle (Units x Price vs Lump Sum Value) + Space */}
+        {(assetClass !== 'debt' || togetherSpace) && (
+          <div
+            className={`grid grid-cols-1 ${
+              assetClass !== 'debt' && togetherSpace ? 'sm:grid-cols-2' : ''
+            } gap-3`}
+          >
+            {assetClass !== 'debt' && (
+              <div className="min-w-0">
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Pricing Mode
+                </label>
+                <div className="grid grid-cols-2 w-full min-w-0 rounded-2xl surface-recessed p-1 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setEntryMode('units');
+                      if (quantity === '1' && !editing) setQuantity('');
+                    }}
+                    className={`min-h-[36px] rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
+                      entryMode === 'units'
+                        ? 'seg-pill-active'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    Units × Price
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setEntryMode('lump_sum');
+                      setQuantity('1');
+                    }}
+                    className={`min-h-[36px] rounded-xl px-2.5 text-xs font-semibold transition whitespace-nowrap ${
+                      entryMode === 'lump_sum'
+                        ? 'seg-pill-active'
+                        : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    Lump Sum Value
+                  </button>
+                </div>
+              </div>
+            )}
 
             {togetherSpace && (
-              <SpaceDropdown
-                mode="picker"
-                value={spaceVal}
-                onChange={setSpaceVal}
-                ariaLabel="Position space"
-                className="min-h-[38px] rounded-xl text-xs shrink-0"
-              />
+              <div className="min-w-0">
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Space
+                </label>
+                <SpaceDropdown
+                  mode="picker"
+                  value={spaceVal}
+                  onChange={setSpaceVal}
+                  ariaLabel="Position space"
+                  className="w-full min-h-[44px] rounded-2xl text-xs"
+                />
+              </div>
             )}
           </div>
         )}

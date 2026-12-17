@@ -1470,9 +1470,12 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
 
   if (brand) {
     const showOfficialImage = Boolean(logoSrc && failedSrc !== logoSrc);
+    const isDarkLogoMark = brand === 'maya';
     return (
       <span
-        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none ${dims.box} ${className}`}
+        className={`icon-squircle relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none ${
+          isDarkLogoMark ? 'dark:bg-[#1E2530]' : ''
+        } ${dims.box} ${className}`}
       >
         {showOfficialImage ? (
           <>
@@ -1486,11 +1489,15 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
               decoding="async"
               draggable={false}
               onError={() => setFailedSrc(logoSrc!)}
-              className="h-full w-full object-cover"
+              className={`h-full w-full object-cover ${isDarkLogoMark ? 'dark:brightness-115 dark:contrast-110' : ''}`}
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.09] dark:ring-white/[0.16]"
+              className={`pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ${
+                isDarkLogoMark
+                  ? 'ring-[#15102A]/[0.09] dark:ring-[#34D399]/50'
+                  : 'ring-[#15102A]/[0.09] dark:ring-white/[0.16]'
+              }`}
             />
           </>
         ) : (
@@ -1498,7 +1505,11 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
             {renderBrandSvg(brand, uid)}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#15102A]/[0.06] dark:ring-white/[0.16]"
+              className={`pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ${
+                isDarkLogoMark
+                  ? 'ring-[#15102A]/[0.06] dark:ring-[#34D399]/50'
+                  : 'ring-[#15102A]/[0.06] dark:ring-white/[0.16]'
+              }`}
             />
           </>
         )}

@@ -716,7 +716,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       <section
         className={`grid grid-cols-1 gap-3.5 sm:gap-4 ${
           investmentsEnabled
-            ? 'md:grid-cols-3'
+            ? 'md:grid-cols-2 xl:grid-cols-3'
             : 'sm:grid-cols-2'
         }`}
       >
@@ -730,7 +730,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   {LIQUIDITY_TIER_META.liquid.label}
                 </p>
-                <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F] truncate">
+                <p className="text-[11px] leading-snug text-[#738291] dark:text-[#6E7E8F] line-clamp-2 whitespace-normal">
                   {LIQUIDITY_TIER_META.liquid.description}
                 </p>
               </div>
@@ -772,7 +772,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     {LIQUIDITY_TIER_META.marketable.label}
                   </p>
-                  <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F] truncate">
+                  <p className="text-[11px] leading-snug text-[#738291] dark:text-[#6E7E8F] line-clamp-2 whitespace-normal">
                     {LIQUIDITY_TIER_META.marketable.description}
                   </p>
                 </div>
@@ -804,7 +804,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
         )}
 
-        <div className="surface-card min-w-0 rounded-[24px] p-4 sm:p-5">
+        <div
+          className={`surface-card min-w-0 rounded-[24px] p-4 sm:p-5 ${
+            investmentsEnabled ? 'md:col-span-2 xl:col-span-1' : ''
+          }`}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF4E5] dark:bg-[#2F2312] text-[#B87318] dark:text-[#F0B95B]">
@@ -814,7 +818,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   {LIQUIDITY_TIER_META.locked.label}
                 </p>
-                <p className="text-[11px] text-[#738291] dark:text-[#6E7E8F] truncate">
+                <p className="text-[11px] leading-snug text-[#738291] dark:text-[#6E7E8F] line-clamp-2 whitespace-normal">
                   {LIQUIDITY_TIER_META.locked.description}
                 </p>
               </div>

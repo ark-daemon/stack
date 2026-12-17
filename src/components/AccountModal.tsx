@@ -7,11 +7,12 @@ import {
   computeAccountReconciliation,
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
-import {formatCurrency} from '../lib/format';
+import {formatCurrency, formatNumericInput, parseNumericInput} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {CurrencyPicker} from './CurrencyPicker';
 import {InlineFormError} from './InlineFormError';
 import {
+  ACCENT_TONE_PICKER_KEYS,
   ACCOUNT_PRESETS,
   CATEGORY_COLOR_META,
   INSTITUTION_DIRECTORY,
@@ -37,7 +38,7 @@ interface AccountModalProps {
   onClose: () => void;
 }
 
-const COLOR_KEYS = Object.keys(CATEGORY_COLOR_META) as CategoryColor[];
+const COLOR_KEYS = ACCENT_TONE_PICKER_KEYS;
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
 const TOP_ACCOUNT_PRESET_IDS = ['gotyme', 'maribank', 'gcash', 'maya', 'bpi', 'bdo', 'beep'] as const;
 const TOP_ACCOUNT_PRESETS = TOP_ACCOUNT_PRESET_IDS.map((id) =>
@@ -287,7 +288,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const hasPockets = accountPockets.length > 0 && accountPocketsTotal > 0;
   const recordedTotal = Math.round(((editing?.balance ?? 0) + accountPocketsTotal) * 100) / 100;
 
-  const parsedActualBalance = parseFloat(actualBalance);
+  const parsedActualBalance = parseNumericInput(actualBalance);
   const reconcilePreview =
     editing && Number.isFinite(parsedActualBalance)
       ? computeAccountReconciliation({
@@ -394,14 +395,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       }
       footer={
         editing && mode === 'reconcile' ? (
-          <button
-            type="submit"
-            form="account-reconcile-form"
-            disabled={saving || reconcileDelta === null || Math.abs(reconcileDelta) < 0.005}
-            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium"
-          >
-            {saving ? 'Saving…' : 'Set Actual Balance'}
-          </button>
+            <button
+              type="submit"
+              form="account-reconcile-form"
+              disabled={saving || reconcileDelta === null || Math.abs(reconcileDelta) < 0.005}
+              className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              {saving ? 'Saving…' : 'Set Actual Balance'}
+            </button>
         ) : (
           <div className="flex items-center gap-2.5">
             {editing && (
@@ -496,14 +497,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 : `Actual Balance (${editing.currency})`}
             </label>
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="any"
               required
               autoFocus
               value={actualBalance}
-              onChange={(e) => setActualBalance(e.target.value)}
-              placeholder={String(recordedTotal)}
+              onChange={(e) => setActualBalance(formatNumericInput(e.target.value, {allowNegative: true}))}
+              placeholder={formatNumericInput(recordedTotal)}
               className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
@@ -669,14 +669,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 Top PH · {INSTITUTION_DIRECTORY.length}+ banks &amp; wallets
               </span>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" data-account-presets-grid>
-              {TOP_ACCOUNT_PRESETS.map((p, idx) => (
+            <div className="flex flex-wrap gap-1.5" data-account-presets-grid>
+              {TOP_ACCOUNT_PRESETS.map((p, idx) => {
+                const chipLabel = p.id === 'gotyme' ? 'GoTyme' : p.name;
+                return (
                 <button
                   key={p.id}
                   type="button"
                   data-account-preset={p.id}
                   onClick={() => applyPreset(p.id)}
-                  className={`${idx >= 5 ? 'hidden sm:flex' : 'flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-left text-xs font-medium transition min-w-0 ${
+                  className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
                     preset === p.id
                       ? 'border-brand-ink bg-primary text-primary-foreground'
                       : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
@@ -690,9 +692,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     color={p.color}
                     size="xs"
                   />
-                  <span className="truncate">{p.name}</span>
+                  <span>{chipLabel}</span>
                 </button>
-              ))}
+                );
+              })}
               <button
                 ref={accountMoreBtnRef}
                 type="button"
@@ -701,7 +704,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   setDirectoryAnchorMode('more');
                   setDirectoryOpen((v) => !v);
                 }}
-                className="min-h-[36px] pointer-coarse:min-h-[40px] flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 transition"
+                className="min-h-[36px] pointer-coarse:min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 whitespace-nowrap transition"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>More</span>
@@ -711,12 +714,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         )}
 
         {!editing && (
-          <SpaceDropdown
-            mode="picker"
-            value={scope}
-            onChange={setScope}
-            ariaLabel="Account space"
-          />
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={scope}
+              onChange={setScope}
+              ariaLabel="Account space"
+            />
+          </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -841,8 +849,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Spendable Balance
             </label>
@@ -858,7 +866,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Currency
             </label>
@@ -868,6 +876,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               compactTrigger
               align="right"
               ariaLabel="Currency"
+              className="px-2.5"
             />
           </div>
         </div>
@@ -934,8 +943,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
             Color Accent
           </label>
-          <div className="flex flex-wrap gap-2">
-            {COLOR_KEYS.map((key) => {
+          <div className="grid grid-cols-6 gap-2 p-1.5">
+            {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               return (
                 <button
@@ -944,10 +953,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   onClick={() => setColor(key)}
                   title={meta.label}
                   aria-label={meta.label}
-                  className={`h-8 w-8 rounded-xl transition ${
+                  className={`min-h-[44px] sm:min-h-[34px] w-full rounded-xl transition ${
                     color === key
-                      ? 'ring-2 ring-offset-2 ring-brand-ink dark:ring-offset-[#14121F]'
-                      : 'opacity-80 hover:opacity-100'
+                      ? 'ring-2 ring-offset-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-white dark:ring-offset-[#13131A]'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}
                 />

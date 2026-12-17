@@ -142,7 +142,9 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       const baseAmt = convertToBase(item.amount, item.currency) * mult;
       if (item.type === 'expense') monthlyBills += baseAmt;
       else monthlyIncome += baseAmt;
-      if (item.nextDueDate <= nextPaydayISO) dueThisCutoffCount += 1;
+      if (!isRecurringPaidForCycle(item, todayISO) && item.nextDueDate <= nextPaydayISO) {
+        dueThisCutoffCount += 1;
+      }
     }
 
     return {
@@ -151,7 +153,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       monthlyIncome,
       dueThisCutoffCount,
     };
-  }, [filtered, convertToBase, nextPaydayISO]);
+  }, [filtered, convertToBase, nextPaydayISO, todayISO]);
 
   const sections = useMemo(() => {
     const dueThisCutoff: RecurringItem[] = [];

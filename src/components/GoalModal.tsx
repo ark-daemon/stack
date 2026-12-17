@@ -1,8 +1,10 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
+import {formatNumericInput, parseNumericInput} from '../lib/format';
 import {buildAccountSelectGroups} from '../lib/selectOptions';
 import {
+  ACCENT_TONE_PICKER_KEYS,
   CATEGORY_COLOR_META,
   CURRENCIES,
   LIMITS,
@@ -26,7 +28,7 @@ interface GoalModalProps {
   onClose: () => void;
 }
 
-const COLOR_KEYS = Object.keys(CATEGORY_COLOR_META) as CategoryColor[];
+const COLOR_KEYS = ACCENT_TONE_PICKER_KEYS;
 
 export const GoalModal: React.FC<GoalModalProps> = ({
   open,
@@ -68,8 +70,8 @@ export const GoalModal: React.FC<GoalModalProps> = ({
     setError('');
     if (editing) {
       setName(editing.name);
-      setTargetAmount(String(editing.targetAmount));
-      setCurrentAmount(String(editing.currentAmount));
+      setTargetAmount(formatNumericInput(editing.targetAmount));
+      setCurrentAmount(formatNumericInput(editing.currentAmount));
       setGoalCurrency(editing.currency);
       setTargetDate(editing.targetDate ?? '');
       setLinkedAccountId(editing.linkedAccountId ?? '');
@@ -96,8 +98,8 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isReadOnly) return;
-    const targetVal = parseFloat(targetAmount);
-    const currentVal = parseFloat(currentAmount || '0');
+    const targetVal = parseNumericInput(targetAmount);
+    const currentVal = parseNumericInput(currentAmount || '0');
     if (!name.trim()) {
       setError('Enter a goal name.');
       return;
@@ -212,7 +214,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             disabled={isReadOnly}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Emergency Fund, Japan Autumn Trip, House Downpayment"
+            placeholder="e.g. Emergency Fund or Japan Trip"
             className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
@@ -233,16 +235,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 {currencySymbol}
               </span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="any"
-                min="1"
-                max={LIMITS.AMOUNT_MAX}
                 required
                 disabled={isReadOnly}
                 value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="100000"
+                onChange={(e) => setTargetAmount(formatNumericInput(e.target.value))}
+                placeholder="100,000"
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
@@ -262,14 +261,11 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 {currencySymbol}
               </span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="any"
-                min="0"
-                max={LIMITS.AMOUNT_MAX}
                 disabled={isReadOnly}
                 value={currentAmount}
-                onChange={(e) => setCurrentAmount(e.target.value)}
+                onChange={(e) => setCurrentAmount(formatNumericInput(e.target.value))}
                 placeholder="0"
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
@@ -349,8 +345,8 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
             Accent Tone
           </label>
-          <div className="grid grid-cols-8 gap-2">
-            {COLOR_KEYS.map((key) => {
+          <div className="grid grid-cols-6 gap-2 p-1.5">
+            {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               const active = color === key;
               return (
@@ -361,9 +357,9 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                   onClick={() => setColor(key)}
                   title={meta.label}
                   aria-label={meta.label}
-                  className={`flex h-8 w-full items-center justify-center rounded-xl transition ${
+                  className={`flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-center rounded-xl transition ${
                     active
-                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#141417]'
+                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#13131A]'
                       : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}

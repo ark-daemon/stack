@@ -313,7 +313,7 @@ export const CategoriesView: React.FC = () => {
           setDraggingCat(null);
           setDragOverCatId(null);
         }}
-        className={`relative flex w-full items-center justify-between gap-2 ${
+        className={`group relative flex w-full items-center justify-between gap-2 ${
           nested ? 'pl-3 sm:pl-4 pr-3 sm:pr-4 py-2 min-h-[46px]' : 'px-3 sm:px-4 py-2 min-h-[48px]'
         } ${
           isDragTarget
@@ -403,24 +403,24 @@ export const CategoriesView: React.FC = () => {
             </span>
           )}
           {groupItems.length > 1 && (
-            <div className="flex items-center">
+            <div className="flex items-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity duration-150">
               <button
                 type="button"
                 disabled={index === 0}
                 onClick={() => moveCategoryByOffset(cat.id, -1, groupItems)}
                 aria-label={`Move ${cat.name} up`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
               >
-                <ArrowUp className="h-3.5 w-3.5" />
+                <ArrowUp className="h-3 w-3" />
               </button>
               <button
                 type="button"
                 disabled={index === groupItems.length - 1}
                 onClick={() => moveCategoryByOffset(cat.id, 1, groupItems)}
                 aria-label={`Move ${cat.name} down`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
               >
-                <ArrowDown className="h-3.5 w-3.5" />
+                <ArrowDown className="h-3 w-3" />
               </button>
             </div>
           )}
@@ -626,7 +626,7 @@ export const CategoriesView: React.FC = () => {
                 }`}
               >
                 <div
-                  className={`flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 ${
+                  className={`group flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 ${
                     isExpanded
                       ? 'bg-[#F8F7FC] dark:bg-[#19152B] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]'
                       : ''
@@ -696,24 +696,24 @@ export const CategoriesView: React.FC = () => {
                     )}
 
                     {groupedSections.sections.length > 1 && (
-                      <div className="hidden sm:flex items-center">
+                      <div className="hidden sm:flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
                         <button
                           type="button"
                           disabled={idx === 0}
                           onClick={() => moveGroupByOffset(group.id, -1)}
                           aria-label={`Move ${group.name} group up`}
-                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
                         >
-                          <ArrowUp className="h-3.5 w-3.5" />
+                          <ArrowUp className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
                           disabled={idx === groupedSections.sections.length - 1}
                           onClick={() => moveGroupByOffset(group.id, 1)}
                           aria-label={`Move ${group.name} group down`}
-                          className="flex h-8 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
                         >
-                          <ArrowDown className="h-3.5 w-3.5" />
+                          <ArrowDown className="h-3 w-3" />
                         </button>
                       </div>
                     )}

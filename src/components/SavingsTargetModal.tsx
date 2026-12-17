@@ -135,8 +135,35 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
       onClose={onClose}
       title="Monthly Savings Target"
       subtitle="Compare net monthly savings directly against total income and expenses"
+      footer={
+        <div className="flex flex-wrap items-center gap-3">
+          {monthOverride && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleResetToDefault}
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset to Default
+            </button>
+          )}
+          <button
+            type="submit"
+            form="savings-target-form"
+            disabled={saving}
+            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 whitespace-nowrap"
+          >
+            {saving
+              ? 'Saving…'
+              : scope === 'month'
+                ? `Save for ${formatMonthLabel(selectedMonth, true)}`
+                : 'Save Default Target'}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form id="savings-target-form" onSubmit={handleSubmit} className="space-y-5">
         {/* Scope Selector */}
         <div>
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -263,11 +290,11 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
 
         {/* Live Month Preview */}
         <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2 text-xs sm:text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 flex-1 text-[#4E5D6C] dark:text-[#9AA8B6]">
               {monthLabel} Goal
             </span>
-            <span className="font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+            <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
               {mode === 'percent' && monthIncome <= 0 ? (
                 `${validNumeric}% of income`
               ) : (
@@ -275,29 +302,29 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               )}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 flex-1 text-[#4E5D6C] dark:text-[#9AA8B6]">
               Current Net Saved (Income − Expenses)
             </span>
             <span
-              className={`font-medium tabular-nums ${
+              className={`shrink-0 whitespace-nowrap font-medium tabular-nums ${
                 currentNetSaved >= 0
-                  ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                  : 'text-[#C84050] dark:text-[#F87D8A]'
+                  ? 'text-cf-pos'
+                  : 'text-cf-neg'
               }`}
             >
               <MoneyText value={formatCurrency(currentNetSaved, currency, {signed: true})} muteCents={false} />
             </span>
           </div>
           {resolvedAmount > 0 && (
-            <div className="pt-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
-              <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <div className="pt-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
+              <span className="min-w-0 flex-1 text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {previewDiff >= 0 ? 'Ahead of Goal' : 'Remaining to Goal'}
               </span>
               <span
-                className={`font-semibold tabular-nums ${
+                className={`shrink-0 whitespace-nowrap font-semibold tabular-nums ${
                   previewDiff >= 0
-                    ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
+                    ? 'text-cf-pos'
                     : 'text-[#B87318] dark:text-[#F0B95B]'
                 }`}
               >
@@ -319,31 +346,6 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
             {error}
           </p>
         )}
-
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          {monthOverride && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleResetToDefault}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset to Default
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 whitespace-nowrap"
-          >
-            {saving
-              ? 'Saving…'
-              : scope === 'month'
-                ? `Save for ${formatMonthLabel(selectedMonth, true)}`
-                : 'Save Default Target'}
-          </button>
-        </div>
       </form>
     </SheetModal>
   );

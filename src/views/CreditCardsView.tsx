@@ -4,8 +4,9 @@ import {AccountLogo} from '../components/AccountLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency} from '../lib/format';
+import {formatCurrency, formatNumericInput, parseNumericInput} from '../lib/format';
 import {buildCategorySelectOptions, buildCurrencyOptions} from '../lib/selectOptions';
 import {CURRENCIES, LIMITS, type CreditCard, type CurrencyCode} from '../types/finance';
 
@@ -35,6 +36,7 @@ export const CreditCardsView: React.FC = () => {
   const [cardCurrency, setCardCurrency] = useState<CurrencyCode>(currency);
   const [statementDay, setStatementDay] = useState('15');
   const [dueDay, setDueDay] = useState('5');
+  const [cardScope, setCardScope] = useState<'mine' | 'together'>('mine');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -70,21 +72,23 @@ export const CreditCardsView: React.FC = () => {
       setEditing(card);
       setName(card.name);
       setIssuer(card.issuer);
-      setCreditLimit(String(card.creditLimit));
-      setStatementBalance(String(card.statementBalance));
+      setCreditLimit(formatNumericInput(card.creditLimit));
+      setStatementBalance(formatNumericInput(card.statementBalance));
       setCardCurrency(card.currency);
       setStatementDay(String(card.statementDay));
       setDueDay(String(card.dueDay));
+      setCardScope(card.scope ?? 'mine');
       setNote(card.note);
     } else {
       setEditing(null);
       setName('');
       setIssuer('');
-      setCreditLimit('100000');
+      setCreditLimit('100,000');
       setStatementBalance('0');
       setCardCurrency(currency);
       setStatementDay('15');
       setDueDay('5');
+      setCardScope('mine');
       setNote('');
     }
     setModalOpen(true);
@@ -99,12 +103,13 @@ export const CreditCardsView: React.FC = () => {
         {
           name: name.trim(),
           issuer: issuer.trim(),
-          creditLimit: parseFloat(creditLimit || '0') || 0,
-          statementBalance: parseFloat(statementBalance || '0') || 0,
+          creditLimit: parseNumericInput(creditLimit || '0') || 0,
+          statementBalance: parseNumericInput(statementBalance || '0') || 0,
           currency: cardCurrency,
           statementDay: parseInt(statementDay || '15', 10) || 15,
           dueDay: parseInt(dueDay || '5', 10) || 5,
           note: note.trim(),
+          scope: cardScope,
         },
         editing?.id
       );
@@ -478,6 +483,18 @@ export const CreditCardsView: React.FC = () => {
         }
       >
         <form id="credit-card-form" onSubmit={handleSaveCard} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={cardScope}
+              onChange={setCardScope}
+              ariaLabel="Credit card space"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -518,15 +535,12 @@ export const CreditCardsView: React.FC = () => {
                   {(CURRENCIES.find((c) => c.code === cardCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
-                  max={LIMITS.AMOUNT_MAX}
                   required
-                  placeholder="100000"
+                  placeholder="100,000"
                   value={creditLimit}
-                  onChange={(e) => setCreditLimit(e.target.value)}
+                  onChange={(e) => setCreditLimit(formatNumericInput(e.target.value))}
                   className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>
@@ -540,15 +554,12 @@ export const CreditCardsView: React.FC = () => {
                   {(CURRENCIES.find((c) => c.code === cardCurrency)?.symbol ?? '₱').trim()}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
-                  max={LIMITS.AMOUNT_MAX}
                   required
                   placeholder="0"
                   value={statementBalance}
-                  onChange={(e) => setStatementBalance(e.target.value)}
+                  onChange={(e) => setStatementBalance(formatNumericInput(e.target.value))}
                   className="w-full min-w-0 min-h-[44px] bg-transparent text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
                 />
               </div>

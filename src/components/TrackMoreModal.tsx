@@ -1,5 +1,5 @@
 import React from 'react';
-import {type AppIcon, Check, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from './icons';
+import {type AppIcon, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {TRACK_MODULES, type NavTab, type TrackModuleKey} from '../types/finance';
 import {SheetModal} from './SheetModal';
@@ -59,77 +59,76 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
           return (
             <div
               key={mod.key}
-              className="flex items-start justify-between gap-3 rounded-2xl bg-[#F1F0F6]/75 dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] p-4"
+              className="rounded-2xl bg-[#F5F4FA] dark:bg-[#1B1B24] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4 space-y-2.5"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div
-                  className={`mt-0.5 icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+              {/* Top header row: icon + title + accessible switch so descriptions span full width */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isActive
+                        ? 'bg-[#E6E6FA] dark:bg-[#241B47] text-brand-ink'
+                        : 'bg-white dark:bg-[#13131A] text-[#5B586B] dark:text-[#9895A8]'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" weight="duotone" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <p className="text-sm font-semibold text-[#1E1D26] dark:text-[#F4F3FA]">
+                        {mod.label}
+                      </p>
+                      {count > 0 && (
+                        <span className="text-xs tabular-nums text-[#686578] dark:text-[#9895A8]">
+                          · {count} tracked
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isActive}
+                  aria-label={`Toggle ${mod.label}`}
+                  onClick={() => void toggleModule(mod.key)}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-150 ${
                     isActive
-                      ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'bg-white dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      ? 'bg-[#6355D8] dark:bg-[#9B87F5]'
+                      : 'bg-[#D6D3E3] dark:bg-[#2C2C38]'
                   }`}
                 >
-                  <Icon className="h-5 w-5" weight="duotone" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                      {mod.label}
-                    </p>
-                    {count > 0 && (
-                      <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
-                        · {count} tracked
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
-                    {mod.description}
-                  </p>
-                  {isActive && onNavigate && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onNavigate(mod.key);
-                        onClose();
-                      }}
-                      className="mt-2 text-xs font-medium text-brand-ink hover:underline"
-                    >
-                      {mod.key === 'investments' ? 'Open Portfolio →' : `Open ${mod.label} →`}
-                    </button>
-                  )}
-                </div>
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                      isActive ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void toggleModule(mod.key)}
-                className={`inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl border px-3.5 text-xs font-medium transition ${
-                  isActive
-                    ? 'btn-card-action border-transparent'
-                    : 'bg-white dark:bg-[#1C1C21] border-[#E2E0EC] dark:border-[#26262C] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#242429]'
-                }`}
-              >
-                <span className="btn-label-stack">
-                  <span
-                    data-hidden={isActive ? undefined : 'true'}
-                    className="inline-flex items-center justify-center gap-1.5"
+              <p className="text-xs text-[#5B586B] dark:text-[#B4B1C4] leading-relaxed">
+                {mod.description}
+              </p>
+
+              {isActive && onNavigate && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate(mod.key);
+                      onClose();
+                    }}
+                    className="inline-flex items-center text-xs font-semibold text-brand-ink hover:underline"
                   >
-                    <Check className="h-3.5 w-3.5 shrink-0" />
-                    Enabled
-                  </span>
-                  <span
-                    data-hidden={isActive ? 'true' : undefined}
-                    className="inline-flex items-center justify-center"
-                  >
-                    Enable
-                  </span>
-                </span>
-              </button>
+                    {mod.key === 'investments' ? 'Open Portfolio →' : `Open ${mod.label} →`}
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
-      <div className="h-3" aria-hidden="true" />
     </SheetModal>
   );
 };

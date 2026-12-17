@@ -9,6 +9,7 @@ import {
   Landmark,
   Repeat,
   RotateCcw,
+  X,
   Zap,
 } from './icons';
 import {MoneyText} from './MoneyText';
@@ -76,6 +77,13 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
   const [payingId, setPayingId] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [enablingPush, setEnablingPush] = useState(false);
+  const [dismissedPushBanner, setDismissedPushBanner] = useState<boolean>(() => {
+    try {
+      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('stakd_dismiss_push_banner') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -224,11 +232,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
   const bodyContent = (
     <div className="space-y-3.5">
         {/* Outside-App Push Notification Prompt */}
-        {pushStatus && pushStatus.permission !== 'granted' && (
-          <div className="rounded-xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#1E1C2B] p-3.5 space-y-2.5">
+        {pushStatus && pushStatus.permission !== 'granted' && !dismissedPushBanner && (
+          <div className="rounded-xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#1E1C2B] p-3 space-y-2">
             <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#2A2640] text-brand-ink">
-                <BellRing className="h-4 w-4" weight="duotone" />
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-[#2A2640] text-brand-ink">
+                <BellRing className="h-3.5 w-3.5" weight="duotone" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F4F4F6]">
@@ -236,19 +244,34 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                     ? 'Get iPhone Lock-Screen Alerts'
                     : 'Enable Outside-App Alerts'}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#4E5D6C] dark:text-[#C5C3D4]">
+                <p className="mt-0.5 text-[11px] leading-snug text-[#4E5D6C] dark:text-[#C5C3D4]">
                   {pushStatus.needsIosHomeScreen
-                    ? 'On iPhone, tap Safari Share → Add to Home Screen first. Then open stakd from your home screen to turn on native-style alerts.'
-                    : 'Turn on device notifications so bills, 2×/month loans, and low-balance alerts ping you outside the app.'}
+                    ? 'On iPhone, tap Safari Share → Add to Home Screen first, then open Stakd to enable alerts.'
+                    : 'Turn on device notifications for upcoming bills, loan due dates, and low balances.'}
                 </p>
               </div>
+              <button
+                type="button"
+                aria-label="Dismiss device alert prompt"
+                onClick={() => {
+                  setDismissedPushBanner(true);
+                  try {
+                    sessionStorage.setItem('stakd_dismiss_push_banner', '1');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                className="-mr-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#5D5A6E] dark:text-[#A5A3B8] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
             {!pushStatus.needsIosHomeScreen && pushStatus.supported && (
               <button
                 type="button"
                 disabled={enablingPush}
                 onClick={handleEnablePush}
-                className="btn-primary w-full min-h-[38px] rounded-xl px-3 text-xs font-semibold disabled:opacity-60"
+                className="btn-primary w-full min-h-[34px] rounded-xl px-3 text-xs font-semibold disabled:opacity-60"
               >
                 {enablingPush ? 'Enabling…' : 'Allow Device Notifications'}
               </button>
@@ -314,11 +337,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                 return (
                   <div
                     key={`${item.scope ?? 'mine'}_${item.id}`}
-                    className="rounded-xl border border-[#111820]/[0.07] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                    className="rounded-xl border border-[#111820]/[0.07] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-3 py-2.5 flex items-start justify-between gap-2.5"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                           overdue
                             ? 'bg-[#FCEEEF] dark:bg-[#3A1E24] text-[#C84050] dark:text-[#F87D8A]'
                             : 'bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
@@ -326,24 +349,29 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                       >
                         <Repeat className="h-4 w-4" />
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] break-words">
                           {item.title}
                         </p>
-                        <p className="text-[11px] text-[#738291] dark:text-[#9A9AA3] tabular-nums truncate">
-                          {overdue ? 'Overdue' : formatRelativeDate(item.nextDueDate)} ({formatShortDate(item.nextDueDate)}) ·{' '}
-                          <MoneyText
-                            value={formatCurrency(item.amount, item.currency, {masked: privacyMode})}
-                            muteCents={false}
-                          />
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] tabular-nums">
+                          <span className="text-[#738291] dark:text-[#9A9AA3] whitespace-nowrap">
+                            {overdue ? 'Overdue' : formatRelativeDate(item.nextDueDate)} ({formatShortDate(item.nextDueDate)})
+                          </span>
+                          <span className="text-[#738291] dark:text-[#6E7E8F]" aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap shrink-0">
+                            <MoneyText
+                              value={formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                              muteCents={false}
+                            />
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       disabled={payingId === item.id}
                       onClick={() => void handlePayNow(item)}
-                      className="btn-card-action inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold"
+                      className="btn-card-action inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold whitespace-nowrap"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       <span className="btn-label-stack">
@@ -548,22 +576,24 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
               No urgent alerts right now
             </p>
             <p className="text-xs text-[#738291] dark:text-[#8A99A8] text-pretty">
-              Upcoming bills, 2×/month loan due dates, and low balances will appear here.
+              Upcoming bills, loan due dates, and low balances will appear here.
             </p>
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate('settings');
-          }}
-          className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C1C21] transition"
-        >
-          Manage Notification Settings
-        </button>
       </div>
+  );
+
+  const footerAction = (
+    <button
+      type="button"
+      onClick={() => {
+        onClose();
+        onNavigate('settings');
+      }}
+      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1E1E28] text-xs font-semibold text-[#3C4655] dark:text-[#D5D5E0] hover:bg-[#EFEFF7] dark:hover:bg-[#262634] transition-colors"
+    >
+      Manage Notification Settings
+    </button>
   );
 
   if (isDesktop && desktopAnchorRef) {
@@ -576,11 +606,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
         minWidth={376}
         maxWidth={408}
         offset={10}
-        className="p-0"
+        className="p-0 flex flex-col max-h-[min(80dvh,620px)] bg-white dark:bg-[#16161F] border border-[#15102A]/[0.12] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(15,12,34,0.18)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
       >
         <div
           data-notifications-popover
-          className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07]"
+          className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07] bg-white dark:bg-[#16161F]"
         >
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
@@ -596,8 +626,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
             </span>
           )}
         </div>
-        <div className="max-h-[min(70dvh,520px)] overflow-y-auto overscroll-contain p-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 bg-white dark:bg-[#16161F]">
           {bodyContent}
+        </div>
+        <div className="shrink-0 border-t border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#16161F] p-3">
+          {footerAction}
         </div>
       </FloatingPopover>
     );
@@ -609,6 +642,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
       onClose={onClose}
       title="Notifications"
       subtitle={subtitleText}
+      footer={footerAction}
     >
       {bodyContent}
     </SheetModal>

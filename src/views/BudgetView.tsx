@@ -292,8 +292,17 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     return {day, daysInMonth, pct};
   }, [selectedMonth]);
 
-  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean}) =>
+  const fmt = (val: number, opts?: {compact?: boolean; signed?: boolean; whole?: boolean}) =>
     formatCurrency(val, currency, {...opts, masked: privacyMode});
+
+  // Consistent precision across sibling KPI cards on narrow viewports (never mix ₱104K next to ₱72,000.00)
+  const kpiMaxAbs = Math.max(
+    Math.abs(totalIncome),
+    Math.abs(totalBudgeted),
+    Math.abs(totalSpent),
+    Math.abs(remainingBudget)
+  );
+  const mobileKpiOpts = kpiMaxAbs >= 1_000_000 ? {compact: true} : {whole: true};
 
   return (
     <div className="space-y-4">
@@ -360,18 +369,18 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       </div>
 
       {/* Budget Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
           <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8A99A8] truncate">Monthly Income</p>
           <p
             title={fmt(totalIncome)}
-            className={`mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+            className={`mt-1 sm:mt-1.5 text-[clamp(1rem,2.4vw,1.35rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap ${
               totalIncome > 0
                 ? 'text-cf-pos'
                 : 'text-[#111820] dark:text-[#F1F5F9]'
             }`}
           >
-            <span className="sm:hidden"><MoneyText value={fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})} /></span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalIncome, mobileKpiOpts)} muteCents={false} /></span>
             <span className="hidden sm:inline"><MoneyText value={fmt(totalIncome)} /></span>
           </p>
         </div>
@@ -379,9 +388,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budgeted</p>
           <p
             title={fmt(totalBudgeted)}
-            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 sm:mt-1.5 text-[clamp(1rem,2.4vw,1.35rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]"
           >
-            <span className="sm:hidden"><MoneyText value={fmt(totalBudgeted, {compact: Math.abs(totalBudgeted) >= 100_000})} /></span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalBudgeted, mobileKpiOpts)} muteCents={false} /></span>
             <span className="hidden sm:inline"><MoneyText value={fmt(totalBudgeted)} /></span>
           </p>
         </div>
@@ -389,9 +398,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Spent This Month</p>
           <p
             title={fmt(totalSpent)}
-            className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+            className="mt-1 sm:mt-1.5 text-[clamp(1rem,2.4vw,1.35rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]"
           >
-            <span className="sm:hidden"><MoneyText value={fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})} /></span>
+            <span className="sm:hidden"><MoneyText value={fmt(totalSpent, mobileKpiOpts)} muteCents={false} /></span>
             <span className="hidden sm:inline"><MoneyText value={fmt(totalSpent)} /></span>
           </p>
         </div>
@@ -401,14 +410,14 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </p>
           <p
             title={fmt(Math.abs(remainingBudget))}
-            className={`mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums ${
+            className={`mt-1 sm:mt-1.5 text-[clamp(1rem,2.4vw,1.35rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap ${
               remainingBudget >= 0
                 ? 'text-[#121118] dark:text-[#F4F4F6]'
                 : 'text-cf-neg'
             }`}
           >
             <span className="sm:hidden">
-              <MoneyText value={fmt(Math.abs(remainingBudget), {compact: Math.abs(remainingBudget) >= 100_000})} />
+              <MoneyText value={fmt(Math.abs(remainingBudget), mobileKpiOpts)} muteCents={false} />
             </span>
             <span className="hidden sm:inline"><MoneyText value={fmt(Math.abs(remainingBudget))} /></span>
           </p>
@@ -504,7 +513,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     Deficit · Expenses exceed income
                   </p>
                 ) : savingsGoal.gapOrSurplus >= 0 ? (
-                  <p className="text-sm font-semibold text-[#432EA8] dark:text-[#C4B5FD]">
+                  <p className="text-sm font-semibold text-cf-pos">
                     Goal reached · {formatPercent(savingsGoal.progressPct)}
                   </p>
                 ) : (
@@ -588,7 +597,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     title={fmt(totalIncome)}
                     className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#121118] dark:text-[#F4F4F6]"
                   >
-                    <span className="sm:hidden"><MoneyText value={fmt(totalIncome, {compact: Math.abs(totalIncome) >= 100_000})} /></span>
+                    <span className="sm:hidden"><MoneyText value={fmt(totalIncome, mobileKpiOpts)} muteCents={false} /></span>
                     <span className="hidden sm:inline"><MoneyText value={fmt(totalIncome)} /></span>
                   </p>
                 </div>
@@ -598,7 +607,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     title={fmt(totalSpent)}
                     className="mt-0.5 text-sm sm:text-base font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
                   >
-                    <span className="sm:hidden"><MoneyText value={fmt(totalSpent, {compact: Math.abs(totalSpent) >= 100_000})} /></span>
+                    <span className="sm:hidden"><MoneyText value={fmt(totalSpent, mobileKpiOpts)} muteCents={false} /></span>
                     <span className="hidden sm:inline"><MoneyText value={fmt(totalSpent)} /></span>
                   </p>
                 </div>
@@ -607,7 +616,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     {savingsGoal.needsIncome
                       ? 'Target Rate'
                       : savingsGoal.gapOrSurplus >= 0
-                        ? 'Above Goal'
+                        ? 'Ahead of Goal'
                         : 'Gap to Goal'}
                   </p>
                   <p
@@ -622,16 +631,36 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       savingsGoal.needsIncome
                         ? 'text-[#121118] dark:text-[#F4F4F6]'
                         : savingsGoal.gapOrSurplus >= 0
-                          ? 'text-[#432EA8] dark:text-[#C4B5FD]'
+                          ? 'text-cf-pos'
                           : 'text-cf-neg'
                     }`}
                   >
                     {savingsGoal.needsIncome ? (
                       `${savingsGoal.rawValue}%`
                     ) : savingsGoal.gapOrSurplus >= 0 ? (
-                      <MoneyText value={fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})} />
+                      <>
+                        <span className="sm:hidden">
+                          <MoneyText
+                            value={fmt(savingsGoal.gapOrSurplus, {
+                              signed: savingsGoal.gapOrSurplus > 0,
+                              ...mobileKpiOpts,
+                            })}
+                            muteCents={false}
+                          />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <MoneyText value={fmt(savingsGoal.gapOrSurplus, {signed: savingsGoal.gapOrSurplus > 0})} />
+                        </span>
+                      </>
                     ) : (
-                      <MoneyText value={fmt(Math.abs(savingsGoal.gapOrSurplus))} />
+                      <>
+                        <span className="sm:hidden">
+                          <MoneyText value={fmt(Math.abs(savingsGoal.gapOrSurplus), mobileKpiOpts)} muteCents={false} />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <MoneyText value={fmt(Math.abs(savingsGoal.gapOrSurplus))} />
+                        </span>
+                      </>
                     )}
                   </p>
                 </div>
@@ -661,10 +690,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               Monthly Category Limits
             </h2>
             <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mt-0.5">
-              Grouped by parent category · tap a group to inspect or adjust subcategories
+              Grouped by parent category · <span className="sm:hidden">tap</span>
+              <span className="hidden sm:inline">click</span> a group to inspect or adjust subcategories
               {monthPace && (
-                <span className="ml-1.5 inline-flex items-center gap-1 text-[#738291] dark:text-[#6E7E8F]">
-                  · <span className="inline-block h-2.5 w-[2px] rounded-full bg-[#111820]/45 dark:bg-white/55 align-middle" /> Day {monthPace.day}/{monthPace.daysInMonth} pace
+                <span className="ml-1.5 tabular-nums text-[#738291] dark:text-[#6E7E8F]">
+                  · Day {monthPace.day}/{monthPace.daysInMonth} pace
                 </span>
               )}
             </p>
@@ -693,7 +723,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         ) : (
           <div className="space-y-3">
             {groupedBudgetLimits.activeGroups.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch">
                 {groupedBudgetLimits.activeGroups.map((grp) => {
                   const isOver = grp.totalLimit > 0 && grp.totalSpent > grp.totalLimit;
                   const isNear = !isOver && grp.totalLimit > 0 && grp.ratio >= 80;
@@ -711,7 +741,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     <div
                       key={grp.id}
                       data-budget-group={grp.id}
-                      className="rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] overflow-hidden"
+                      className="h-full flex flex-col justify-between rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] overflow-hidden"
                     >
                       <button
                         type="button"
@@ -723,21 +753,21 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           }));
                         }}
                         aria-expanded={isExpanded}
-                        className="w-full p-3.5 text-left hover:bg-[#F1F0F6] dark:hover:bg-[#191628] transition"
+                        className="w-full flex-1 flex flex-col justify-between p-3.5 text-left hover:bg-[#F1F0F6] dark:hover:bg-[#191628] transition"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="flex items-start justify-between gap-2.5 w-full">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <span
                               className={`icon-squircle mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
                             >
                               <CategoryIcon icon={grp.icon} className="h-4 w-4" />
                             </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 <span
                                   dir="auto"
                                   title={grp.name}
-                                  className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+                                  className="text-sm font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words"
                                 >
                                   {grp.name}
                                 </span>
@@ -950,7 +980,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 pb-4">
           <div>
             <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-              Cashflow Ledger
+              Monthly Activity
             </h2>
             <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mt-0.5 tabular-nums">
               {filteredTransactions.length}{' '}

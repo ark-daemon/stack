@@ -105,6 +105,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     currency,
     privacyMode,
     fxRates,
+    spaces,
     togetherSpace,
     convertToBase,
     saveTransaction,
@@ -1151,7 +1152,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
         </div>
       ) : (
-        <form id="transaction-sheet-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="transaction-sheet-form" onSubmit={handleSubmit} className="space-y-4 pb-5">
         <div className="surface-recessed grid grid-cols-3 gap-1.5 rounded-2xl p-1">
           {(['expense', 'income', 'transfer'] as const).map((option) => (
             <button
@@ -1184,13 +1185,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           ))}
         </div>
 
-        {!editing && (
-          <SpaceDropdown
-            mode="picker"
-            value={scope}
-            onChange={setScope}
-            ariaLabel="Transaction space"
-          />
+        {!editing && (spaces.length > 0 || Boolean(togetherSpace)) && (
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={scope}
+              onChange={setScope}
+              ariaLabel="Transaction space"
+            />
+          </div>
         )}
 
         {editing?.isReconciliation && (
@@ -1202,8 +1208,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+          <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {type === 'transfer' ? 'Amount Sent' : 'Amount'}
@@ -1279,7 +1285,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="min-h-[54px] tabular-nums"
+              className="min-h-[54px] px-2.5 tabular-nums"
             />
           </div>
         </div>
@@ -1864,9 +1870,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </>
         )}
 
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <div>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Date
               </label>
@@ -1877,7 +1883,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="tx-native-time"
                 className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
@@ -1890,11 +1896,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 disabled={isReadOnlyMemberTx}
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
+          </div>
 
-            <div className="col-span-2 sm:col-span-1">
+          <div className="space-y-2">
+            <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Tags (optional)
               </label>
@@ -1910,32 +1918,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
-          </div>
 
-          {!isReadOnlyMemberTx && recentTags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] mr-0.5">
-                Recent tags:
-              </span>
-              {recentTags.map((tag) => {
-                const active = activeTagsList.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => toggleTagChip(tag)}
-                    className={`min-h-[26px] rounded-lg px-2 text-[11px] font-medium transition ${
-                      active
-                        ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink ring-1 ring-brand-ink/30'
-                        : 'bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50'
-                    }`}
-                  >
-                    #{tag}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            {!isReadOnlyMemberTx && recentTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F] mr-0.5">
+                  Recent tags:
+                </span>
+                {recentTags.map((tag) => {
+                  const active = activeTagsList.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTagChip(tag)}
+                      className={`min-h-[26px] rounded-lg px-2 text-[11px] font-medium transition ${
+                        active
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink ring-1 ring-brand-ink/30'
+                          : 'bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50'
+                      }`}
+                    >
+                      #{tag}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {!isReadOnlyMemberTx && type !== 'transfer' && (

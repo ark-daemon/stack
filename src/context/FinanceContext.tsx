@@ -315,6 +315,8 @@ export interface CreditCardInput {
   statementDay: number;
   dueDay: number;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
 }
 
 export interface LoanInput {
@@ -364,6 +366,8 @@ export interface InsurancePolicyInput {
   renewalDate: string;
   currency: CurrencyCode;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
 }
 
 export interface ForexPositionInput {
@@ -373,6 +377,8 @@ export interface ForexPositionInput {
   entryRate: number;
   location: string;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
 }
 
 export interface PendingInvite {
@@ -4862,6 +4868,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const docId = existingId || makeSafeDocId('cc');
       const path = `users/${user.uid}/creditCards/${docId}`;
       const ref = doc(db, 'users', user.uid, 'creditCards', docId);
+      const resolvedScope: 'mine' | 'together' =
+        input.scope === 'together' && (input.spaceId || togetherSpace?.id) ? 'together' : 'mine';
+      const resolvedSpaceId =
+        resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Credit Card',
         issuer: clampString(input.issuer || '', LIMITS.INSTITUTION_MAX),
@@ -4871,6 +4881,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         statementDay: Math.round(clampNumber(input.statementDay, 1, 31)),
         dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        scope: resolvedScope,
+        ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
       };
 
       try {
@@ -5374,6 +5386,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const safeRenewal = LIMITS.DATE_PATTERN.test(input.renewalDate)
         ? input.renewalDate
         : getTodayISO();
+      const resolvedScope: 'mine' | 'together' =
+        input.scope === 'together' && (input.spaceId || togetherSpace?.id) ? 'together' : 'mine';
+      const resolvedSpaceId =
+        resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Insurance Policy',
         provider: clampString(input.provider || '', LIMITS.INSTITUTION_MAX),
@@ -5384,6 +5400,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         renewalDate: safeRenewal,
         currency: input.currency,
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        scope: resolvedScope,
+        ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
       };
 
       try {
@@ -5490,6 +5508,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       const docId = existingId || makeSafeDocId('fx');
       const path = `users/${user.uid}/forexPositions/${docId}`;
       const ref = doc(db, 'users', user.uid, 'forexPositions', docId);
+      const resolvedScope: 'mine' | 'together' =
+        input.scope === 'together' && (input.spaceId || togetherSpace?.id) ? 'together' : 'mine';
+      const resolvedSpaceId =
+        resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
       const payload = {
         foreignCurrency: input.foreignCurrency,
         quoteCurrency: input.quoteCurrency,
@@ -5497,6 +5519,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         entryRate: clampNumber(input.entryRate, 0.000001, 10_000_000),
         location: clampString(input.location || '', LIMITS.INSTITUTION_MAX),
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        scope: resolvedScope,
+        ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
       };
 
       try {

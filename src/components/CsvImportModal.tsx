@@ -1069,7 +1069,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                       {preview.duplicateCount === 1 ? 'duplicate' : 'duplicates'} anyway
                     </p>
                     <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
-                      Matched by date, type, amount, and merchant against your existing ledger.
+                      Matched by date, type, amount, and merchant against your existing activity.
                     </p>
                   </div>
                   <button
@@ -1395,7 +1395,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 {importResult.importedCount === 1 ? 'transaction' : 'transactions'} imported
               </h3>
               <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Your spreadsheet entries are now synced to your ledger.
+                Your spreadsheet entries are now synced to your activity.
               </p>
             </div>
             {(importResult.createdCategoriesCount > 0 || importResult.updatedAccountsCount > 0) && (

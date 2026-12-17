@@ -272,13 +272,18 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
         </div>
 
         {!editing && (
-          <SpaceDropdown
-            mode="picker"
-            value={scope}
-            onChange={setScope}
-            disabled={isReadOnly}
-            ariaLabel="Recurring schedule space"
-          />
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={scope}
+              onChange={setScope}
+              disabled={isReadOnly}
+              ariaLabel="Recurring schedule space"
+            />
+          </div>
         )}
 
         <div>
@@ -297,8 +302,8 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Amount
             </label>
@@ -321,7 +326,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               />
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Currency
             </label>
@@ -334,7 +339,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="min-h-[48px] tabular-nums"
+              className="min-h-[48px] px-2.5 tabular-nums"
             />
           </div>
         </div>

@@ -430,6 +430,7 @@ export function useFluidSheet({
         scale.set(1);
         const panelRect = panelEl.getBoundingClientRect();
 
+        const isMobileSheet = typeof window !== 'undefined' && window.innerWidth < 640;
         if (useRightDrawer) {
           const slideDist = Math.min(480, Math.max(320, panelRect.width || 440));
           lastLaunchVectorRef.current = {fromX: slideDist, fromY: 0};
@@ -438,6 +439,17 @@ export function useFluidSheet({
 
           x.set(slideDist);
           y.set(0);
+          scale.set(1);
+          opacity.set(1);
+          backdropProgress.set(0);
+        } else if (isMobileSheet) {
+          // Flush bottom-sheet rise on mobile: strictly vertical, full-width, 100% opaque (zero horizontal drift)
+          lastLaunchVectorRef.current = {fromX: 0, fromY: 28};
+          panelEl.dataset.originSource = 'mobile-sheet';
+          panelEl.style.transformOrigin = '50% 100%';
+
+          x.set(0);
+          y.set(28);
           scale.set(1);
           opacity.set(1);
           backdropProgress.set(0);
@@ -452,7 +464,7 @@ export function useFluidSheet({
           x.set(geom.fromX);
           y.set(geom.fromY);
           scale.set(geom.fromScale);
-          opacity.set(0);
+          opacity.set(1);
           backdropProgress.set(0);
         }
       }

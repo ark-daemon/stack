@@ -89,18 +89,18 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         ref={panelRef}
         data-sheet-panel
         style={panelStyle}
-        className={`w-full ${maxWidthClass} ${
+        className={`w-full max-w-full m-0 ${maxWidthClass} ${
           isDrawer
-            ? 'max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
-            : 'max-h-[85dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border'
-        } flex flex-col bg-white dark:bg-[#1B1B24] border-[var(--border-subtle)] glass-sheet overflow-hidden`}
+            ? 'max-h-[85dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
+            : 'max-h-[85dvh] md:max-h-[85vh] rounded-t-[28px] sm:rounded-[28px] border-t sm:border'
+        } flex flex-col bg-white dark:bg-[#16161F] border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1:1 Pointer & native touch drag-to-dismiss zone with >=44px hit target */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 min-h-[44px] select-none touch-none sm:touch-auto bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md ${
+          className={`shrink-0 min-h-[44px] select-none touch-none sm:touch-auto bg-white dark:bg-[#16161F] ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -143,12 +143,12 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           </div>
         </div>
 
-        <div className="relative flex-1 min-h-0 flex flex-col">
+        <div className="relative flex-1 min-h-0 flex flex-col bg-white dark:bg-[#16161F]">
           <div
             ref={scrollBodyRef}
             data-sheet-body
-            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
-              displayFooter ? 'pb-6' : 'pb-[calc(28px+env(safe-area-inset-bottom,0px))]'
+            className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-5 ${
+              displayFooter ? 'pb-6' : 'pb-[max(24px,env(safe-area-inset-bottom,0px))]'
             }`}
           >
             {displayChildren}
@@ -156,13 +156,13 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           {displayFooter && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white/90 dark:from-[#1B1B24]/90 to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white dark:from-[#16161F] to-transparent"
             />
           )}
         </div>
 
         {displayFooter && (
-          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-white/95 dark:bg-[#1B1B24]/95 backdrop-blur-md px-4 sm:px-6 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+          <div className="shrink-0 border-t border-[var(--border-subtle)] bg-white dark:bg-[#16161F] px-4 sm:px-6 py-3 pb-[max(16px,env(safe-area-inset-bottom,0px))]">
             {displayFooter}
           </div>
         )}

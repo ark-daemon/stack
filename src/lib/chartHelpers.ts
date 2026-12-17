@@ -1,16 +1,13 @@
 export const CHART_FONT_FAMILY =
-  '"Figtree Variable", -apple-system, BlinkMacSystemFont, sans-serif';
+  '"Figtree Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
 
 /**
- * Disables ECharts' 1,000ms linear intro sweep on mobile/touch viewports so
- * lines, areas, and donuts render 100% complete on first paint without mid-draw clipping.
+ * Disables ECharts' 1,000ms linear intro sweep so lines, areas, bars, and donuts
+ * render 100% complete on first paint across desktop, tablet, and mobile without
+ * blank rings, partial paths, or stubbed bars.
  */
 export function shouldAnimateChart(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth < 768) return false;
-  if (window.matchMedia?.('(pointer: coarse)').matches) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  return true;
+  return false;
 }
 
 function escapeTooltipHtml(value: string): string {
@@ -294,7 +291,7 @@ export function buildYAxisOption(opts: BuildYAxisOptions) {
     axisLabel: {
       color: isDark ? '#A4A4B0' : '#738291',
       fontFamily: CHART_FONT_FAMILY,
-      fontSize: 10,
+      fontSize: 11,
       margin: 8,
       hideOverlap: true,
       ...(dedupedFormatter ? {formatter: dedupedFormatter} : {}),

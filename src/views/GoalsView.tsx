@@ -13,7 +13,7 @@ import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
-import {formatCurrency, formatShortDate} from '../lib/format';
+import {formatCurrency, formatLongDate, formatShortDate, getTodayISO} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   CATEGORY_COLOR_META,
@@ -320,7 +320,7 @@ export const GoalsView: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 items-stretch">
           {visibleGoals.map((goal) => {
             const tone = CATEGORY_COLOR_META[goal.color] ?? CATEGORY_COLOR_META.sage;
             const pct =
@@ -329,8 +329,14 @@ export const GoalsView: React.FC = () => {
                 : 0;
             const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
             const monthlyPace = getMonthlyPaceNeeded(goal);
+            const currentYear = getTodayISO().slice(0, 4);
+            const formattedTargetDate = goal.targetDate
+              ? goal.targetDate.slice(0, 4) !== currentYear
+                ? formatLongDate(goal.targetDate)
+                : formatShortDate(goal.targetDate)
+              : null;
             const goalMeta = [
-              goal.targetDate ? `Target ${formatShortDate(goal.targetDate)}` : 'No deadline',
+              formattedTargetDate ? `Target ${formattedTargetDate}` : 'No deadline',
               goal.scope === 'together' && togetherSpace ? togetherSpace.name : null,
             ]
               .filter(Boolean)
@@ -339,7 +345,7 @@ export const GoalsView: React.FC = () => {
             return (
               <article
                 key={`${goal.scope ?? 'mine'}_${goal.id}`}
-                className="relative surface-card surface-interactive min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-3 sm:space-y-4"
+                className="relative surface-card surface-interactive h-full flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 gap-3 sm:gap-4"
               >
                 {justCompletedId === goal.id && !prefersReducedMotion && (
                   <span
@@ -353,7 +359,7 @@ export const GoalsView: React.FC = () => {
                     setEditing(goal);
                     setModalOpen(true);
                   }}
-                  className="no-press block w-full text-left space-y-4 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
+                  className="no-press flex-1 flex flex-col justify-between gap-4 w-full text-left rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5 min-w-0">

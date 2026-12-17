@@ -1,7 +1,9 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
+import {formatNumericInput, parseNumericInput} from '../lib/format';
 import {
+  ACCENT_TONE_PICKER_KEYS,
   CATEGORY_COLOR_META,
   CURRENCIES,
   LIMITS,
@@ -21,7 +23,7 @@ interface CategoryModalProps {
   onClose: () => void;
 }
 
-const COLOR_KEYS = Object.keys(CATEGORY_COLOR_META) as CategoryColor[];
+const COLOR_KEYS = ACCENT_TONE_PICKER_KEYS;
 
 export const CategoryModal: React.FC<CategoryModalProps> = ({
   open,
@@ -47,7 +49,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
     setError('');
     if (editing) {
       setName(editing.name);
-      setMonthlyLimit(String(editing.monthlyLimit));
+      setMonthlyLimit(formatNumericInput(editing.monthlyLimit));
       setCategoryType(editing.categoryType ?? 'expense');
       setGroupId(editing.groupId ?? '');
       setColor(editing.color);
@@ -64,7 +66,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const limitVal = parseFloat(monthlyLimit || '0');
+    const limitVal = parseNumericInput(monthlyLimit || '0');
     if (!name.trim()) {
       setError('Enter a category name.');
       return;
@@ -122,9 +124,32 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       open={open}
       onClose={onClose}
       title={editing ? 'Edit Category' : 'New Category'}
-      subtitle="Group spending or income categories and optionally set a monthly budget limit"
+      subtitle="Track spending or income under a custom label, icon, and optional monthly limit"
+      footer={
+        <div className="flex items-center gap-3">
+          {editing && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleDelete}
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </button>
+          )}
+          <button
+            type="submit"
+            form="category-modal-form"
+            disabled={saving}
+            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : editing ? 'Save Category' : 'Create Category'}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="category-modal-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
           {(['expense', 'income'] as const).map((opt) => (
             <button
@@ -183,13 +208,10 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                   {currencySymbol}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0"
-                  max={LIMITS.AMOUNT_MAX}
                   value={monthlyLimit}
-                  onChange={(e) => setMonthlyLimit(e.target.value)}
+                  onChange={(e) => setMonthlyLimit(formatNumericInput(e.target.value))}
                   placeholder="0"
                   className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
@@ -202,8 +224,8 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
             Accent Tone
           </label>
-          <div className="grid grid-cols-8 gap-2">
-            {COLOR_KEYS.map((key) => {
+          <div className="grid grid-cols-6 gap-2 p-1.5">
+            {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               const active = color === key;
               return (
@@ -213,9 +235,9 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                   onClick={() => setColor(key)}
                   title={meta.label}
                   aria-label={meta.label}
-                  className={`flex h-8 w-full items-center justify-center rounded-xl transition ${
+                  className={`flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-center rounded-xl transition ${
                     active
-                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#141417]'
+                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#13131A]'
                       : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}
@@ -237,27 +259,6 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             {error}
           </p>
         )}
-
-        <div className="flex items-center gap-3 pt-2">
-          {editing && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleDelete}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : editing ? 'Save Category' : 'Create Category'}
-          </button>
-        </div>
       </form>
     </SheetModal>
   );

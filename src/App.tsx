@@ -53,6 +53,7 @@ import {
   usePrivacyMode,
 } from './context/FinanceContext';
 import {Toaster, toast} from 'sonner';
+import {countDueRecurringItems} from './lib/recurring';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {formatCurrency, getCurrentMonthKey, getFirstName} from './lib/format';
 import {triggerHaptic} from './lib/haptics';
@@ -665,16 +666,11 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
 
 const MobileMoreDueDot: React.FC = React.memo(() => {
   const {recurringItems} = useFinanceLedger();
-  const hasDueSoon = useMemo(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + 3);
-    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
-      cutoff.getDate()
-    ).padStart(2, '0')}`;
-    return recurringItems.some(
-      (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
-    );
-  }, [recurringItems]);
+  const {profile} = useFinanceAuth();
+  const hasDueSoon = useMemo(
+    () => countDueRecurringItems(recurringItems, profile?.paydaySchedule) > 0,
+    [recurringItems, profile?.paydaySchedule]
+  );
   if (!hasDueSoon) return null;
   return (
     <span
@@ -686,22 +682,16 @@ const MobileMoreDueDot: React.FC = React.memo(() => {
 
 const MobileMoreToolBadge: React.FC<{tab: NavTab}> = React.memo(({tab}) => {
   const {recurringItems, receivables} = useFinanceLedger();
+  const {profile} = useFinanceAuth();
   const count = useMemo(() => {
     if (tab === 'recurring') {
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() + 3);
-      const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
-        cutoff.getDate()
-      ).padStart(2, '0')}`;
-      return recurringItems.filter(
-        (item) => item.status === 'active' && item.nextDueDate <= cutoffISO
-      ).length;
+      return countDueRecurringItems(recurringItems, profile?.paydaySchedule);
     }
     if (tab === 'receivables') {
       return receivables.filter((r) => r.status === 'open').length;
     }
     return 0;
-  }, [tab, recurringItems, receivables]);
+  }, [tab, recurringItems, receivables, profile?.paydaySchedule]);
   if (count <= 0) return null;
   if (tab === 'recurring') {
     return (
@@ -1520,11 +1510,11 @@ const StakdShell: React.FC = () => {
       {/* Mobile Floating Oblong Split Dock: 4-Tab Frosted Capsule + Detached Circular Quick-Add */}
       <div
         aria-hidden="true"
-        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(6.5rem+env(safe-area-inset-bottom,0px))] glass-dock-scrim"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(6.5rem+env(safe-area-inset-bottom,0px))] glass-dock-scrim"
       />
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-2"
+        className="lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-2"
       >
         <div className="mx-auto flex max-w-md items-center gap-2.5">
           {/* Floating Frosted Capsule (Home · Wallets · Activity · More) */}
@@ -1614,6 +1604,33 @@ const StakdShell: React.FC = () => {
         title="Plan & Tools"
         subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)} · ${togetherSpace ? togetherSpace.name : 'Personal'}`}
         maxWidthClass="sm:max-w-[540px] md:max-w-[540px] md:mx-auto"
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#1E1E28] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                navigateTo('settings');
+                setMobileMoreOpen(false);
+              }}
+              className={`min-h-[46px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition ${
+                activeTab === 'settings'
+                  ? 'bg-accent text-brand-ink border border-brand-ink/22'
+                  : 'bg-[#F7F7FA] dark:bg-[#1E1E28] border border-[#15102A]/[0.07] dark:border-white/[0.08] text-[#111820] dark:text-[#F1F5F9]'
+              }`}
+            >
+              <Settings className="h-4 w-4" />
+              <span>Settings</span>
+            </button>
+          </div>
+        }
       >
         {mobileMoreOpen && (
         <div className="space-y-4">
@@ -1653,21 +1670,21 @@ const StakdShell: React.FC = () => {
                   ]}
                 />
               ) : (
-                <div className="mobile-h-scroll flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       void setActiveSpace('mine');
                       toast('Switched to Personal (Just Me)');
                     }}
-                    className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                    className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 ${
                       !togetherSpace
                         ? 'border-brand-ink bg-accent text-brand-ink'
                         : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
                     <User className="h-3.5 w-3.5 shrink-0" />
-                    <span>Personal (Just Me)</span>
+                    <span className="truncate">Personal (Just Me)</span>
                   </button>
                   {spaces.map((sp) => {
                     const isSelected = Boolean(togetherSpace && sp.id === activeSpaceId);
@@ -1680,7 +1697,7 @@ const StakdShell: React.FC = () => {
                           void setActiveSpace(sp.id);
                           toast(`Switched to ${sp.name}`);
                         }}
-                        className={`inline-flex min-h-[42px] max-w-[220px] shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-medium transition whitespace-nowrap ${
+                        className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 last:odd:col-span-2 ${
                           isSelected
                             ? 'border-brand-ink bg-accent text-brand-ink'
                             : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1696,9 +1713,9 @@ const StakdShell: React.FC = () => {
             </div>
           )}
 
-          {/* Plan & Tools Symmetrical 3x2 Grid (6 items, zero orphan slot) */}
+          {/* Plan & Tools Grid (2-col on mobile & tablet, 3-col on desktop) */}
           <div className="space-y-2">
-            <div data-plan-tools-grid className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div data-plan-tools-grid className="grid grid-cols-2 lg:grid-cols-3 gap-2">
               {PLAN_AND_TOOLS_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.key;
@@ -1711,15 +1728,15 @@ const StakdShell: React.FC = () => {
                       navigateTo(item.key);
                       setMobileMoreOpen(false);
                     }}
-                    className={`min-h-[50px] flex items-center justify-between gap-1.5 sm:gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
+                    className={`min-h-[50px] flex items-center justify-between gap-1.5 rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium transition min-w-0 ${
                       active
                         ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
                         : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
                     }`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
+                    <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="leading-tight whitespace-nowrap">{item.label}</span>
                     </span>
                     {(item.key === 'recurring' || item.key === 'receivables') && (
                       <MobileMoreToolBadge tab={item.key} />
@@ -1759,7 +1776,7 @@ const StakdShell: React.FC = () => {
                         navigateTo(modKey);
                         setMobileMoreOpen(false);
                       }}
-                      className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition ${
+                      className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition last:odd:col-span-2 ${
                         active
                           ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
                           : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
@@ -1784,35 +1801,6 @@ const StakdShell: React.FC = () => {
                 <span>Add Portfolio, Cards, Loans, Insurance or Forex</span>
               </button>
             )}
-          </div>
-
-          {/* Quick Preferences + Settings */}
-          <div className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleToggleTheme}
-                className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  navigateTo('settings');
-                  setMobileMoreOpen(false);
-                }}
-                className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-medium transition ${
-                  activeTab === 'settings'
-                    ? 'bg-accent text-brand-ink'
-                    : 'bg-[#F7F7FA] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] text-[#111820] dark:text-[#F1F5F9]'
-                }`}
-              >
-                <Settings className="h-4 w-4" />
-                <span>Settings</span>
-              </button>
-            </div>
           </div>
         </div>
         )}

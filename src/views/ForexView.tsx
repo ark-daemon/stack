@@ -3,8 +3,9 @@ import {Edit3, Globe2, Plus, Trash2} from '../components/icons';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
+import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency, formatFxRate, formatPercent} from '../lib/format';
+import {formatCurrency, formatFxRate, formatNumericInput, formatPercent, parseNumericInput} from '../lib/format';
 import {getPairRate} from '../lib/fx';
 import {buildCurrencyOptions} from '../lib/selectOptions';
 import {CURRENCIES, LIMITS, type CurrencyCode, type ForexPosition} from '../types/finance';
@@ -29,6 +30,7 @@ export const ForexView: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [entryRate, setEntryRate] = useState('');
   const [location, setLocation] = useState('');
+  const [fxScope, setFxScope] = useState<'mine' | 'together'>('mine');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -57,9 +59,10 @@ export const ForexView: React.FC = () => {
       setEditing(pos);
       setForeignCurrency(pos.foreignCurrency);
       setQuoteCurrency(pos.quoteCurrency);
-      setAmount(String(pos.amount));
+      setAmount(formatNumericInput(pos.amount));
       setEntryRate(String(pos.entryRate));
       setLocation(pos.location);
+      setFxScope(pos.scope ?? 'mine');
       setNote(pos.note);
     } else {
       setEditing(null);
@@ -70,6 +73,7 @@ export const ForexView: React.FC = () => {
       const rate = getPairRate(defaultForeign, currency, fxRates);
       setEntryRate(formatFxRate(rate));
       setLocation('');
+      setFxScope('mine');
       setNote('');
     }
     setModalOpen(true);
@@ -77,8 +81,8 @@ export const ForexView: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numAmt = parseFloat(amount);
-    const numRate = parseFloat(entryRate);
+    const numAmt = parseNumericInput(amount);
+    const numRate = parseNumericInput(entryRate);
     if (!Number.isFinite(numAmt) || numAmt <= 0 || !Number.isFinite(numRate) || numRate <= 0) return;
 
     setSaving(true);
@@ -91,6 +95,7 @@ export const ForexView: React.FC = () => {
           entryRate: numRate,
           location: location.trim(),
           note: note.trim(),
+          scope: fxScope,
         },
         editing?.id
       );
@@ -218,9 +223,17 @@ export const ForexView: React.FC = () => {
                   <h3 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     {row.foreignCurrency} / {row.quoteCurrency}
                   </h3>
-                  <p className="break-words [overflow-wrap:anywhere] tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    {row.location || 'Cash Reserve'} · Entry {formatFxRate(row.entryRate)} · Live{' '}
-                    {formatFxRate(row.liveRate)}
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    <span className="break-words">{row.location || 'Cash Reserve'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="whitespace-nowrap">Entry {formatFxRate(row.entryRate)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink">
+                        Live
+                      </span>
+                      <span>{formatFxRate(row.liveRate)}</span>
+                    </span>
                   </p>
                 </div>
                 <button
@@ -233,7 +246,7 @@ export const ForexView: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="mt-4 grid grid-cols-2 items-start gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">Holding</p>
                   <p
@@ -280,7 +293,7 @@ export const ForexView: React.FC = () => {
                     </span>
                   </p>
                 </div>
-                <div className="min-w-0 text-left sm:text-right">
+                <div className="min-w-0 text-right">
                   <p className="text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">FX P&amp;L</p>
                   <p
                     className={`text-base font-semibold tabular-nums ${
@@ -345,8 +358,69 @@ export const ForexView: React.FC = () => {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Forex Position' : 'Add Forex Position'}
+        footer={
+          <div className="flex flex-wrap items-center gap-3">
+            {editing && (
+              confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      await deleteForexPosition(editing.id);
+                      setSaving(false);
+                      setModalOpen(false);
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )
+            )}
+            <button
+              type="submit"
+              form="forex-editor-form"
+              disabled={saving}
+              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
+            >
+              {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-4">
+        <form id="forex-editor-form" onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+              Space
+            </label>
+            <SpaceDropdown
+              mode="picker"
+              value={fxScope}
+              onChange={setFxScope}
+              ariaLabel="Forex position space"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
@@ -402,17 +476,14 @@ export const ForexView: React.FC = () => {
                   {(CURRENCIES.find((c) => c.code === foreignCurrency)?.symbol ?? foreignCurrency).trim()}
                 </span>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="any"
-                  min="0.01"
-                  max={LIMITS.QUANTITY_MAX}
                   required
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(formatNumericInput(e.target.value))}
                   placeholder={
                     foreignCurrency === 'JPY' || foreignCurrency === 'KRW' || foreignCurrency === 'VND' || foreignCurrency === 'IDR'
-                      ? '50000'
+                      ? '50,000'
                       : '500'
                   }
                   className="w-full min-w-0 min-h-[44px] bg-transparent text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none"
@@ -464,53 +535,6 @@ export const ForexView: React.FC = () => {
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            {editing && (
-              confirmDelete ? (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
-                      setSaving(true);
-                      await deleteForexPosition(editing.id);
-                      setSaving(false);
-                      setModalOpen(false);
-                    }}
-                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
-                  >
-                    Confirm Delete
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setConfirmDelete(true)}
-                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#F0D3D7] dark:border-[#4D262C] px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24] transition"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete
-                </button>
-              )
-            )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60 transition"
-            >
-              {saving ? 'Saving…' : editing ? 'Save Position' : 'Add Position'}
-            </button>
           </div>
         </form>
       </SheetModal>

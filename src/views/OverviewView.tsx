@@ -123,6 +123,7 @@ import {
   formatDayHeading,
   formatFullTodayLabel,
   formatMonthLabel,
+  formatNumericInput,
   formatShortMonthYear,
   formatPercent,
   formatShortDate,
@@ -134,6 +135,7 @@ import {
   getGreeting,
   getInitials,
   getTodayISO,
+  parseNumericInput,
   shiftIsoDate,
   shiftMonthKey,
 } from '../lib/format';
@@ -541,7 +543,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return accountPocketsMap.get(selectedCheckInAccount.id) ?? 0;
   }, [selectedCheckInAccount, accountPocketsMap]);
 
-  const parsedCheckInActual = parseFloat(checkInActualInput);
+  const parsedCheckInActual = parseNumericInput(checkInActualInput);
   const checkInPreview = useMemo(() => {
     if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual)) return null;
     return computeAccountReconciliation({
@@ -556,7 +558,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const accPockets = account.scope !== 'together' ? accountPocketsMap.get(account.id) ?? 0 : 0;
     const recorded = Math.round((account.balance + accPockets) * 100) / 100;
     setCheckInAccountId(account.id);
-    setCheckInActualInput(String(recorded));
+    setCheckInActualInput(formatNumericInput(recorded));
   };
 
   const openCheckInModal = (account?: Account) => {
@@ -569,7 +571,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const accPockets = target.scope !== 'together' ? accountPocketsMap.get(target.id) ?? 0 : 0;
     const recorded = Math.round((target.balance + accPockets) * 100) / 100;
     setCheckInAccountId(target.id);
-    setCheckInActualInput(String(recorded));
+    setCheckInActualInput(formatNumericInput(recorded));
     setCheckInNote('');
     setCheckInOpen(true);
   };
@@ -830,9 +832,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </span>
           )}
         </div>
-        <p className="mt-1.5 money-hero text-2xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA]">
-          <LiveMoney amount={monthSummary.expenses} currency={currency} asMoneyText />
-          <span className="ml-1.5 font-sans text-xs font-normal tracking-normal text-[#6E6C7A] dark:text-[#8E89A8]">
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <span className="money-hero text-2xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA]">
+            <LiveMoney amount={monthSummary.expenses} currency={currency} asMoneyText />
+          </span>
+          <span className="font-sans text-xs font-normal tracking-normal text-[#6E6C7A] dark:text-[#8E89A8] whitespace-nowrap">
             spent in {formatMonthLabel(selectedMonth)}
           </span>
         </p>
@@ -881,7 +885,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         })}
       </div>
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-[#76728C] dark:text-[#9A9AA3] pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+      {dailySpend14d.days.length >= 2 && (
+        <div
+          aria-hidden="true"
+          className="mt-1.5 flex items-center justify-between text-[10px] font-medium tabular-nums text-[#76728C] dark:text-[#8E89A8]"
+        >
+          <span>{dailySpend14d.days[0]?.shortLabel}</span>
+          <span>{dailySpend14d.days[Math.floor((dailySpend14d.days.length - 1) / 2)]?.shortLabel}</span>
+          <span>
+            {dailySpend14d.days[dailySpend14d.days.length - 1]?.isToday
+              ? 'Today'
+              : dailySpend14d.days[dailySpend14d.days.length - 1]?.shortLabel}
+          </span>
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#76728C] dark:text-[#9A9AA3] pt-3 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
         <span className="tabular-nums">
           In{' '}
           <strong
@@ -1378,12 +1397,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={routine.id}
                   type="button"
                   onClick={() => handleRunRoutine(routine)}
-                  className="snap-start shrink-0 max-w-[230px] inline-flex items-center gap-2 rounded-2xl border border-[#15102A]/[0.07] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] pl-2.5 pr-3 py-2"
+                  className="snap-start shrink-0 max-w-[240px] inline-flex items-center gap-2.5 rounded-2xl border border-[#15102A]/[0.07] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] pl-2.5 pr-3 py-2"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
                     <CategoryIcon icon={routine.icon} className="h-3.5 w-3.5" />
                   </span>
-                  <div className="min-w-0 text-left">
+                  <div className="min-w-0 flex-1 text-left">
                     <p
                       title={routine.name}
                       className="text-xs font-semibold leading-tight truncate text-[#141224] dark:text-[#F4F3FB]"
@@ -1395,7 +1414,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </p>
                   </div>
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Play className="h-2.5 w-2.5" weight="fill" />
+                    <Play className="h-2.5 w-2.5 translate-x-[0.5px]" weight="fill" />
                   </span>
                 </button>
               );
@@ -1434,16 +1453,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 type="button"
                 disabled={payingBillId === mobileNextUp.bill.id}
                 onClick={() => void handleMarkBillPaid(mobileNextUp.bill)}
-                className="btn-primary rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums shrink-0"
+                aria-label={`Mark ${mobileNextUp.bill.title} paid`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#15102A]/12 dark:border-white/14 bg-white dark:bg-[#231F36] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#141224] dark:text-[#F4F3FB] hover:border-brand-ink/40 shrink-0"
               >
                 {payingBillId === mobileNextUp.bill.id ? (
                   '...'
                 ) : (
-                  <LiveMoney
-                    amount={mobileNextUp.bill.amount}
-                    currency={mobileNextUp.bill.currency}
-                    whole
-                  />
+                  <>
+                    <LiveMoney
+                      amount={mobileNextUp.bill.amount}
+                      currency={mobileNextUp.bill.currency}
+                      whole
+                    />
+                    <Check className="h-3 w-3 text-brand-ink" weight="bold" />
+                  </>
                 )}
               </button>
             </div>
@@ -1607,26 +1630,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   {tx.merchant}
                                 </p>
                                 {tx.note && (
-                                  <span title={tx.note} className="text-[#76728C] shrink-0">
+                                  <span title={tx.note} className="text-[#5B586B] dark:text-[#A8A4BE] shrink-0">
                                     <FileText className="h-3.5 w-3.5" />
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#76728C] dark:text-[#8E89A8] min-w-0">
+                              <div className="mt-0.5 flex flex-nowrap items-center gap-1 overflow-hidden text-[11px] text-[#6A667E] dark:text-[#9A96B2] min-w-0">
                                 <span
                                   title={tx.accountName || tx.categoryName || 'Uncategorized'}
-                                  className="truncate max-w-full"
+                                  className="truncate min-w-0"
                                 >
                                   {tx.accountName || tx.categoryName || 'Uncategorized'}
                                 </span>
                                 {timeStr && (
                                   <>
-                                    <span>·</span>
-                                    <span className="tabular-nums shrink-0">{timeStr}</span>
+                                    <span className="shrink-0">·</span>
+                                    <span className="tabular-nums shrink-0 whitespace-nowrap">{timeStr}</span>
                                   </>
                                 )}
                                 {tx.tags && tx.tags.length > 0 && (
-                                  <span className="rounded bg-accent/80 px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
+                                  <span className="shrink-0 max-w-[96px] truncate rounded bg-accent/80 px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
                                     #{tx.tags[0]}
                                   </span>
                                 )}
@@ -1682,7 +1705,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                                   onClick={(e) => void handleLogAgain(e, tx)}
                                   disabled={duplicatingTxId === tx.id}
                                   aria-label={`Duplicate ${tx.merchant} for today`}
-                                  className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#76728C] dark:text-[#9A9AA3] sm:opacity-50 sm:group-hover:opacity-100 sm:hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-brand-ink transition-[opacity,background-color,color] duration-150"
+                                  className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#5B586B] dark:text-[#B4B0CA] sm:opacity-75 sm:group-hover:opacity-100 sm:hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-brand-ink transition-[opacity,background-color,color] duration-150"
                                 >
                                   <span className="icon-morph-stack">
                                     <span data-hidden={justDuplicatedTxId === tx.id ? 'true' : undefined}>
@@ -1761,7 +1784,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         </div>
                       </div>
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Play className="h-3 w-3" weight="fill" />
+                        <Play className="h-3 w-3 translate-x-[0.5px]" weight="fill" />
                       </span>
                     </button>
                   );
@@ -1776,24 +1799,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
                 Upcoming Bills
               </h2>
-              {openReceivablesSummary.count > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('receivables')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-cf-pos hover:underline"
-                >
-                  <Banknote className="h-3.5 w-3.5" />
-                  <span>Owed: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /></span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('recurring')}
-                  className="text-xs font-semibold text-brand-ink hover:underline"
-                >
-                  Schedule
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('recurring')}
+                className="text-xs font-semibold text-brand-ink hover:underline whitespace-nowrap"
+              >
+                {dueSoonBills.length > 0 ? (
+                  <>
+                    Total{' '}
+                    <span className="tabular-nums">
+                      <LiveMoney
+                        amount={dueSoonBills.slice(0, 3).reduce((sum, b) => sum + b.amount, 0)}
+                        currency={currency}
+                        whole
+                      />
+                    </span>
+                  </>
+                ) : (
+                  'Schedule'
+                )}
+              </button>
             </div>
 
             {dueSoonBills.length === 0 ? (
@@ -1824,20 +1849,42 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={payingBillId === bill.id}
-                      onClick={() => void handleMarkBillPaid(bill)}
-                      className="btn-primary rounded-full px-3 py-1 text-[11px] font-semibold tabular-nums shrink-0"
-                    >
-                      {payingBillId === bill.id ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-semibold tabular-nums text-[#141224] dark:text-[#F4F3FB] whitespace-nowrap">
                         <LiveMoney amount={bill.amount} currency={bill.currency} whole />
-                      )}
-                    </button>
+                      </span>
+                      <Tooltip label="Mark bill paid">
+                        <button
+                          type="button"
+                          disabled={payingBillId === bill.id}
+                          onClick={() => void handleMarkBillPaid(bill)}
+                          aria-label={`Mark ${bill.title} paid`}
+                          className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-[#15102A]/10 dark:border-white/12 bg-white dark:bg-[#231F36] px-2 text-[11px] font-medium text-[#4E5D6C] dark:text-[#C5C0E0] hover:border-brand-ink/40 hover:text-brand-ink transition-colors shrink-0"
+                        >
+                          <Check className="h-3 w-3" weight="bold" />
+                          <span>{payingBillId === bill.id ? '…' : 'Pay'}</span>
+                        </button>
+                      </Tooltip>
+                    </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {openReceivablesSummary.count > 0 && (
+              <div className="pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A95B5]">
+                  <Banknote className="h-3.5 w-3.5 text-cf-pos shrink-0" />
+                  <span>Owed to you</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('receivables')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-cf-pos hover:underline"
+                >
+                  <LiveMoney amount={openReceivablesSummary.total} currency={currency} />
+                  <ArrowRight className="h-3 w-3" />
+                </button>
               </div>
             )}
           </section>
@@ -1929,13 +1976,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   Actual balance in your bank ({selectedCheckInAccount.currency})
                 </label>
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
                   inputMode="decimal"
                   required
                   value={checkInActualInput}
-                  onChange={(e) => setCheckInActualInput(e.target.value)}
-                  className="w-full min-h-[48px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                  onChange={(e) => setCheckInActualInput(formatNumericInput(e.target.value, {allowNegative: true}))}
+                  className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#0E0E11] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -1967,8 +2013,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   maxLength={120}
                   value={checkInNote}
                   onChange={(e) => setCheckInNote(e.target.value)}
-                  placeholder="Optional note (e.g. bank interest, small fee)"
-                  className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9]"
+                  placeholder="Optional note (e.g. interest or fee)"
+                  className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#0E0E11] px-3.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -1987,8 +2033,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={savingCheckIn || !Number.isFinite(parsedCheckInActual)}
-                className="btn-primary min-h-[42px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-50"
+                disabled={
+                  savingCheckIn ||
+                  !Number.isFinite(parsedCheckInActual) ||
+                  !checkInPreview ||
+                  Math.abs(checkInPreview.delta) < 0.005
+                }
+                className="btn-primary min-h-[42px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {savingCheckIn ? 'Saving…' : 'Save Balance'}
               </button>

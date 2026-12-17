@@ -491,7 +491,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             ))}
           </div>
 
-          <div className="relative flex-1 min-w-[200px] sm:max-w-[280px] lg:flex-initial lg:w-56">
+          <div className="relative w-full lg:w-64 lg:flex-initial">
             <Search className="pointer-events-none absolute left-3 lg:left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
             <input
               type="text"
@@ -724,7 +724,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           </div>
         </section>
       ) : (
-        <div className={groupedSections.length > 1 ? 'grid grid-cols-1 md:grid-cols-2 gap-4 items-start' : 'space-y-4'}>
+        <div className={groupedSections.length > 1 ? 'grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch' : 'space-y-4'}>
           {groupedSections.map((section) => {
             const sharePct =
               summary.totalValue > 0 ? (section.totalBase / summary.totalValue) * 100 : 0;
@@ -732,7 +732,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <section
                 key={section.id}
                 data-portfolio-group={section.id}
-                className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden"
+                className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden flex flex-col h-full"
               >
                 <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -756,7 +756,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                  <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
                     <MoneyText value={fmt(section.totalBase)} />
                   </span>
                 </div>
@@ -774,7 +774,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         type="button"
                         data-holding-row={h.symbol || h.name}
                         onClick={() => openDetails(item)}
-                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]/70 transition"
+                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]/70 transition"
                       >
                         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <PlatformLogo
@@ -783,7 +783,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                             size="md"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                               {h.symbol && (
                                 <span
                                   title={h.symbol}
@@ -795,7 +795,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                               <p
                                 dir="auto"
                                 title={h.name}
-                                className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                                className="text-sm font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] line-clamp-2 break-words"
                               >
                                 {h.name}
                               </p>
@@ -806,16 +806,18 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                   {h.symbol}
                                 </span>
                               )}
-                              <span className="leading-snug break-words [overflow-wrap:anywhere] min-w-0">
+                              <span className="leading-snug min-w-0">
                                 {h.institution ? `${h.institution} · ` : `${meta.shortLabel} · `}
                                 {item.usesUnits && !privacyMode ? (
                                   <>
-                                    {h.quantity.toLocaleString('en-US', {
-                                      maximumFractionDigits: 6,
-                                    })}{' '}
-                                    {h.quantity === 1 ? 'unit' : 'units'}
+                                    <span className="whitespace-nowrap">
+                                      {h.quantity.toLocaleString('en-US', {
+                                        maximumFractionDigits: 6,
+                                      })}{' '}
+                                      {h.quantity === 1 ? 'unit' : 'units'}
+                                    </span>
                                     {item.avgBuyNative !== null && (
-                                      <>
+                                      <span className="whitespace-nowrap">
                                         {' '}
                                         · Avg{' '}
                                         <MoneyText
@@ -825,11 +827,11 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                           )}
                                           muteCents={false}
                                         />
-                                      </>
+                                      </span>
                                     )}
                                   </>
                                 ) : h.apr > 0 ? (
-                                  `${h.apr.toFixed(2)}% Est. APY`
+                                  <span className="whitespace-nowrap">{`${h.apr.toFixed(2)}% Est. APY`}</span>
                                 ) : (
                                   meta.shortLabel
                                 )}
@@ -839,12 +841,12 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         </div>
 
                         <div className="text-right tabular-nums shrink-0">
-                          <p className="text-sm sm:text-base font-medium text-[#1E1D26] dark:text-[#F2F1FA]">
+                          <p className="text-sm sm:text-base font-medium whitespace-nowrap text-[#1E1D26] dark:text-[#F2F1FA]">
                             <MoneyText value={fmt(item.marketValueBase)} />
                           </p>
-                          <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                          <div className="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
                             {isForeign && !privacyMode && (
-                              <span className="hidden sm:inline text-[11px] text-[#738291] dark:text-[#9A9AA3]">
+                              <span className="hidden sm:inline text-[11px] whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
                                 <MoneyText
                                   value={formatCurrency(item.marketValueNative, item.nativeCurrency)}
                                   muteCents={false}
@@ -853,7 +855,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                             )}
                             {item.pnlPct !== null ? (
                               <span
-                                className={`text-xs font-semibold ${
+                                className={`text-xs font-semibold whitespace-nowrap ${
                                   Math.abs(item.pnlBase) < 0.005
                                     ? 'text-[#738291] dark:text-[#9A9AA3]'
                                     : isPositive
@@ -873,7 +875,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                 {formatPercent(item.pnlPct, Math.abs(item.pnlPct) >= 0.05)}
                               </span>
                             ) : (
-                              <span className="text-xs text-[#738291] dark:text-[#9A9AA3]">
+                              <span className="text-xs whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
                                 Cost <MoneyText value={fmt(item.costBasisBase)} muteCents={false} />
                               </span>
                             )}

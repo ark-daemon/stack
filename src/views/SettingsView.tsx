@@ -169,9 +169,9 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
           <span className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
             <Icon className="h-4.5 w-4.5" />
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm sm:text-[15px] font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <h2 className="text-sm sm:text-[15px] font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] whitespace-normal break-words">
                 {title}
               </h2>
               {badge && (
@@ -182,7 +182,7 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] sm:text-xs text-[#738291] dark:text-[#8E9EAE] truncate">
+            <p className="mt-0.5 text-[11px] sm:text-xs leading-snug text-[#738291] dark:text-[#8E9EAE] line-clamp-2 whitespace-normal">
               {subtitle}
             </p>
           </div>
@@ -1203,10 +1203,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {settingsTab === 'spaces' ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Active Space Switcher List */}
           {spaces.length > 0 && (
-            <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-4">
+            <section className="surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -1237,7 +1237,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Personal (Just Me)
                     </p>
                     <p className="text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                      Personal accounts, budgets &amp; ledger only
+                      Personal accounts, budgets &amp; activity only
                     </p>
                   </div>
                   {!togetherSpace && (
@@ -1287,8 +1287,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Active Space Detail: Members, Rename, Invite Link, Leave */}
           {togetherSpace && (
-            <section className="surface-card rounded-[28px] p-4 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <section className="surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
                 <div className="flex-1 min-w-0">
                   {renamingSpace ? (
                     <form onSubmit={handleRenameSubmit} className="animate-origin-left flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -1315,10 +1315,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </button>
                     </form>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start gap-2">
                       <h2
                         title={togetherSpace.name}
-                        className="text-lg font-semibold text-[#111820] dark:text-[#F1F5F9] truncate"
+                        className="text-base sm:text-lg font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] whitespace-normal break-words"
                       >
                         {togetherSpace.name}
                       </h2>
@@ -1327,9 +1327,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           type="button"
                           onClick={() => setRenamingSpace(true)}
                           aria-label="Rename space"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                          className="-mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -1340,45 +1340,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                 </div>
 
-                {confirmLeaveSpace ? (
-                  <div className="flex items-center gap-1.5 shrink-0">
+                <div className="hidden sm:flex items-center shrink-0">
+                  {confirmLeaveSpace ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyAction === 'space'}
+                        onClick={async () => {
+                          setBusyAction('space');
+                          await leaveTogetherSpace(togetherSpace.id);
+                          setBusyAction(null);
+                          setConfirmLeaveSpace(false);
+                          flashNotice(`Left "${togetherSpace.name}".`);
+                        }}
+                        className="min-h-[36px] rounded-xl bg-[#C84050] px-3 text-xs font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                      >
+                        Confirm Leave
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyAction === 'space'}
+                        onClick={() => setConfirmLeaveSpace(false)}
+                        className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
                     <button
                       type="button"
                       disabled={busyAction === 'space'}
-                      onClick={async () => {
-                        setBusyAction('space');
-                        await leaveTogetherSpace(togetherSpace.id);
-                        setBusyAction(null);
-                        setConfirmLeaveSpace(false);
-                        flashNotice(`Left "${togetherSpace.name}".`);
-                      }}
-                      className="min-h-[38px] rounded-xl bg-[#C84050] px-3 text-xs font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                      onClick={() => setConfirmLeaveSpace(true)}
+                      className="min-h-[36px] shrink-0 rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
                     >
-                      Confirm Leave
+                      Leave Space
                     </button>
-                    <button
-                      type="button"
-                      disabled={busyAction === 'space'}
-                      onClick={() => setConfirmLeaveSpace(false)}
-                      className="min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busyAction === 'space'}
-                    onClick={() => setConfirmLeaveSpace(true)}
-                    className="min-h-[38px] shrink-0 rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
-                  >
-                    Leave Space
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Members list */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                   Members ({spaceMembers.length} / {LIMITS.MAX_SPACE_MEMBERS})
                 </p>
@@ -1386,7 +1388,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {spaceMembers.map((m) => (
                     <div
                       key={m.uid}
-                      className="flex items-center justify-between gap-3 px-4 py-3 bg-[#F8F7FC] dark:bg-[#0E0E11]"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#F8F7FC] dark:bg-[#0E0E11]"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(m.name)}`}>
@@ -1419,7 +1421,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {spaceMembers.length < LIMITS.MAX_SPACE_MEMBERS && (
                 <div
                   data-space-invite-card
-                  className="rounded-2xl bg-[#F8F7FC] dark:bg-[#101013] border border-[#15102A]/[0.08] dark:border-white/[0.08] p-4 sm:p-5 space-y-3.5"
+                  className="rounded-2xl bg-[#F8F7FC] dark:bg-[#101013] border border-[#15102A]/[0.08] dark:border-white/[0.08] p-3.5 sm:p-4 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -1565,6 +1567,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Mobile Leave Space footer row (keeps space title untruncated on 360px phones) */}
+              <div className="sm:hidden pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.07] flex items-center justify-end gap-2">
+                {confirmLeaveSpace ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyAction === 'space'}
+                      onClick={() => setConfirmLeaveSpace(false)}
+                      className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction === 'space'}
+                      onClick={async () => {
+                        setBusyAction('space');
+                        await leaveTogetherSpace(togetherSpace.id);
+                        setBusyAction(null);
+                        setConfirmLeaveSpace(false);
+                        flashNotice(`Left "${togetherSpace.name}".`);
+                      }}
+                      className="min-h-[36px] rounded-xl bg-[#C84050] px-3 text-xs font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
+                    >
+                      Confirm Leave
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyAction === 'space'}
+                    onClick={() => setConfirmLeaveSpace(true)}
+                    className="min-h-[36px] rounded-xl px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                  >
+                    Leave Space
+                  </button>
+                )}
+              </div>
             </section>
           )}
 
@@ -3028,7 +3069,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 data-delete-backup-shortcut
                 onClick={() => handleExportFullBackupJson(true)}
-                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 transition"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#DCD9EB] dark:border-white/[0.12] bg-white dark:bg-[#1E1E28] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] shadow-[0_1px_2px_rgba(21,16,42,0.05)] hover:bg-[#F7F6FC] dark:hover:bg-[#262633] hover:border-brand-ink/40 transition"
               >
                 <FileJson className="h-4 w-4 text-brand-ink" />
                 <span>Download JSON backup first</span>
@@ -3039,7 +3080,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   htmlFor="delete-account-confirm-input"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Type <span className="font-mono font-bold text-[#C84050] dark:text-[#F87D8A]">DELETE</span> to confirm
+                  Type{' '}
+                  <span className="font-mono font-bold text-[#C84050] dark:text-[#F87D8A]">
+                    DELETE
+                  </span>{' '}
+                  to confirm
                 </label>
                 <input
                   id="delete-account-confirm-input"
@@ -3079,7 +3124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   data-confirm-delete-account
                   disabled={deleteConfirmInput.trim() !== 'DELETE' || busyAction === 'delete_account'}
                   onClick={() => void handleConfirmDeleteAccount()}
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#B23645] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#B23645] disabled:opacity-100 disabled:bg-[#E8D6D9] disabled:text-[#7D3A43] dark:disabled:bg-[#3A2328] dark:disabled:text-[#D898A2] disabled:cursor-not-allowed transition"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>
@@ -3185,7 +3230,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   icon: TrendingUp,
                   bullets: [
                     'Migrate existing holdings safely: Enable Portfolio in Track More, add stocks, ETFs, crypto, Pag-IBIG MP2, bonds, or real estate, and leave "Already owned — don’t deduct from cash wallet" ON so your bank balances stay accurate.',
-                    'Update prices in seconds: Tap any holding in Portfolio to update its current price or add/trim shares — unrealized P&L and Net Worth recalculate live.',
+                    'Update prices in seconds: Select any holding in Portfolio to update its current price or add/trim shares — unrealized P&L and Net Worth recalculate live.',
                     'Date-range CSV & JSON backups: Open Settings → Personal → Import, Export & Backup to filter by date range and space, then download clean CSV sheets or a full JSON backup.',
                   ],
                 },
@@ -3212,11 +3257,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
                         <Icon className="h-4.5 w-4.5" weight="duotone" />
                       </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm sm:text-[15px] font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm sm:text-[15px] font-semibold leading-snug text-[#111820] dark:text-[#F1F5F9] whitespace-normal">
                           {guide.title}
                         </h3>
-                        <p className="mt-0.5 text-[11px] sm:text-xs text-[#738291] dark:text-[#8E9EAE] truncate">
+                        <p className="mt-0.5 text-[11px] sm:text-xs leading-snug text-[#738291] dark:text-[#8E9EAE] line-clamp-2 whitespace-normal">
                           {guide.subtitle}
                         </p>
                       </div>

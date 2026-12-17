@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Trash2} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {
+  ACCENT_TONE_PICKER_KEYS,
   CATEGORY_COLOR_META,
   LIMITS,
   type CategoryColor,
@@ -17,7 +18,7 @@ interface CategoryGroupModalProps {
   onClose: () => void;
 }
 
-const COLOR_KEYS = Object.keys(CATEGORY_COLOR_META) as CategoryColor[];
+const COLOR_KEYS = ACCENT_TONE_PICKER_KEYS;
 
 export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
   open,
@@ -123,7 +124,7 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
             maxLength={LIMITS.CATEGORY_NAME_MAX}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Essentials, Food & Drinks, Subscriptions"
+            placeholder="e.g. Essentials or Dining"
             className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
@@ -132,8 +133,8 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-2">
             Accent Tone
           </label>
-          <div className="grid grid-cols-8 gap-2">
-            {COLOR_KEYS.map((key) => {
+          <div className="grid grid-cols-6 gap-2 p-1.5">
+            {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
               const meta = CATEGORY_COLOR_META[key];
               const active = color === key;
               return (
@@ -143,9 +144,9 @@ export const CategoryGroupModal: React.FC<CategoryGroupModalProps> = ({
                   onClick={() => setColor(key)}
                   title={meta.label}
                   aria-label={meta.label}
-                  className={`flex h-8 w-full items-center justify-center rounded-xl transition ${
+                  className={`flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-center rounded-xl transition ${
                     active
-                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#141417]'
+                      ? 'ring-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-2 ring-offset-white dark:ring-offset-[#13131A]'
                       : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{backgroundColor: meta.hex}}

@@ -296,7 +296,7 @@ const HeroPage: React.FC<{
               type="button"
               data-landing-signin-btn
               onClick={onGoSignIn}
-              className="inline-flex min-h-[40px] items-center rounded-full border border-[#1E1D26]/[0.12] bg-white px-5 text-[14px] font-semibold text-[#1E1D26] shadow-[0_1px_3px_rgba(23,21,46,0.06)] hover:border-[#5343C0]/35 hover:text-[#5343C0] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#1E1D26]/[0.12] bg-white px-5 text-[14px] font-semibold text-[#1E1D26] shadow-[0_1px_3px_rgba(23,21,46,0.06)] hover:border-[#5343C0]/35 hover:text-[#5343C0] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
             >
               Sign in
             </button>
@@ -484,7 +484,7 @@ const HeroPage: React.FC<{
                               icon: preset.icon,
                             })
                           }
-                          className="rounded-full bg-white/90 px-3.5 py-1 text-[13.5px] font-medium text-[#1E1D26] hover:bg-white transition-[background-color,transform] duration-120"
+                          className="min-h-[38px] pointer-coarse:min-h-[44px] inline-flex items-center rounded-full bg-white/90 px-3.5 py-1.5 text-[13.5px] font-medium text-[#1E1D26] hover:bg-white transition-[background-color,transform] duration-120"
                         >
                           -₱{preset.chip}
                         </button>
@@ -1155,7 +1155,7 @@ const SignInPage: React.FC<{
             <button
               type="button"
               onClick={() => onOpenLegal('terms')}
-              className="font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
             >
               Terms
             </button>{' '}
@@ -1163,7 +1163,7 @@ const SignInPage: React.FC<{
             <button
               type="button"
               onClick={() => onOpenLegal('privacy')}
-              className="font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[#2B2166] underline underline-offset-4 hover:text-[#1E1D26] transition-colors duration-150"
             >
               Privacy Policy
             </button>

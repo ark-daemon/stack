@@ -616,28 +616,31 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     Savings Pockets ({accPockets.length})
                   </p>
                   {accPockets.map((pocket) => (
-                    <div
-                      key={pocket.id}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#141417] px-2.5 py-1.5 text-xs"
-                    >
-                      <span className="truncate font-medium text-[#111820] dark:text-[#F1F5F9]">
-                        {pocket.name}
-                      </span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-medium tabular-nums text-brand-ink">
-                          <MoneyText value={formatCurrency(pocket.balance, acc.currency, {masked: privacyMode})} />
+                      <div
+                        key={pocket.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#141417] px-2.5 py-1.5 text-xs min-w-0"
+                      >
+                        <span
+                          title={pocket.name}
+                          className="min-w-0 flex-1 truncate font-medium text-[#111820] dark:text-[#F1F5F9]"
+                        >
+                          {pocket.name}
                         </span>
-                        {isOwner && (
-                          <button
-                            type="button"
-                            onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                            className="rounded-lg bg-[#F1F0F6] dark:bg-[#242429] px-2 py-0.5 text-[10px] font-semibold text-brand-ink"
-                          >
-                            Move
-                          </button>
-                        )}
+                        <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                          <span className="font-medium tabular-nums text-brand-ink whitespace-nowrap">
+                            <MoneyText value={formatCurrency(pocket.balance, acc.currency, {masked: privacyMode})} />
+                          </span>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => openEditPocket(acc, pocket, 'transfer')}
+                              className="rounded-lg bg-[#F1F0F6] dark:bg-[#242429] px-2 py-0.5 text-[10px] font-semibold text-brand-ink shrink-0"
+                            >
+                              Move
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
                   ))}
                 </div>
               )}
@@ -1038,12 +1041,96 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       .slice(0, 5);
     const isExpanded = expandedCardId === card.id;
 
-    if (density === 'compact') {
+    if (layoutMode === 'list' || density === 'compact') {
+      const isCardTile = layoutMode === 'cards';
       return (
         <div
           key={card.id}
           className="surface-card rounded-2xl overflow-hidden transition"
         >
+          {isCardTile ? (
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21]/70 transition">
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setExpandedCardId(isExpanded ? null : card.id);
+                  }}
+                  aria-expanded={isExpanded}
+                  className="flex flex-1 items-start gap-2.5 min-w-0 text-left"
+                >
+                  <AccountLogo
+                    name={card.name}
+                    institution={card.issuer}
+                    isCreditCard
+                    color="plum"
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <h3
+                      dir="auto"
+                      title={card.name}
+                      className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                    >
+                      {card.name}
+                    </h3>
+                    <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
+                      {card.issuer || 'Credit Card'} · Due day {card.dueDay}
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setExpandedCardId(isExpanded ? null : card.id);
+                  }}
+                  aria-label={isExpanded ? `Collapse ${card.name}` : `Expand ${card.name}`}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                >
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      isExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setExpandedCardId(isExpanded ? null : card.id);
+                }}
+                className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 text-left min-w-0 w-full"
+              >
+                <div className="min-w-0">
+                  <p
+                    className={`text-base sm:text-lg font-semibold tabular-nums tracking-[-0.025em] whitespace-nowrap ${
+                      card.statementBalance > 0
+                        ? 'text-[#C84050] dark:text-[#F87D8A]'
+                        : 'text-[#1E1D26] dark:text-[#F2F1FA]'
+                    }`}
+                  >
+                    <MoneyText
+                      value={formatCurrency(card.statementBalance, card.currency, {masked: privacyMode})}
+                    />
+                  </p>
+                  <p className="text-[10px] tabular-nums text-[#738291] whitespace-nowrap">
+                    Avail{' '}
+                    <MoneyText
+                      value={formatCurrency(available, card.currency, {compact: true, masked: privacyMode})}
+                      muteCents={false}
+                    />
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-md bg-[#F2F0FE] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#514E66] dark:text-[#A4A4B0] whitespace-nowrap">
+                  {privacyMode ? '••%' : `${util}% used`}
+                </span>
+              </button>
+            </div>
+          ) : (
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21] transition">
             <button
               type="button"
@@ -1101,6 +1188,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               />
             </button>
           </div>
+          )}
 
           {isExpanded && (
             <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0E0E11]/85 px-3.5 py-3 space-y-2.5 text-xs">
@@ -1662,9 +1750,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
-                      : density === 'compact'
-                        ? 'grid-cols-2 md:grid-cols-3 gap-2.5'
-                        : 'grid-cols-1 md:grid-cols-2 gap-3.5'
+                      : sharedGroupAccounts.length === 1
+                        ? 'grid-cols-1 md:grid-cols-2 gap-2.5'
+                        : density === 'compact'
+                          ? 'grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
+                          : 'grid-cols-1 md:grid-cols-2 gap-3.5'
                   }`}
                 >
                   {sharedGroupAccounts.map(renderAccountCard)}
@@ -1708,9 +1798,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
-                      : density === 'compact'
-                        ? 'grid-cols-2 md:grid-cols-3 gap-2.5'
-                        : 'grid-cols-1 md:grid-cols-2 gap-3.5'
+                      : personalGroupAccounts.length === 1
+                        ? 'grid-cols-1 md:grid-cols-2 gap-2.5'
+                        : density === 'compact'
+                          ? 'grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
+                          : 'grid-cols-1 md:grid-cols-2 gap-3.5'
                   }`}
                 >
                   {personalGroupAccounts.map(renderAccountCard)}
@@ -1760,9 +1852,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   className={`grid items-start ${
                     layoutMode === 'list'
                       ? 'grid-cols-1 gap-2'
-                      : density === 'compact'
-                        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
-                        : 'grid-cols-1 md:grid-cols-2 gap-4'
+                      : visibleCreditCards.length === 1
+                        ? 'grid-cols-1 md:grid-cols-2 gap-2.5'
+                        : density === 'compact'
+                          ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5'
+                          : 'grid-cols-1 md:grid-cols-2 gap-4'
                   }`}
                 >
                   {visibleCreditCards.map(renderCreditCardItem)}

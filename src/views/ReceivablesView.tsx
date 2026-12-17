@@ -582,8 +582,18 @@ export const ReceivablesView: React.FC = () => {
         onClose={() => setFormOpen(false)}
         title={editing ? 'Edit Money Owed' : 'Add Money Owed to You'}
         subtitle="Keep track of who owes you so nothing gets forgotten"
+        footer={
+          <button
+            type="submit"
+            form="receivable-editor-form"
+            disabled={saving}
+            className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Entry'}
+          </button>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-4">
+        <form id="receivable-editor-form" onSubmit={handleSave} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Who owes you?
@@ -595,7 +605,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Marco, Jules, Mom"
               value={personName}
               onChange={(e) => setPersonName(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -606,19 +616,19 @@ export const ReceivablesView: React.FC = () => {
             <input
               type="text"
               maxLength={LIMITS.MERCHANT_MAX}
-              placeholder="e.g. BGC dinner split, Grab ride, concert ticket"
+              placeholder="e.g. Dinner split, Grab, tickets"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="col-span-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount
               </label>
-              <div className="flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 focus-within:border-brand-ink">
+              <div className="flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 focus-within:border-brand-ink">
                 <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
                   {(CURRENCIES.find((c) => c.code === itemCurrency)?.symbol ?? '₱').trim()}
                 </span>
@@ -636,7 +646,7 @@ export const ReceivablesView: React.FC = () => {
                 />
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Currency
               </label>
@@ -646,12 +656,13 @@ export const ReceivablesView: React.FC = () => {
                 compactTrigger
                 align="right"
                 ariaLabel="Entry currency"
+                className="px-2.5"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2.5">
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Date lent
               </label>
@@ -661,7 +672,7 @@ export const ReceivablesView: React.FC = () => {
                 placeholder="Select date"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Expected back (optional)
               </label>
@@ -691,16 +702,6 @@ export const ReceivablesView: React.FC = () => {
           {formError && (
             <p className="text-xs font-medium text-[#C84050] dark:text-[#F87D8A]">{formError}</p>
           )}
-
-          <div className="pt-1">
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Entry'}
-            </button>
-          </div>
         </form>
       </SheetModal>
 
@@ -714,9 +715,31 @@ export const ReceivablesView: React.FC = () => {
             ? `${settlingItem.personName} · ${formatCurrency(settlingItem.amount, settlingItem.currency, {masked: privacyMode})}`
             : undefined
         }
+        footer={
+          settlingItem ? (
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSettlingItem(null)}
+                className="min-h-[44px] rounded-2xl px-4 text-xs sm:text-sm font-medium text-[#5A6978] dark:text-[#9AA8B6]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="receivable-settle-form"
+                disabled={settling}
+                className="btn-primary min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {settling ? 'Settling…' : 'Confirm Paid'}
+              </button>
+            </div>
+          ) : undefined
+        }
       >
         {settlingItem && (
-          <form onSubmit={handleConfirmSettle} className="space-y-4">
+          <form id="receivable-settle-form" onSubmit={handleConfirmSettle} className="space-y-4">
             <div className="rounded-2xl bg-[#E9F7F1] dark:bg-[#132E24] border border-[#1F7A5A]/15 px-4 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[#1F7A5A] dark:text-[#4ADEA8]">
@@ -773,7 +796,7 @@ export const ReceivablesView: React.FC = () => {
             <label className="flex items-center justify-between gap-3 rounded-2xl surface-recessed px-3.5 py-3 cursor-pointer">
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]">
-                  Log Reimbursement in Ledger
+                  Log Reimbursement in Activity
                 </p>
                 <p className="text-[11px] text-[#5A6978] dark:text-[#8A99A8]">
                   Records an income entry today so your balance history stays accurate.
@@ -786,24 +809,6 @@ export const ReceivablesView: React.FC = () => {
                 className="h-4 w-4 rounded accent-[#5F5296] shrink-0"
               />
             </label>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setSettlingItem(null)}
-                className="min-h-[42px] rounded-2xl px-4 text-xs sm:text-sm font-medium text-[#5A6978] dark:text-[#9AA8B6]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={settling}
-                className="btn-primary min-h-[42px] inline-flex items-center gap-1.5 rounded-2xl px-5 text-xs sm:text-sm font-semibold disabled:opacity-60"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {settling ? 'Settling…' : 'Confirm Paid'}
-              </button>
-            </div>
           </form>
         )}
       </SheetModal>

@@ -30,8 +30,9 @@ import {
 import {StakdMark} from './StakdMark';
 import {FloatingPopover} from './FloatingPopover';
 import {Tooltip} from './Tooltip';
-import {useFinanceLedger} from '../context/FinanceContext';
-import {getInitials} from '../lib/format';
+import {useFinanceAuth, useFinanceLedger} from '../context/FinanceContext';
+import {getInitials, getTodayISO} from '../lib/format';
+import {countDueRecurringItems} from '../lib/recurring';
 import {triggerHaptic} from '../lib/haptics';
 import type {NavTab, TogetherSpace, TrackModuleKey} from '../types/finance';
 
@@ -125,18 +126,11 @@ export interface DesktopSidebarProps {
 
 const SidebarDueSoonBadge: React.FC = React.memo(() => {
   const {recurringItems} = useFinanceLedger();
-  const count = useMemo(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + 3);
-    const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(
-      cutoff.getDate()
-    ).padStart(2, '0')}`;
-    let total = 0;
-    for (const item of recurringItems) {
-      if (item.status === 'active' && item.nextDueDate <= cutoffISO) total += 1;
-    }
-    return total;
-  }, [recurringItems]);
+  const {profile} = useFinanceAuth();
+  const count = useMemo(
+    () => countDueRecurringItems(recurringItems, profile?.paydaySchedule, getTodayISO()),
+    [recurringItems, profile?.paydaySchedule]
+  );
   if (count <= 0) return null;
   return (
     <span className="inline-flex h-4.5 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-bold tabular-nums text-[#C84050] dark:text-[#F87D8A]">

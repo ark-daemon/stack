@@ -1043,8 +1043,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         if (stats.expense <= avgDailyExpense * 0.85) pace = 'under';
         else if (stats.expense <= avgDailyExpense * 1.25) pace = 'near';
         else pace = 'over';
-      } else if (stats.income > 0 && stats.expense === 0) {
-        pace = 'under';
       }
       cells.push({day, iso, ...stats, pace});
     }
@@ -1269,7 +1267,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
     const calendarHeader = (
       <div
-        className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 min-h-[32px] ${
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 min-h-[32px] ${
           variant === 'desktop' ? 'pb-3' : 'mb-3.5'
         }`}
       >
@@ -1465,7 +1463,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         {/* Pace Legend */}
         <div className="mt-4 pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-          <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full border-[1.5px] border-cf-pos bg-transparent" /> Under avg
             </span>
@@ -1475,9 +1473,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rotate-45 rounded-[1px] bg-cf-neg" /> Over avg
             </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-[11px] leading-none font-semibold">⇄</span> Transfer
+            </span>
           </div>
           <span className="text-[11px] text-[#8E96A4] dark:text-[#6E6E78]">
-            Click a day to filter
+            <span className="sm:hidden">Tap</span>
+            <span className="hidden sm:inline">Click</span> a day to filter
           </span>
         </div>
       </>
@@ -1623,11 +1625,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   )}
                   <span className="hidden sm:inline truncate min-w-0 flex-1 text-[11px] text-[#738291] dark:text-[#9A9AA3]">
                     {isTransfer ? (
-                      <>
-                        · <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
-                        {' → '}
-                        <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
-                      </>
+                      tx.merchant.includes('→') ? (
+                        <>· Transfer</>
+                      ) : (
+                        <>
+                          · <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
+                          {' → '}
+                          <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
+                        </>
+                      )
                     ) : (
                       <>
                         {displayCategoryName && (
@@ -1730,11 +1736,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <div className="mt-1 flex items-center gap-1.5 min-w-0 overflow-hidden text-[11px] text-[#738291] dark:text-[#9A9AA3]">
                     <span className="truncate">
                       {isTransfer ? (
-                        <>
-                          <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
-                          {' → '}
-                          <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
-                        </>
+                        tx.merchant.includes('→') ? (
+                          <>
+                            Transfer
+                            {tx.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
+                          </>
+                        ) : (
+                          <>
+                            <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
+                            {' → '}
+                            <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
+                          </>
+                        )
                       ) : (
                         <>
                           {displayCategoryName && (
@@ -2202,6 +2215,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </button>
           </div>
 
+          <span className="hidden lg:inline ml-auto text-xs font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap">
+            {visibleTransactions.length}{' '}
+            {visibleTransactions.length === 1 ? 'entry' : 'entries'}
+          </span>
+
           {/* Mobile Calendar + Filters Triggers */}
           <div className="lg:hidden flex items-center gap-1.5 ml-auto">
             <button
@@ -2295,10 +2313,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </div>
 
-      {/* Main Desktop Two-Column Split Starting Directly Below Micro-Filter Bar */}
+      {/* Main Desktop Two-Column Split Starting Directly Below Micro-Filter Bar (stacks cleanly below xl so 1024px never crushes) */}
       <div
         data-activity-split
-        className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(344px,0.95fr)] xl:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] 2xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 lg:gap-6 xl:gap-8 items-start"
+        className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.08fr)_minmax(480px,1fr)] 2xl:grid-cols-[minmax(0,1.05fr)_minmax(540px,1fr)] gap-5 xl:gap-8 items-start"
       >
         {/* Left Column: Summary Metric Strip + Borderless Ledger */}
         <div className="space-y-4 min-w-0 [overflow-anchor:auto]">
@@ -2393,33 +2411,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </div>
 
               <div className="min-w-0">
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <p
-                      title="Expenses"
-                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p
+                    title="Expenses"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] whitespace-nowrap"
+                  >
+                    <span className="sm:hidden">Out</span>
+                    <span className="hidden sm:inline">Expenses</span>
+                  </p>
+                  {kpis.expenseDeltaPct !== null && !privacyMode && (
+                    <span
+                      className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
+                        kpis.expenseDeltaPct <= 0
+                          ? 'bg-cf-pos-soft text-cf-pos'
+                          : 'bg-cf-neg-soft text-cf-neg'
+                      }`}
                     >
-                      <span className="sm:hidden">Out</span>
-                      <span className="hidden sm:inline">Expenses</span>
-                    </p>
-                    {kpis.expenseDeltaPct !== null && !privacyMode && (
-                      <span
-                        className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
-                          kpis.expenseDeltaPct <= 0
-                            ? 'bg-cf-pos-soft text-cf-pos'
-                            : 'bg-cf-neg-soft text-cf-neg'
-                        }`}
-                      >
-                        {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
-                        {kpis.expenseDeltaPct > 0 ? '+' : ''}
-                        {Math.round(kpis.expenseDeltaPct)}%
-                      </span>
-                    )}
-                  </div>
-                  <span className="hidden sm:inline min-w-[70px] text-right text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8] whitespace-nowrap shrink-0">
-                    {visibleTransactions.length}{' '}
-                    {visibleTransactions.length === 1 ? 'entry' : 'entries'}
-                  </span>
+                      {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
+                      {kpis.expenseDeltaPct > 0 ? '+' : ''}
+                      {Math.round(kpis.expenseDeltaPct)}%
+                    </span>
+                  )}
                 </div>
                 <p
                   data-activity-out-total
@@ -2454,7 +2466,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 </p>
               </div>
             </div>
-            <p className="sm:hidden text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8]">
+            <p className="lg:hidden text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8]">
               {visibleTransactions.length}{' '}
               {visibleTransactions.length === 1 ? 'entry' : 'entries'}
             </p>
@@ -2556,7 +2568,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         setCollapsedDays((prev) => ({...prev, [group.date]: !prev[group.date]}));
                       }}
                       aria-expanded={!isCollapsed}
-                      className="no-press group mb-1 -ml-1.5 flex w-[calc(100%+0.375rem)] items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                      className="no-press group mb-1 flex w-full items-center justify-between gap-2.5 rounded-xl px-2 sm:px-2.5 py-1 text-left transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
                         <ChevronDown
@@ -2580,36 +2592,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </div>
 
                       {showDaySubtotal && (
-                        <div
-                          className={`flex items-center gap-2.5 shrink-0 ${
-                            density === 'comfortable' ? 'pr-[34px]' : 'pr-[30px]'
-                          }`}
-                        >
-                          {group.expense > 0 && (
-                            <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#C4B5FD]">
-                              <MoneyText
-                                value={`−${formatCurrency(group.expense, currency, {
-                                  compact: group.expense >= 100_000,
-                                  masked: privacyMode,
-                                })}`}
-                              />
-                            </span>
-                          )}
-                          {group.income > 0 && (
-                            <span className="text-xs font-medium tabular-nums text-cf-pos">
-                              <MoneyText
-                                value={`+${formatCurrency(group.income, currency, {
-                                  compact: group.income >= 100_000,
-                                  masked: privacyMode,
-                                })}`}
-                              />
-                            </span>
-                          )}
-                          {group.expense === 0 && group.income === 0 && (
-                            <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
-                              Transfer
-                            </span>
-                          )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-2.5">
+                            {group.expense > 0 && (
+                              <span className="text-xs font-medium tabular-nums text-[#6E6C7A] dark:text-[#C4B5FD]">
+                                <MoneyText
+                                  value={`−${formatCurrency(group.expense, currency, {
+                                    compact: group.expense >= 100_000,
+                                    masked: privacyMode,
+                                  })}`}
+                                />
+                              </span>
+                            )}
+                            {group.income > 0 && (
+                              <span className="text-xs font-medium tabular-nums text-cf-pos">
+                                <MoneyText
+                                  value={`+${formatCurrency(group.income, currency, {
+                                    compact: group.income >= 100_000,
+                                    masked: privacyMode,
+                                  })}`}
+                                />
+                              </span>
+                            )}
+                            {group.expense === 0 && group.income === 0 && (
+                              <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
+                                Transfer
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className={`shrink-0 ${density === 'comfortable' ? 'w-7' : 'w-6'}`}
+                          />
                         </div>
                       )}
                     </button>
@@ -2642,8 +2656,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           )}
         </div>
 
-        {/* Sticky Desktop Cashflow Calendar */}
-        <div className="hidden lg:block lg:sticky lg:top-6 min-w-0">{renderCalendarCard('desktop')}</div>
+        {/* Desktop Cashflow Calendar (stacks cleanly below ledger at 1024px; sticky side-by-side at xl+) */}
+        <div className="hidden lg:block xl:sticky xl:top-6 min-w-0">{renderCalendarCard('desktop')}</div>
       </div>
 
       {/* Desktop #Tags Multi-Select Popover */}

@@ -1,6 +1,6 @@
-import {advanceDateByCadence} from './format';
-import {isExcludedFromCashflow} from './financeMetrics';
-import type {RecurringItem, Transaction} from '../types/finance';
+import {advanceDateByCadence, getTodayISO} from './format';
+import {computeNextPaydayDate, isExcludedFromCashflow} from './financeMetrics';
+import type {PaydaySchedule, RecurringItem, Transaction} from '../types/finance';
 
 /**
  * Checks whether a recurring schedule has satisfied its configured end condition.
@@ -104,6 +104,25 @@ export function isRecurringPaidForCycle(
     return item.lastPaidDate === todayISO;
   }
   return item.lastPaidDate.slice(0, 7) === todayISO.slice(0, 7);
+}
+
+/**
+ * Shared selector for active, unpaid recurring bills/income due on or before the next payday cutoff.
+ * Used identically across DesktopSidebar badge, MobileMore badge, and RecurringView so counts never drift.
+ */
+export function countDueRecurringItems(
+  items: Pick<RecurringItem, 'status' | 'cadence' | 'lastPaidDate' | 'nextDueDate'>[],
+  paydaySchedule?: PaydaySchedule,
+  todayISO: string = getTodayISO()
+): number {
+  const {nextPaydayISO} = computeNextPaydayDate(todayISO, paydaySchedule);
+  let total = 0;
+  for (const item of items) {
+    if (item.status !== 'active') continue;
+    if (isRecurringPaidForCycle(item, todayISO)) continue;
+    if (item.nextDueDate <= nextPaydayISO) total += 1;
+  }
+  return total;
 }
 
 /**

@@ -1,4 +1,5 @@
 import React, {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -217,6 +218,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const initialDraft = useMemo(() => readQuickEntryDraft(), []);
 
   const [rawInput, setRawInput] = useState(() => initialDraft?.rawInput ?? '');
+  const [amountFocused, setAmountFocused] = useState(false);
   const [typeOverride, setTypeOverride] = useState<TransactionType | null>(
     () => initialDraft?.typeOverride ?? null
   );
@@ -1285,7 +1287,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       : undefined;
   const isMobileKeyboardOpen = Boolean(mobileViewport?.keyboardOpen);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <motion.div
       style={
         mobileBackdropViewportStyle
@@ -1306,16 +1310,16 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         ref={panelRef}
         data-sheet-panel
         style={panelStyle}
-        className={`w-full ${
-          isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
-        } sm:max-h-[88dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-elevated)] border-t sm:border border-[#15102A]/[0.08] dark:border-[var(--border-subtle)] glass-sheet overflow-hidden`}
+        className={`w-full max-w-full m-0 ${
+          isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[88dvh]'
+        } sm:max-h-[85dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#16161F] border-t sm:border border-[#15102A]/[0.08] dark:border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2.5 bg-white dark:bg-[var(--surface-elevated)] ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2.5 bg-white dark:bg-[#16161F] ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -1445,6 +1449,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     inputMode="text"
                     enterKeyHint="done"
                     value={rawInput}
+                    onFocus={() => setAmountFocused(true)}
+                    onBlur={() => setAmountFocused(false)}
                     onChange={(e) => setRawInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (
@@ -1622,7 +1628,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           type="button"
                           disabled={runningRoutineId !== null}
                           onClick={() => void handleRunRoutine(routine)}
-                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-brand-ink/25 bg-accent/80 px-3 text-xs font-semibold text-brand-ink hover:bg-accent disabled:opacity-60 transition whitespace-nowrap"
+                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-[#34315A] bg-[#F2F0FE] dark:bg-[#1E1A36] px-3 text-xs font-medium text-brand-ink hover:border-brand-ink/45 disabled:opacity-60 transition whitespace-nowrap"
                         >
                           <Play className="h-3 w-3 shrink-0" weight="fill" />
                           <span>{isRunning ? 'Logging…' : routine.name}</span>
@@ -1999,11 +2005,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   </button>
                 </div>
 
-                {/* 3. Date Selector (Uniform Compact Row) */}
-                <div className="min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-1.5">
+                {/* 3. Date Selector (Uniform Compact Row — single calendar trigger on right) */}
+                <div className="min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-1.5">
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <CalendarIcon className="h-4 w-4 shrink-0 text-brand-ink" />
-                    <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                    <span className="text-[11px] font-medium text-[#738291] dark:text-[#8E8E9A] shrink-0">
+                      Date
+                    </span>
+                    <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate tabular-nums">
                       {dateDisplayLabel}
                     </span>
                   </span>
@@ -2540,45 +2548,47 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             <InlineFormError message={error} />
           </div>
 
-          {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY) */}
-          <div
-            data-qe-mobile-math-strip
-            className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#111114] px-3 py-1.5"
-          >
-            <div className="grid grid-cols-7 gap-1.5">
-              {MATH_STRIP_TOKENS.map((btn) => (
+          {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY when amount input is focused) */}
+          {amountFocused && (
+            <div
+              data-qe-mobile-math-strip
+              className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#111114] px-3 py-1.5"
+            >
+              <div className="grid grid-cols-7 gap-1.5">
+                {MATH_STRIP_TOKENS.map((btn) => (
+                  <button
+                    key={btn.token}
+                    type="button"
+                    aria-label={btn.ariaLabel}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => appendMathToken(btn.token)}
+                    className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9]"
+                  >
+                    {btn.label}
+                  </button>
+                ))}
                 <button
-                  key={btn.token}
                   type="button"
-                  aria-label={btn.ariaLabel}
+                  aria-label="Evaluate math expression"
+                  disabled={!parsed.amountExpression}
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => appendMathToken(btn.token)}
-                  className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9]"
+                  onClick={simplifyMathInInput}
+                  className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C]"
                 >
-                  {btn.label}
+                  =
                 </button>
-              ))}
-              <button
-                type="button"
-                aria-label="Evaluate math expression"
-                disabled={!parsed.amountExpression}
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={simplifyMathInInput}
-                className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C]"
-              >
-                =
-              </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
           <div
-            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-elevated)] px-4 sm:px-5 ${
+            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-[var(--border-subtle)] bg-white dark:bg-[#16161F] px-4 sm:px-5 ${
               isMobileKeyboardOpen
                 ? 'py-2 space-y-0'
-                : 'pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] space-y-2'
+                : 'pt-2.5 pb-[max(16px,env(safe-area-inset-bottom,0px))] space-y-2'
             }`}
           >
             <div className={`${isMobileKeyboardOpen ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
@@ -2941,6 +2951,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           </button>
         ))}
       </FloatingPopover>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 };

@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {ArrowLeftRight, RotateCcw} from './icons';
 import {useFinance} from '../context/FinanceContext';
-import {formatCurrency} from '../lib/format';
+import {formatCurrency, formatNumericInput, parseNumericInput} from '../lib/format';
 import {LIMITS, type Account, type Pocket} from '../types/finance';
 import {SheetModal} from './SheetModal';
 
@@ -43,14 +43,14 @@ export const PocketModal: React.FC<PocketModalProps> = ({
     if (editing) {
       setTab(initialTab);
       setName(editing.name);
-      setBalance(String(editing.balance));
-      setTargetAmount(String(editing.targetAmount));
+      setBalance(formatNumericInput(editing.balance));
+      setTargetAmount(formatNumericInput(editing.targetAmount));
       setNote(editing.note);
     } else {
       setTab('details');
       setName('');
       setBalance('0');
-      setTargetAmount('50000');
+      setTargetAmount('50,000');
       setNote('');
     }
   }, [open, editing, initialTab]);
@@ -63,8 +63,8 @@ export const PocketModal: React.FC<PocketModalProps> = ({
       setError('Enter a pocket name.');
       return;
     }
-    const numBal = parseFloat(balance || '0');
-    const numTarget = parseFloat(targetAmount || '0');
+    const numBal = parseNumericInput(balance || '0');
+    const numTarget = parseNumericInput(targetAmount || '0');
     if (!Number.isFinite(numBal) || numBal < 0 || !Number.isFinite(numTarget) || numTarget < 0) {
       setError('Enter valid positive amounts.');
       return;
@@ -245,13 +245,12 @@ export const PocketModal: React.FC<PocketModalProps> = ({
                 Current Balance ({parentAccount.currency})
               </label>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="any"
-                min="0"
                 required
                 value={balance}
-                onChange={(e) => setBalance(e.target.value)}
+                onChange={(e) => setBalance(formatNumericInput(e.target.value))}
+                placeholder="0"
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
@@ -261,13 +260,12 @@ export const PocketModal: React.FC<PocketModalProps> = ({
                 Target Goal ({parentAccount.currency})
               </label>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="any"
-                min="0"
                 required
                 value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
+                onChange={(e) => setTargetAmount(formatNumericInput(e.target.value))}
+                placeholder="50,000"
                 className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-base tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>

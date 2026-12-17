@@ -418,6 +418,8 @@ export interface CreditCard {
   statementDay: number;
   dueDay: number;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -476,6 +478,8 @@ export interface InsurancePolicy {
   renewalDate: string; // YYYY-MM-DD
   currency: CurrencyCode;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -489,6 +493,8 @@ export interface ForexPosition {
   entryRate: number;
   location: string;
   note: string;
+  scope?: 'mine' | 'together';
+  spaceId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -2448,6 +2454,26 @@ export const CATEGORY_COLOR_META: Record<
     hex: '#3666CE',
   },
 };
+
+/**
+ * Curated 12-swatch accent palette for UI color pickers (2 balanced rows of 6).
+ * Omits near-duplicate green (emerald vs sage) and amber (ochre vs amber) hues while keeping
+ * CATEGORY_COLOR_META intact for backwards compatibility with saved user data.
+ */
+export const ACCENT_TONE_PICKER_KEYS: CategoryColor[] = [
+  'sage',
+  'teal',
+  'sky',
+  'cobalt',
+  'indigo',
+  'violet',
+  'plum',
+  'magenta',
+  'rose',
+  'coral',
+  'amber',
+  'slate',
+];
 
 export function getHoldingMarketValue(
   holding: Pick<Holding, 'assetClass' | 'quantity' | 'unitPrice' | 'entryMode'>
