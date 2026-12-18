@@ -18,7 +18,6 @@ import {
   RotateCcw,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo, hasMerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {RecurringModal} from '../components/RecurringModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
@@ -44,6 +43,7 @@ import {
   rewindDateByCadence,
 } from '../lib/recurring';
 import {
+  CATEGORY_COLOR_META,
   RECURRING_CADENCE_META,
   type RecurringItem,
   type ScopeFilter,
@@ -329,47 +329,27 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           }}
           className="flex flex-1 items-start gap-3.5 min-w-0 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
         >
-          {item.status !== 'paused' && hasMerchantLogo(item.title) ? (
-            <MerchantLogo
-              name={item.title}
-              color="indigo"
-              size="md"
-              className="mt-0.5"
-              fallbackNode={
-                <div
-                  className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                    overdue
-                      ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
-                      : isIncome
-                        ? 'bg-cf-pos-soft text-cf-pos'
-                        : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-                  }`}
-                >
-                  <Repeat className="h-4.5 w-4.5" />
-                </div>
-              }
-            />
-          ) : (
-            <div
-              className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                item.status === 'paused'
-                  ? 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#738291] dark:text-[#6E7E8F]'
-                  : overdue
-                    ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
-                    : isIncome
-                      ? 'bg-cf-pos-soft text-cf-pos'
-                      : 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-              }`}
-            >
-              {item.status === 'paused' ? (
-                <PauseCircle className="h-4.5 w-4.5" />
-              ) : matchedCat ? (
-                <CategoryIcon icon={matchedCat.icon} className="h-4.5 w-4.5" />
-              ) : (
-                <Repeat className="h-4.5 w-4.5" />
-              )}
-            </div>
-          )}
+          <div
+            className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${
+              item.status === 'paused'
+                ? 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#738291] dark:text-[#6E7E8F]'
+                : overdue
+                  ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
+                  : isIncome
+                    ? 'bg-cf-pos-soft text-cf-pos'
+                    : matchedCat
+                      ? `${(CATEGORY_COLOR_META[matchedCat.color] ?? CATEGORY_COLOR_META.slate).bg} ${(CATEGORY_COLOR_META[matchedCat.color] ?? CATEGORY_COLOR_META.slate).text}`
+                      : 'bg-[#EFEBFD] dark:bg-[var(--surface-elevated)] text-brand-ink'
+            }`}
+          >
+            {item.status === 'paused' ? (
+              <PauseCircle className="h-4.5 w-4.5" />
+            ) : matchedCat ? (
+              <CategoryIcon icon={matchedCat.icon} className="h-4.5 w-4.5" />
+            ) : (
+              <Repeat className="h-4.5 w-4.5" />
+            )}
+          </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">

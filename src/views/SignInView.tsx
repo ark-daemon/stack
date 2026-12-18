@@ -516,6 +516,7 @@ const HeroPage: React.FC<{
     key: 0,
   });
   const lastStoryBeatRef = useRef<StoryBeat>(0);
+  const manualBeatLockUntilRef = useRef(0);
 
   const [activeAccountIdx, setActiveAccountIdx] = useState(0);
   const [parserIndex, setParserIndex] = useState(0);
@@ -553,8 +554,9 @@ const HeroPage: React.FC<{
   const handleStepSelect = useCallback(
     (beatId: StoryBeat) => {
       triggerHaptic('selection');
+      manualBeatLockUntilRef.current = performance.now() + 700;
       triggerStoryBeat(beatId);
-      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) {
         stepCardRefs.current[beatId]?.scrollIntoView({behavior: 'smooth', block: 'center'});
       }
     },
@@ -636,7 +638,7 @@ const HeroPage: React.FC<{
 
           // Subtle 60fps floating breath on the pinned right stage as you glide through steps
           if (storyStageRef.current) {
-            if (window.innerWidth >= 1024 && firstRect.top < vh && lastRect.bottom > 0) {
+            if (window.innerWidth >= 768 && firstRect.top < vh && lastRect.bottom > 0) {
               const wave = Math.sin(storyProgress * Math.PI * 2) * 5;
               storyStageRef.current.style.transform = `translate3d(0, ${wave.toFixed(2)}px, 0)`;
             } else {
@@ -644,8 +646,8 @@ const HeroPage: React.FC<{
             }
           }
 
-          // Only update active beat while the steps are in view on desktop/tablet
-          if (window.innerWidth >= 1024 && firstRect.top < vh * 0.85 && lastRect.bottom > vh * 0.15) {
+          // Automatically advance Step 1 -> Step 2 -> Step 3 on scroll at ALL viewport widths
+          if (firstRect.top < vh * 0.9 && lastRect.bottom > vh * 0.1) {
             let closestBeat: StoryBeat = 0;
             let closestDist = Infinity;
 
@@ -667,15 +669,11 @@ const HeroPage: React.FC<{
               }
             }
 
-            if (closestBeat !== lastStoryBeatRef.current) {
+            if (
+              performance.now() >= manualBeatLockUntilRef.current &&
+              closestBeat !== lastStoryBeatRef.current
+            ) {
               triggerStoryBeat(closestBeat);
-            }
-          } else if (window.innerWidth < 1024) {
-            for (let i = 0; i < 3; i++) {
-              const barEl = stepBarRefs.current[i];
-              if (barEl) {
-                barEl.style.transform = i === lastStoryBeatRef.current ? 'scaleX(1)' : 'scaleX(0)';
-              }
             }
           }
         }
@@ -1623,14 +1621,14 @@ const HeroPage: React.FC<{
             </ScrollReveal>
 
             {/* Mobile Step Switcher */}
-            <div className="mt-6 flex lg:hidden items-center gap-2">
+            <div className="mt-6 flex md:hidden items-center gap-2">
               {STORY_BEATS.map((beat) => {
                 const active = storyBeat === beat.id;
                 return (
                   <button
                     key={beat.id}
                     type="button"
-                    onClick={() => triggerStoryBeat(beat.id)}
+                    onClick={() => handleStepSelect(beat.id)}
                     className={`flex-1 h-[36px] rounded-full text-[13px] font-semibold transition-[background-color,color] duration-150 ${
                       active
                         ? 'bg-[#2B2166] text-white'
@@ -1643,12 +1641,12 @@ const HeroPage: React.FC<{
               })}
             </div>
 
-            <div className="mt-8 lg:mt-14 grid grid-cols-1 lg:grid-cols-[0.92fr_1.08fr] gap-10 lg:gap-14 items-start">
+            <div className="mt-8 md:mt-12 lg:mt-14 grid grid-cols-1 md:grid-cols-[0.92fr_1.08fr] gap-8 md:gap-10 lg:gap-14 items-start">
               {/* Left Scroll Narrative Beats + Continuous Scroll Progress Rail */}
-              <div className="relative flex gap-5">
+              <div className="relative flex gap-4 lg:gap-5">
                 <div
                   aria-hidden="true"
-                  className="hidden lg:block relative w-1 shrink-0 rounded-full bg-[#EAE6FF] overflow-hidden my-6"
+                  className="hidden md:block relative w-1 shrink-0 rounded-full bg-[#EAE6FF] overflow-hidden my-6"
                 >
                   <div
                     ref={storyRailRef}
@@ -1657,7 +1655,7 @@ const HeroPage: React.FC<{
                   />
                 </div>
 
-                <div className="flex-1 space-y-4 lg:space-y-6">
+                <div className="flex-1 space-y-4 md:space-y-6">
                 {STORY_BEATS.map((beat) => {
                   const active = storyBeat === beat.id;
                   return (
@@ -1668,10 +1666,10 @@ const HeroPage: React.FC<{
                       }}
                       type="button"
                       onClick={() => handleStepSelect(beat.id)}
-                      className={`no-press w-full text-left rounded-3xl p-6 sm:p-7 lg:min-h-[380px] flex flex-col justify-center transition-[background-color,border-color,opacity,transform] duration-300 border ${
+                      className={`no-press w-full text-left rounded-3xl p-6 sm:p-7 md:min-h-[340px] lg:min-h-[380px] flex flex-col justify-center transition-[background-color,border-color,opacity,transform] duration-300 border ${
                         active
-                          ? 'bg-white border-[#6355D8]/35 shadow-[0_20px_48px_-24px_rgba(43,33,102,0.2)] opacity-100 lg:scale-[1.01]'
-                          : 'bg-white/45 border-transparent opacity-55 hover:opacity-85 lg:scale-[0.985]'
+                          ? 'bg-white border-[#6355D8]/35 shadow-[0_20px_48px_-24px_rgba(43,33,102,0.2)] opacity-100 md:scale-[1.01]'
+                          : 'bg-white/45 border-transparent opacity-55 hover:opacity-85 md:scale-[0.985]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -1710,7 +1708,7 @@ const HeroPage: React.FC<{
               </div>
 
               {/* Right STICKY Pinned Live Stage — stays pinned smoothly while Steps 1-3 glide past! */}
-              <div className="lg:sticky lg:top-28">
+              <div className="md:sticky md:top-24 lg:top-28">
                 <div ref={storyStageRef} className="will-change-transform">
                 <div className="relative z-30 -mb-1 px-6">
                   <StakdJumpingPuppy

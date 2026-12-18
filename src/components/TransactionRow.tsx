@@ -10,7 +10,6 @@ import {
   X,
 } from './icons';
 import {CategoryIcon} from './CategoryIcon';
-import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
 import {MoneyText} from './MoneyText';
 import {Tooltip} from './Tooltip';
 import {type FxRatesMap} from '../lib/fx';
@@ -143,9 +142,6 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const resolvedToWallet = displayToAccountName ?? tx.toAccountName ?? '';
     const resolvedCategory = displayCategoryName ?? tx.categoryName ?? '';
 
-    const showMerchantLogo =
-      !isReconciliation && !isTransfer && hasMerchantLogo(tx.merchant);
-
     return (
       <div
         role="button"
@@ -171,43 +167,34 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
               isCompact ? 'gap-2' : 'gap-2.5 sm:gap-3'
             }`}
           >
-            {showMerchantLogo ? (
-              <MerchantLogo
-                name={tx.merchant}
-                color={category?.color ?? 'slate'}
-                size={isCompact ? 'xs' : 'sm'}
-                className={isCompact ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 sm:h-10 sm:w-10 rounded-xl'}
-                fallbackIcon={category?.icon ?? 'layers'}
-              />
-            ) : (
-              <div
-                className={`icon-squircle ${
-                  isCompact ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 sm:h-10 sm:w-10 rounded-xl'
-                } flex shrink-0 items-center justify-center ${
-                  isReconciliation
-                    ? 'bg-[#EFEBFD] dark:bg-[var(--surface-elevated)] text-brand-ink'
-                    : isTransfer
+            <div
+              data-tx-category-badge
+              className={`icon-squircle ${
+                isCompact ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 sm:h-10 sm:w-10 rounded-xl'
+              } flex shrink-0 items-center justify-center ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${
+                isReconciliation
+                  ? 'bg-[#EFEBFD] dark:bg-[var(--surface-elevated)] text-brand-ink'
+                  : isTransfer
+                    ? 'bg-cf-pos-soft text-cf-pos'
+                    : isIncome
                       ? 'bg-cf-pos-soft text-cf-pos'
-                      : isIncome
-                        ? 'bg-cf-pos-soft text-cf-pos'
-                        : `${tone.bg} ${tone.text}`
-                }`}
-              >
-                {isReconciliation ? (
-                  <Scale className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} weight="duotone" />
-                ) : isTransfer ? (
-                  <ArrowLeftRight
-                    className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
-                    weight="duotone"
-                  />
-                ) : (
-                  <CategoryIcon
-                    icon={category?.icon ?? 'layers'}
-                    className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
-                  />
-                )}
-              </div>
-            )}
+                      : `${tone.bg} ${tone.text}`
+              }`}
+            >
+              {isReconciliation ? (
+                <Scale className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} weight="duotone" />
+              ) : isTransfer ? (
+                <ArrowLeftRight
+                  className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+                  weight="duotone"
+                />
+              ) : (
+                <CategoryIcon
+                  icon={category?.icon ?? 'layers'}
+                  className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+                />
+              )}
+            </div>
 
             {isCompact ? (
               <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">

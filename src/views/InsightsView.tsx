@@ -11,7 +11,6 @@ import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-char
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
 import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 
 echarts.use([VisualMapComponent, MarkLineComponent]);
@@ -1186,18 +1185,11 @@ export const InsightsView: React.FC = () => {
                   <div key={m.merchant} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <MerchantLogo
-                          name={m.merchant}
-                          size="xs"
-                          className="h-5 w-5 rounded-md shrink-0"
-                          fallbackNode={
-                            <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${catTone.bg} ${catTone.text}`}
-                            >
-                              <CategoryIcon icon={cat?.icon ?? 'tag'} className="h-3 w-3" />
-                            </span>
-                          }
-                        />
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${catTone.bg} ${catTone.text}`}
+                        >
+                          <CategoryIcon icon={cat?.icon ?? 'tag'} className="h-3 w-3" />
+                        </span>
                         <span
                           dir="auto"
                           title={m.merchant}

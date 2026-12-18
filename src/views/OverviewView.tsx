@@ -15,7 +15,6 @@ import {
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {Tooltip} from '../components/Tooltip';
 import {TransactionRow} from '../components/TransactionRow';
@@ -127,6 +126,7 @@ import {
   shiftMonthKey,
 } from '../lib/format';
 import {
+  CATEGORY_COLOR_META,
   type CurrencyCode,
   type NavTab,
   type RoutinePreset,
@@ -1409,18 +1409,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </p>
             ) : (
               <div className="space-y-2">
-                {dueSoonBills.slice(0, 3).map((bill) => (
+                {dueSoonBills.slice(0, 3).map((bill) => {
+                  const billCat = categoryMap.get(bill.categoryId);
+                  const billTone = billCat
+                    ? CATEGORY_COLOR_META[billCat.color] ?? CATEGORY_COLOR_META.indigo
+                    : CATEGORY_COLOR_META.indigo;
+                  return (
                   <div
                     key={bill.id}
                     className="flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] px-3 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MerchantLogo
-                        name={bill.title}
-                        color="indigo"
-                        size="xs"
-                        showMonogramFallback
-                      />
+                      <span
+                        className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${billTone.bg} ${billTone.text}`}
+                      >
+                        <CategoryIcon icon={billCat?.icon ?? 'receipt'} className="h-3.5 w-3.5" />
+                      </span>
                       <div className="min-w-0">
                         <p className="font-semibold truncate text-[#141224] dark:text-white">
                           {bill.title}
@@ -1449,7 +1453,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </Tooltip>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

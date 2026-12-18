@@ -22,7 +22,7 @@ import {
   OLA_LOAN_PRESETS,
   PH_INSURANCE_PRESETS,
 } from '../types/finance';
-import {resolveAccountBrand} from '../components/AccountLogo';
+import {getBrandBadgeSpec, resolveAccountBrand} from '../components/AccountLogo';
 import {resolveCatalogMerchant} from './merchantCatalog';
 
 describe('locked Soft Lilac brand & unambiguous date formatting', () => {
@@ -202,6 +202,9 @@ describe('PH Loans/OLA, Insurance, MariBank & Cashflow Colors', () => {
       ['phantom', 'phantom'],
     ] as const) {
       assert.equal(resolveAccountBrand({name: query}), expectedBrand);
+      const badge = getBrandBadgeSpec(expectedBrand);
+      assert.ok(badge.text.length >= 1 && badge.text.length <= 4);
+      assert.ok(badge.bg.startsWith('#') && badge.fg.startsWith('#'));
     }
 
     for (const merchant of [
@@ -226,11 +229,19 @@ describe('PH Loans/OLA, Insurance, MariBank & Cashflow Colors', () => {
       'Nike',
       'Amazon',
     ]) {
+      const resolved = resolveCatalogMerchant(merchant);
       assert.ok(
-        resolveCatalogMerchant(merchant)?.brandId,
-        `Expected local brandId for merchant "${merchant}"`
+        resolved?.categoryBucket,
+        `Expected categoryBucket for merchant "${merchant}"`
       );
     }
+
+    // Guardrail: MerchantLogo clip-art module stays removed from production code
+    const srcRoot = path.resolve(process.cwd(), 'src');
+    const merchantLogoUsers = walkSourceFiles(srcRoot).filter((f) =>
+      fs.readFileSync(f, 'utf8').includes('MerchantLogo')
+    );
+    assert.deepEqual(merchantLogoUsers, []);
   });
 });
 

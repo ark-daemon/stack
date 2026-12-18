@@ -38,7 +38,6 @@ import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {InlineFormError} from './InlineFormError';
-import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
 import {ReceiptLightbox, type ReceiptLightboxTarget} from './ReceiptLightbox';
 import {readBreakUiModeFromUrl} from '../lib/breakUiFixtures';
 import {
@@ -2066,13 +2065,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     )}
                     {parsed.valid && parsed.merchant && effectiveType !== 'transfer' && (
                       <span className="inline-flex items-center gap-1.5 text-[#514E66] dark:text-[#B3B3B8] min-w-0 max-w-[190px]">
-                        {hasMerchantLogo(parsed.merchant) && (
-                          <MerchantLogo
-                            name={parsed.merchant}
-                            color={effectiveCategory?.color ?? 'indigo'}
-                            size="xs"
-                            className="h-4.5 w-4.5 rounded-md shrink-0"
-                          />
+                        {effectiveCategory && (
+                          <span
+                            className={`inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
+                          >
+                            <CategoryIcon icon={effectiveCategory.icon} className="h-3 w-3" />
+                          </span>
                         )}
                         <span className="truncate">· {parsed.merchant}</span>
                       </span>
@@ -2102,29 +2100,32 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     data-qe-autocomplete-bar
                     className="mobile-h-scroll scroll-fade-x flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pr-5"
                   >
-                    {merchantSuggestions.map((s) => (
-                      <button
-                        key={`${s.source}_${s.merchant.toLowerCase()}`}
-                        type="button"
-                        data-qe-autocomplete-pill
-                        onClick={() => applyMerchantSuggestion(s)}
-                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-white/[0.12] bg-white dark:bg-[var(--surface-elevated)] pl-1.5 pr-2.5 text-[11px] font-medium text-[#1E1D26] dark:text-[#F2F2F3] hover:border-brand-ink transition"
-                      >
-                        <MerchantLogo
-                          name={s.merchant}
-                          size="xs"
-                          color={s.categoryColor ?? 'indigo'}
-                          fallbackIcon={s.categoryIcon ?? 'layers'}
-                          className="h-4.5 w-4.5 rounded-full"
-                        />
-                        <span className="font-semibold">{s.merchant}</span>
-                        {s.categoryName && (
-                          <span className="text-[10px] text-[#6E6C7A] dark:text-[#9A9AA3]">
-                            · {s.categoryName}
+                    {merchantSuggestions.map((s) => {
+                      const sTone =
+                        CATEGORY_COLOR_META[s.categoryColor ?? 'indigo'] ??
+                        CATEGORY_COLOR_META.indigo;
+                      return (
+                        <button
+                          key={`${s.source}_${s.merchant.toLowerCase()}`}
+                          type="button"
+                          data-qe-autocomplete-pill
+                          onClick={() => applyMerchantSuggestion(s)}
+                          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-white/[0.12] bg-white dark:bg-[var(--surface-elevated)] pl-1.5 pr-2.5 text-[11px] font-medium text-[#1E1D26] dark:text-[#F2F2F3] hover:border-brand-ink transition"
+                        >
+                          <span
+                            className={`inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${sTone.bg} ${sTone.text}`}
+                          >
+                            <CategoryIcon icon={s.categoryIcon ?? 'layers'} className="h-3 w-3" />
                           </span>
-                        )}
-                      </button>
-                    ))}
+                          <span className="font-semibold">{s.merchant}</span>
+                          {s.categoryName && (
+                            <span className="text-[10px] text-[#6E6C7A] dark:text-[#9A9AA3]">
+                              · {s.categoryName}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

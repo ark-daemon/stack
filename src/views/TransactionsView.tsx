@@ -24,7 +24,6 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {FloatingPopover} from '../components/FloatingPopover';
-import {MerchantLogo, hasMerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';

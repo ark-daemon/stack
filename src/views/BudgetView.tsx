@@ -12,7 +12,6 @@ import {
   Target,
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
-import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
 import {SavingsTargetModal} from '../components/SavingsTargetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
@@ -1074,30 +1073,23 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           <ArrowLeftRight className="h-4 w-4" />
                         </span>
                       ) : (
-                        <MerchantLogo
-                          name={tx.merchant}
-                          size="md"
-                          className="mt-0.5 shrink-0"
-                          fallbackNode={
-                            <span
-                              className={`icon-squircle flex h-10 w-10 items-center justify-center rounded-2xl ${
-                                catTone
-                                  ? `${catTone.bg} ${catTone.text}`
-                                  : isIncome
-                                    ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                                    : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                              }`}
-                            >
-                              {txCat ? (
-                                <CategoryIcon icon={txCat.icon} className="h-4 w-4" />
-                              ) : isIncome ? (
-                                <ArrowDownLeft className="h-4 w-4" />
-                              ) : (
-                                <ArrowUpRight className="h-4 w-4" />
-                              )}
-                            </span>
-                          }
-                        />
+                        <span
+                          className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${
+                            catTone
+                              ? `${catTone.bg} ${catTone.text}`
+                              : isIncome
+                                ? 'bg-cf-pos-soft text-cf-pos'
+                                : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          }`}
+                        >
+                          {txCat ? (
+                            <CategoryIcon icon={txCat.icon} className="h-4 w-4" />
+                          ) : isIncome ? (
+                            <ArrowDownLeft className="h-4 w-4" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
+                        </span>
                       )}
                       <div className="min-w-0 flex-1">
                         <p
