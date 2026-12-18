@@ -1,16 +1,24 @@
 import React, {useMemo, useState} from 'react';
 import {
+  Archive,
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   ArrowUpRight,
   ChevronDown,
   CreditCard as CreditCardIcon,
   Edit3,
+  Eye,
+  EyeOff,
+  GripVertical,
   LayoutGrid,
   List,
   Lock,
+  MoreHorizontal,
   PiggyBank,
   Plus,
   Scale,
+  Trash2,
   Users,
   Wallet,
   X,
@@ -40,6 +48,11 @@ import {
 } from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
+  computeWalletsHubTotals,
+  reorderAccountList,
+} from '../lib/walletStats';
+import {
+  CATEGORY_COLOR_META,
   type Account,
   type CreditCard,
   type CurrencyCode,
@@ -57,12 +70,23 @@ interface AccountsViewProps {
     currency?: CurrencyCode;
   }) => void;
   onNavigate?: (tab: NavTab) => void;
+  onOpenWalletDetail?: (accountId: string) => void;
 }
+
+const ACCOUNT_TYPE_SHORT_LABEL: Record<string, string> = {
+  bank: 'Debit',
+  ewallet: 'E-Wallet',
+  cash: 'Cash',
+  stored_value: 'Stored Value',
+  credit: 'Credit',
+  investment: 'Investment',
+};
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   embedded = false,
   onOpenTransfer,
   onNavigate,
+  onOpenWalletDetail,
 }) => {
   const {
     user,
@@ -76,6 +100,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     spaceMembers,
     convertToBase,
     archiveAccount,
+    deleteAccount,
+    reorderAccounts,
+    toggleAccountExcludeFromTotal,
     reconcileAccountBalance,
   } = useFinance();
   const [archivedCollapsed, setArchivedCollapsed] = useState(true);
@@ -105,6 +132,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const [expandedAccountId, setExpandedAccountId] = useState<string | null>(null);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const [reorderMode, setReorderMode] = useState(false);
+  const [actionAccount, setActionAccount] = useState<Account | null>(null);
+  const [deleteTargetAccount, setDeleteTargetAccount] = useState<Account | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'list' | 'cards'>(() => {
     try {
       const saved = window.localStorage.getItem('stakd_accounts_layout_v1');
@@ -187,39 +218,48 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   );
 
   const totals = useMemo(() => {
-    let spendableBase = 0;
-    let pocketsBase = 0;
-    let visiblePocketCount = 0;
-    for (const acc of filteredAccounts) {
-      spendableBase += convertToBase(acc.balance, acc.currency);
-      if (acc.scope !== 'together') {
-        const accPockets = pockets.filter((p) => p.accountId === acc.id);
-        visiblePocketCount += accPockets.length;
-        for (const p of accPockets) {
-          pocketsBase += convertToBase(p.balance, acc.currency);
-        }
-      }
-    }
-    const cardDebtBase = visibleCreditCards.reduce(
-      (sum, c) => sum + convertToBase(c.statementBalance, c.currency),
-      0
-    );
-    const cardLimitBase = visibleCreditCards.reduce(
-      (sum, c) => sum + convertToBase(c.creditLimit, c.currency),
-      0
-    );
+    const hubTotals = computeWalletsHubTotals({
+      accounts: filteredAccounts,
+      pockets,
+      creditCards: visibleCreditCards,
+      convertToBase,
+    });
     const cardUtilization =
-      cardLimitBase > 0 ? Math.round((cardDebtBase / cardLimitBase) * 100) : 0;
+      hubTotals.cardLimitBase > 0
+        ? Math.round((hubTotals.cardDebtBase / hubTotals.cardLimitBase) * 100)
+        : 0;
     return {
-      spendableBase,
-      pocketsBase,
-      visiblePocketCount,
-      combinedBase: spendableBase + pocketsBase,
-      cardDebtBase,
-      cardLimitBase,
+      ...hubTotals,
       cardUtilization,
     };
   }, [filteredAccounts, pockets, visibleCreditCards, convertToBase]);
+
+  const handleMoveAccount = (groupList: Account[], index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= groupList.length) return;
+    triggerHaptic('selection');
+    const reorderedGroup = reorderAccountList(groupList, index, targetIndex);
+    const groupIds = new Set(groupList.map((a) => a.id));
+    let groupCursor = 0;
+    const nextOrderedIds = accounts.map((a) =>
+      groupIds.has(a.id) ? reorderedGroup[groupCursor++].id : a.id
+    );
+    void reorderAccounts(nextOrderedIds);
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!deleteTargetAccount || deletingAccount) return;
+    setDeletingAccount(true);
+    try {
+      await deleteAccount(deleteTargetAccount);
+      toast.success(`Deleted ${deleteTargetAccount.name}`);
+      setDeleteTargetAccount(null);
+    } catch {
+      toast.error('Could not delete wallet');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInAccountId, setCheckInAccountId] = useState<string>('');
@@ -379,7 +419,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     return inst;
   };
 
-  const renderAccountCard = (acc: Account) => {
+  const renderAccountCard = (acc: Account, groupList: Account[], indexInGroup: number) => {
     const isOwner = !user || acc.ownerId === user.uid;
     const distinctInstitution = getDistinctInstitutionSubtitle(acc);
     const accPockets =
@@ -389,6 +429,17 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     const accLedger = allAccTx.slice(0, 4);
     const extraTxCount = Math.max(0, allAccTx.length - accLedger.length);
     const isExpanded = expandedAccountId === acc.id;
+    const typeAndCurrency = `${ACCOUNT_TYPE_SHORT_LABEL[acc.accountType ?? 'bank'] ?? 'Debit'} · ${acc.currency}`;
+    const barAccentHex = CATEGORY_COLOR_META[acc.color]?.bar ?? '#9489D8';
+    const handlePrimaryCardTap = () => {
+      if (reorderMode) return;
+      triggerHaptic('selection');
+      if (onOpenWalletDetail) {
+        onOpenWalletDetail(acc.id);
+      } else {
+        setExpandedAccountId(isExpanded ? null : acc.id);
+      }
+    };
 
     if (layoutMode === 'list' || density === 'compact') {
       const totalWithPockets = acc.balance + pocketsSum;
@@ -400,7 +451,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           data-account-layout={layoutMode}
           className={`surface-card rounded-2xl overflow-hidden transition ${
             isCardTile && isExpanded ? 'col-span-2 md:col-span-1' : ''
-          }`}
+          } ${acc.excludeFromTotal ? 'opacity-80' : ''}`}
+          style={!isCardTile ? {borderLeft: `3px solid ${barAccentHex}`} : undefined}
         >
           {isCardTile ? (
             <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition">
@@ -409,11 +461,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <div className="flex items-start justify-between gap-2 sm:flex-1 sm:min-w-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setExpandedAccountId(isExpanded ? null : acc.id);
-                    }}
-                    aria-expanded={isExpanded}
+                    onClick={handlePrimaryCardTap}
                     className="flex items-start gap-2.5 sm:flex-1 min-w-0 text-left"
                   >
                     <AccountLogo
@@ -440,55 +488,72 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           />
                         )}
                       </div>
-                      {(distinctInstitution || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
-                        <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
-                          {[
-                            distinctInstitution,
-                            acc.currency !== currency ? acc.currency : null,
-                            acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
+                      <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                        {[
+                          typeAndCurrency,
+                          distinctInstitution,
+                          acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                     </div>
                   </button>
                   <div className="flex items-center gap-0.5 shrink-0">
-                    {isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => openEditAccount(acc)}
-                        aria-label={`Edit ${acc.name}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
+                    {reorderMode ? (
+                      <>
+                        <GripVertical className="h-3.5 w-3.5 text-[#738291] dark:text-[#8E8F94] mr-0.5" />
+                        <button
+                          type="button"
+                          data-wallet-move-up={acc.id}
+                          disabled={indexInGroup === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMoveAccount(groupList, indexInGroup, -1);
+                          }}
+                          aria-label={`Move ${acc.name} up`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          data-wallet-move-down={acc.id}
+                          disabled={indexInGroup === groupList.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMoveAccount(groupList, indexInGroup, 1);
+                          }}
+                          aria-label={`Move ${acc.name} down`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      isOwner && (
+                        <button
+                          type="button"
+                          data-wallet-actions-btn={acc.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerHaptic('selection');
+                            setActionAccount(acc);
+                          }}
+                          aria-label={`Wallet options for ${acc.name}`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                      )
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setExpandedAccountId(isExpanded ? null : acc.id);
-                      }}
-                      aria-label={isExpanded ? `Collapse ${acc.name}` : `Expand ${acc.name}`}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
-                    >
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                          isExpanded ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
                   </div>
                 </div>
 
                 {/* Full-width name + subtitle on <sm so 2-column mobile cards never chop names */}
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setExpandedAccountId(isExpanded ? null : acc.id);
-                  }}
+                  onClick={handlePrimaryCardTap}
                   className="sm:hidden block w-full text-left min-w-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -506,27 +571,21 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       />
                     )}
                   </div>
-                  {(distinctInstitution || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
-                    <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
-                      {[
-                        distinctInstitution,
-                        acc.currency !== currency ? acc.currency : null,
-                        acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
+                  <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                    {[
+                      typeAndCurrency,
+                      acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
                 </button>
               </div>
 
-              {/* Bottom Row: Bold tabular-nums balance + pockets pill cleanly aligned without truncation collisions */}
+              {/* Bottom Row: Bold tabular-nums balance + pockets/excluded pill */}
               <button
                 type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setExpandedAccountId(isExpanded ? null : acc.id);
-                }}
+                onClick={handlePrimaryCardTap}
                 className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-end justify-between gap-x-2 gap-y-1.5 text-left min-w-0 w-full"
               >
                 <div className="min-w-0 max-w-full">
@@ -560,8 +619,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </p>
                   )}
                 </div>
-                {(accPockets.length > 0 || (isOwner && onOpenTransfer && acc.accountType === 'stored_value')) && (
+                {(acc.excludeFromTotal ||
+                  accPockets.length > 0 ||
+                  (isOwner && onOpenTransfer && acc.accountType === 'stored_value')) && (
                   <div className="flex flex-wrap items-center gap-1 shrink-0 max-w-full">
+                    {acc.excludeFromTotal && (
+                      <span
+                        data-wallet-excluded-badge={acc.id}
+                        className="inline-flex shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[#232426] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] dark:text-[#9A9AA3] whitespace-nowrap"
+                      >
+                        Excluded
+                      </span>
+                    )}
                     {accPockets.length > 0 && (
                       <span className="inline-flex shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-brand-ink whitespace-nowrap">
                         {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
@@ -597,11 +666,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition">
             <button
               type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setExpandedAccountId(isExpanded ? null : acc.id);
-              }}
-              aria-expanded={isExpanded}
+              onClick={handlePrimaryCardTap}
               className="flex flex-1 items-center gap-3 min-w-0 text-left"
             >
               <AccountLogo
@@ -621,6 +686,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   >
                     {acc.name}
                   </h3>
+                  {acc.excludeFromTotal && (
+                    <span
+                      data-wallet-excluded-badge={acc.id}
+                      className="inline-flex shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[#232426] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] dark:text-[#9A9AA3]"
+                    >
+                      Excluded
+                    </span>
+                  )}
                   {accPockets.length > 0 && (
                     <span className="hidden sm:inline-flex shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-brand-ink">
                       {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
@@ -633,25 +706,21 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     />
                   )}
                 </div>
-                {(distinctInstitution || accPockets.length > 0 || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
-                  <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
-                    {[
-                      distinctInstitution,
-                      acc.currency !== currency ? acc.currency : null,
-                      acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    {accPockets.length > 0 && (
-                      <span className="sm:hidden text-brand-ink font-medium">
-                        {distinctInstitution || acc.currency !== currency || (acc.scope === 'together' && togetherSpace)
-                          ? ' · '
-                          : ''}
-                        {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
-                      </span>
-                    )}
-                  </p>
-                )}
+                <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                  {[
+                    typeAndCurrency,
+                    distinctInstitution,
+                    acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {accPockets.length > 0 && (
+                    <span className="sm:hidden text-brand-ink font-medium">
+                      {' · '}
+                      {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
+                    </span>
+                  )}
+                </p>
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
@@ -671,22 +740,54 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   </p>
                 )}
               </div>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
-                  isExpanded ? 'rotate-180' : ''
-                }`}
-              />
             </button>
 
-            {isOwner && (
-              <button
-                type="button"
-                onClick={() => openEditAccount(acc)}
-                aria-label={`Edit ${acc.name}`}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-              </button>
+            {reorderMode ? (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <GripVertical className="h-3.5 w-3.5 text-[#738291] dark:text-[#8E8F94] mr-0.5" />
+                <button
+                  type="button"
+                  data-wallet-move-up={acc.id}
+                  disabled={indexInGroup === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMoveAccount(groupList, indexInGroup, -1);
+                  }}
+                  aria-label={`Move ${acc.name} up`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-wallet-move-down={acc.id}
+                  disabled={indexInGroup === groupList.length - 1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMoveAccount(groupList, indexInGroup, 1);
+                  }}
+                  aria-label={`Move ${acc.name} down`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              isOwner && (
+                <button
+                  type="button"
+                  data-wallet-actions-btn={acc.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerHaptic('selection');
+                    setActionAccount(acc);
+                  }}
+                  aria-label={`Wallet options for ${acc.name}`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              )
             )}
           </div>
           )}
@@ -1656,6 +1757,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             >
               <button
                 type="button"
+                data-wallets-layout-list
                 onClick={() => handleSetLayoutMode('list')}
                 aria-pressed={layoutMode === 'list'}
                 className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
@@ -1669,6 +1771,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
               <button
                 type="button"
+                data-wallets-layout-cards
                 onClick={() => handleSetLayoutMode('cards')}
                 aria-pressed={layoutMode === 'cards'}
                 className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
@@ -1678,9 +1781,29 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Cards</span>
+                <span>Grid</span>
               </button>
             </div>
+
+            {filteredAccounts.length > 1 && (
+              <button
+                type="button"
+                data-wallets-reorder-btn
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setReorderMode((v) => !v);
+                }}
+                aria-pressed={reorderMode}
+                className={`inline-flex h-10 items-center gap-1.5 rounded-2xl px-3 text-xs font-semibold transition whitespace-nowrap ${
+                  reorderMode
+                    ? 'bg-accent text-brand-ink ring-1 ring-brand-ink/25'
+                    : 'surface-card text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
+                }`}
+              >
+                <GripVertical className="h-3.5 w-3.5" />
+                <span>{reorderMode ? 'Done' : 'Reorder'}</span>
+              </button>
+            )}
 
             {/* Compact vs Comfortable density toggle (desktop) */}
             <div
@@ -1814,6 +1937,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </span>
             </>
           )}
+          {totals.excludedCount > 0 && (
+            <>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span className="text-[#738291] dark:text-[#8E8F94]">
+                {totals.excludedCount} excluded
+              </span>
+            </>
+          )}
         </div>
       </div>
 
@@ -1880,7 +2011,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           : 'grid-cols-1 md:grid-cols-2 gap-3.5'
                   }`}
                 >
-                  {sharedGroupAccounts.map(renderAccountCard)}
+                  {sharedGroupAccounts.map((acc, idx) =>
+                    renderAccountCard(acc, sharedGroupAccounts, idx)
+                  )}
                 </div>
               )}
             </section>
@@ -1928,7 +2061,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           : 'grid-cols-1 md:grid-cols-2 gap-3.5'
                   }`}
                 >
-                  {personalGroupAccounts.map(renderAccountCard)}
+                  {personalGroupAccounts.map((acc, idx) =>
+                    renderAccountCard(acc, personalGroupAccounts, idx)
+                  )}
                 </div>
               )}
             </section>
@@ -2251,6 +2386,131 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
           </form>
+        )}
+      </SheetModal>
+
+      {/* Per-Wallet ... Quick Action Sheet */}
+      <SheetModal
+        open={Boolean(actionAccount)}
+        onClose={() => setActionAccount(null)}
+        title={actionAccount?.name ?? 'Wallet options'}
+        subtitle={
+          actionAccount
+            ? `${ACCOUNT_TYPE_SHORT_LABEL[actionAccount.accountType ?? 'bank'] ?? 'Debit'} · ${actionAccount.currency}`
+            : undefined
+        }
+        maxWidthClass="sm:max-w-sm"
+      >
+        {actionAccount && (
+          <div data-wallet-actions-sheet className="space-y-1.5">
+            <button
+              type="button"
+              data-wallet-action-toggle-total
+              onClick={async () => {
+                const target = actionAccount;
+                const willExclude = !target.excludeFromTotal;
+                setActionAccount(null);
+                await toggleAccountExcludeFromTotal(target, willExclude);
+                toast.success(
+                  willExclude
+                    ? `Hidden ${target.name} from wallet total`
+                    : `Included ${target.name} in wallet total`
+                );
+              }}
+              className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+            >
+              {actionAccount.excludeFromTotal ? (
+                <Eye className="h-4 w-4 text-brand-ink shrink-0" />
+              ) : (
+                <EyeOff className="h-4 w-4 text-[#738291] shrink-0" />
+              )}
+              <span>
+                {actionAccount.excludeFromTotal
+                  ? 'Include in wallet total'
+                  : 'Hide from wallet total'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-wallet-action-archive
+              onClick={async () => {
+                const target = actionAccount;
+                setActionAccount(null);
+                await archiveAccount(target, !target.archived);
+                toast.success(
+                  target.archived ? `Restored ${target.name}` : `Archived ${target.name}`
+                );
+              }}
+              className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+            >
+              <Archive className="h-4 w-4 text-[#738291] shrink-0" />
+              <span>{actionAccount.archived ? 'Unarchive' : 'Archive'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-wallet-action-edit
+              onClick={() => {
+                const target = actionAccount;
+                setActionAccount(null);
+                openEditAccount(target);
+              }}
+              className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+            >
+              <Edit3 className="h-4 w-4 text-[#738291] shrink-0" />
+              <span>Edit</span>
+            </button>
+
+            <button
+              type="button"
+              data-wallet-action-delete
+              onClick={() => {
+                const target = actionAccount;
+                setActionAccount(null);
+                setDeleteTargetAccount(target);
+              }}
+              className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FDF1F2] dark:hover:bg-[#3A1E24]/50 transition"
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span>Delete</span>
+            </button>
+          </div>
+        )}
+      </SheetModal>
+
+      {/* Centered Delete Wallet Confirmation Dialog */}
+      <SheetModal
+        open={Boolean(deleteTargetAccount)}
+        onClose={() => !deletingAccount && setDeleteTargetAccount(null)}
+        title={deleteTargetAccount ? `Delete ${deleteTargetAccount.name}?` : 'Delete wallet'}
+        maxWidthClass="sm:max-w-sm"
+        mobileLayout="dialog"
+      >
+        {deleteTargetAccount && (
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-[#4E5D6C] dark:text-[#9A9AA3]">
+              This permanently removes the wallet and any saved payment QR code. Existing transactions remain in your Activity history.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteTargetAccount(null)}
+                className="min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs font-semibold text-[#4E5D6C] dark:text-[#C5C5CE]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => void handleConfirmDeleteAccount()}
+                className="min-h-[40px] rounded-xl bg-[#C84050] hover:bg-[#B33545] px-4 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {deletingAccount ? 'Deleting…' : 'Delete wallet'}
+              </button>
+            </div>
+          </div>
         )}
       </SheetModal>
 

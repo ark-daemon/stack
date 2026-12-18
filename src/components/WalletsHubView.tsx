@@ -1,19 +1,28 @@
 import React, {Suspense, lazy, useEffect} from 'react';
 import {PieChart, Wallet} from './icons';
 import {triggerHaptic} from '../lib/haptics';
-import type {AssetClass, CurrencyCode, Holding, NavTab} from '../types/finance';
+import type {AssetClass, CurrencyCode, Holding, NavTab, Transaction} from '../types/finance';
 
 const loadAccountsView = () =>
   import('../views/AccountsView').then((m) => ({default: m.AccountsView}));
 const loadPortfolioView = () =>
   import('../views/PortfolioView').then((m) => ({default: m.PortfolioView}));
+const loadWalletDetailView = () =>
+  import('../views/WalletDetailView').then((m) => ({default: m.WalletDetailView}));
 
 const AccountsView = lazy(loadAccountsView);
 const PortfolioView = lazy(loadPortfolioView);
+const WalletDetailView = lazy(loadWalletDetailView);
 
 interface WalletsHubViewProps {
   subTab: 'accounts' | 'portfolio';
   onChangeSubTab: (next: 'accounts' | 'portfolio') => void;
+  selectedWalletId?: string | null;
+  onOpenWalletDetail?: (accountId: string) => void;
+  onCloseWalletDetail?: () => void;
+  onAddTransactionForAccount?: (accountId: string) => void;
+  onEditTransaction?: (tx: Transaction) => void;
+  onViewReceipt?: (tx: Transaction) => void;
   onOpenTransfer: (preset?: {
     toAccountId?: string;
     amount?: number;
@@ -46,6 +55,12 @@ const SubTabFallback: React.FC = () => (
 export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
   subTab,
   onChangeSubTab,
+  selectedWalletId,
+  onOpenWalletDetail,
+  onCloseWalletDetail,
+  onAddTransactionForAccount,
+  onEditTransaction,
+  onViewReceipt,
   onOpenTransfer,
   onNavigate,
   onOpenAddHolding,
@@ -55,8 +70,12 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
   // Accounts and Net Worth on mobile touch devices is instant (0ms Suspense).
   useEffect(() => {
     const prefetch = () => {
-      if (subTab === 'accounts') void loadPortfolioView();
-      else void loadAccountsView();
+      if (subTab === 'accounts') {
+        void loadPortfolioView();
+        void loadWalletDetailView();
+      } else {
+        void loadAccountsView();
+      }
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
@@ -69,6 +88,21 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
     const timer = window.setTimeout(prefetch, 120);
     return () => window.clearTimeout(timer);
   }, [subTab]);
+
+  if (subTab === 'accounts' && selectedWalletId && onOpenWalletDetail && onCloseWalletDetail) {
+    return (
+      <Suspense fallback={<SubTabFallback />}>
+        <WalletDetailView
+          accountId={selectedWalletId}
+          onSelectAccountId={onOpenWalletDetail}
+          onBack={onCloseWalletDetail}
+          onAddTransactionForAccount={(accId) => onAddTransactionForAccount?.(accId)}
+          onEditTransaction={(tx) => onEditTransaction?.(tx)}
+          onViewReceipt={onViewReceipt}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
@@ -137,7 +171,12 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
 
       <Suspense fallback={<SubTabFallback />}>
         {subTab === 'accounts' ? (
-          <AccountsView embedded onOpenTransfer={onOpenTransfer} onNavigate={onNavigate} />
+          <AccountsView
+            embedded
+            onOpenTransfer={onOpenTransfer}
+            onNavigate={onNavigate}
+            onOpenWalletDetail={onOpenWalletDetail}
+          />
         ) : (
           <PortfolioView
             embedded

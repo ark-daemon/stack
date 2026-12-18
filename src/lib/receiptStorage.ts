@@ -38,8 +38,10 @@ export async function uploadReceiptBlob(params: {
   blob: Blob;
   mime: string;
   useSupabase: boolean;
+  /** When true (e.g. Wallet Payment QR), always mirror compressed blob to local IndexedDB for zero-signal instant viewing. */
+  mirrorLocal?: boolean;
 }): Promise<{ok: true; previewUrl: string} | {ok: false; error: string}> {
-  const {path, blob, mime, useSupabase} = params;
+  const {path, blob, mime, useSupabase, mirrorLocal = false} = params;
 
   if (useSupabase && supabase) {
     const {error} = await supabase.storage.from(RECEIPTS_BUCKET).upload(path, blob, {
@@ -50,8 +52,11 @@ export async function uploadReceiptBlob(params: {
     if (error) {
       return {
         ok: false,
-        error: error.message || 'Could not upload receipt photo. Please try again.',
+        error: error.message || 'Could not upload image. Please try again.',
       };
+    }
+    if (mirrorLocal) {
+      await putLocalReceiptBlob(path, blob);
     }
     // Cache an object URL locally for the current session so immediately viewing
     // the just-uploaded photo costs zero egress!
@@ -80,8 +85,10 @@ export async function uploadReceiptBlob(params: {
 export async function resolveReceiptUrl(params: {
   path: string;
   useSupabase: boolean;
+  /** When true (e.g. Wallet Payment QR), check local IndexedDB first for instant offline display. */
+  preferLocal?: boolean;
 }): Promise<string | null> {
-  const {path, useSupabase} = params;
+  const {path, useSupabase, preferLocal = false} = params;
   if (!path) return null;
 
   const cached = receiptUrlCache.get(path);
@@ -90,6 +97,19 @@ export async function resolveReceiptUrl(params: {
   }
   if (cached) {
     evictCachedReceiptUrl(path);
+  }
+
+  if (preferLocal) {
+    const localBlob = await getLocalReceiptBlob(path);
+    if (localBlob) {
+      const objectUrl = URL.createObjectURL(localBlob);
+      receiptUrlCache.set(path, {
+        url: objectUrl,
+        expiresAt: Number.POSITIVE_INFINITY,
+        isObjectUrl: true,
+      });
+      return objectUrl;
+    }
   }
 
   if (useSupabase && supabase) {

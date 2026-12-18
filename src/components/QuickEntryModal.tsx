@@ -120,6 +120,7 @@ interface QuickEntryModalProps {
   editing?: Transaction | null;
   defaultScope?: 'mine' | 'together';
   defaultType?: TransactionType;
+  defaultAccountId?: string;
   defaultTransferToAccountId?: string;
   defaultAmount?: number;
   defaultCurrency?: CurrencyCode;
@@ -238,6 +239,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   editing = null,
   defaultScope = 'mine',
   defaultType,
+  defaultAccountId,
   defaultTransferToAccountId,
   defaultAmount,
   defaultCurrency,
@@ -587,7 +589,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     if (defaultCurrency) {
       setCurrencyOverride(defaultCurrency);
     }
-  }, [open, editing, defaultType, defaultAmount, defaultCurrency, currency, togetherSpace]);
+    if (defaultAccountId) {
+      setAccountIdOverride(defaultAccountId);
+    }
+  }, [open, editing, defaultType, defaultAccountId, defaultAmount, defaultCurrency, currency, togetherSpace]);
 
   // Persist lightweight in-progress draft so accidental dismissal never loses typed input (New Entry only)
   useEffect(() => {

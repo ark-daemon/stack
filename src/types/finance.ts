@@ -222,6 +222,14 @@ export interface Account {
   balance: number;
   lowBalanceThreshold?: number | null;
   excludeFromSafeToSpend?: boolean;
+  /** Excludes this wallet from Wallets Hub total and Ready Cash / Safe-to-Spend without altering history. */
+  excludeFromTotal?: boolean;
+  /** Deterministic user-defined display order in Wallets Hub. */
+  sortOrder?: number;
+  /** Optional private Payment QR photo metadata (stored in transaction-receipts bucket + local IndexedDB). */
+  qrPath?: string;
+  qrBytes?: number;
+  qrMime?: string;
   archived?: boolean;
   archivedAt?: Timestamp;
   institution: string;

@@ -177,10 +177,6 @@ const KINETIC_LANE_TOP = [
   '1-Tap routines',
   'Owed to you',
   'Shared spaces',
-  'Ready Cash and Net Worth',
-  'Safe to spend',
-  'Budgets and savings goals',
-  '1-Tap routines',
 ];
 
 const KINETIC_LANE_BOTTOM = [
@@ -190,9 +186,6 @@ const KINETIC_LANE_BOTTOM = [
   'Automatic cloud sync',
   'CSV and JSON export',
   'Private wallets stay private',
-  'Voice and plain-text entry',
-  'Receipts and cashback',
-  'No bank logins needed',
 ];
 
 const ACCOUNT_TYPES = [
@@ -490,9 +483,6 @@ const HeroPage: React.FC<{
   const storyStageRef = useRef<HTMLDivElement | null>(null);
   const stepCardRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null]);
   const stepBarRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null]);
-  const kineticTopRef = useRef<HTMLDivElement | null>(null);
-  const kineticBottomRef = useRef<HTMLDivElement | null>(null);
-  const kineticSectionRef = useRef<HTMLDivElement | null>(null);
   const bentoSectionRef = useRef<HTMLElement | null>(null);
   const bentoDarkRef = useRef<HTMLDivElement | null>(null);
   const heroSheenRef = useRef<HTMLDivElement | null>(null);
@@ -679,21 +669,7 @@ const HeroPage: React.FC<{
         }
       }
 
-      // 4. Opposing Two-Lane Kinetic Scroll Strip (1:1 synced to scroll wheel!)
-      if (kineticSectionRef.current) {
-        const rect = kineticSectionRef.current.getBoundingClientRect();
-        const span = vh + rect.height;
-        const kp = clamp01((vh - rect.top) / Math.max(1, span));
-        const shift = (kp - 0.5) * 260;
-        if (kineticTopRef.current) {
-          kineticTopRef.current.style.transform = `translate3d(${(-shift).toFixed(2)}px, 0, 0)`;
-        }
-        if (kineticBottomRef.current) {
-          kineticBottomRef.current.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
-        }
-      }
-
-      // 5. Subtle Bento Dual-Column Depth Parallax (pure GPU translate3d, settles cleanly at center)
+      // 4. Subtle Bento Dual-Column Depth Parallax (pure GPU translate3d, settles cleanly at center)
       if (bentoSectionRef.current && bentoDarkRef.current) {
         if (window.innerWidth >= 1024) {
           const rect = bentoSectionRef.current.getBoundingClientRect();
@@ -2167,41 +2143,51 @@ const HeroPage: React.FC<{
         </section>
 
         {/* ================================================================
-         * SECTION 2.5: OPPOSING SCROLL-SCRUBBED TWO-LANE KINETIC STRIP
+         * SECTION 2.5: CONTINUOUS OPPOSING TWO-LANE MARQUEE (Pauses on Hover + Faded Edges)
          * ================================================================ */}
         <section
-          ref={kineticSectionRef}
           aria-hidden="true"
-          className="overflow-hidden border-b border-[#2B2166]/[0.07] bg-[#F2F0FE]/70 py-6 select-none"
+          className="stakd-marquee-wrap overflow-hidden border-b border-[#2B2166]/[0.07] bg-[#F2F0FE]/70 py-6 select-none"
         >
-          <div className="space-y-2.5">
-            <div
-              ref={kineticTopRef}
-              className="flex items-center gap-4 whitespace-nowrap will-change-transform -ml-24"
-            >
-              {KINETIC_LANE_TOP.map((label, i) => (
-                <span
-                  key={i}
-                  className="inline-flex shrink-0 items-center gap-4 whitespace-nowrap font-display text-[17px] sm:text-[19px] font-medium tracking-[-0.025em] text-[#2B2166]/80"
-                >
-                  <span>{label}</span>
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9B87F5]" />
-                </span>
+          <div
+            className="space-y-3"
+            style={{
+              maskImage:
+                'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+              WebkitMaskImage:
+                'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+            }}
+          >
+            <div className="stakd-marquee-track stakd-marquee-left flex w-max will-change-transform">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex shrink-0 items-center gap-4 pr-4 whitespace-nowrap">
+                  {KINETIC_LANE_TOP.map((label, i) => (
+                    <span
+                      key={`${dup}-${i}`}
+                      className="inline-flex shrink-0 items-center gap-4 whitespace-nowrap font-display text-[17px] sm:text-[19px] font-medium tracking-[-0.025em] text-[#2B2166]/80"
+                    >
+                      <span>{label}</span>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9B87F5]" />
+                    </span>
+                  ))}
+                </div>
               ))}
             </div>
-            <div
-              ref={kineticBottomRef}
-              className="flex items-center gap-3 whitespace-nowrap will-change-transform -ml-32"
-            >
-              {KINETIC_LANE_BOTTOM.map((label, i) => (
-                <span
-                  key={i}
-                  className="inline-flex shrink-0 items-center whitespace-nowrap text-[14px] font-medium text-[#5B586B]"
-                >
-                  <span className="rounded-full bg-white/85 border border-[#2B2166]/[0.08] px-3.5 py-1">
-                    {label}
-                  </span>
-                </span>
+
+            <div className="stakd-marquee-track stakd-marquee-right flex w-max will-change-transform">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex shrink-0 items-center gap-3 pr-3 whitespace-nowrap">
+                  {KINETIC_LANE_BOTTOM.map((label, i) => (
+                    <span
+                      key={`${dup}-${i}`}
+                      className="inline-flex shrink-0 items-center whitespace-nowrap text-[14px] font-medium text-[#5B586B]"
+                    >
+                      <span className="rounded-full bg-white/85 border border-[#2B2166]/[0.08] px-3.5 py-1">
+                        {label}
+                      </span>
+                    </span>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
@@ -3615,6 +3601,33 @@ export const SignInView: React.FC = () => {
           100% {
             opacity: 0;
             transform: translate3d(-110%, -94px, 0) scale(0.72);
+          }
+        }
+        @keyframes stakdMarqueeLeft {
+          from {
+            transform: translate3d(0, 0, 0);
+          }
+          to {
+            transform: translate3d(-50%, 0, 0);
+          }
+        }
+        @keyframes stakdMarqueeRight {
+          from {
+            transform: translate3d(-50%, 0, 0);
+          }
+          to {
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        .stakd-marquee-left {
+          animation: stakdMarqueeLeft 34s linear infinite;
+        }
+        .stakd-marquee-right {
+          animation: stakdMarqueeRight 38s linear infinite;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .stakd-marquee-wrap:hover .stakd-marquee-track {
+            animation-play-state: paused;
           }
         }
       `}</style>

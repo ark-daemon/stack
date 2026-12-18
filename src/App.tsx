@@ -681,10 +681,12 @@ const StakdShell: React.FC = () => {
   const sidebarModules = activeModules;
 
   // Modals & sheets
+  const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [quickEntryInstant, setQuickEntryInstant] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [defaultTxType, setDefaultTxType] = useState<TransactionType | undefined>(undefined);
+  const [defaultTxAccountId, setDefaultTxAccountId] = useState<string | undefined>(undefined);
   const [defaultTxAmount, setDefaultTxAmount] = useState<number | undefined>(undefined);
   const [defaultTxCurrency, setDefaultTxCurrency] = useState<CurrencyCode | undefined>(undefined);
   const [quickEntryAutoVoice, setQuickEntryAutoVoice] = useState(false);
@@ -954,11 +956,18 @@ const StakdShell: React.FC = () => {
         setPreviousTab(current);
       }
       setActiveTab(tab);
+      if (tab !== 'accounts') {
+        setSelectedWalletId(null);
+      }
       if (pushHistory && typeof window !== 'undefined') {
         try {
           const nextDepth = historyDepthRef.current + 1;
           historyDepthRef.current = nextDepth;
-          window.history.pushState({stakdTab: tab, stakdDepth: nextDepth}, '', window.location.href);
+          window.history.pushState(
+            {stakdTab: tab, stakdDepth: nextDepth, stakdWalletId: null},
+            '',
+            window.location.href
+          );
         } catch {
           // ignore history errors in restricted environments
         }
@@ -987,9 +996,14 @@ const StakdShell: React.FC = () => {
     }
 
     const onPopState = (event: PopStateEvent) => {
-      const state = event.state as {stakdTab?: NavTab; stakdDepth?: number} | null;
+      const state = event.state as {
+        stakdTab?: NavTab;
+        stakdDepth?: number;
+        stakdWalletId?: string | null;
+      } | null;
       const targetTab = state?.stakdTab && state.stakdTab in PAGE_TITLES ? state.stakdTab : 'overview';
       historyDepthRef.current = typeof state?.stakdDepth === 'number' ? state.stakdDepth : 0;
+      setSelectedWalletId(targetTab === 'accounts' ? (state?.stakdWalletId ?? null) : null);
       applyTabNavigation(targetTab, false);
     };
     window.addEventListener('popstate', onPopState);
@@ -999,10 +1013,50 @@ const StakdShell: React.FC = () => {
   const navigateTo = useCallback(
     (tab: NavTab) => {
       triggerHaptic('selection');
+      setSelectedWalletId(null);
       applyTabNavigation(tab, true);
     },
     [applyTabNavigation]
   );
+
+  const openWalletDetail = useCallback((accountId: string) => {
+    setSelectedWalletId((prev) => {
+      if (typeof window !== 'undefined') {
+        try {
+          if (!prev) {
+            const nextDepth = historyDepthRef.current + 1;
+            historyDepthRef.current = nextDepth;
+            window.history.pushState(
+              {stakdTab: 'accounts', stakdDepth: nextDepth, stakdWalletId: accountId},
+              '',
+              window.location.href
+            );
+          } else {
+            window.history.replaceState(
+              {stakdTab: 'accounts', stakdDepth: historyDepthRef.current, stakdWalletId: accountId},
+              '',
+              window.location.href
+            );
+          }
+        } catch {
+          // ignore history errors
+        }
+      }
+      return accountId;
+    });
+    window.requestAnimationFrame(() => {
+      window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+    });
+  }, []);
+
+  const closeWalletDetail = useCallback(() => {
+    triggerHaptic('selection');
+    if (typeof window !== 'undefined' && historyDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    setSelectedWalletId(null);
+  }, []);
 
   const handleNavigateBack = useCallback(() => {
     triggerHaptic('selection');
@@ -1121,6 +1175,18 @@ const StakdShell: React.FC = () => {
     }
   }, []);
 
+  const openQuickEntryForAccount = useCallback((accountId: string) => {
+    triggerHaptic('impact');
+    setEditingTx(null);
+    setDefaultTxType(undefined);
+    setDefaultTxAccountId(accountId);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setQuickEntryTransferPreset(null);
+    setQuickEntryInstant(false);
+    setQuickEntryOpen(true);
+  }, []);
+
   const openQuickEntry = useCallback(() => {
     if (tourStateRef.current.tourOpen) {
       handlePauseForTourAction('quick-entry', tourStateRef.current.tourStepIdx);
@@ -1129,12 +1195,13 @@ const StakdShell: React.FC = () => {
     triggerHaptic('impact');
     setEditingTx(null);
     setDefaultTxType(undefined);
+    setDefaultTxAccountId(activeTabRef.current === 'accounts' && selectedWalletId ? selectedWalletId : undefined);
     setDefaultTxAmount(undefined);
     setDefaultTxCurrency(undefined);
     setQuickEntryTransferPreset(null);
     setQuickEntryInstant(false);
     setQuickEntryOpen(true);
-  }, [handlePauseForTourAction]);
+  }, [handlePauseForTourAction, selectedWalletId]);
 
   const startTour = useCallback((stepId?: string) => {
     triggerHaptic('selection');
@@ -1551,6 +1618,12 @@ const StakdShell: React.FC = () => {
                   <WalletsHubView
                     subTab={activeTab === 'portfolio' ? 'portfolio' : 'accounts'}
                     onChangeSubTab={navigateTo}
+                    selectedWalletId={selectedWalletId}
+                    onOpenWalletDetail={openWalletDetail}
+                    onCloseWalletDetail={closeWalletDetail}
+                    onAddTransactionForAccount={openQuickEntryForAccount}
+                    onEditTransaction={openEditTransaction}
+                    onViewReceipt={handleViewReceipt}
                     onOpenTransfer={openTransferModal}
                     onNavigate={navigateTo}
                     onOpenAddHolding={openNewHolding}
@@ -1793,6 +1866,7 @@ const StakdShell: React.FC = () => {
             instant={quickEntryInstant}
             editing={editingTx}
             defaultType={defaultTxType}
+            defaultAccountId={defaultTxAccountId}
             defaultAmount={defaultTxAmount}
             defaultTransferToAccountId={quickEntryTransferPreset?.toAccountId}
             defaultCurrency={quickEntryTransferPreset?.currency ?? defaultTxCurrency}
@@ -1801,6 +1875,7 @@ const StakdShell: React.FC = () => {
               setQuickEntryOpen(false);
               setEditingTx(null);
               setDefaultTxType(undefined);
+              setDefaultTxAccountId(undefined);
               setDefaultTxAmount(undefined);
               setDefaultTxCurrency(undefined);
               setQuickEntryTransferPreset(null);

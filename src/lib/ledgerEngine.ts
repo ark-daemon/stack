@@ -78,9 +78,10 @@ export function isBalanceAdjustmentTransaction(
 }
 
 export function isAccountExcludedFromSafeToSpend(
-  acc: Pick<Account, 'accountType' | 'excludeFromSafeToSpend' | 'archived'>
+  acc: Pick<Account, 'accountType' | 'excludeFromSafeToSpend' | 'excludeFromTotal' | 'archived'>
 ): boolean {
   if (acc.archived) return true;
+  if (acc.excludeFromTotal) return true;
   if (typeof acc.excludeFromSafeToSpend === 'boolean') {
     return acc.excludeFromSafeToSpend;
   }

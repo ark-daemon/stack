@@ -42,6 +42,7 @@ import {
   DeviceMobile,
   DeviceMobileSlash,
   DotsSixVertical,
+  DotsThree,
   DotsThreeVertical,
   DownloadSimple,
   EnvelopeSimple,
@@ -89,6 +90,8 @@ import {
   Play as PhPlay,
   Plus as PhPlus,
   PlusSquare as PhPlusSquare,
+  QrCode as PhQrCode,
+  Question,
   Receipt as PhReceipt,
   Repeat as PhRepeat,
   Scales,
@@ -190,6 +193,9 @@ export const Gift = PhGift;
 export const Globe2 = GlobeHemisphereWest;
 export const GraduationCap = PhGraduationCap;
 export const GripVertical = DotsSixVertical;
+export const HelpCircle = Question;
+export const MoreHorizontal = DotsThree;
+export const QrCode = PhQrCode;
 export const Hash = PhHash;
 export const Heart = PhHeart;
 export const Home = House;

@@ -271,6 +271,136 @@ export function buildReceiptStoragePath(params: {
   return `personal/${safeUserId}/${safeTxId}.${params.ext}`;
 }
 
+export const WALLET_QR_MAX_EDGE = 1024;
+export const WALLET_QR_QUALITY = 0.85;
+export const WALLET_QR_FALLBACK_EDGE = 900;
+export const WALLET_QR_FALLBACK_QUALITY = 0.72;
+
+export function buildWalletQrStoragePath(params: {
+  scope: 'mine' | 'together';
+  userId: string;
+  spaceId?: string;
+  accountId: string;
+  ext: 'webp' | 'jpg';
+}): string {
+  const safeAccountId = params.accountId.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (params.scope === 'together' && params.spaceId) {
+    const safeSpaceId = params.spaceId.replace(/[^a-zA-Z0-9_-]/g, '');
+    return `shared/${safeSpaceId}/wallet-qr-${safeAccountId}.${params.ext}`;
+  }
+  const safeUserId = params.userId.replace(/[^a-zA-Z0-9_-]/g, '');
+  return `personal/${safeUserId}/wallet-qr-${safeAccountId}.${params.ext}`;
+}
+
+/**
+ * Pure QR image compression strategy preserving razor-sharp QR contrast:
+ * 1) Cap longest edge at 1024px, encode WebP @ 0.85 (Safari PNG-fallback -> JPEG @ 0.85).
+ * 2) If output > 500 KB, retry once at 900px / 0.72.
+ * 3) Reject cleanly if still > 500 KB.
+ */
+export async function compressWalletQrWithEncoder(
+  sourceWidth: number,
+  sourceHeight: number,
+  encoder: ReceiptCanvasEncoder
+): Promise<CompressedReceiptResult> {
+  const pass1Dims = computeScaledDimensions(sourceWidth, sourceHeight, WALLET_QR_MAX_EDGE);
+  let chosenMime: ReceiptMimeType = 'image/webp';
+  let result = await encoder({
+    width: pass1Dims.width,
+    height: pass1Dims.height,
+    mime: 'image/webp',
+    quality: WALLET_QR_QUALITY,
+  });
+
+  if (!result || result.type !== 'image/webp') {
+    chosenMime = 'image/jpeg';
+    result = await encoder({
+      width: pass1Dims.width,
+      height: pass1Dims.height,
+      mime: 'image/jpeg',
+      quality: WALLET_QR_QUALITY,
+    });
+  }
+
+  if (!result || (result.type !== 'image/webp' && result.type !== 'image/jpeg')) {
+    throw new ReceiptCompressionError(
+      'ENCODE_FAILED',
+      'Could not process this QR image. Try a screenshot or PNG/JPG file.'
+    );
+  }
+
+  let finalDims = pass1Dims;
+  if (result.size > RECEIPT_HARD_LIMIT_BYTES) {
+    const pass2Dims = computeScaledDimensions(sourceWidth, sourceHeight, WALLET_QR_FALLBACK_EDGE);
+    const pass2 = await encoder({
+      width: pass2Dims.width,
+      height: pass2Dims.height,
+      mime: chosenMime,
+      quality: WALLET_QR_FALLBACK_QUALITY,
+    });
+    if (
+      pass2 &&
+      (pass2.type === 'image/webp' || pass2.type === 'image/jpeg') &&
+      pass2.size <= result.size
+    ) {
+      result = pass2;
+      finalDims = pass2Dims;
+    }
+  }
+
+  if (result.size > RECEIPT_HARD_LIMIT_BYTES) {
+    throw new ReceiptCompressionError(
+      'TOO_LARGE',
+      'This QR image is still over 500 KB after compression. Try cropping closer to the QR code.'
+    );
+  }
+
+  const finalMime: ReceiptMimeType = result.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  return {
+    blob: result.blob,
+    mime: finalMime,
+    ext: finalMime === 'image/webp' ? 'webp' : 'jpg',
+    bytes: result.size,
+    width: finalDims.width,
+    height: finalDims.height,
+  };
+}
+
+export async function compressWalletQrImage(file: Blob): Promise<CompressedReceiptResult> {
+  if (file.type && !file.type.startsWith('image/')) {
+    throw new ReceiptCompressionError('INVALID_IMAGE', 'Please choose an image file for your QR code.');
+  }
+  const decoded = await decodeImageSource(file);
+  try {
+    const canvas = document.createElement('canvas');
+    let lastWidth = 0;
+    let lastHeight = 0;
+    return await compressWalletQrWithEncoder(decoded.width, decoded.height, async (attempt) => {
+      if (
+        canvas.width !== attempt.width ||
+        canvas.height !== attempt.height ||
+        lastWidth !== attempt.width ||
+        lastHeight !== attempt.height
+      ) {
+        canvas.width = attempt.width;
+        canvas.height = attempt.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, attempt.width, attempt.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        decoded.draw(ctx, attempt.width, attempt.height);
+        lastWidth = attempt.width;
+        lastHeight = attempt.height;
+      }
+      return canvasToBlob(canvas, attempt.mime, attempt.quality);
+    });
+  } finally {
+    decoded.cleanup();
+  }
+}
+
 export function formatReceiptBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
   if (bytes < 1024) return `${Math.round(bytes)} B`;

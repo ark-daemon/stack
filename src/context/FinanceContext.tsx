@@ -115,6 +115,7 @@ import {
   stripReceiptMetadata,
 } from '../lib/receiptImage';
 import {deleteReceiptObjects} from '../lib/receiptStorage';
+import {sortAccountsByOrder} from '../lib/walletStats';
 import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
   MAX_PAYDAY_SPLIT_ITEMS,
@@ -620,6 +621,12 @@ interface FinanceContextValue {
   ) => Promise<{delta: number}>;
   archiveAccount: (account: Account, archived: boolean) => Promise<void>;
   deleteAccount: (account: Account) => Promise<void>;
+  reorderAccounts: (orderedIds: string[]) => Promise<void>;
+  toggleAccountExcludeFromTotal: (account: Account, exclude: boolean) => Promise<void>;
+  updateAccountQr: (
+    account: Account,
+    qr: {qrPath: string; qrBytes: number; qrMime: string} | null
+  ) => Promise<void>;
   savePocket: (input: PocketInput, existingId?: string) => Promise<void>;
   transferPocketFunds: (
     pocket: Pocket,
@@ -812,6 +819,9 @@ const FINANCE_ACTION_KEYS: (keyof FinanceActionsContextValue)[] = [
   'reconcileAccountBalance',
   'archiveAccount',
   'deleteAccount',
+  'reorderAccounts',
+  'toggleAccountExcludeFromTotal',
+  'updateAccountQr',
   'savePocket',
   'transferPocketFunds',
   'closePocketAndRefund',
@@ -1616,14 +1626,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [togetherSpace, user]);
 
   const accounts = useMemo<Account[]>(() => {
-    if (sharedAccounts.length === 0) return personalAccounts;
+    if (sharedAccounts.length === 0) return sortAccountsByOrder(personalAccounts);
     const mine = personalAccounts.map((a) => ({...a, scope: 'mine' as const}));
     const together = sharedAccounts.map((a) => ({
       ...a,
       scope: 'together' as const,
       spaceId: activeSpaceId,
     }));
-    return [...mine, ...together];
+    return sortAccountsByOrder([...mine, ...together]);
   }, [personalAccounts, sharedAccounts, activeSpaceId]);
 
   const transactions = useMemo<Transaction[]>(() => {
@@ -3366,6 +3376,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     async (account: Account) => {
       if (!user) return;
       if (account.ownerId !== user.uid) return;
+      if (account.qrPath) {
+        void deleteReceiptObjects({
+          paths: [account.qrPath],
+          useSupabase: Boolean(isSupabaseConfigured),
+        });
+      }
       if (account.scope === 'together' && togetherSpace) {
         const path = `spaces/${togetherSpace.id}/accounts/${account.id}`;
         try {
@@ -3389,6 +3405,87 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
     },
     [user, togetherSpace, pockets]
+  );
+
+  const reorderAccounts = useCallback(
+    async (orderedIds: string[]) => {
+      if (!user || orderedIds.length === 0) return;
+      const byId = new Map(accounts.map((a) => [a.id, a]));
+      try {
+        const batch = writeBatch(db);
+        let updated = 0;
+        orderedIds.forEach((id, index) => {
+          const acc = byId.get(id);
+          if (!acc || acc.ownerId !== user.uid) return;
+          const isShared = acc.scope === 'together' && Boolean(togetherSpace);
+          const ref = isShared
+            ? doc(db, 'spaces', togetherSpace!.id, 'accounts', acc.id)
+            : doc(db, 'users', user.uid, 'accounts', acc.id);
+          batch.update(ref, {sortOrder: index, updatedAt: serverTimestamp()});
+          updated += 1;
+        });
+        if (updated > 0) await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}/accounts/reorder`);
+      }
+    },
+    [user, accounts, togetherSpace]
+  );
+
+  const toggleAccountExcludeFromTotal = useCallback(
+    async (account: Account, exclude: boolean) => {
+      if (!user || account.ownerId !== user.uid) return;
+      const isShared = account.scope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/accounts/${account.id}`
+        : `users/${user.uid}/accounts/${account.id}`;
+      const ref = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'accounts', account.id)
+        : doc(db, 'users', user.uid, 'accounts', account.id);
+      try {
+        await updateDoc(ref, {
+          excludeFromTotal: exclude,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user, togetherSpace]
+  );
+
+  const updateAccountQr = useCallback(
+    async (
+      account: Account,
+      qr: {qrPath: string; qrBytes: number; qrMime: string} | null
+    ) => {
+      if (!user || account.ownerId !== user.uid) return;
+      const prevQrPath = account.qrPath;
+      const isShared = account.scope === 'together' && Boolean(togetherSpace);
+      const path = isShared
+        ? `spaces/${togetherSpace!.id}/accounts/${account.id}`
+        : `users/${user.uid}/accounts/${account.id}`;
+      const ref = isShared
+        ? doc(db, 'spaces', togetherSpace!.id, 'accounts', account.id)
+        : doc(db, 'users', user.uid, 'accounts', account.id);
+      try {
+        await updateDoc(ref, {
+          qrPath: qr ? qr.qrPath : null,
+          qrBytes: qr ? qr.qrBytes : null,
+          qrMime: qr ? qr.qrMime : null,
+          updatedAt: serverTimestamp(),
+        });
+        if (prevQrPath && prevQrPath !== qr?.qrPath) {
+          void deleteReceiptObjects({
+            paths: [prevQrPath],
+            useSupabase: Boolean(isSupabaseConfigured),
+          });
+        }
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user, togetherSpace]
   );
 
   const savePocket = useCallback(
@@ -7330,6 +7427,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       reconcileAccountBalance,
       archiveAccount,
       deleteAccount,
+      reorderAccounts,
+      toggleAccountExcludeFromTotal,
+      updateAccountQr,
       savePocket,
       transferPocketFunds,
       closePocketAndRefund,
@@ -7463,6 +7563,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       reconcileAccountBalance,
       archiveAccount,
       deleteAccount,
+      reorderAccounts,
+      toggleAccountExcludeFromTotal,
+      updateAccountQr,
       savePocket,
       transferPocketFunds,
       closePocketAndRefund,
@@ -7538,9 +7641,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const computedPartner =
       others.length === 0 ? null : others.length === 1 ? others[0] : `${others[0]} +${others.length - 1}`;
 
-    const effectiveAccounts = chosenSpace
-      ? devAccountsOverride ?? devFixture.accounts
-      : (devAccountsOverride ?? devFixture.accounts).filter((a) => a.scope !== 'together');
+    const effectiveAccounts = sortAccountsByOrder(
+      chosenSpace
+        ? devAccountsOverride ?? devFixture.accounts
+        : (devAccountsOverride ?? devFixture.accounts).filter((a) => a.scope !== 'together')
+    );
     const effectivePockets = devPocketsOverride ?? devFixture.pockets;
     const effectiveGoals = chosenSpace
       ? devGoalsOverride ?? devFixture.goals
@@ -8023,12 +8128,56 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         );
       },
       deleteAccount: async (account) => {
+        if (account.qrPath) {
+          void deleteReceiptObjects({paths: [account.qrPath], useSupabase: false});
+        }
         setDevAccountsOverride((prev) =>
           (prev ?? devFixture.accounts).filter((a) => a.id !== account.id)
         );
         setDevPocketsOverride((prev) =>
           (prev ?? devFixture.pockets).filter((p) => p.accountId !== account.id)
         );
+      },
+      reorderAccounts: async (orderedIds) => {
+        const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+        setDevAccountsOverride((prev) =>
+          sortAccountsByOrder(
+            (prev ?? devFixture.accounts).map((a) =>
+              orderMap.has(a.id) ? {...a, sortOrder: orderMap.get(a.id)!} : a
+            )
+          )
+        );
+      },
+      toggleAccountExcludeFromTotal: async (account, exclude) => {
+        setDevAccountsOverride((prev) =>
+          (prev ?? devFixture.accounts).map((a) =>
+            a.id === account.id ? {...a, excludeFromTotal: exclude} : a
+          )
+        );
+      },
+      updateAccountQr: async (account, qr) => {
+        const prevQrPath = account.qrPath;
+        setDevAccountsOverride((prev) =>
+          (prev ?? devFixture.accounts).map((a) => {
+            if (a.id !== account.id) return a;
+            if (!qr) {
+              const {qrPath: _p, qrBytes: _b, qrMime: _m, ...rest} = a;
+              void _p;
+              void _b;
+              void _m;
+              return rest;
+            }
+            return {
+              ...a,
+              qrPath: qr.qrPath,
+              qrBytes: qr.qrBytes,
+              qrMime: qr.qrMime,
+            };
+          })
+        );
+        if (prevQrPath && prevQrPath !== qr?.qrPath) {
+          void deleteReceiptObjects({paths: [prevQrPath], useSupabase: false});
+        }
       },
       reconcileAccountBalance: async (account, actualTotalBalance, note) => {
         const cleanActual = validateActualBalance(actualTotalBalance);
