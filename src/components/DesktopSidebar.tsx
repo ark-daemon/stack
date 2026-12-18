@@ -9,7 +9,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Globe2,
   Home,
   Landmark,
   Moon,
@@ -66,7 +65,6 @@ const MODULE_META: Record<TrackModuleKey, {label: string; icon: AppIcon}> = {
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
   loans: {label: 'Loans & OLA', icon: Landmark},
   insurance: {label: 'Insurance', icon: ShieldCheck},
-  forex: {label: 'Forex', icon: Globe2},
 };
 
 function readSidebarPrefs(): SidebarPrefs {
@@ -296,6 +294,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
         {/* Scalable Space Switcher Pill */}
         <button
           type="button"
+          data-tour="desktop-space-switcher"
           onClick={() => {
             triggerHaptic('selection');
             onOpenSpaceSwitcher();

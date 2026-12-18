@@ -14,7 +14,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Globe2,
   Home,
   IconContext,
   Info,
@@ -105,9 +104,6 @@ const PaydaySplitModal = lazy(() =>
 const TrackMoreModal = lazy(() =>
   import('./components/TrackMoreModal').then((m) => ({default: m.TrackMoreModal}))
 );
-const TransactionModal = lazy(() =>
-  import('./components/TransactionModal').then((m) => ({default: m.TransactionModal}))
-);
 const WelcomeNameModal = lazy(() =>
   import('./components/WelcomeNameModal').then((m) => ({default: m.WelcomeNameModal}))
 );
@@ -123,9 +119,6 @@ const CategoriesView = lazy(() =>
 );
 const CreditCardsView = lazy(() =>
   import('./views/CreditCardsView').then((m) => ({default: m.CreditCardsView}))
-);
-const ForexView = lazy(() =>
-  import('./views/ForexView').then((m) => ({default: m.ForexView}))
 );
 const GoalsView = lazy(() =>
   import('./views/GoalsView').then((m) => ({default: m.GoalsView}))
@@ -175,7 +168,6 @@ const MODULE_NAV_META: Record<
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
   loans: {label: 'Loans & OLA', icon: Landmark},
   insurance: {label: 'Insurance', icon: ShieldCheck},
-  forex: {label: 'Forex', icon: Globe2},
 };
 
 const PAGE_TITLES: Record<NavTab, string> = {
@@ -193,7 +185,6 @@ const PAGE_TITLES: Record<NavTab, string> = {
   credit_cards: 'Credit Cards',
   loans: 'Loans & OLA Payoff',
   insurance: 'Insurance',
-  forex: 'Forex Positions',
   settings: 'Settings',
 };
 
@@ -208,7 +199,6 @@ const SECONDARY_MOBILE_TABS = new Set<NavTab>([
   'credit_cards',
   'loans',
   'insurance',
-  'forex',
   'settings',
 ]);
 
@@ -236,7 +226,6 @@ const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'credit_cards',
   'loans',
   'insurance',
-  'forex',
   'settings',
 ]);
 
@@ -522,7 +511,6 @@ const TAB_PREFETCHERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
   credit_cards: () => import('./views/CreditCardsView'),
   loans: () => import('./views/LoansView'),
   insurance: () => import('./views/InsuranceView'),
-  forex: () => import('./views/ForexView'),
   settings: () => import('./views/SettingsView'),
 };
 
@@ -540,7 +528,6 @@ function prefetchQuickEntry() {
   if (quickEntryPrefetched) return;
   quickEntryPrefetched = true;
   void import('./components/QuickEntryModal');
-  void import('./components/TransactionModal');
 }
 
 const DesktopPrivacyButton: React.FC = React.memo(() => {
@@ -558,7 +545,7 @@ const DesktopPrivacyButton: React.FC = React.memo(() => {
           void togglePrivacyMode();
         }}
         aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-        className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border border-transparent hover:border-[var(--border-subtle)]"
+        className="inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:text-[#1E1D26] dark:hover:text-[#F2F2F3] border border-transparent hover:border-[var(--border-subtle)]"
       >
         <span className="icon-morph-stack">
           <span data-hidden={privacyMode ? undefined : 'true'}>
@@ -595,14 +582,14 @@ const DesktopBellButton: React.FC<{
         className={`relative inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-full border ${
           open
             ? 'bg-accent text-brand-ink border-brand-ink/20'
-            : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[#1B1B24] hover:text-[#1E1D26] dark:hover:text-[#F4F3FA] border-transparent hover:border-[var(--border-subtle)]'
+            : 'text-[#514E66] dark:text-[#9A9AA3] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:text-[#1E1D26] dark:hover:text-[#F2F2F3] border-transparent hover:border-[var(--border-subtle)]'
         }`}
       >
         <Bell className="h-[18px] w-[18px]" />
         {notificationAlertCount > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0B0B0D]"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0E0E0F]"
           >
             {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
           </span>
@@ -623,7 +610,7 @@ const MobilePrivacyButton: React.FC = React.memo(() => {
         void togglePrivacyMode();
       }}
       aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-      className="flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B3B3B8] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       <span className="icon-morph-stack">
         <span data-hidden={privacyMode ? undefined : 'true'}>
@@ -648,14 +635,14 @@ const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) =
         onOpen();
       }}
       aria-label="Open notifications"
-      className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B4ACC9] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B3B3B8] active:bg-[#EFEBFD] dark:active:bg-white/10"
     >
       <Bell className="h-[18px] w-[18px]" />
       {notificationAlertCount > 0 && (
         <span
           aria-hidden="true"
           data-mobile-bell-badge
-          className="pointer-events-none absolute top-1 right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F7FC] dark:ring-[#0B0B0F]"
+          className="pointer-events-none absolute top-1 right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F7FC] dark:ring-[#0E0E0F]"
         >
           {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
         </span>
@@ -674,7 +661,7 @@ const MobileMoreDueDot: React.FC = React.memo(() => {
   if (!hasDueSoon) return null;
   return (
     <span
-      className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#1C1438]"
+      className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#C84050] ring-2 ring-white dark:ring-[#18181A]"
       aria-hidden="true"
     />
   );
@@ -701,7 +688,7 @@ const MobileMoreToolBadge: React.FC<{tab: NavTab}> = React.memo(({tab}) => {
     );
   }
   return (
-    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#E9F7F1] dark:bg-[#143428] px-1.5 text-[10px] font-semibold tabular-nums text-[#1F7A5A] dark:text-[#4ADEA8]">
+    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-cf-pos-soft px-1.5 text-[10px] font-semibold tabular-nums text-cf-pos">
       {count}
     </span>
   );
@@ -722,7 +709,6 @@ const StakdShell: React.FC = () => {
     activeSpaceId,
     togetherSpace,
     activeModules,
-    usdToPhp,
   } = useFinanceUI();
   const {
     toggleTheme,
@@ -746,10 +732,8 @@ const StakdShell: React.FC = () => {
   // Modals & sheets
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [quickEntryInstant, setQuickEntryInstant] = useState(false);
-  const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
-  const [defaultTxType, setDefaultTxType] = useState<TransactionType>('expense');
-  const [defaultTxToAccountId, setDefaultTxToAccountId] = useState<string | undefined>(undefined);
+  const [defaultTxType, setDefaultTxType] = useState<TransactionType | undefined>(undefined);
   const [defaultTxAmount, setDefaultTxAmount] = useState<number | undefined>(undefined);
   const [defaultTxCurrency, setDefaultTxCurrency] = useState<CurrencyCode | undefined>(undefined);
 
@@ -931,7 +915,7 @@ const StakdShell: React.FC = () => {
     }
 
     const anyTourModalOpen =
-      quickEntryOpen || txModalOpen || accountModalOpen || trackMoreOpen;
+      quickEntryOpen || accountModalOpen || trackMoreOpen;
 
     if (anyTourModalOpen) {
       wasPausedModalOpenRef.current = true;
@@ -949,25 +933,81 @@ const StakdShell: React.FC = () => {
     }, 180);
 
     return () => window.clearTimeout(timer);
-  }, [pausedTour, quickEntryOpen, txModalOpen, accountModalOpen, trackMoreOpen]);
+  }, [pausedTour, quickEntryOpen, accountModalOpen, trackMoreOpen]);
 
-  const navigateTo = useCallback((tab: NavTab) => {
+  const historyDepthRef = useRef(0);
+
+  const applyTabNavigation = useCallback(
+    (tab: NavTab, pushHistory: boolean) => {
+      const current = activeTabRef.current;
+      if (tab === current) {
+        window.scrollTo({top: 0, behavior: 'smooth'});
+        return;
+      }
+      tabScrollMapRef.current.set(current, window.scrollY);
+      if (!SECONDARY_MOBILE_TABS.has(current)) {
+        setPreviousTab(current);
+      }
+      setActiveTab(tab);
+      if (pushHistory && typeof window !== 'undefined') {
+        try {
+          const nextDepth = historyDepthRef.current + 1;
+          historyDepthRef.current = nextDepth;
+          window.history.pushState({stakdTab: tab, stakdDepth: nextDepth}, '', window.location.href);
+        } catch {
+          // ignore history errors in restricted environments
+        }
+      }
+      const savedY = tabScrollMapRef.current.get(tab) ?? 0;
+      window.requestAnimationFrame(() => {
+        window.scrollTo({top: savedY, behavior: 'instant' as ScrollBehavior});
+      });
+    },
+    []
+  );
+
+  // Sync browser history & Android system back gesture with in-app tab navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const curState = window.history.state as {stakdTab?: NavTab; stakdDepth?: number} | null;
+      if (!curState?.stakdTab) {
+        window.history.replaceState({stakdTab: activeTabRef.current, stakdDepth: 0}, '', window.location.href);
+        historyDepthRef.current = 0;
+      } else if (typeof curState.stakdDepth === 'number') {
+        historyDepthRef.current = curState.stakdDepth;
+      }
+    } catch {
+      // ignore history errors
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state as {stakdTab?: NavTab; stakdDepth?: number} | null;
+      const targetTab = state?.stakdTab && state.stakdTab in PAGE_TITLES ? state.stakdTab : 'overview';
+      historyDepthRef.current = typeof state?.stakdDepth === 'number' ? state.stakdDepth : 0;
+      applyTabNavigation(targetTab, false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [applyTabNavigation]);
+
+  const navigateTo = useCallback(
+    (tab: NavTab) => {
+      triggerHaptic('selection');
+      applyTabNavigation(tab, true);
+    },
+    [applyTabNavigation]
+  );
+
+  const handleNavigateBack = useCallback(() => {
     triggerHaptic('selection');
-    const current = activeTabRef.current;
-    if (tab === current) {
-      window.scrollTo({top: 0, behavior: 'smooth'});
+    if (typeof window !== 'undefined' && historyDepthRef.current > 0) {
+      window.history.back();
       return;
     }
-    tabScrollMapRef.current.set(current, window.scrollY);
-    if (!SECONDARY_MOBILE_TABS.has(current)) {
-      setPreviousTab(current);
-    }
-    setActiveTab(tab);
-    const savedY = tabScrollMapRef.current.get(tab) ?? 0;
-    window.requestAnimationFrame(() => {
-      window.scrollTo({top: savedY, behavior: 'instant' as ScrollBehavior});
-    });
-  }, []);
+    const fallback = SECONDARY_MOBILE_TABS.has(previousTab) ? 'overview' : previousTab;
+    applyTabNavigation(fallback, false);
+  }, [previousTab, applyTabNavigation]);
 
   const handleTogglePrivacy = useCallback(() => {
     triggerHaptic('selection');
@@ -982,7 +1022,6 @@ const StakdShell: React.FC = () => {
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
     quickEntryOpen ||
-    txModalOpen ||
     catModalOpen ||
     holdingModalOpen ||
     accountModalOpen ||
@@ -1078,6 +1117,11 @@ const StakdShell: React.FC = () => {
       return;
     }
     triggerHaptic('impact');
+    setEditingTx(null);
+    setDefaultTxType(undefined);
+    setDefaultTxAmount(undefined);
+    setDefaultTxCurrency(undefined);
+    setQuickEntryTransferPreset(null);
     setQuickEntryInstant(false);
     setQuickEntryOpen(true);
   }, [handlePauseForTourAction]);
@@ -1090,22 +1134,14 @@ const StakdShell: React.FC = () => {
     setTourOpen(true);
   }, []);
 
-  const openManualTransaction = useCallback(() => {
-    setEditingTx(null);
-    setDefaultTxType('expense');
-    setDefaultTxToAccountId(undefined);
-    setDefaultTxAmount(undefined);
-    setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
-  }, []);
-
   const openManualWithType = useCallback((type: TransactionType) => {
     setEditingTx(null);
     setDefaultTxType(type);
-    setDefaultTxToAccountId(undefined);
     setDefaultTxAmount(undefined);
     setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
+    setQuickEntryTransferPreset(null);
+    setQuickEntryInstant(false);
+    setQuickEntryOpen(true);
   }, []);
 
   const [quickEntryTransferPreset, setQuickEntryTransferPreset] = useState<{
@@ -1115,41 +1151,30 @@ const StakdShell: React.FC = () => {
 
   const openTransferModal = useCallback(
     (preset?: {toAccountId?: string; amount?: number; currency?: CurrencyCode}) => {
-      if (preset?.toAccountId) {
-        setQuickEntryTransferPreset({
-          toAccountId: preset.toAccountId,
-          currency: preset.currency,
-        });
-        setQuickEntryInstant(false);
-        setQuickEntryOpen(true);
-        return;
-      }
       setEditingTx(null);
       setDefaultTxType('transfer');
-      setDefaultTxToAccountId(preset?.toAccountId);
       setDefaultTxAmount(preset?.amount);
       setDefaultTxCurrency(preset?.currency);
-      setTxModalOpen(true);
+      setQuickEntryTransferPreset(
+        preset?.toAccountId
+          ? {toAccountId: preset.toAccountId, currency: preset.currency}
+          : null
+      );
+      setQuickEntryInstant(false);
+      setQuickEntryOpen(true);
     },
     []
   );
 
   const openEditTransaction = useCallback((tx: Transaction) => {
     setEditingTx(tx);
-    setDefaultTxToAccountId(undefined);
+    setDefaultTxType(undefined);
     setDefaultTxAmount(undefined);
     setDefaultTxCurrency(undefined);
-    setTxModalOpen(true);
+    setQuickEntryTransferPreset(null);
+    setQuickEntryInstant(false);
+    setQuickEntryOpen(true);
   }, []);
-
-  const handleFilterByMerchant = useCallback(
-    (merchantName: string) => {
-      setTxModalOpen(false);
-      setLedgerInitialSearch(merchantName);
-      navigateTo('transactions');
-    },
-    [navigateTo]
-  );
 
   const openNewCategory = useCallback(() => {
     setEditingCat(null);
@@ -1204,7 +1229,6 @@ const StakdShell: React.FC = () => {
     triggerHaptic('selection');
     const nextIdx = pausedTour.resumeStepIdx;
     setQuickEntryOpen(false);
-    setTxModalOpen(false);
     setAccountModalOpen(false);
     setTrackMoreOpen(false);
     setNotificationsOpen(false);
@@ -1281,22 +1305,24 @@ const StakdShell: React.FC = () => {
         data-scrolled="false"
         className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
       >
-        <div className="h-[56px] px-safe flex items-center justify-between gap-2">
+        <div className="h-[54px] px-safe flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {showMobileBackHeader ? (
               <button
                 type="button"
-                onClick={() => navigateTo(SECONDARY_MOBILE_TABS.has(previousTab) ? 'overview' : previousTab)}
+                data-mobile-back-btn
+                onClick={handleNavigateBack}
                 aria-label="Go back"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl pr-2 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl -ml-1 px-2 text-sm font-medium text-[#111820] dark:text-[#F2F2F3] active:opacity-75"
               >
-                <ArrowLeft className="h-4.5 w-4.5 shrink-0 text-brand-ink" />
-                <span className="truncate font-display">{PAGE_TITLES[activeTab]}</span>
+                <ArrowLeft className="h-[18px] w-[18px] shrink-0 text-brand-ink" />
+                <span>Back</span>
               </button>
             ) : (
               <>
                 <button
                   type="button"
+                  data-mobile-brand-mark
                   onClick={() => {
                     if (activeTab !== 'overview') navigateTo('overview');
                     else window.scrollTo({top: 0, behavior: 'smooth'});
@@ -1305,19 +1331,23 @@ const StakdShell: React.FC = () => {
                   className="flex items-center gap-1.5 shrink-0 active:opacity-80"
                 >
                   <StakdMark className="h-7 w-7 shrink-0" />
-                  <span className="text-[9px] font-medium lowercase tracking-[0.04em] text-[#7A778C] dark:text-[#8E8C9B]">
+                  <span className="font-display text-[17px] font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F2F2F3] leading-none">
+                    Stakd
+                  </span>
+                  <span className="rounded-full bg-[#EFEBFD] dark:bg-white/[0.08] px-1.5 py-[2px] text-[9px] font-semibold lowercase tracking-[0.03em] text-brand-ink dark:text-[#C5BAFC] leading-none">
                     beta
                   </span>
                 </button>
                 <button
                   type="button"
+                  data-tour="mobile-space-switcher"
                   title={togetherSpace ? togetherSpace.name : 'Personal (Just Me)'}
                   onClick={() => {
                     triggerHaptic('selection');
                     setSpaceSwitcherOpen(true);
                   }}
                   aria-label="Switch space"
-                  className="glass-pill-chip inline-flex min-h-[40px] min-w-0 max-w-full sm:max-w-[196px] overflow-hidden items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-semibold text-[#34364A] dark:text-[#E5E3F5]"
+                  className="glass-pill-chip inline-flex min-h-[36px] min-w-0 max-w-[132px] sm:max-w-[196px] overflow-hidden items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E5EA]"
                 >
                   {togetherSpace ? (
                     <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
@@ -1331,7 +1361,7 @@ const StakdShell: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-1 pr-0.5 shrink-0">
+          <div className="flex items-center -mr-1.5 shrink-0">
             <MobilePrivacyButton />
             <MobileBellButton onOpen={handleOpenNotifications} />
           </div>
@@ -1376,7 +1406,7 @@ const StakdShell: React.FC = () => {
                 }}
                 className="overflow-hidden"
               >
-                <div className="mb-6 rounded-3xl bg-[#E6E6FA] dark:bg-[#21203B] border border-[#DDD5FE] dark:border-[#372B63] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="mb-5 rounded-3xl bg-[#E6E6FA] dark:bg-[var(--surface-card)] border border-[#DDD5FE] dark:border-brand-ink/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <Users className="h-5 w-5 shrink-0 text-brand-ink mt-0.5" />
                     <div>
@@ -1489,7 +1519,6 @@ const StakdShell: React.FC = () => {
                 {activeTab === 'credit_cards' && <CreditCardsView />}
                 {activeTab === 'loans' && <LoansView />}
                 {activeTab === 'insurance' && <InsuranceView />}
-                {activeTab === 'forex' && <ForexView />}
                 {activeTab === 'settings' && (
                   <SettingsView
                     onOpenTrackMore={handleOpenTrackMoreModal}
@@ -1602,14 +1631,14 @@ const StakdShell: React.FC = () => {
         open={mobileMoreOpen}
         onClose={() => setMobileMoreOpen(false)}
         title="Plan & Tools"
-        subtitle={`USD/PHP ₱${usdToPhp.toFixed(2)} · ${togetherSpace ? togetherSpace.name : 'Personal'}`}
+        subtitle={togetherSpace ? togetherSpace.name : 'Personal'}
         maxWidthClass="sm:max-w-[540px] md:max-w-[540px] md:mx-auto"
         footer={
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleToggleTheme}
-              className="min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[#1E1E28] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+              className="min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -1623,7 +1652,7 @@ const StakdShell: React.FC = () => {
               className={`min-h-[46px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition ${
                 activeTab === 'settings'
                   ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                  : 'bg-[#F7F7FA] dark:bg-[#1E1E28] border border-[#15102A]/[0.07] dark:border-white/[0.08] text-[#111820] dark:text-[#F1F5F9]'
+                  : 'bg-[#F7F7FA] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] text-[#111820] dark:text-[#F1F5F9]'
               }`}
             >
               <Settings className="h-4 w-4" />
@@ -1680,7 +1709,7 @@ const StakdShell: React.FC = () => {
                     className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 ${
                       !togetherSpace
                         ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                     }`}
                   >
                     <User className="h-3.5 w-3.5 shrink-0" />
@@ -1700,7 +1729,7 @@ const StakdShell: React.FC = () => {
                         className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 last:odd:col-span-2 ${
                           isSelected
                             ? 'border-brand-ink bg-accent text-brand-ink'
-                            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                         }`}
                       >
                         <Users className="h-3.5 w-3.5 shrink-0" />
@@ -1731,7 +1760,7 @@ const StakdShell: React.FC = () => {
                     className={`min-h-[50px] flex items-center justify-between gap-1.5 rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium transition min-w-0 ${
                       active
                         ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                        : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
+                        : 'bg-[#F7F7FA] dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
                     }`}
                   >
                     <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -1779,7 +1808,7 @@ const StakdShell: React.FC = () => {
                       className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition last:odd:col-span-2 ${
                         active
                           ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                          : 'bg-[#F7F7FA] dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
+                          : 'bg-[#F7F7FA] dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
@@ -1795,10 +1824,10 @@ const StakdShell: React.FC = () => {
                   setMobileMoreOpen(false);
                   setTrackMoreOpen(true);
                 }}
-                className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-sm font-medium text-brand-ink transition"
+                className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-sm font-medium text-brand-ink transition"
               >
                 <Plus className="h-4 w-4" />
-                <span>Add Portfolio, Cards, Loans, Insurance or Forex</span>
+                <span>Add Portfolio, Cards, Loans or Insurance</span>
               </button>
             )}
           </div>
@@ -1825,7 +1854,7 @@ const StakdShell: React.FC = () => {
             className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
               !togetherSpace
                 ? 'border-brand-ink bg-accent text-brand-ink'
-                : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9]'
+                : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9]'
             }`}
           >
             <span className="flex items-center gap-3 min-w-0">
@@ -1853,8 +1882,8 @@ const StakdShell: React.FC = () => {
                   }}
                   className={`no-press w-full min-h-[52px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     isSelected
-                      ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9]'
+                      ? 'border-brand-ink bg-accent text-brand-ink'
+                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9]'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -1875,7 +1904,7 @@ const StakdShell: React.FC = () => {
                 setSpaceSwitcherOpen(false);
                 navigateTo('settings');
               }}
-              className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#1C1C21] transition"
+              className="mt-2 w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F7F7FA] dark:hover:bg-[#2A2B2E] transition"
             >
               <Settings className="h-3.5 w-3.5" />
               {spaces.length > 0 ? 'Manage spaces & invites' : 'Create or join a shared space'}
@@ -1889,13 +1918,19 @@ const StakdShell: React.FC = () => {
           <QuickEntryModal
             open={quickEntryOpen}
             instant={quickEntryInstant}
+            editing={editingTx}
+            defaultType={defaultTxType}
+            defaultAmount={defaultTxAmount}
             defaultTransferToAccountId={quickEntryTransferPreset?.toAccountId}
-            defaultCurrency={quickEntryTransferPreset?.currency}
+            defaultCurrency={quickEntryTransferPreset?.currency ?? defaultTxCurrency}
             onClose={() => {
               setQuickEntryOpen(false);
+              setEditingTx(null);
+              setDefaultTxType(undefined);
+              setDefaultTxAmount(undefined);
+              setDefaultTxCurrency(undefined);
               setQuickEntryTransferPreset(null);
             }}
-            onOpenManualForm={openManualTransaction}
             onOpenManageRoutines={() => {
               setQuickEntryOpen(false);
               setReopenQuickEntryAfterRoutine(true);
@@ -1924,19 +1959,6 @@ const StakdShell: React.FC = () => {
           <PaydaySplitModal
             open={paydaySplitOpen}
             onClose={() => setPaydaySplitOpen(false)}
-          />
-        </LazyModalGate>
-        <LazyModalGate open={txModalOpen}>
-          <TransactionModal
-            open={txModalOpen}
-            editing={editingTx}
-            defaultMonthKey={selectedMonth}
-            defaultType={defaultTxType}
-            defaultToAccountId={defaultTxToAccountId}
-            defaultAmount={defaultTxAmount}
-            defaultCurrency={defaultTxCurrency}
-            onFilterByMerchant={handleFilterByMerchant}
-            onClose={() => setTxModalOpen(false)}
           />
         </LazyModalGate>
         <LazyModalGate open={catModalOpen}>
@@ -2010,7 +2032,7 @@ const StakdShell: React.FC = () => {
                   : FLUID_SPRINGS.disclosure
               }
               style={{transformOrigin: 'top center'}}
-              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[var(--surface-card)]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
             >
               <Compass className="h-4 w-4 text-brand-ink shrink-0" />
               <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">

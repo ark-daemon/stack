@@ -8,7 +8,7 @@ import {
   X,
 } from './icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import {FLUID_SPRINGS, MOTION_EASINGS} from '../lib/fluidPhysics';
+import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {
   LIVE_TOUR_STEPS,
@@ -59,8 +59,12 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
   const safeIdx = Math.max(0, Math.min(LIVE_TOUR_STEPS.length - 1, stepIndex));
   const [direction, setDirection] = useState<1 | -1>(1);
   const [spotBox, setSpotBox] = useState<TargetBox | null>(null);
-  const [viewport, setViewport] = useState({w: 1280, h: 800});
-  const [cardHeight, setCardHeight] = useState(310);
+  const [viewport, setViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? {w: window.innerWidth, h: window.innerHeight}
+      : {w: 1280, h: 800}
+  );
+  const [cardHeight, setCardHeight] = useState(290);
   const [jumpOpen, setJumpOpen] = useState(false);
 
   const prefersReduced = useReducedMotion();
@@ -88,10 +92,15 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
     }
   }, [open]);
 
-  // Navigate workspace view for steps that showcase a specific screen
-  useEffect(() => {
-    if (!open || !step.tab) return;
-    onNavigateRef.current(step.tab);
+  // Navigate workspace view for steps that showcase a specific screen and reset scroll instantly
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (typeof window !== 'undefined') {
+      window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+    }
+    if (step.tab) {
+      onNavigateRef.current(step.tab);
+    }
   }, [open, safeIdx, step.tab]);
 
   // Resolve and measure the active button on both desktop and mobile
@@ -117,6 +126,14 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       return tryFind(primarySel) ?? tryFind(secondarySel);
     };
 
+    let observedTarget: HTMLElement | null = null;
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            scheduleMeasure();
+          })
+        : null;
+
     const measure = () => {
       const nextW = window.innerWidth;
       const nextH = window.innerHeight;
@@ -125,11 +142,17 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       if (cardRef.current) {
         const h = cardRef.current.getBoundingClientRect().height;
         if (h > 0) {
-          setCardHeight((prev) => (Math.abs(prev - h) < 0.5 ? prev : h));
+          setCardHeight((prev) => (Math.abs(prev - h) < 2 ? prev : h));
         }
       }
 
       const el = resolveTarget();
+      if (resizeObserver && el !== observedTarget) {
+        if (observedTarget) resizeObserver.unobserve(observedTarget);
+        observedTarget = el;
+        if (el) resizeObserver.observe(el);
+      }
+
       if (!el) {
         setSpotBox((prev) => (prev === null ? prev : null));
         return;
@@ -139,11 +162,15 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       const computedRadius = parseFloat(window.getComputedStyle(el).borderRadius) || 14;
       const pad = 6;
       const isCircular = computedRadius >= Math.min(r.width, r.height) / 2 - 1;
+      const rawLeft = Math.max(4, r.left - pad);
+      const rawTop = Math.max(4, r.top - pad);
+      const maxWidth = Math.max(24, nextW - rawLeft - 4);
+      const maxHeight = Math.max(24, nextH - rawTop - 4);
       const nextBox: TargetBox = {
-        top: Math.max(4, r.top - pad),
-        left: Math.max(4, r.left - pad),
-        width: r.width + pad * 2,
-        height: r.height + pad * 2,
+        top: rawTop,
+        left: rawLeft,
+        width: Math.min(r.width + pad * 2, maxWidth),
+        height: Math.min(r.height + pad * 2, maxHeight),
         radius: isCircular
           ? (Math.min(r.width, r.height) + pad * 2) / 2
           : Math.min(22, computedRadius + 4),
@@ -165,7 +192,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
 
     const initialEl = resolveTarget();
     if (initialEl) {
-      initialEl.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
+      initialEl.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant' as ScrollBehavior});
     }
 
     let rafId = 0;
@@ -177,9 +204,20 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       });
     };
 
+    if (resizeObserver) {
+      resizeObserver.observe(document.documentElement);
+      if (cardRef.current) resizeObserver.observe(cardRef.current);
+    }
+
     measure();
-    const t1 = window.setTimeout(measure, 120);
-    const t2 = window.setTimeout(measure, 320);
+    const t1 = window.setTimeout(() => {
+      const targetAfterNav = resolveTarget();
+      if (targetAfterNav) {
+        targetAfterNav.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant' as ScrollBehavior});
+      }
+      measure();
+    }, 90);
+    const t2 = window.setTimeout(measure, 240);
 
     window.addEventListener('resize', scheduleMeasure);
     window.addEventListener('scroll', scheduleMeasure, {capture: true, passive: true});
@@ -188,6 +226,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('scroll', scheduleMeasure, true);
     };
@@ -234,14 +273,18 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
 
   const callout: CalloutPosition = (() => {
     const margin = 14;
-    const gap = 16;
+    const gap = 14;
     const isDesktop = viewport.w >= 1024;
+    // Keep mobile tour card cleanly clear of the floating bottom dock & Safari home indicator
+    const bottomSafe = isDesktop ? margin : 92;
     const cardW = isDesktop ? 376 : Math.min(360, viewport.w - margin * 2);
-    const estH = Math.min(cardHeight, viewport.h - margin * 2);
+    const maxUsableH = Math.max(180, viewport.h - margin - bottomSafe);
+    const estH = Math.min(cardHeight, maxUsableH);
+    const maxTop = Math.max(margin, viewport.h - estH - bottomSafe);
 
     if (!spotBox) {
       return {
-        top: Math.max(margin, viewport.h - estH - 28),
+        top: Math.max(margin, Math.min(maxTop, (viewport.h - bottomSafe - estH) / 2)),
         left: Math.max(margin, (viewport.w - cardW) / 2),
         width: cardW,
         placement: 'center',
@@ -251,6 +294,19 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
 
     const targetCenterX = spotBox.left + spotBox.width / 2;
     const targetCenterY = spotBox.top + spotBox.height / 2;
+    const targetBottom = spotBox.top + spotBox.height;
+
+    // On mobile viewports, keep the callout rock-steady in one of two predictable slots
+    // (pinned cleanly above the bottom dock when target is upper-half, or cleanly below the top bar when target is lower-half)
+    if (!isDesktop) {
+      const centeredLeft = Math.max(margin, (viewport.w - cardW) / 2);
+      const caretOffset = Math.max(24, Math.min(cardW - 24, targetCenterX - centeredLeft));
+      if (targetCenterY > viewport.h * 0.55) {
+        const top = Math.max(margin, Math.min(maxTop, Math.min(spotBox.top - estH - gap, 72)));
+        return {top, left: centeredLeft, width: cardW, placement: 'top', caretOffset};
+      }
+      return {top: maxTop, left: centeredLeft, width: cardW, placement: 'center', caretOffset};
+    }
 
     if (
       isDesktop &&
@@ -259,24 +315,35 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
     ) {
       const left = spotBox.left + spotBox.width + gap;
       const rawTop = targetCenterY - estH / 2;
-      const top = Math.max(margin, Math.min(viewport.h - estH - margin, rawTop));
+      const top = Math.max(margin, Math.min(maxTop, rawTop));
       const caretOffset = Math.max(24, Math.min(estH - 24, targetCenterY - top));
       return {top, left, width: cardW, placement: 'right', caretOffset};
     }
 
-    if (spotBox.top > viewport.h / 2) {
-      const top = Math.max(margin, spotBox.top - estH - gap);
-      const rawLeft = targetCenterX - cardW / 2;
-      const left = Math.max(margin, Math.min(viewport.w - cardW - margin, rawLeft));
-      const caretOffset = Math.max(24, Math.min(cardW - 24, targetCenterX - left));
-      return {top, left, width: cardW, placement: 'top', caretOffset};
-    }
-
-    const top = Math.min(viewport.h - estH - margin, spotBox.top + spotBox.height + gap);
+    const spaceBelow = viewport.h - bottomSafe - (targetBottom + gap);
+    const spaceAbove = spotBox.top - gap - margin;
     const rawLeft = targetCenterX - cardW / 2;
     const left = Math.max(margin, Math.min(viewport.w - cardW - margin, rawLeft));
     const caretOffset = Math.max(24, Math.min(cardW - 24, targetCenterX - left));
-    return {top, left, width: cardW, placement: 'bottom', caretOffset};
+
+    if (spaceBelow >= estH || (spaceBelow >= spaceAbove && spaceBelow >= 170)) {
+      const top = Math.max(margin, Math.min(maxTop, targetBottom + gap));
+      return {top, left, width: cardW, placement: 'bottom', caretOffset};
+    }
+
+    if (spaceAbove >= estH || spaceAbove >= 170) {
+      const top = Math.max(margin, Math.min(maxTop, spotBox.top - estH - gap));
+      return {top, left, width: cardW, placement: 'top', caretOffset};
+    }
+
+    // Large target occupies most of mobile viewport — dock callout cleanly at the bottom safe band
+    return {
+      top: maxTop,
+      left: Math.max(margin, (viewport.w - cardW) / 2),
+      width: cardW,
+      placement: 'center',
+      caretOffset: cardW / 2,
+    };
   })();
 
   const StepIcon = step.icon;
@@ -444,72 +511,59 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
             />
           )}
 
-          {/* Anchored Floating Tour Callout Card */}
+          {/* Anchored Floating Tour Callout Card (instant deterministic top/left placement so Next/Finish never drift mid-click) */}
           <motion.aside
             ref={cardRef}
+            data-tour-overlay
             role="dialog"
             aria-modal="false"
             aria-label={`Interactive Tour: ${step.title}`}
-            initial={
-              prefersReduced
-                ? {opacity: 0, x: callout.left, y: callout.top}
-                : {
-                    opacity: 0,
-                    scale: 0.93,
-                    x: callout.left + calloutOrigin.enterX,
-                    y: callout.top + calloutOrigin.enterY,
-                  }
-            }
-            animate={{
-              opacity: 1,
-              scale: 1,
-              x: callout.left,
-              y: callout.top,
+            initial={{opacity: 0}}
+            animate={{opacity: 1}}
+            exit={{opacity: 0}}
+            transition={{duration: 0.12, ease: MOTION_EASINGS.easeOut}}
+            style={{
+              top: Math.round(callout.top),
+              left: Math.round(callout.left),
+              width: Math.round(callout.width),
+              transformOrigin: calloutOrigin.transformOrigin,
             }}
-            exit={
-              prefersReduced
-                ? {opacity: 0}
-                : {
-                    opacity: 0,
-                    scale: 0.93,
-                    x: callout.left + calloutOrigin.enterX,
-                    y: callout.top + calloutOrigin.enterY,
-                  }
-            }
-            transition={
-              prefersReduced
-                ? {duration: 0.12}
-                : {type: 'spring', stiffness: 380, damping: 32}
-            }
-            style={{width: callout.width, transformOrigin: calloutOrigin.transformOrigin}}
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto fixed top-0 left-0 z-[50] rounded-[24px] bg-white dark:bg-[#141417] border border-brand-ink/25 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
+            className="pointer-events-auto fixed z-[50] max-h-[calc(100dvh-108px)] rounded-[24px] bg-white dark:bg-[var(--surface-card)] border border-brand-ink/25 shadow-[0_24px_64px_-12px_rgba(20,14,48,0.42)] dark:shadow-[0_28px_76px_-12px_rgba(0,0,0,0.82)]"
           >
             {callout.placement === 'right' && (
               <span
                 aria-hidden="true"
                 style={{top: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -left-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#141417] border-l border-b border-brand-ink/25"
+                className="pointer-events-none absolute -left-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[var(--surface-card)] border-l border-b border-brand-ink/25"
               />
             )}
             {callout.placement === 'bottom' && (
               <span
                 aria-hidden="true"
                 style={{left: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -top-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#141417] border-l border-t border-brand-ink/25"
+                className="pointer-events-none absolute -top-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[var(--surface-card)] border-l border-t border-brand-ink/25"
               />
             )}
             {callout.placement === 'top' && (
               <span
                 aria-hidden="true"
                 style={{left: callout.caretOffset - 7}}
-                className="pointer-events-none absolute -bottom-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[#141417] border-r border-b border-brand-ink/25"
+                className="pointer-events-none absolute -bottom-[7px] h-3.5 w-3.5 rotate-45 rounded-[2px] bg-white dark:bg-[var(--surface-card)] border-r border-b border-brand-ink/25"
               />
             )}
 
-            <div className="overflow-hidden rounded-[24px]">
-              {/* Interactive Segmented Step Pills */}
-              <div className="px-4 sm:px-5 pt-3.5 flex items-center gap-1.5" role="tablist" aria-label="Tour progress">
+            <div className="overflow-y-auto overscroll-contain max-h-[calc(100dvh-110px)] rounded-[24px]">
+              {/* Compact Segmented Progress Bar (no role="tab" so coarse-pointer min-h rules never blow segments into giant circles) */}
+              <div
+                data-tour-progress-bar
+                role="progressbar"
+                aria-label="Tour progress"
+                aria-valuemin={1}
+                aria-valuemax={LIVE_TOUR_STEPS.length}
+                aria-valuenow={safeIdx + 1}
+                className="px-4 sm:px-5 pt-2.5 flex items-center gap-1.5"
+              >
                 {LIVE_TOUR_STEPS.map((item, idx) => {
                   const visited = idx <= safeIdx;
                   const active = idx === safeIdx;
@@ -517,21 +571,27 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                     <button
                       key={item.id}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
                       aria-label={`Jump to step ${idx + 1}: ${item.title}`}
+                      aria-current={active ? 'step' : undefined}
                       onClick={() => goToStep(idx)}
-                      className={`h-1.5 flex-1 rounded-full transition-colors duration-150 ${
-                        visited
-                          ? 'bg-brand-track'
-                          : 'bg-[#ECE8F8] dark:bg-[#231E3A] hover:bg-[#D5CCF0] dark:hover:bg-[#322B50]'
-                      }`}
-                    />
+                      className="no-press group flex-1 py-1.5 !min-h-0 flex items-center focus-visible:outline-none"
+                    >
+                      <span
+                        data-tour-progress-segment
+                        className={`block h-1.5 w-full rounded-full transition-colors duration-150 ${
+                          active
+                            ? 'bg-brand-track'
+                            : visited
+                              ? 'bg-brand-track/55'
+                              : 'bg-[#ECE8F8] dark:bg-white/[0.12] group-hover:bg-[#D5CCF0] dark:group-hover:bg-white/[0.22]'
+                        }`}
+                      />
+                    </button>
                   );
                 })}
               </div>
 
-              <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-1.5 space-y-3">
                 {/* Header Row */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -546,7 +606,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           aria-expanded={jumpOpen}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#E6E6FA] dark:bg-[#21203B] px-2 py-0.5 text-[11px] font-semibold text-brand-ink hover:bg-[#EAE3FF] dark:hover:bg-[#2C244E] transition"
                         >
-                          <span className="tabular-nums">
+                          <span data-tour-step-label className="tabular-nums">
                             Step {safeIdx + 1} of {LIVE_TOUR_STEPS.length}
                           </span>
                           <ChevronDown
@@ -556,12 +616,12 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                           />
                         </button>
                         {step.shortcut && (
-                          <kbd className="desktop-kbd-only rounded border border-[#E2E0EC] dark:border-[#26262C] bg-[#F7F7FA] dark:bg-[#0E0E11] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
+                          <kbd className="desktop-kbd-only rounded border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F7F7FA] dark:bg-[var(--surface-input)] px-1.5 py-0.5 font-mono text-[10px] text-[#514E66] dark:text-[#A39EB8]">
                             {step.shortcut}
                           </kbd>
                         )}
                       </div>
-                      <h3 className="mt-0.5 font-display text-base font-semibold text-[#141224] dark:text-[#F3F2FA] truncate">
+                      <h3 className="mt-0.5 font-display text-base font-semibold text-[#141224] dark:text-[#F3F2FA] leading-snug">
                         {step.title}
                       </h3>
                     </div>
@@ -571,7 +631,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Close interactive tour"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#76728C] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#141224] dark:hover:text-white transition"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#76728C] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#141224] dark:hover:text-white transition"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -587,7 +647,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                       transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                       style={{transformOrigin: 'top left'}}
                     >
-                      <div className="max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-1.5 space-y-0.5">
+                      <div className="max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-1.5 space-y-0.5">
                         {LIVE_TOUR_STEPS.map((item, idx) => {
                           const Icon = item.icon;
                           const active = idx === safeIdx;
@@ -599,7 +659,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                               className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium transition ${
                                 active
                                   ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                                  : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                                  : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                               }`}
                             >
                               <span className="flex items-center gap-2 min-w-0">
@@ -617,59 +677,56 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                   )}
                 </AnimatePresence>
 
-                {/* Directional Step Copy */}
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.div
-                    key={step.id}
-                    initial={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * 10}}
-                    animate={prefersReduced ? {opacity: 1} : {opacity: 1, x: 0}}
-                    exit={prefersReduced ? {opacity: 0} : {opacity: 0, x: direction * -8}}
-                    transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
-                    className="space-y-2.5"
-                  >
-                    <p className="text-[13px] text-[#3F4B59] dark:text-[#B4C0CE] leading-relaxed">
-                      {step.body}
-                    </p>
+                {/* Directional Step Copy (single-render fade without popLayout dual-height jitter) */}
+                <motion.div
+                  key={step.id}
+                  initial={prefersReduced ? false : {opacity: 0, x: direction * 6}}
+                  animate={{opacity: 1, x: 0}}
+                  transition={{duration: 0.12, ease: MOTION_EASINGS.easeOut}}
+                  className="space-y-2.5"
+                >
+                  <p className="text-[13px] text-[#3F4B59] dark:text-[#B4C0CE] leading-relaxed">
+                    {step.body}
+                  </p>
 
-                    <div className="flex items-start gap-2 rounded-xl bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2 text-xs text-[#514E66] dark:text-[#9AA8B6] leading-relaxed">
-                      <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-ink" />
-                      <span>{step.tip}</span>
-                    </div>
+                  <div className="flex items-start gap-2 rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2 text-xs text-[#514E66] dark:text-[#9AA8B6] leading-relaxed">
+                    <Check className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-ink" />
+                    <span>{step.tip}</span>
+                  </div>
 
-                    {step.actionLabel && step.actionType && (
-                      <div className="space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={handleActionClick}
-                          className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
-                            actionDone
-                              ? 'border-[#1F7A5A]/30 bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                              : 'border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-brand-ink'
-                          }`}
-                        >
-                          {actionDone ? (
-                            <Check className="h-3.5 w-3.5" />
-                          ) : (
-                            <Compass className="h-3.5 w-3.5" />
-                          )}
-                          <span>
-                            {actionDone ? `${step.actionLabel} again` : step.actionLabel}
-                          </span>
-                          {actionDone && (
-                            <span className="ml-1 rounded-full bg-[#1F7A5A]/15 px-1.5 py-0.5 text-[10px]">
-                              Tried
-                            </span>
-                          )}
-                        </button>
-                        {step.pausesTourOnAction && (
-                          <p className="text-center text-[11px] text-[#738291] dark:text-[#8A99A8]">
-                            Opens live. The tour continues automatically when you close it.
-                          </p>
+                  {step.actionLabel && step.actionType && (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={handleActionClick}
+                        className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
+                          actionDone
+                            ? 'border-cf-pos/30 bg-cf-pos-soft text-cf-pos'
+                            : 'border-brand-ink/25 bg-[#E6E6FA] dark:bg-[#21203B] hover:bg-[#E9E2FF] dark:hover:bg-[#2C234F] text-brand-ink'
+                        }`}
+                      >
+                        {actionDone ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Compass className="h-3.5 w-3.5" />
                         )}
-                      </div>
-                    )}
-                  </motion.div>
-                </AnimatePresence>
+                        <span>
+                          {actionDone ? `${step.actionLabel} again` : step.actionLabel}
+                        </span>
+                        {actionDone && (
+                          <span className="ml-1 rounded-full bg-current/15 px-1.5 py-0.5 text-[10px]">
+                            Tried
+                          </span>
+                        )}
+                      </button>
+                      {step.pausesTourOnAction && (
+                        <p className="text-center text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                          Opens live. The tour continues automatically when you close it.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
 
                 {/* Footer Controls */}
                 <div className="pt-2.5 border-t border-[#15102A]/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-2">
@@ -677,7 +734,7 @@ export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
                     type="button"
                     disabled={isFirst}
                     onClick={() => goToStep(safeIdx - 1)}
-                    className="min-h-[36px] inline-flex items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#514E66] dark:text-[#A39EB8] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-35 transition"
+                    className="min-h-[36px] inline-flex items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#514E66] dark:text-[#A39EB8] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-35 transition"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>Back</span>

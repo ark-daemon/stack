@@ -33,7 +33,9 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null);
   const [rendered, setRendered] = useState(open);
-  const [entered, setEntered] = useState(false);
+  const renderedRef = useRef(open);
+  renderedRef.current = rendered;
+  const [entered, setEntered] = useState(open);
   const [settled, setSettled] = useState(false);
   const [coords, setCoords] = useState<PopoverLayout | null>(null);
 
@@ -125,12 +127,13 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       setSettled(false);
       updatePosition();
 
-      if (!rendered) {
+      if (!renderedRef.current) {
+        renderedRef.current = true;
         setRendered(true);
         setEntered(false);
       }
 
-      // Kick CSS transition on next frame (reverses seamlessly from live values if interrupting close)
+      // Kick CSS transition on next frame without cancelling on rendered state change
       enterRafRef.current = window.requestAnimationFrame(() => {
         enterRafRef.current = null;
         updatePosition();
@@ -139,7 +142,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       return;
     }
 
-    if (!rendered) return;
+    if (!renderedRef.current) return;
 
     // Closing: immediately start reversible CSS transition & drop pointer-events on frame 0
     setSettled(false);
@@ -158,9 +161,10 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       lastChildrenRef.current = null;
       lastCoordsRef.current = null;
       setCoords(null);
+      renderedRef.current = false;
       setRendered(false);
     }, POPOVER_EXIT_MS + 25);
-  }, [open, rendered, anchorRef, clearTimers, updatePosition]);
+  }, [open, anchorRef, clearTimers, updatePosition]);
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -197,6 +201,16 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     };
 
     const vv = window.visualViewport;
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => handleReposition())
+        : null;
+    if (resizeObserver && anchorRef.current) {
+      resizeObserver.observe(anchorRef.current);
+      if (anchorRef.current.parentElement) {
+        resizeObserver.observe(anchorRef.current.parentElement);
+      }
+    }
     document.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', handleReposition);
@@ -206,6 +220,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
 
     return () => {
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       document.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', handleReposition);
@@ -271,7 +286,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       } as React.CSSProperties}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`flex flex-col overflow-hidden rounded-[22px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] ${className}`}
+      className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#232426] border border-[#15102A]/[0.10] dark:border-white/[0.14] shadow-[var(--shadow-elevated)] ${className}`}
     >
       {open ? children : lastChildrenRef.current}
     </div>,

@@ -1,5 +1,5 @@
 import React from 'react';
-import {type AppIcon, CreditCard, Globe2, Landmark, ShieldCheck, TrendingUp} from './icons';
+import {type AppIcon, CreditCard, Landmark, ShieldCheck, TrendingUp} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {TRACK_MODULES, type NavTab, type TrackModuleKey} from '../types/finance';
 import {SheetModal} from './SheetModal';
@@ -15,7 +15,6 @@ const MODULE_ICONS: Record<TrackModuleKey, AppIcon> = {
   credit_cards: CreditCard,
   loans: Landmark,
   insurance: ShieldCheck,
-  forex: Globe2,
 };
 
 export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
@@ -31,7 +30,6 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
     creditCards,
     loans,
     insurancePolicies,
-    forexPositions,
   } = useFinance();
 
   const countByModule: Record<TrackModuleKey, number> = {
@@ -41,7 +39,6 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
     credit_cards: creditCards.length,
     loans: loans.length,
     insurance: insurancePolicies.length,
-    forex: forexPositions.length,
   };
 
   return (
@@ -59,7 +56,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
           return (
             <div
               key={mod.key}
-              className="rounded-2xl bg-[#F5F4FA] dark:bg-[#1B1B24] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4 space-y-2.5"
+              className="rounded-2xl bg-[#F5F4FA] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4 space-y-2.5"
             >
               {/* Top header row: icon + title + accessible switch so descriptions span full width */}
               <div className="flex items-center justify-between gap-3">
@@ -68,7 +65,7 @@ export const TrackMoreModal: React.FC<TrackMoreModalProps> = ({
                     className={`icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                       isActive
                         ? 'bg-[#E6E6FA] dark:bg-[#241B47] text-brand-ink'
-                        : 'bg-white dark:bg-[#13131A] text-[#5B586B] dark:text-[#9895A8]'
+                        : 'bg-white dark:bg-[var(--surface-card)] text-[#5B586B] dark:text-[#9895A8]'
                     }`}
                   >
                     <Icon className="h-5 w-5" weight="duotone" />

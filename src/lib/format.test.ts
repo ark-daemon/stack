@@ -5,9 +5,11 @@ import {
   formatCalendarCompact,
   formatCurrency,
   formatFxRate,
+  formatGlanceableTodaySubline,
   formatPossessiveName,
   formatShortMonthYear,
   formatTimeLabel,
+  getContextualGreeting,
   getGreeting,
   getInitials,
   shiftIsoDate,
@@ -81,6 +83,46 @@ test('getGreeting rotates naturally across time of day and payday mode', () => {
   assert.equal(getGreeting(new Date(2026, 11, 6, 19, 0)), 'Good evening');
   assert.equal(getGreeting(new Date(2026, 11, 6, 23, 0)), 'Late night');
   assert.equal(getGreeting(new Date(2026, 11, 6, 14, 0), {isPayday: true}), 'Payday mode');
+});
+
+test('getContextualGreeting handles strict payday overrides, Friday/weekend, and deterministic slots', () => {
+  // Dec 15 2026 is Tuesday
+  assert.equal(
+    getContextualGreeting('Sam', new Date(2026, 11, 15, 9, 0), {isExactPayday: true}),
+    'Happy payday, Sam'
+  );
+  assert.equal(
+    getContextualGreeting('Sam', new Date(2026, 11, 14, 9, 0), {isPaydayTomorrow: true}),
+    'Payday tomorrow, Sam'
+  );
+  // Dec 18 2026 is Friday
+  assert.equal(
+    getContextualGreeting('Sam', new Date(2026, 11, 18, 10, 0)),
+    'Happy Friday, Sam'
+  );
+  // Dec 19 2026 is Saturday
+  assert.equal(
+    getContextualGreeting('Sam', new Date(2026, 11, 19, 10, 0)),
+    'Easy weekend, Sam'
+  );
+  // Deterministic weekday morning/late night
+  const tueMorning1 = getContextualGreeting('Sam', new Date(2026, 11, 15, 9, 0));
+  const tueMorning2 = getContextualGreeting('Sam', new Date(2026, 11, 15, 10, 30));
+  assert.equal(tueMorning1, tueMorning2);
+  assert.ok(
+    ['Good morning, Sam', 'Fresh start, Sam', 'Morning check-in, Sam'].includes(tueMorning1)
+  );
+  const lateNight = getContextualGreeting('Sam', new Date(2026, 11, 15, 23, 15));
+  assert.ok(['Late night, Sam', 'Still up, Sam?', 'Quiet night, Sam'].includes(lateNight));
+
+  assert.equal(
+    formatGlanceableTodaySubline(new Date(2026, 11, 18, 10, 0), {daysUntilPayday: 12}),
+    'Fri, Dec 18 · Payday in 12d'
+  );
+  assert.equal(
+    formatGlanceableTodaySubline(new Date(2026, 11, 15, 10, 0), {isExactPayday: true}),
+    'Tue, Dec 15 · Payday today'
+  );
 });
 
 test('normalizeHexColor validates 3-char, 6-char, and fallback hex strings', () => {

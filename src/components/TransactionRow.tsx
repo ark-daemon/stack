@@ -1,0 +1,535 @@
+import React from 'react';
+import {
+  ArrowLeftRight,
+  Gift,
+  MoreVertical,
+  Scale,
+  StickyNote,
+  Wallet,
+  X,
+} from './icons';
+import {CategoryIcon} from './CategoryIcon';
+import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
+import {MoneyText} from './MoneyText';
+import {Tooltip} from './Tooltip';
+import {type FxRatesMap} from '../lib/fx';
+import {isBalanceAdjustmentTransaction, resolveTransactionBaseAmount} from '../lib/ledgerEngine';
+import {
+  formatCurrency,
+  formatShortDate,
+  formatTimeLabel,
+  getAvatarColorClass,
+  getInitials,
+} from '../lib/format';
+import {triggerHaptic} from '../lib/haptics';
+import {
+  CATEGORY_COLOR_META,
+  type BudgetCategory,
+  type CurrencyCode,
+  type Transaction,
+} from '../types/finance';
+
+export interface TransactionRowProps {
+  tx: Transaction;
+  category?: BudgetCategory;
+  displayAccountName?: string;
+  displayToAccountName?: string;
+  displayCategoryName?: string;
+  currency: CurrencyCode;
+  fxRates: FxRatesMap;
+  privacyMode: boolean;
+  density?: 'comfortable' | 'compact';
+  togetherSpaceName?: string;
+  showMemberAvatar?: boolean;
+  actorName?: string;
+  queryTokens?: string[];
+  selectedTags?: string[];
+  notePreviewOpen?: boolean;
+  menuOpen?: boolean;
+  onSelect: (tx: Transaction) => void;
+  onActionClick: (e: React.MouseEvent<HTMLButtonElement>, tx: Transaction) => void;
+  actionAriaLabel?: string;
+  actionHasMenu?: boolean;
+  onTagClick?: (tag: string) => void;
+  onToggleNotePreview?: () => void;
+}
+
+const HighlightTokens: React.FC<{text: string; tokens?: string[]}> = React.memo(
+  ({text, tokens}) => {
+    if (!tokens || tokens.length === 0 || !text) return <>{text}</>;
+    const escaped = tokens
+      .filter(Boolean)
+      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (escaped.length === 0) return <>{text}</>;
+    const re = new RegExp(`(${escaped.join('|')})`, 'gi');
+    const parts = text.split(re);
+    return (
+      <>
+        {parts.map((part, idx) =>
+          idx % 2 === 1 ? (
+            <mark
+              key={idx}
+              className="rounded bg-[#E6E0FF] dark:bg-[#9B87F5]/30 px-0.5 text-inherit"
+            >
+              {part}
+            </mark>
+          ) : (
+            <React.Fragment key={idx}>{part}</React.Fragment>
+          )
+        )}
+      </>
+    );
+  }
+);
+HighlightTokens.displayName = 'HighlightTokens';
+
+export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
+  ({
+    tx,
+    category,
+    displayAccountName,
+    displayToAccountName,
+    displayCategoryName,
+    currency,
+    fxRates,
+    privacyMode,
+    density = 'comfortable',
+    togetherSpaceName,
+    showMemberAvatar = false,
+    actorName = 'You',
+    queryTokens,
+    selectedTags,
+    notePreviewOpen = false,
+    menuOpen = false,
+    onSelect,
+    onActionClick,
+    actionAriaLabel,
+    actionHasMenu = false,
+    onTagClick,
+    onToggleNotePreview,
+  }) => {
+    const tone = category ? CATEGORY_COLOR_META[category.color] : CATEGORY_COLOR_META.slate;
+    const txCurr = tx.currency ?? currency;
+    const isTransfer = tx.type === 'transfer';
+    const isReconciliation = isBalanceAdjustmentTransaction(tx);
+    const isIncome = tx.type === 'income';
+    const isCompact = density === 'compact';
+
+    const txFee =
+      tx.type === 'expense'
+        ? tx.fee && tx.fee > 0
+          ? tx.fee
+          : 0
+        : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
+          ? tx.transferFee
+          : 0;
+    const txCashback =
+      tx.type === 'expense' && tx.cashback && tx.cashback > 0 ? tx.cashback : 0;
+
+    const txTimeLabel = formatTimeLabel(tx.time, tx.createdAt);
+    const exactDateTime = txTimeLabel
+      ? `${formatShortDate(tx.date)} · ${txTimeLabel}`
+      : formatShortDate(tx.date);
+
+    const hasNote = Boolean(tx.note && tx.note.trim().length > 0);
+    const txTags = (tx.tags ?? []).filter(Boolean);
+    const visibleTags = txTags.slice(0, 2);
+    const overflowTags = Math.max(0, txTags.length - 2);
+    const resolvedWallet = displayAccountName ?? tx.accountName ?? '';
+    const resolvedToWallet = displayToAccountName ?? tx.toAccountName ?? '';
+    const resolvedCategory = displayCategoryName ?? tx.categoryName ?? '';
+
+    const showMerchantLogo =
+      !isReconciliation && !isTransfer && hasMerchantLogo(tx.merchant);
+
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        data-tx-row={tx.id}
+        data-unified-tx-row={tx.id}
+        data-tx-density={density}
+        onClick={() => onSelect(tx)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(tx);
+          }
+        }}
+        className={`no-press group w-full rounded-2xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] transition-colors cursor-pointer ${
+          isCompact ? 'px-2.5 py-2' : 'px-2.5 sm:px-3 py-2.5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2.5 min-w-0">
+          {/* Left: Merchant/Category Icon + Title/Note + Wallet & #Tags */}
+          <div
+            className={`flex items-center min-w-0 flex-1 overflow-hidden ${
+              isCompact ? 'gap-2' : 'gap-2.5 sm:gap-3'
+            }`}
+          >
+            {showMerchantLogo ? (
+              <MerchantLogo
+                name={tx.merchant}
+                color={category?.color ?? 'slate'}
+                size={isCompact ? 'xs' : 'sm'}
+                className={isCompact ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 sm:h-10 sm:w-10 rounded-xl'}
+                fallbackIcon={category?.icon ?? 'layers'}
+              />
+            ) : (
+              <div
+                className={`icon-squircle ${
+                  isCompact ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 sm:h-10 sm:w-10 rounded-xl'
+                } flex shrink-0 items-center justify-center ${
+                  isReconciliation
+                    ? 'bg-[#EFEBFD] dark:bg-[var(--surface-elevated)] text-brand-ink'
+                    : isTransfer
+                      ? 'bg-cf-pos-soft text-cf-pos'
+                      : isIncome
+                        ? 'bg-cf-pos-soft text-cf-pos'
+                        : `${tone.bg} ${tone.text}`
+                }`}
+              >
+                {isReconciliation ? (
+                  <Scale className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} weight="duotone" />
+                ) : isTransfer ? (
+                  <ArrowLeftRight
+                    className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+                    weight="duotone"
+                  />
+                ) : (
+                  <CategoryIcon
+                    icon={category?.icon ?? 'layers'}
+                    className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+                  />
+                )}
+              </div>
+            )}
+
+            {isCompact ? (
+              <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">
+                <p
+                  dir="auto"
+                  title={tx.merchant}
+                  className="truncate min-w-0 shrink-0 max-w-[70%] sm:max-w-[58%] text-[13px] font-medium text-[#111820] dark:text-[#F2F2F3]"
+                >
+                  <HighlightTokens text={tx.merchant} tokens={queryTokens} />
+                </p>
+                {hasNote && (
+                  <span
+                    title={tx.note}
+                    data-tx-note-icon={tx.id}
+                    className="shrink-0 text-[#738291] dark:text-[#8E8F94]"
+                  >
+                    <StickyNote className="h-3 w-3" />
+                  </span>
+                )}
+                {isReconciliation && (
+                  <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-brand-ink">
+                    Balance Adj
+                  </span>
+                )}
+                <span className="hidden sm:inline truncate min-w-0 flex-1 text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                  {isTransfer ? (
+                    tx.merchant.includes('→') ? (
+                      <>· Transfer</>
+                    ) : (
+                      <>
+                        · <HighlightTokens text={resolvedWallet || 'Account'} tokens={queryTokens} />
+                        {' → '}
+                        <HighlightTokens text={resolvedToWallet || 'Account'} tokens={queryTokens} />
+                      </>
+                    )
+                  ) : (
+                    <>
+                      {resolvedCategory && (
+                        <>
+                          · <HighlightTokens text={resolvedCategory} tokens={queryTokens} />
+                        </>
+                      )}
+                      {resolvedWallet && (
+                        <>
+                          {' · '}
+                          <HighlightTokens text={resolvedWallet} tokens={queryTokens} />
+                        </>
+                      )}
+                    </>
+                  )}
+                </span>
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1 overflow-hidden">
+                {/* Title + Note Indicator */}
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <p
+                    dir="auto"
+                    title={tx.merchant}
+                    className="truncate min-w-0 text-[13px] sm:text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]"
+                  >
+                    <HighlightTokens text={tx.merchant} tokens={queryTokens} />
+                  </p>
+
+                  {isReconciliation && (
+                    <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink">
+                      Balance Adj
+                    </span>
+                  )}
+
+                  {hasNote && (
+                    <span data-no-swipe="true" className="relative inline-flex shrink-0">
+                      <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
+                        {onToggleNotePreview ? (
+                          <button
+                            type="button"
+                            aria-label="Preview note"
+                            aria-expanded={notePreviewOpen}
+                            data-note-trigger={tx.id}
+                            data-tx-note-icon={tx.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerHaptic('selection');
+                              onToggleNotePreview();
+                            }}
+                            className={`flex h-5 w-5 items-center justify-center rounded-md ${
+                              notePreviewOpen
+                                ? 'bg-accent text-brand-ink'
+                                : 'text-[#738291] dark:text-[#8E8F94] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[var(--surface-elevated)]'
+                            }`}
+                          >
+                            <StickyNote className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span
+                            data-tx-note-icon={tx.id}
+                            className="inline-flex h-4 w-4 items-center justify-center text-[#738291] dark:text-[#8E8F94]"
+                          >
+                            <StickyNote className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </Tooltip>
+                    </span>
+                  )}
+                </div>
+
+                {/* Meta Line: Wallet Name + Compact #Tag Pills */}
+                <div className="mt-0.5 flex items-center gap-1.5 min-w-0 overflow-hidden text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  <span
+                    title={
+                      isTransfer
+                        ? tx.merchant.includes('→')
+                          ? 'Transfer'
+                          : `${resolvedWallet || 'Account'} → ${resolvedToWallet || 'Account'}`
+                        : resolvedWallet || resolvedCategory || 'Uncategorized'
+                    }
+                    className="inline-flex items-center gap-1 min-w-0 truncate"
+                  >
+                    {!isTransfer && resolvedWallet && (
+                      <Wallet className="h-2.5 w-2.5 shrink-0 opacity-65" />
+                    )}
+                    <span className="truncate">
+                      {isTransfer ? (
+                        tx.merchant.includes('→') ? (
+                          <>
+                            Transfer
+                            {tx.scope === 'together' && togetherSpaceName
+                              ? ` · ${togetherSpaceName}`
+                              : ''}
+                          </>
+                        ) : (
+                          <>
+                            <HighlightTokens
+                              text={resolvedWallet || 'Account'}
+                              tokens={queryTokens}
+                            />
+                            {' → '}
+                            <HighlightTokens
+                              text={resolvedToWallet || 'Account'}
+                              tokens={queryTokens}
+                            />
+                          </>
+                        )
+                      ) : (
+                        <>
+                          <HighlightTokens
+                            text={resolvedWallet || resolvedCategory || 'Uncategorized'}
+                            tokens={queryTokens}
+                          />
+                          {tx.scope === 'together' && togetherSpaceName
+                            ? ` · ${togetherSpaceName}`
+                            : ''}
+                        </>
+                      )}
+                    </span>
+                  </span>
+
+                  {visibleTags.map((tag) =>
+                    onTagClick ? (
+                      <button
+                        key={tag}
+                        type="button"
+                        data-no-swipe="true"
+                        data-tx-tag={tag}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTagClick(tag);
+                        }}
+                        title={`#${tag}`}
+                        className={`shrink-0 max-w-[92px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                          selectedTags?.includes(tag.toLowerCase())
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-brand-ink hover:bg-accent'
+                        }`}
+                      >
+                        #<HighlightTokens text={tag} tokens={queryTokens} />
+                      </button>
+                    ) : (
+                      <span
+                        key={tag}
+                        data-tx-tag={tag}
+                        title={`#${tag}`}
+                        className="shrink-0 max-w-[92px] truncate rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink"
+                      >
+                        #{tag}
+                      </span>
+                    )
+                  )}
+                  {overflowTags > 0 && (
+                    <span className="shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#9A9AA3]">
+                      +{overflowTags}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Colored Amount + Exact Date & Time Underneath + Cashback Indicator + Quiet ⋮ Action */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="text-right">
+              <p
+                data-tx-amount
+                data-tx-type={tx.type}
+                className={`${
+                  isCompact ? 'text-[13px]' : 'text-[13px] sm:text-sm'
+                } font-semibold tabular-nums leading-tight ${
+                  isReconciliation
+                    ? 'text-[#6E6C7A] dark:text-[#9A9AA3]'
+                    : isIncome
+                      ? 'text-cf-pos'
+                      : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                }`}
+              >
+                <MoneyText
+                  value={`${isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(
+                    tx.amount,
+                    txCurr,
+                    {masked: privacyMode}
+                  )}`}
+                />
+              </p>
+
+              {!isCompact && (
+                <>
+                  <div
+                    data-tx-datetime
+                    className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#8E8F94]"
+                  >
+                    {txCurr !== currency && !privacyMode && (
+                      <span
+                        className="hidden sm:inline"
+                        title={tx.fxRateSource ? `Locked FX (${tx.fxRateSource})` : 'Converted'}
+                      >
+                        ≈{' '}
+                        <MoneyText
+                          value={formatCurrency(
+                            resolveTransactionBaseAmount(tx, currency, fxRates),
+                            currency
+                          )}
+                        />{' '}
+                        ·
+                      </span>
+                    )}
+                    {txFee > 0 && (
+                      <span className="hidden sm:inline">
+                        <MoneyText
+                          value={`+${formatCurrency(txFee, txCurr, {masked: privacyMode})}`}
+                        />{' '}
+                        fee ·
+                      </span>
+                    )}
+                    {showMemberAvatar && (
+                      <span
+                        title={actorName}
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(
+                          actorName
+                        )}`}
+                      >
+                        {getInitials(actorName)}
+                      </span>
+                    )}
+                    <span className="whitespace-nowrap">{exactDateTime}</span>
+                  </div>
+
+                  {txCashback > 0 && (
+                    <div
+                      data-tx-cashback
+                      className="mt-0.5 flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-cf-pos"
+                    >
+                      <Gift className="h-2.5 w-2.5 shrink-0" />
+                      <MoneyText
+                        value={`+${formatCurrency(txCashback, txCurr, {masked: privacyMode})}`}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="relative shrink-0" data-no-swipe="true">
+              <button
+                type="button"
+                data-row-menu-btn={tx.id}
+                aria-label={actionAriaLabel ?? `Edit ${tx.merchant}`}
+                aria-expanded={actionHasMenu ? menuOpen : undefined}
+                aria-haspopup={actionHasMenu ? 'menu' : undefined}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerHaptic('selection');
+                  onActionClick(e, tx);
+                }}
+                className={`flex items-center justify-center rounded-lg text-[#738291] dark:text-[#8E8F94] hover:bg-accent hover:text-brand-ink transition-colors ${
+                  isCompact ? 'h-6 w-6' : 'h-7 w-7'
+                }`}
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Optional tap-to-preview note card */}
+        {hasNote && notePreviewOpen && onToggleNotePreview && (
+          <div
+            data-no-swipe="true"
+            data-note-preview={tx.id}
+            onClick={(e) => e.stopPropagation()}
+            className="mt-2 ml-10 flex items-start justify-between gap-2 rounded-xl border border-brand-ink/15 bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2 text-xs text-[#4E5D6C] dark:text-[#CBD5E1]"
+          >
+            <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1">
+              <HighlightTokens text={tx.note} tokens={queryTokens} />
+            </p>
+            <button
+              type="button"
+              aria-label="Close note preview"
+              onClick={onToggleNotePreview}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+
+TransactionRow.displayName = 'TransactionRow';

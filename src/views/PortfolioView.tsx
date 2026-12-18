@@ -576,7 +576,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       )}
 
       {/* Historical Net Worth Spotlight Hero Chart + Headline + Timeframe Switcher */}
-      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-7 space-y-4 sm:space-y-5">
+      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
@@ -635,7 +635,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
         </div>
 
-        <div className="h-48 sm:h-64 w-full">
+        <div data-networth-chart-box className="h-60 sm:h-80 w-full">
           <Suspense
             fallback={
               <div
@@ -723,7 +723,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <div className="surface-card rounded-[24px] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink">
+              <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6E6FA] dark:bg-[var(--surface-elevated)] text-brand-ink">
                 <Landmark className="h-4 w-4" weight="duotone" />
               </span>
               <div className="min-w-0">
@@ -753,7 +753,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </span>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)]">
             <div
               className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
               style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.liquidPct)) / 100})`}}
@@ -795,7 +795,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               </span>
             </div>
 
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21]">
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)]">
               <div
                 className="h-full w-full origin-left rounded-full bg-[#2563A8] dark:bg-[#75B4F8] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
                 style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.marketablePct)) / 100})`}}
@@ -841,7 +841,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </span>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)]">
             <div
               className="h-full w-full origin-left rounded-full bg-[#B87318] dark:bg-[#F0B95B] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
               style={{transform: `scaleX(${Math.min(100, Math.max(0, breakdown.lockedPct)) / 100})`}}
@@ -856,7 +856,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           Breakdown
         </h2>
         <div className="surface-card rounded-[28px] overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
+          <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">Assets</span>
             <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
               <MoneyText value={fmt(breakdown.totalAssets)} />
@@ -879,7 +879,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         size="sm"
                       />
                     ) : row.kind === 'forex' && row.foreignCurrency ? (
-                      <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F0FE] dark:bg-[#1C1C21]">
+                      <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F0FE] dark:bg-[var(--surface-elevated)]">
                         <CurrencyFlag code={row.foreignCurrency} size="md" />
                       </span>
                     ) : (
@@ -910,7 +910,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[#0E0E11] border-y border-[#111820]/[0.06] dark:border-white/[0.06]">
+          <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-y border-[#111820]/[0.06] dark:border-white/[0.06]">
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
               Liabilities
             </span>
@@ -973,7 +973,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <h2 className="text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Portfolio &amp; Investments
                 </h2>
-                <span className="rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <span className="rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
                   {portfolioSummary.count}{' '}
                   {portfolioSummary.count === 1 ? 'position' : 'positions'}
                 </span>
@@ -998,7 +998,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenAddHolding('stocks')}
-              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] whitespace-nowrap transition"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] whitespace-nowrap transition"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Position
@@ -1031,7 +1031,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               </span>
             </div>
 
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C1C21] gap-0.5">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[var(--surface-elevated)] gap-0.5">
               {portfolioSummary.slices.map((s) => (
                 <div
                   key={s.assetClass}

@@ -297,25 +297,25 @@ export const LoansView: React.FC = () => {
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-8">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Loans &amp; OLA Payoff
             </h1>
-            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Track monthly or twice-a-month installments, ranked by due date or highest fee
-            </p>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => openModal()}
-            className="btn-primary inline-flex min-h-[40px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span>Add Loan</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => openModal()}
+              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Add Loan</span>
+            </button>
+          </div>
+          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+            Track monthly or twice-a-month installments, ranked by due date or highest fee
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -408,7 +408,7 @@ export const LoansView: React.FC = () => {
               </p>
             </div>
 
-            <div className="md:col-span-2 min-w-0 rounded-2xl bg-white/75 dark:bg-[#0D0D11] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4">
+            <div className="md:col-span-2 min-w-0 rounded-2xl bg-white/75 dark:bg-[var(--surface-recessed)] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Extra Monthly Payoff Simulator (Highest Fee First)
@@ -544,7 +544,7 @@ export const LoansView: React.FC = () => {
                           </span>
                         )}
                         {matchedSpace && (
-                          <span className="shrink-0 rounded-full bg-[#F2F0FE] dark:bg-[#1B1B20] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#514E66] dark:text-[#9A9AA3]">
+                          <span className="shrink-0 rounded-full bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#514E66] dark:text-[#9A9AA3]">
                             {matchedSpace.name}
                           </span>
                         )}
@@ -566,7 +566,7 @@ export const LoansView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openModal(loan)}
-                    className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                    className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                     aria-label={`Edit ${loan.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -712,7 +712,7 @@ export const LoansView: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     Cancel
                   </button>
@@ -761,7 +761,7 @@ export const LoansView: React.FC = () => {
                     className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
                       name === p.name
                         ? 'border-brand-ink bg-primary text-primary-foreground'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[var(--surface-card)] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                     }`}
                   >
                     <AccountLogo name={p.name} institution={p.provider} size="xs" />
@@ -780,7 +780,7 @@ export const LoansView: React.FC = () => {
                 </button>
               </div>
               {selectedPresetHint && (
-                <p className="rounded-xl bg-[#F2F0FE] dark:bg-[#141417] border border-[#15102A]/[0.06] dark:border-white/[0.07] px-3 py-1.5 text-[11px] text-[#4A4668] dark:text-[#9A9AA3]">
+                <p className="rounded-xl bg-[#F2F0FE] dark:bg-[var(--surface-card)] border border-[#15102A]/[0.06] dark:border-white/[0.07] px-3 py-1.5 text-[11px] text-[#4A4668] dark:text-[#9A9AA3]">
                   {selectedPresetHint}
                 </p>
               )}
@@ -794,7 +794,7 @@ export const LoansView: React.FC = () => {
                 maxWidth={340}
                 className="p-2"
               >
-                <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
                   <input
                     ref={loanSearchInputRef}
@@ -850,7 +850,7 @@ export const LoansView: React.FC = () => {
                           className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                             active
                               ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
@@ -904,7 +904,7 @@ export const LoansView: React.FC = () => {
                 maxLength={LIMITS.ACCOUNT_NAME_MAX}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -916,7 +916,7 @@ export const LoansView: React.FC = () => {
                 maxLength={LIMITS.INSTITUTION_MAX}
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -1016,7 +1016,7 @@ export const LoansView: React.FC = () => {
                   placeholder="15000"
                   value={remainingBalance}
                   onChange={(e) => setRemainingBalance(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
@@ -1042,7 +1042,7 @@ export const LoansView: React.FC = () => {
                   placeholder="2500"
                   value={monthlyInstallment}
                   onChange={(e) => setMonthlyInstallment(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-8 pr-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
               {paymentFrequency === 'twice_monthly' && parseFloat(monthlyInstallment) > 0 && (
@@ -1089,7 +1089,7 @@ export const LoansView: React.FC = () => {
                   max="600"
                   value={remainingMonths}
                   onChange={(e) => setRemainingMonths(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141417] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F4F4F6] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-card)] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F4F4F6] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             )}
@@ -1107,7 +1107,7 @@ export const LoansView: React.FC = () => {
                   placeholder="2.59"
                   value={monthlyFeePercent}
                   onChange={(e) => setMonthlyFeePercent(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-3.5 pr-8 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-3.5 pr-8 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#738291] dark:text-[#8E8E9A]">
                   %
@@ -1125,7 +1125,7 @@ export const LoansView: React.FC = () => {
                 max="31"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             {paymentFrequency === 'twice_monthly' && (
@@ -1140,7 +1140,7 @@ export const LoansView: React.FC = () => {
                   max="31"
                   value={secondDueDay}
                   onChange={(e) => setSecondDueDay(e.target.value)}
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 tabular-nums text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             )}
@@ -1156,7 +1156,7 @@ export const LoansView: React.FC = () => {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Auto-debit from payroll account"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
           <InlineFormError message={formError} />
@@ -1198,7 +1198,7 @@ export const LoansView: React.FC = () => {
                 placeholder="0.00"
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
-                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             {payLoan && (
@@ -1221,7 +1221,7 @@ export const LoansView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPayAmount(String(payLoan.remainingBalance))}
-                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
+                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#2A2B2E] transition"
                   >
                     Full Remaining (
                     {formatCurrency(payLoan.remainingBalance, payLoan.currency, {

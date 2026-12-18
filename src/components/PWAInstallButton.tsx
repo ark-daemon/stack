@@ -274,7 +274,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
           ref={triggerBtnRef}
           type="button"
           onClick={handleClick}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-4 py-2 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-4 py-2 text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap shrink-0"
         >
           <Download className="h-4 w-4 text-brand-ink" />
           <span>{os === 'ios' ? 'Install on iOS' : 'Install App'}</span>
@@ -297,7 +297,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
           <motion.div
             ref={panelRef}
             style={panelStyle}
-            className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/[0.07] dark:border-white/[0.08] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:pb-6 glass-sheet"
+            className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/[0.07] dark:border-white/[0.08] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:pb-6 glass-sheet"
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -323,7 +323,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
                 type="button"
                 onClick={() => setShowGuide(false)}
                 aria-label="Close install guide"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#2A2B2E] transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -331,7 +331,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
 
             {renderTailoredSteps()}
 
-            <details className="mt-4 rounded-2xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <details className="mt-4 rounded-2xl border border-[#15102A]/[0.06] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
               <summary className="cursor-pointer font-medium text-[#111820] dark:text-[#F1F5F9]">
                 Other devices (Android, iPhone, Windows, Mac)
               </summary>

@@ -255,30 +255,30 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
       case 'toolbar':
         return `filter-pill-compact min-h-[40px] rounded-xl border px-3 text-[13px] ${
           open
-            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9]'
             : active
               ? 'border-brand-ink/45 bg-[#E6E6FA]/75 dark:bg-[#21203B]/75 text-brand-ink'
-              : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+              : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'sidebar':
         return `w-full min-h-[38px] rounded-xl border px-2.5 text-xs ${
           open
-            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9]'
-            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9]'
+            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'compact':
         return `min-h-[36px] rounded-xl border px-2.5 text-xs ${
           open
-            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#141417] text-[#111820] dark:text-[#F1F5F9]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9]'
             : active
               ? 'border-brand-ink/45 bg-[#E6E6FA]/75 dark:bg-[#21203B]/75 text-brand-ink'
-              : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+              : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
       case 'inline':
         return `min-h-[34px] rounded-lg px-2.5 text-xs ${
           open
             ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-            : 'bg-transparent text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+            : 'bg-transparent text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
         }`;
       case 'ghost':
         return `filter-pill-compact min-h-[36px] rounded-xl border px-2.5 text-xs ${
@@ -290,8 +290,8 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
       default:
         return `w-full min-h-[46px] rounded-2xl border px-3.5 text-sm ${
           open
-            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9]'
-            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+            ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9]'
+            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
         }`;
     }
   })();
@@ -374,7 +374,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[#0E0E11] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-brand-ink/45 transition"
+                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[var(--surface-input)] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-brand-ink/45 transition"
                 />
                 {query && (
                   <button
@@ -441,8 +441,8 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                             isSelected
                               ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink font-semibold'
                               : isHighlighted
-                                ? 'bg-[#F4F3F9] dark:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9]'
-                                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F4F3F9] dark:hover:bg-[#1C1C21]'
+                                ? 'bg-[#F4F3F9] dark:bg-[var(--surface-elevated)] text-[#111820] dark:text-[#F1F5F9]'
+                                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F4F3F9] dark:hover:bg-[#2A2B2E]'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0 flex-1">

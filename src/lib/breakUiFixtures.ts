@@ -146,7 +146,7 @@ function buildDemoFixture(): BreakUiFixture {
     defaultSavingsTargetMode: 'percent',
     defaultSavingsTargetValue: 25,
     privacyMode: false,
-    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
     paydaySchedule: {preset: '15_30'},
     showSafeToSpend: true,
     accentColor: '#D6D6FF',
@@ -518,7 +518,7 @@ function buildDemoFixture(): BreakUiFixture {
     partnerName: 'Sam Reyes',
     currency: 'PHP',
     enabledModules: profile.enabledModules ?? [],
-    activeModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    activeModules: ['investments', 'credit_cards', 'loans', 'insurance'],
   };
 }
 
@@ -600,7 +600,7 @@ function buildWorstFixture(): BreakUiFixture {
     monthlyNetIncome: 12345678.9,
     workHoursPerMonth: 160,
     showHoursOfWork: true,
-    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
     routines: [
       {
         id: 'w_rtn_1',
@@ -1945,8 +1945,8 @@ function buildWorstFixture(): BreakUiFixture {
     })),
     partnerName: '🦊 Fox +8',
     currency: 'PHP',
-    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
-    activeModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
+    activeModules: ['investments', 'credit_cards', 'loans', 'insurance'],
   };
 }
 
@@ -1967,7 +1967,7 @@ function buildEmptyFixture(): BreakUiFixture {
       theme: 'light',
       onboardingComplete: true,
       privacyMode: false,
-      enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+      enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
     },
     accounts: [],
     personalAccounts: [],
@@ -1998,8 +1998,8 @@ function buildEmptyFixture(): BreakUiFixture {
     spaceMembers: [],
     partnerName: null,
     currency: 'PHP',
-    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
-    activeModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
+    activeModules: ['investments', 'credit_cards', 'loans', 'insurance'],
   };
 }
 
@@ -2134,7 +2134,7 @@ function buildOneFixture(): BreakUiFixture {
       theme: 'light',
       onboardingComplete: true,
       privacyMode: false,
-      enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+      enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
       routines: [
         {
           id: 'one_rtn',
@@ -2251,8 +2251,8 @@ function buildOneFixture(): BreakUiFixture {
     spaceMembers: [{uid, name: 'Jo', role: 'owner', isMe: true}],
     partnerName: null,
     currency: 'PHP',
-    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
-    activeModules: ['investments', 'credit_cards', 'loans', 'insurance', 'forex'],
+    enabledModules: ['investments', 'credit_cards', 'loans', 'insurance'],
+    activeModules: ['investments', 'credit_cards', 'loans', 'insurance'],
   };
 }
 

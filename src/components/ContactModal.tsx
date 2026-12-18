@@ -11,7 +11,7 @@ interface ContactModalProps {
 }
 
 const INPUT_CLASS =
-  'w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition';
+  'w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition';
 
 export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
   const [name, setName] = useState('');
@@ -134,7 +134,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
             <button
               type="button"
               onClick={resetForm}
-              className="min-h-[46px] flex-1 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+              className="min-h-[46px] flex-1 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
             >
               Send another
             </button>
@@ -161,7 +161,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
             aria-hidden="true"
           />
 
-          <div className="flex items-center gap-2.5 rounded-2xl border border-[#15102A]/[0.06] dark:border-white/[0.09] bg-[#F4F2FA] dark:bg-[#141417] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#15102A]/[0.06] dark:border-white/[0.09] bg-[#F4F2FA] dark:bg-[var(--surface-card)] px-3.5 py-2.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
             <Mail weight="duotone" className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
             <span>Send a direct message. No account required.</span>
           </div>
@@ -247,7 +247,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({open, onClose}) => {
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-50 transition"
+              className="min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-50 transition"
             >
               Cancel
             </button>

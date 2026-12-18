@@ -233,9 +233,9 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
     <div className="space-y-3.5">
         {/* Outside-App Push Notification Prompt */}
         {pushStatus && pushStatus.permission !== 'granted' && !dismissedPushBanner && (
-          <div className="rounded-xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[#1E1C2B] p-3 space-y-2">
+          <div className="rounded-xl border border-brand-ink/20 bg-[#EFEBFD] dark:bg-[var(--surface-elevated)] p-3 space-y-2">
             <div className="flex items-start gap-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-[#2A2640] text-brand-ink">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-[#2A2B2E] text-brand-ink">
                 <BellRing className="h-3.5 w-3.5" weight="duotone" />
               </div>
               <div className="min-w-0 flex-1">
@@ -590,7 +590,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
         onClose();
         onNavigate('settings');
       }}
-      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1E1E28] text-xs font-semibold text-[#3C4655] dark:text-[#D5D5E0] hover:bg-[#EFEFF7] dark:hover:bg-[#262634] transition-colors"
+      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] text-xs font-semibold text-[#3C4655] dark:text-[#D5D5E0] hover:bg-[#EFEFF7] dark:hover:bg-[#2A2B2E] transition-colors"
     >
       Manage Notification Settings
     </button>
@@ -606,11 +606,11 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
         minWidth={376}
         maxWidth={408}
         offset={10}
-        className="p-0 flex flex-col max-h-[min(80dvh,620px)] bg-white dark:bg-[#16161F] border border-[#15102A]/[0.12] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(15,12,34,0.18)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="p-0 flex flex-col max-h-[min(80dvh,620px)] bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/[0.12] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(15,12,34,0.18)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
       >
         <div
           data-notifications-popover
-          className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07] bg-white dark:bg-[#16161F]"
+          className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07] bg-white dark:bg-[var(--surface-card)]"
         >
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
@@ -626,10 +626,10 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
             </span>
           )}
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 bg-white dark:bg-[#16161F]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 bg-white dark:bg-[var(--surface-card)]">
           {bodyContent}
         </div>
-        <div className="shrink-0 border-t border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[#16161F] p-3">
+        <div className="shrink-0 border-t border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-3">
           {footerAction}
         </div>
       </FloatingPopover>

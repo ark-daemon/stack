@@ -36,6 +36,20 @@ interface InvestmentsViewProps {
 }
 
 type GroupMode = 'asset_class' | 'platform' | 'all';
+type PortfolioDomain = 'all' | 'stocks_funds' | 'crypto' | 'other';
+
+function getAssetDomain(cls: AssetClass): Exclude<PortfolioDomain, 'all'> {
+  if (cls === 'stocks' || cls === 'etfs') return 'stocks_funds';
+  if (cls === 'crypto') return 'crypto';
+  return 'other';
+}
+
+const DOMAIN_TABS: {key: PortfolioDomain; label: string; shortLabel: string}[] = [
+  {key: 'all', label: 'All Assets', shortLabel: 'All'},
+  {key: 'stocks_funds', label: 'Stocks & Funds', shortLabel: 'Stocks & Funds'},
+  {key: 'crypto', label: 'Crypto', shortLabel: 'Crypto'},
+  {key: 'other', label: 'Other Assets', shortLabel: 'Other'},
+];
 
 interface EnrichedHolding {
   holding: Holding;
@@ -65,6 +79,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
   } = useFinance();
 
   const [spaceFilter, setSpaceFilter] = useState<ScopeFilter>('all');
+  const [domainFilter, setDomainFilter] = useState<PortfolioDomain>('all');
   const [groupMode, setGroupMode] = useState<GroupMode>('asset_class');
   const [classFilter, setClassFilter] = useState<AssetClass | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -118,15 +133,35 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       .sort((a, b) => b.marketValueBase - a.marketValueBase);
   }, [holdings, spaceFilter, currency, convertToBase]);
 
-  // Hero Totals & Allocation Bar Slices
+  const domainCounts = useMemo(() => {
+    const counts: Record<PortfolioDomain, number> = {
+      all: portfolioHoldings.length,
+      stocks_funds: 0,
+      crypto: 0,
+      other: 0,
+    };
+    for (const item of portfolioHoldings) {
+      counts[getAssetDomain(item.holding.assetClass)] += 1;
+    }
+    return counts;
+  }, [portfolioHoldings]);
+
+  const domainHoldings = useMemo(() => {
+    if (domainFilter === 'all') return portfolioHoldings;
+    return portfolioHoldings.filter(
+      (item) => getAssetDomain(item.holding.assetClass) === domainFilter
+    );
+  }, [portfolioHoldings, domainFilter]);
+
+  // Hero Totals & Allocation Bar Slices (scoped to active domain)
   const summary = useMemo(() => {
-    const totalValue = portfolioHoldings.reduce((s, item) => s + item.marketValueBase, 0);
-    const totalCost = portfolioHoldings.reduce((s, item) => s + item.costBasisBase, 0);
+    const totalValue = domainHoldings.reduce((s, item) => s + item.marketValueBase, 0);
+    const totalCost = domainHoldings.reduce((s, item) => s + item.costBasisBase, 0);
     const totalPnl = totalValue - totalCost;
     const totalPnlPct = totalCost > 0.005 ? (totalPnl / totalCost) * 100 : null;
 
     const byClass = new Map<AssetClass, {value: number; count: number}>();
-    for (const item of portfolioHoldings) {
+    for (const item of domainHoldings) {
       const cls = item.holding.assetClass;
       const cur = byClass.get(cls) ?? {value: 0, count: 0};
       cur.value += item.marketValueBase;
@@ -145,12 +180,12 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       .sort((a, b) => b.value - a.value);
 
     return {totalValue, totalCost, totalPnl, totalPnlPct, slices};
-  }, [portfolioHoldings]);
+  }, [domainHoldings]);
 
-  // Filtered holdings by search and optional clicked allocation slice
+  // Filtered holdings by domain, search, and optional clicked allocation slice
   const filteredHoldings = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return portfolioHoldings.filter((item) => {
+    return domainHoldings.filter((item) => {
       if (classFilter !== 'all' && item.holding.assetClass !== classFilter) return false;
       if (!q) return true;
       const h = item.holding;
@@ -163,7 +198,16 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
         clsLabel.includes(q)
       );
     });
-  }, [portfolioHoldings, classFilter, search]);
+  }, [domainHoldings, classFilter, search]);
+
+  const defaultAddClassForDomain: AssetClass =
+    classFilter !== 'all'
+      ? classFilter
+      : domainFilter === 'crypto'
+        ? 'crypto'
+        : domainFilter === 'other'
+          ? 'govt_savings'
+          : 'stocks';
 
   // Grouping logic
   const groupedSections = useMemo(() => {
@@ -427,38 +471,88 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-8" data-portfolio-view>
-      {/* Header + Primary CTA */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Header + Inline Space Switcher & Primary CTA (zero overflow at 360px, never stacked) */}
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
               Portfolio
             </h1>
-            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
               Investments, cost basis, and unrealized P&amp;L across all asset classes
             </p>
           </div>
-          <button
-            type="button"
-            data-add-position-btn
-            onClick={() => onOpenAddPosition(classFilter === 'all' ? 'stocks' : classFilter)}
-            className="btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+          <div
+            data-portfolio-header-actions
+            className="flex items-center justify-between sm:justify-end gap-2 shrink-0"
           >
-            <Plus className="h-4 w-4" weight="bold" />
-            <span>Add Position</span>
-          </button>
+            <SpaceDropdown
+              mode="filter"
+              value={spaceFilter}
+              onChange={setSpaceFilter}
+              ariaLabel="Filter portfolio by space"
+              className="min-h-[36px] sm:min-h-[38px] rounded-xl sm:rounded-2xl text-xs"
+            />
+            <button
+              type="button"
+              data-add-position-btn
+              onClick={() => onOpenAddPosition(defaultAddClassForDomain)}
+              className="btn-primary inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" weight="bold" />
+              <span>Add Position</span>
+            </button>
+          </div>
         </div>
 
-        {/* Standardized left-aligned compact controls directly under title & subtitle */}
-        <div className="flex flex-wrap items-center gap-2">
-          <SpaceDropdown
-            mode="filter"
-            value={spaceFilter}
-            onChange={setSpaceFilter}
-            ariaLabel="Filter portfolio by space"
-            className="min-h-[38px] rounded-2xl text-xs"
-          />
+        {/* Dedicated Asset Domain Tabs: All | Stocks & Funds | Crypto | Other Assets */}
+        <div
+          role="tablist"
+          aria-label="Portfolio asset domains"
+          data-portfolio-domain-tabs
+          className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-2xl surface-recessed filter-track-compact p-1 gap-0.5"
+        >
+          {DOMAIN_TABS.map((tab) => {
+            const active = domainFilter === tab.key;
+            const count = domainCounts[tab.key];
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                data-portfolio-domain={tab.key}
+                aria-selected={active}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setDomainFilter(tab.key);
+                  setClassFilter('all');
+                }}
+                className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'seg-pill-active'
+                    : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
+                }`}
+              >
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+                {count > 0 && (
+                  <span
+                    className={`tabular-nums text-[10px] rounded-full px-1.5 py-0.5 leading-none ${
+                      active
+                        ? 'bg-black/[0.08] dark:bg-white/[0.12]'
+                        : 'bg-black/[0.05] dark:bg-white/[0.07] text-[#6E6C7A] dark:text-[#8E8E9A]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
+        {/* Standardized left-aligned compact controls directly under domain tabs */}
+        <div className="flex flex-wrap items-center gap-2">
           <div
             role="tablist"
             aria-label="Portfolio grouping"
@@ -501,7 +595,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by ticker, name, or broker…"
               aria-label="Filter holdings by ticker, name, or broker"
-              className="filter-input-compact w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] pl-9 lg:pl-8 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
+              className="filter-input-compact w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] pl-9 lg:pl-8 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
             />
           </div>
         </div>
@@ -512,8 +606,15 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
-              Total Portfolio Value · {portfolioHoldings.length}{' '}
-              {portfolioHoldings.length === 1 ? 'position' : 'positions'}
+              {domainFilter === 'stocks_funds'
+                ? 'Stocks & Funds'
+                : domainFilter === 'crypto'
+                  ? 'Crypto Portfolio · 24/7 Spot'
+                  : domainFilter === 'other'
+                    ? 'Other Assets'
+                    : 'Total Portfolio Value'}{' '}
+              · {domainHoldings.length}{' '}
+              {domainHoldings.length === 1 ? 'position' : 'positions'}
             </p>
             <p
               data-portfolio-total-value
@@ -545,8 +646,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     Math.abs(summary.totalPnl) < 0.005
                       ? 'bg-[#EAE9F4] dark:bg-[#222229] text-[#4E5D6C] dark:text-[#B4B4BE]'
                       : summary.totalPnl > 0
-                        ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                        : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                        ? 'bg-cf-pos-soft text-cf-pos'
+                        : 'bg-cf-neg-soft text-cf-neg'
                   }`}
                 >
                   {Math.abs(summary.totalPnl) >= 0.005 && (
@@ -592,7 +693,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             </div>
 
             <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[#1C1C21] gap-0.5"
+              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[var(--surface-elevated)] gap-0.5"
               onPointerLeave={(e) => {
                 if (e.pointerType === 'mouse') setHoveredSlice(null);
               }}
@@ -650,7 +751,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
                       active
                         ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[#141417]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[var(--surface-card)]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
                     }`}
                   >
                     <span
@@ -687,35 +788,49 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           <h2 className="mt-3 text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
             {portfolioHoldings.length === 0
               ? 'Bring your investments into one calm view'
-              : 'No matching positions'}
+              : domainHoldings.length === 0
+                ? `No ${
+                    domainFilter === 'stocks_funds'
+                      ? 'Stocks & Funds'
+                      : domainFilter === 'crypto'
+                        ? 'Crypto'
+                        : 'Other Assets'
+                  } positions yet`
+                : 'No matching positions'}
           </h2>
           <p className="mt-1 max-w-md text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
             {portfolioHoldings.length === 0
               ? 'Add ongoing stocks, ETFs, crypto, Pag-IBIG MP2, time deposits, or real estate with "Already owned" on so your bank balances stay untouched.'
-              : 'Try a different search keyword or clear your asset class filter.'}
+              : domainHoldings.length === 0
+                ? 'Add a position in this category with "Already owned" on so your cash wallet balances stay untouched.'
+                : 'Try a different search keyword or clear your asset class filter.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              onClick={() => onOpenAddPosition('etfs')}
+              onClick={() => onOpenAddPosition(defaultAddClassForDomain)}
               className="btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 text-xs sm:text-sm font-semibold"
             >
               <Plus className="h-4 w-4" />
-              Add Position
+              {domainFilter === 'crypto'
+                ? 'Add Crypto'
+                : domainFilter === 'stocks_funds'
+                  ? 'Add Stock / Fund'
+                  : 'Add Position'}
             </button>
             {portfolioHoldings.length === 0 && (
               <>
                 <button
                   type="button"
                   onClick={() => onOpenAddPosition('crypto')}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
                 >
                   + Crypto
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAddPosition('govt_savings')}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B4ACC9] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
                 >
                   + Pag-IBIG MP2
                 </button>
@@ -734,7 +849,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 data-portfolio-group={section.id}
                 className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden flex flex-col h-full"
               >
-                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {'platform' in section && section.platform ? (
                       <PlatformLogo institution={section.platform} size="xs" />
@@ -774,7 +889,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         type="button"
                         data-holding-row={h.symbol || h.name}
                         onClick={() => openDetails(item)}
-                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]/70 transition"
+                        className="w-full min-h-[68px] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]/70 transition"
                       >
                         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <PlatformLogo
@@ -812,9 +927,17 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                   <>
                                     <span className="whitespace-nowrap">
                                       {h.quantity.toLocaleString('en-US', {
-                                        maximumFractionDigits: 6,
+                                        maximumFractionDigits: h.assetClass === 'crypto' ? 8 : 6,
                                       })}{' '}
-                                      {h.quantity === 1 ? 'unit' : 'units'}
+                                      {h.assetClass === 'stocks' || h.assetClass === 'etfs'
+                                        ? h.quantity === 1
+                                          ? 'share'
+                                          : 'shares'
+                                        : h.assetClass === 'crypto'
+                                          ? h.symbol || (h.quantity === 1 ? 'coin' : 'coins')
+                                          : h.quantity === 1
+                                            ? 'unit'
+                                            : 'units'}
                                     </span>
                                     {item.avgBuyNative !== null && (
                                       <span className="whitespace-nowrap">
@@ -859,8 +982,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                                   Math.abs(item.pnlBase) < 0.005
                                     ? 'text-[#738291] dark:text-[#9A9AA3]'
                                     : isPositive
-                                      ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                                      ? 'text-cf-pos'
+                                      : 'text-cf-neg'
                                 }`}
                               >
                                 <span className="hidden sm:inline">
@@ -908,7 +1031,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
         {selectedItem && (
           <div className="space-y-4">
             {/* Summary Banner */}
-            <div className="rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#15102A]/[0.06] dark:border-white/[0.06] p-4 space-y-3">
+            <div className="rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] border border-[#15102A]/[0.06] dark:border-white/[0.06] p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <PlatformLogo
@@ -923,7 +1046,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                           {selectedItem.holding.symbol}
                         </span>
                       )}
-                      <span className="rounded-full bg-white dark:bg-[#1C1C21] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                      <span className="rounded-full bg-white dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                         {
                           LIQUIDITY_TIER_META[resolveHoldingLiquidityTier(selectedItem.holding)]
                             .shortLabel
@@ -972,8 +1095,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   <p
                     className={`mt-0.5 font-semibold tabular-nums ${
                       selectedItem.pnlBase >= 0
-                        ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                        : 'text-[#C84050] dark:text-[#F87D8A]'
+                        ? 'text-cf-pos'
+                        : 'text-cf-neg'
                     }`}
                   >
                     <MoneyText value={fmt(selectedItem.pnlBase, {signed: true})} />
@@ -1022,7 +1145,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   required
                   value={quickPriceInput}
                   onChange={(e) => setQuickPriceInput(e.target.value)}
-                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1053,8 +1176,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onClick={() => setTradeMode('add')}
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
                       tradeMode === 'add'
-                        ? 'bg-white dark:bg-[#242429] text-[#1F7A5A] dark:text-[#4ADEA8] shadow-xs'
-                        : 'text-[#514E66] dark:text-[#9AA8B6]'
+                        ? 'bg-white dark:bg-[#2A2B2E] text-cf-pos shadow-xs'
+                        : 'text-[#514E66] dark:text-[#9A9AA3]'
                     }`}
                   >
                     + Add
@@ -1064,8 +1187,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onClick={() => setTradeMode('trim')}
                     className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
                       tradeMode === 'trim'
-                        ? 'bg-white dark:bg-[#242429] text-[#C84050] dark:text-[#F87D8A] shadow-xs'
-                        : 'text-[#514E66] dark:text-[#9AA8B6]'
+                        ? 'bg-white dark:bg-[#2A2B2E] text-cf-neg shadow-xs'
+                        : 'text-[#514E66] dark:text-[#9A9AA3]'
                     }`}
                   >
                     − Trim
@@ -1094,7 +1217,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     value={tradeQtyInput}
                     onChange={(e) => setTradeQtyInput(e.target.value)}
                     placeholder="0"
-                    className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                   />
                 </div>
                 {selectedItem.usesUnits && (
@@ -1110,7 +1233,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                       min="0"
                       value={tradePriceInput}
                       onChange={(e) => setTradePriceInput(e.target.value)}
-                      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                     />
                   </div>
                 )}
@@ -1119,7 +1242,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <button
                 type="submit"
                 disabled={busyDetailAction !== null || !tradeQtyInput}
-                className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1C1C21] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
+                className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 disabled:opacity-50 transition"
               >
                 {busyDetailAction === 'trade'
                   ? 'Updating…'
@@ -1142,7 +1265,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   setSelectedHoldingId(null);
                   onEditPosition(target);
                 }}
-                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
               >
                 <Edit3 className="h-4 w-4 text-brand-ink" />
                 <span>Edit Position</span>

@@ -203,6 +203,7 @@ export interface TransactionInput {
   cashback?: number;
   cashbackAccountId?: string;
   cashbackAccountName?: string;
+  paymentMethod?: 'qr' | 'card' | 'transfer';
   isReconciliation?: boolean;
   isBalanceAdjustment?: boolean;
   currency?: CurrencyCode;
@@ -1401,13 +1402,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const activeModules: TrackModuleKey[] = useMemo(() => {
-    const set = new Set<TrackModuleKey>(enabledModules);
+    const VALID_MODULES = new Set<TrackModuleKey>([
+      'investments',
+      'credit_cards',
+      'loans',
+      'insurance',
+    ]);
+    const set = new Set<TrackModuleKey>(
+      enabledModules.filter((m): m is TrackModuleKey => VALID_MODULES.has(m))
+    );
     if (!investmentsEnabled) set.delete('investments');
     else set.add('investments');
     if (creditCards.length > 0) set.add('credit_cards');
     if (loans.length > 0) set.add('loans');
     if (insurancePolicies.length > 0) set.add('insurance');
-    if (forexPositions.length > 0) set.add('forex');
     return Array.from(set);
   }, [
     enabledModules,
@@ -1415,7 +1423,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     creditCards.length,
     loans.length,
     insurancePolicies.length,
-    forexPositions.length,
   ]);
 
   const convertToBase = useCallback(
@@ -1536,7 +1543,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
-    const activeHeaderColor = appliedDark ? '#0B0B0F' : '#F8F7FC';
+    const activeHeaderColor = appliedDark ? '#0E0E0F' : '#F8F7FC';
     const themeMetas = Array.from(
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
     );
@@ -1548,7 +1555,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     } else if (!isPublicAuthScreen && effectiveThemePreference === 'system') {
       // Restore OS-aware scheme colors when following system preference
       for (const meta of themeMetas) {
-        if (meta.media.includes('dark')) meta.content = '#0B0B0F';
+        if (meta.media.includes('dark')) meta.content = '#0E0E0F';
         else if (meta.media.includes('light')) meta.content = '#F8F7FC';
         else meta.content = activeHeaderColor;
       }
@@ -3584,6 +3591,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                 ...(safeCashbackAccountName ? {cashbackAccountName: safeCashbackAccountName} : {}),
               }
             : {}),
+          ...(input.paymentMethod ? {paymentMethod: input.paymentMethod} : {}),
           ...(isAdj ? {isReconciliation: true, isBalanceAdjustment: true} : {}),
           ...fxSnapshot,
           currency: safeCurrency,
@@ -6104,7 +6112,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       onboardingComplete: true,
       defaultSavingsTargetMode: 'percent',
       defaultSavingsTargetValue: 25,
-      enabledModules: ['credit_cards', 'loans', 'insurance', 'forex'],
+      enabledModules: ['credit_cards', 'loans', 'insurance'],
       updatedAt: serverTimestamp(),
     });
 
@@ -6200,7 +6208,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         'credit_cards',
         'loans',
         'insurance',
-        'forex',
       ];
       const disabledMods = allModuleKeys.filter((m) => !enabledMods.includes(m));
 
@@ -7756,6 +7763,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                 ...(cbAcc ? {cashbackAccountId: cbAcc.id, cashbackAccountName: cbAcc.name} : {}),
               }
             : {}),
+          ...(input.paymentMethod ? {paymentMethod: input.paymentMethod} : {}),
           ...(isAdj ? {isReconciliation: true, isBalanceAdjustment: true} : {}),
           ...fxSnap,
           categoryId: input.categoryId,
@@ -8054,7 +8062,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           'credit_cards',
           'loans',
           'insurance',
-          'forex',
         ];
         const enabledMods = Array.from(new Set(input.enabledModules));
         const disabledMods = allModuleKeys.filter((m) => !enabledMods.includes(m));

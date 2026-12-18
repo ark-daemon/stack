@@ -288,6 +288,7 @@ export function useFluidSheet({
   // Pointer drag state (kept in refs for 0-re-render 1:1 tracking)
   const dragStateRef = useRef<{
     pointerId: number | null;
+    startClientX: number;
     startClientY: number;
     startPanelY: number;
     panelHeight: number;
@@ -296,6 +297,7 @@ export function useFluidSheet({
     tracker: VelocityTracker;
   }>({
     pointerId: null,
+    startClientX: 0,
     startClientY: 0,
     startPanelY: 0,
     panelHeight: 420,
@@ -562,7 +564,7 @@ export function useFluidSheet({
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
       if (e.pointerType === 'touch') return;
-      if (!shouldAcceptDragPointerDown(dragStateRef.current.pointerId, enableDrag, prefersReducedMotion())) {
+      if (!shouldAcceptDragPointerDown(dragStateRef.current.pointerId, enableDrag, false)) {
         return;
       }
       // Ignore secondary mouse buttons
@@ -576,6 +578,7 @@ export function useFluidSheet({
 
       dragStateRef.current = {
         pointerId: e.pointerId,
+        startClientX: e.clientX,
         startClientY: e.clientY,
         startPanelY: y.get(),
         panelHeight,
@@ -588,51 +591,66 @@ export function useFluidSheet({
     [enableDrag, y]
   );
 
-  const onPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLElement>) => {
+  const processPointerMove = useCallback(
+    (clientX: number, clientY: number, timeStamp: number, pointerId: number, captureTarget?: HTMLElement | null) => {
       const ds = dragStateRef.current;
-      if (ds.pointerId !== e.pointerId) return;
+      if (ds.pointerId !== pointerId) return;
 
-      const rawDeltaY = e.clientY - ds.startClientY;
+      const rawDeltaX = clientX - ds.startClientX;
+      const rawDeltaY = clientY - ds.startClientY;
 
-      // 8px movement hysteresis before committing to vertical drag (prevents freezing mid-open taps)
+      // 8px movement hysteresis + directional locking before committing vertical drag
       if (!ds.committed) {
-        if (Math.abs(rawDeltaY) < 8) return;
+        if (Math.hypot(rawDeltaX, rawDeltaY) < 8) return;
+        if (Math.abs(rawDeltaX) > Math.abs(rawDeltaY)) {
+          ds.pointerId = null;
+          return;
+        }
         ds.committed = true;
         // Interrupt running spring at commit time and anchor to live y so there is zero jump
         stopAnimations();
+        if (panelRef.current && panelRef.current.style.transform === 'none') {
+          panelRef.current.style.transform = '';
+        }
         isExitingRef.current = false;
         dismissedByDragRef.current = false;
         ds.startPanelY = y.get();
-        ds.startClientY = e.clientY;
-        ds.tracker.reset(e.clientX, e.clientY, e.timeStamp || performance.now());
+        ds.startClientX = clientX;
+        ds.startClientY = clientY;
+        ds.tracker.reset(clientX, clientY, timeStamp || performance.now());
         setDraggingAttr(true);
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // Ignore if element cannot capture
+        if (captureTarget) {
+          try {
+            captureTarget.setPointerCapture(pointerId);
+          } catch {
+            // Ignore if element cannot capture
+          }
+        }
+        // Apply immediate delta if the pointer already jumped significantly in a single step
+        if (Math.abs(rawDeltaY) > 24) {
+          ds.startClientY = clientY - rawDeltaY;
         }
       }
 
-      const deltaY = e.clientY - ds.startClientY;
-      ds.tracker.add(e.clientX, e.clientY, e.timeStamp || performance.now());
+      const deltaY = clientY - ds.startClientY;
+      ds.tracker.add(clientX, clientY, timeStamp || performance.now());
 
       const rawY = ds.startPanelY + deltaY;
       if (rawY < 0) {
-        // Apple soft-boundary rubber-banding when pulling past top
-        const resistedY = rubberband(rawY, ds.panelHeight, 0.45);
+        // Asymptotic rubber-band damping when pulling upward past rest
+        const resistedY = rubberband(rawY, ds.panelHeight, 0.35);
         y.set(resistedY);
-        scale.set(1 + Math.min(0.012, Math.abs(resistedY) / 2400));
+        scale.set(1 + Math.min(0.01, Math.abs(resistedY) / 2600));
         backdropProgress.set(1);
       } else {
-        // 1:1 direct tracking with finger
+        // 1:1 direct tracking with pointer
         y.set(rawY);
-        scale.set(1 - Math.min(0.035, rawY / 3200));
+        scale.set(1 - Math.min(0.032, rawY / 3200));
         const progress = clamp(1 - rawY / Math.max(260, ds.panelHeight * 0.85), 0, 1);
         backdropProgress.set(progress);
 
-        // Causal haptic tick at dismiss threshold crossing
-        const threshold = Math.min(90, ds.panelHeight * 0.22);
+        // Causal haptic tick at 35% height dismiss threshold crossing
+        const threshold = ds.panelHeight * 0.35;
         const nowCrossed = rawY >= threshold;
         if (nowCrossed !== ds.crossedDismiss) {
           ds.crossedDismiss = nowCrossed;
@@ -643,18 +661,18 @@ export function useFluidSheet({
     [y, scale, backdropProgress, setDraggingAttr, stopAnimations]
   );
 
-  const finishDrag = useCallback(
-    (e: ReactPointerEvent<HTMLElement>) => {
+  const finalizePointerDrag = useCallback(
+    (timeStamp: number, pointerId: number, releaseTarget?: HTMLElement | null) => {
       const ds = dragStateRef.current;
-      if (ds.pointerId !== e.pointerId) return;
+      if (ds.pointerId !== pointerId) return;
 
       const wasCommitted = ds.committed;
       ds.pointerId = null;
       ds.committed = false;
 
-      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      if (releaseTarget?.hasPointerCapture?.(pointerId)) {
         try {
-          e.currentTarget.releasePointerCapture(e.pointerId);
+          releaseTarget.releasePointerCapture(pointerId);
         } catch {
           // Ignore
         }
@@ -663,17 +681,17 @@ export function useFluidSheet({
       setDraggingAttr(false);
       if (!wasCommitted) return;
 
-      const {vy} = ds.tracker.getVelocity(e.timeStamp || performance.now());
+      const {vy} = ds.tracker.getVelocity(timeStamp || performance.now());
       const currentY = y.get();
 
-      // Apple's momentum projection: decide target from where the flick is GOING
+      // Deterministic momentum projection: dismiss on fast flick OR >35% height displacement
       const projectedY = currentY + project(vy, 0.995);
-      const dismissDistance = Math.min(90, ds.panelHeight * 0.22);
-      const dismissProjected = Math.min(125, ds.panelHeight * 0.28);
+      const dismissDistance = ds.panelHeight * 0.35;
+      const dismissProjected = ds.panelHeight * 0.38;
       const shouldDismiss =
         currentY > 12 &&
         vy > -220 &&
-        (currentY >= dismissDistance || projectedY > dismissProjected || vy > 380);
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy >= 520);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;
@@ -705,14 +723,8 @@ export function useFluidSheet({
         exitTimerRef.current = window.setTimeout(finalizeDragExit, 260);
         void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(finalizeDragExit);
       } else {
-        // Snap back to resting state with exact velocity handoff!
-        // Add subtle bounce ONLY when gesture carried meaningful momentum or rubber-band rebound
-        const hasMomentum = Math.abs(vy) > 180 || currentY < -8;
-        const springConfig = hasMomentum
-          ? FLUID_SPRINGS.momentumBounce
-          : FLUID_SPRINGS.gentleSettle;
-
-        const ySnap = animate(y, 0, {...springConfig, velocity: vy});
+        // Critically damped spring snap-back (zero awkward overshoot)
+        const ySnap = animate(y, 0, {...FLUID_SPRINGS.gentleSettle, velocity: vy});
         const xSnap = animate(x, 0, FLUID_SPRINGS.gentleSettle);
         const scaleSnap = animate(scale, 1, FLUID_SPRINGS.gentleSettle);
         controlsRef.current = [
@@ -733,16 +745,58 @@ export function useFluidSheet({
     [x, y, scale, opacity, backdropProgress, setDraggingAttr]
   );
 
-  // Native iOS/Android touch swipe-to-dismiss on the entire panel:
-  // - Dragging `[data-sheet-handle]` captures downward drags & upward rubber-banding reliably
-  //   with `{ passive: false }` so iOS Safari never steals the gesture or fires `pointercancel`.
-  // - Dragging inside `[data-sheet-body]` performs smart scroll handoff when `scrollTop <= 1`.
+  // Track active mouse/pen drag across window so fast drags past the handle box never drop
+  useEffect(() => {
+    if (!rendered || !enableDrag) return;
+    const onWinPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (dragStateRef.current.pointerId !== e.pointerId) return;
+      processPointerMove(e.clientX, e.clientY, e.timeStamp || performance.now(), e.pointerId);
+    };
+    const onWinPointerEnd = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (dragStateRef.current.pointerId !== e.pointerId) return;
+      finalizePointerDrag(e.timeStamp || performance.now(), e.pointerId);
+    };
+    window.addEventListener('pointermove', onWinPointerMove);
+    window.addEventListener('pointerup', onWinPointerEnd);
+    window.addEventListener('pointercancel', onWinPointerEnd);
+    return () => {
+      window.removeEventListener('pointermove', onWinPointerMove);
+      window.removeEventListener('pointerup', onWinPointerEnd);
+      window.removeEventListener('pointercancel', onWinPointerEnd);
+    };
+  }, [rendered, enableDrag, processPointerMove, finalizePointerDrag]);
+
+  const onPointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      processPointerMove(
+        e.clientX,
+        e.clientY,
+        e.timeStamp || performance.now(),
+        e.pointerId,
+        e.currentTarget
+      );
+    },
+    [processPointerMove]
+  );
+
+  const finishDrag = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      finalizePointerDrag(e.timeStamp || performance.now(), e.pointerId, e.currentTarget);
+    },
+    [finalizePointerDrag]
+  );
+
+  // Native iOS/Android touch swipe-to-dismiss strictly bound to `[data-sheet-handle]`:
+  // - Prevents false signifier and scroll hijacking inside `[data-sheet-body]`.
+  // - Uses `{ passive: false }` only on committed handle drags so native inertial scrolling
+  //   inside form bodies and nested dropdowns remains 100% untouched.
   useEffect(() => {
     const panelEl = panelRef.current;
     if (!rendered || !open || !enableDrag || !panelEl) return;
 
     let activeTouchId: number | null = null;
-    let startedOnHandle = false;
     let startX = 0;
     let startY = 0;
     let startPanelY = 0;
@@ -759,10 +813,8 @@ export function useFluidSheet({
       return null;
     };
 
-    const getScrollTop = (): number => scrollBodyRef.current?.scrollTop ?? 0;
-
     const onTouchStart = (e: TouchEvent) => {
-      if (prefersReducedMotion() || e.touches.length !== 1) {
+      if (e.touches.length !== 1) {
         if (activeTouchId !== null && e.touches.length > 1) {
           cancelled = true;
         }
@@ -772,24 +824,15 @@ export function useFluidSheet({
       const inHandle =
         target instanceof Element && Boolean(target.closest('[data-sheet-handle]'));
 
-      if (inHandle) {
-        // Never swallow taps on header close button or inputs
-        if (target instanceof Element && target.closest('button, a, input, select, textarea')) {
-          return;
-        }
-      } else {
-        if (getScrollTop() > 1) return;
-        if (
-          target instanceof Element &&
-          target.closest('input, textarea, select, [data-no-sheet-drag]')
-        ) {
-          return;
-        }
+      // Strictly lock drag-to-dismiss to the top grab handle & sheet header
+      if (!inHandle) return;
+      // Never swallow taps on header close button or interactive controls
+      if (target instanceof Element && target.closest('button, a, input, select, textarea')) {
+        return;
       }
 
       const t = e.touches[0];
       activeTouchId = t.identifier;
-      startedOnHandle = inHandle;
       startX = t.clientX;
       startY = t.clientY;
       startPanelY = y.get();
@@ -813,15 +856,9 @@ export function useFluidSheet({
       const dy = t.clientY - startY;
 
       if (!committed) {
-        if (Math.hypot(dx, dy) < 9) return;
-        // Ignore horizontal swipes (e.g., horizontal chip carousels inside the sheet)
+        if (Math.hypot(dx, dy) < 8) return;
+        // Directional locking: vertical movement must dominate horizontal drift
         if (Math.abs(dx) > Math.abs(dy)) {
-          cancelled = true;
-          activeTouchId = null;
-          return;
-        }
-        // Outside the handle, only hijack when pulling downward from scrollTop <= 1
-        if (!startedOnHandle && (dy <= 0 || getScrollTop() > 1)) {
           cancelled = true;
           activeTouchId = null;
           return;
@@ -844,8 +881,8 @@ export function useFluidSheet({
 
       const rawY = startPanelY + (t.clientY - startY);
       if (rawY < 0) {
-        // Apple soft-boundary rubber-banding when pulling upward past rest
-        const resistedY = rubberband(rawY, panelHeight, 0.38);
+        // Asymptotic rubber-band damping when pulling upward past rest
+        const resistedY = rubberband(rawY, panelHeight, 0.35);
         y.set(resistedY);
         scale.set(1 + Math.min(0.01, Math.abs(resistedY) / 2600));
         backdropProgress.set(1);
@@ -854,7 +891,7 @@ export function useFluidSheet({
         scale.set(1 - Math.min(0.032, rawY / 3200));
         backdropProgress.set(clamp(1 - rawY / Math.max(260, panelHeight * 0.85), 0, 1));
 
-        const threshold = Math.min(120, panelHeight * 0.3);
+        const threshold = panelHeight * 0.35;
         const nowCrossed = rawY >= threshold;
         if (nowCrossed !== crossedDismiss) {
           crossedDismiss = nowCrossed;
@@ -863,13 +900,9 @@ export function useFluidSheet({
       }
     };
 
-    const snapBack = (vy: number, currentY: number) => {
-      const hasMomentum = Math.abs(vy) > 180 || currentY < -8;
-      const springConfig = hasMomentum
-        ? FLUID_SPRINGS.momentumBounce
-        : FLUID_SPRINGS.gentleSettle;
+    const snapBack = (vy: number) => {
       const xSnap = animate(x, 0, FLUID_SPRINGS.gentleSettle);
-      const ySnap = animate(y, 0, {...springConfig, velocity: vy});
+      const ySnap = animate(y, 0, {...FLUID_SPRINGS.gentleSettle, velocity: vy});
       const scaleSnap = animate(scale, 1, FLUID_SPRINGS.gentleSettle);
       controlsRef.current = [
         xSnap,
@@ -891,24 +924,23 @@ export function useFluidSheet({
       activeTouchId = null;
       committed = false;
       cancelled = false;
-      startedOnHandle = false;
       setDraggingAttr(false);
       if (!wasCommitted) return;
 
       const currentY = y.get();
       if (e.type === 'touchcancel') {
-        snapBack(0, currentY);
+        snapBack(0);
         return;
       }
 
       const {vy} = tracker.getVelocity(e.timeStamp || performance.now());
       const projectedY = currentY + project(vy, 0.995);
-      const dismissDistance = Math.min(120, panelHeight * 0.3);
-      const dismissProjected = Math.min(150, panelHeight * 0.34);
+      const dismissDistance = panelHeight * 0.35;
+      const dismissProjected = panelHeight * 0.38;
       const shouldDismiss =
         currentY > 12 &&
         vy > -220 &&
-        (currentY >= dismissDistance || projectedY > dismissProjected || vy >= 450);
+        (currentY >= dismissDistance || projectedY > dismissProjected || vy >= 520);
 
       if (shouldDismiss) {
         dismissedByDragRef.current = true;
@@ -936,7 +968,7 @@ export function useFluidSheet({
         exitTimerRef.current = window.setTimeout(finalizeTouchExit, 260);
         void Promise.all([opacityAnim.finished, backdropAnim.finished]).then(finalizeTouchExit);
       } else {
-        snapBack(vy, currentY);
+        snapBack(vy);
       }
     };
 

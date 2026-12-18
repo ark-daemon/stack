@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useEffect, useMemo, useRef, useState} from 'react';
+import React, {Suspense, lazy, useMemo, useState} from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -7,24 +7,18 @@ import {
   Check,
   ChevronDown,
   Compass,
-  Copy,
-  FileText,
   Gift,
   Play,
   Plus,
-  Scale,
   Sparkles,
   TrendingDown,
-  Wallet,
-  X,
 } from '../components/icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
-import {AccountLogo} from '../components/AccountLogo';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MerchantLogo} from '../components/MerchantLogo';
 import {MoneyText} from '../components/MoneyText';
-import {SheetModal} from '../components/SheetModal';
 import {Tooltip} from '../components/Tooltip';
+import {TransactionRow} from '../components/TransactionRow';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -106,14 +100,13 @@ const LiveOverviewNetWorthChart: React.FC<{
   );
 });
 import {
-  computeAccountReconciliation,
   computeCashbackSummary,
   computeSafeToSpend,
   isAccountLowBalance,
   isExcludedFromCashflow,
   resolveAccountLiquidityTier,
 } from '../lib/financeMetrics';
-import {isPaydayWindow} from '../lib/paydaySplit';
+import {getExactPaydayStatus} from '../lib/paydaySplit';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
 import {getRoutineTotal} from '../lib/routines';
@@ -121,27 +114,19 @@ import {resolveTransactionBaseAmount} from '../lib/ledgerEngine';
 import {
   formatCurrency,
   formatDayHeading,
-  formatFullTodayLabel,
+  formatGlanceableTodaySubline,
   formatMonthLabel,
-  formatNumericInput,
-  formatShortMonthYear,
   formatPercent,
   formatShortDate,
-  formatTimeLabel,
-  getAvatarColorClass,
+  formatShortMonthYear,
+  getContextualGreeting,
   getCurrentMonthKey,
-  getCurrentTimeHHMM,
   getFirstName,
-  getGreeting,
-  getInitials,
   getTodayISO,
-  parseNumericInput,
   shiftIsoDate,
   shiftMonthKey,
 } from '../lib/format';
 import {
-  CATEGORY_COLOR_META,
-  type Account,
   type CurrencyCode,
   type NavTab,
   type RoutinePreset,
@@ -191,6 +176,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const {user, profile} = useFinanceAuth();
   const {
     spaceMembers,
+    togetherSpace,
     currency,
     dateFormat,
     theme,
@@ -199,6 +185,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     fxRates,
     convertToBase,
   } = useFinanceUI();
+  const {privacyMode} = usePrivacyMode();
   const {
     accounts,
     personalAccounts,
@@ -215,38 +202,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   } = useFinanceLedger();
   const {
     markRecurringPaid,
-    saveTransaction,
     deleteTransaction,
     logRoutinePreset,
-    reconcileAccountBalance,
     seedSampleData,
     updatePreferences,
   } = useFinanceActions();
   const prefersReducedMotion = useReducedMotion();
 
   const [heroMode, setHeroMode] = useState<'cash' | 'networth'>('cash');
-  const [walletsOpen, setWalletsOpen] = useState(false);
-  const [filterAccountId, setFilterAccountId] = useState<string | null>(null);
   const [safeMathOpen, setSafeMathOpen] = useState(false);
   const [selectedPulseIdx, setSelectedPulseIdx] = useState<number | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
-  const [duplicatingTxId, setDuplicatingTxId] = useState<string | null>(null);
-  const [justDuplicatedTxId, setJustDuplicatedTxId] = useState<string | null>(null);
-  const duplicatedTimerRef = useRef<number | null>(null);
-  const [checkInOpen, setCheckInOpen] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      if (duplicatedTimerRef.current !== null) {
-        window.clearTimeout(duplicatedTimerRef.current);
-      }
-    };
-  }, []);
-  const [checkInAccountId, setCheckInAccountId] = useState('');
-  const [checkInActualInput, setCheckInActualInput] = useState('');
-  const [checkInNote, setCheckInNote] = useState('');
-  const [savingCheckIn, setSavingCheckIn] = useState(false);
 
   const todayISO = getTodayISO();
   const yesterdayISO = useMemo(() => shiftIsoDate(todayISO, -1), [todayISO]);
@@ -286,20 +253,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       })
       .sort((a, b) => b.totalInBase - a.totalInBase);
   }, [accounts, accountPocketsMap, convertToBase, user]);
-
-  const pinnedWallets = useMemo(() => liquidWallets.slice(0, 6), [liquidWallets]);
-
-  const hasLowStoredValue = useMemo(
-    () =>
-      accounts.some(
-        (acc) =>
-          !acc.archived &&
-          acc.accountType === 'stored_value' &&
-          (!user || acc.ownerId === user.uid) &&
-          isAccountLowBalance(acc)
-      ),
-    [accounts, user]
-  );
 
   const lowBalanceAccounts = useMemo(
     () =>
@@ -413,11 +366,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     [accounts, holdings, recurringItems, todayISO, paydaySchedule, convertToBase, currency]
   );
 
+  const {isExactPayday, isPaydayTomorrow} = useMemo(
+    () => getExactPaydayStatus(todayISO, paydaySchedule),
+    [todayISO, paydaySchedule]
+  );
+
   const showPaydayNudge = useMemo(
     () =>
       Boolean(onOpenPaydaySplit) &&
-      isPaydayWindow(todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate),
-    [onOpenPaydaySplit, todayISO, paydaySchedule, profile?.paydaySplitPlan?.lastSplitDate]
+      isExactPayday &&
+      profile?.paydaySplitPlan?.lastSplitDate !== todayISO,
+    [onOpenPaydaySplit, isExactPayday, profile?.paydaySplitPlan?.lastSplitDate, todayISO]
   );
 
   const dueSoonBills = useMemo(() => {
@@ -474,12 +433,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return {days, total14d, max14d, avgPerDay};
   }, [transactions, todayISO, fxRates, currency, dateFormat]);
 
-  // Recent Activity: Respects wallet tap-to-filter & groups strictly by calendar day
-  const activeFilterAccount = useMemo(
-    () => (filterAccountId ? accounts.find((a) => a.id === filterAccountId) ?? null : null),
-    [accounts, filterAccountId]
-  );
-
   const groupedRecentActivity = useMemo(() => {
     // Transactions are already date-descending in FinanceContext; pick top 8 in O(N) without copying/sorting 1,000+ rows
     let totalCount = 0;
@@ -494,9 +447,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return cb.localeCompare(ca);
     };
     for (const tx of transactions) {
-      if (filterAccountId && tx.accountId !== filterAccountId && tx.toAccountId !== filterAccountId) {
-        continue;
-      }
       totalCount += 1;
       if (top.length < 8) {
         top.push(tx);
@@ -522,145 +472,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       }
     }
     return {totalCount, groups: Array.from(byDate.values())};
-  }, [transactions, filterAccountId, todayISO, yesterdayISO, dateFormat]);
-
-  // Set Actual Balance state helpers
-  const activePersonalAccounts = useMemo(
-    () => personalAccounts.filter((a) => !a.archived),
-    [personalAccounts]
-  );
-
-  const selectedCheckInAccount = useMemo(
-    () =>
-      activePersonalAccounts.find((a) => a.id === checkInAccountId) ??
-      activePersonalAccounts[0] ??
-      null,
-    [activePersonalAccounts, checkInAccountId]
-  );
-
-  const checkInPocketsTotal = useMemo(() => {
-    if (!selectedCheckInAccount || selectedCheckInAccount.scope === 'together') return 0;
-    return accountPocketsMap.get(selectedCheckInAccount.id) ?? 0;
-  }, [selectedCheckInAccount, accountPocketsMap]);
-
-  const parsedCheckInActual = parseNumericInput(checkInActualInput);
-  const checkInPreview = useMemo(() => {
-    if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual)) return null;
-    return computeAccountReconciliation({
-      spendableBalance: selectedCheckInAccount.balance,
-      pocketsTotal: checkInPocketsTotal,
-      actualTotal: parsedCheckInActual,
-    });
-  }, [selectedCheckInAccount, checkInPocketsTotal, parsedCheckInActual]);
-
-  const selectCheckInAccount = (account: Account) => {
-    triggerHaptic('selection');
-    const accPockets = account.scope !== 'together' ? accountPocketsMap.get(account.id) ?? 0 : 0;
-    const recorded = Math.round((account.balance + accPockets) * 100) / 100;
-    setCheckInAccountId(account.id);
-    setCheckInActualInput(formatNumericInput(recorded));
-  };
-
-  const openCheckInModal = (account?: Account) => {
-    const target = account ?? activePersonalAccounts[0];
-    if (!target) {
-      onNavigate('accounts');
-      return;
-    }
-    triggerHaptic('selection');
-    const accPockets = target.scope !== 'together' ? accountPocketsMap.get(target.id) ?? 0 : 0;
-    const recorded = Math.round((target.balance + accPockets) * 100) / 100;
-    setCheckInAccountId(target.id);
-    setCheckInActualInput(formatNumericInput(recorded));
-    setCheckInNote('');
-    setCheckInOpen(true);
-  };
-
-  const handleSaveCheckIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual) || savingCheckIn) return;
-    if (!checkInPreview || Math.abs(checkInPreview.delta) < 0.005) {
-      toast(`${selectedCheckInAccount.name} is already up to date.`);
-      setCheckInOpen(false);
-      return;
-    }
-    setSavingCheckIn(true);
-    try {
-      const {delta} = await reconcileAccountBalance(
-        selectedCheckInAccount,
-        parsedCheckInActual,
-        checkInNote.trim() || undefined
-      );
-      triggerHaptic('success');
-      toast.success(
-        `Updated ${selectedCheckInAccount.name} (${delta > 0 ? '+' : '−'}${formatCurrency(
-          Math.abs(delta),
-          selectedCheckInAccount.currency
-        )}).`
-      );
-      setCheckInOpen(false);
-    } finally {
-      setSavingCheckIn(false);
-    }
-  };
-
-  const handleLogAgain = async (e: React.MouseEvent, tx: Transaction) => {
-    e.stopPropagation();
-    if (duplicatingTxId) return;
-    setDuplicatingTxId(tx.id);
-    try {
-      const created = await saveTransaction({
-        type: tx.type,
-        amount: tx.amount,
-        categoryId: tx.categoryId,
-        categoryName: tx.categoryName,
-        merchant: tx.merchant,
-        note: tx.note,
-        date: todayISO,
-        time: getCurrentTimeHHMM(),
-        accountId: tx.accountId,
-        accountName: tx.accountName,
-        toAccountId: tx.toAccountId,
-        toAccountName: tx.toAccountName,
-        toAmount: tx.toAmount,
-        toCurrency: tx.toCurrency,
-        transferFee: tx.transferFee,
-        fee: tx.fee,
-        cashback: tx.cashback,
-        cashbackAccountId: tx.cashbackAccountId,
-        cashbackAccountName: tx.cashbackAccountName,
-        currency: tx.currency,
-        tags: tx.tags,
-        scope: tx.scope,
-      });
-      triggerHaptic('success');
-      setJustDuplicatedTxId(tx.id);
-      if (duplicatedTimerRef.current !== null) {
-        window.clearTimeout(duplicatedTimerRef.current);
-      }
-      duplicatedTimerRef.current = window.setTimeout(() => {
-        setJustDuplicatedTxId((prev) => (prev === tx.id ? null : prev));
-        duplicatedTimerRef.current = null;
-      }, 1200);
-      toast.success(`Logged ${tx.merchant} again for today.`, {
-        duration: 4800,
-        ...(created
-          ? {
-              action: {
-                label: 'Undo',
-                onClick: () => {
-                  void deleteTransaction(created).then(() => {
-                    toast(`Removed ${tx.merchant}.`);
-                  });
-                },
-              },
-            }
-          : {}),
-      });
-    } finally {
-      setDuplicatingTxId(null);
-    }
-  };
+  }, [transactions, todayISO, yesterdayISO, dateFormat]);
 
   const handleRunRoutine = (routine: RoutinePreset) => {
     triggerHaptic('impact');
@@ -669,13 +481,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         triggerHaptic('warning');
         toast.error(`Could not log ${routine.name}. Add an active wallet first.`);
         return;
-      }
-      if (
-        filterAccountId &&
-        createdTransactions?.length &&
-        !createdTransactions.some((t) => t.accountId === filterAccountId)
-      ) {
-        setFilterAccountId(null);
       }
       triggerHaptic('success');
       const spaceLabel = spaceName ? ` to ${spaceName}` : '';
@@ -779,7 +584,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )
       : 0;
   const showMemberAvatar = spaceMembers.length > 1;
-  const greetingText = getGreeting(new Date(), {isPayday: showPaydayNudge});
+  const nowDate = useMemo(() => new Date(), []);
+  const greetingHeadline = getContextualGreeting(firstName, nowDate, {
+    isExactPayday,
+    isPaydayTomorrow,
+  });
+  const greetingSubline = formatGlanceableTodaySubline(nowDate, {
+    daysUntilPayday: safeToSpend.daysUntilPayday,
+    isExactPayday,
+    isPaydayTomorrow,
+  });
 
   // Conditional mobile "Next Up" strip — ONLY shown when something needs attention
   const mobileNextUp = useMemo(() => {
@@ -933,18 +747,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-4">
-      {/* Dynamic Context Greeting + Date (Desktop Privacy Eye & Bell sit cleanly at top-right) */}
+    <div className="space-y-3 sm:space-y-5 pb-4">
+      {/* Dynamic Context Greeting + Glanceable Subline (Desktop Privacy Eye & Bell sit cleanly at top-right) */}
       <div className="flex items-start justify-between gap-3 lg:pr-24">
         <div className="min-w-0">
           <h1
             dir="auto"
-            className="font-display text-xl sm:text-3xl font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] break-words [overflow-wrap:anywhere]"
+            data-overview-greeting
+            className="font-display text-[26px] leading-[1.15] sm:text-3xl font-medium tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F2F3] break-words [overflow-wrap:anywhere]"
           >
-            {greetingText}, {firstName}
+            {greetingHeadline}
           </h1>
-          <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-[#6E6C7A] dark:text-[#8A99A8]">
-            {formatFullTodayLabel()}
+          <p
+            data-overview-subline
+            className="mt-0.5 sm:mt-1 text-xs sm:text-sm tabular-nums text-[#6E6C7A] dark:text-[#9A9AA3]"
+          >
+            {greetingSubline}
           </p>
         </div>
       </div>
@@ -1000,7 +818,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     type="button"
                     disabled={seeding}
                     onClick={handleStartFresh}
-                    className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
+                    className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] whitespace-nowrap"
                   >
                     Start Fresh
                   </button>
@@ -1011,12 +829,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* TOP BENTO ROW: Single Lilac Hero Card (60% Tablet/Desktop) + 14-Day Spending Pulse (40%) */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+      {/* INDEPENDENT TWO-COLUMN BENTO STACK (Zero dead gap & zero cross-column shift on Ready Cash <-> Net Worth toggle) */}
+      <section
+        data-overview-bento
+        className="grid grid-cols-1 md:grid-cols-12 items-start gap-3 sm:gap-4"
+      >
+        {/* LEFT COLUMN (60% Desktop/Tablet; full natural reading order on mobile) */}
+        <div
+          data-overview-left-col
+          className="md:col-span-7 flex flex-col gap-3 sm:gap-4 min-w-0"
+        >
         {/* SINGLE SOFT LILAC HERO CARD */}
         <div
           data-overview-hero-card
-          className="md:col-span-7 surface-hero surface-hero-overview rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 text-[#1E1D26] dark:text-[#F7F6FC] flex flex-col justify-between min-w-0"
+          className="surface-hero surface-hero-overview rounded-[24px] sm:rounded-[28px] p-3.5 sm:p-5 text-[#1E1D26] dark:text-[#F2F2F3] flex flex-col justify-between min-w-0"
         >
           <div>
             {/* Segmented Toggle (Ready Cash | Net Worth) + Trend Pill */}
@@ -1099,13 +925,35 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               )}
             </div>
 
-            {/* Main Balance */}
-            <div className="mt-3.5 sm:mt-4">
-              <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#BDB5DC]">
-                {heroMode === 'cash'
-                  ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
-                  : 'Cash + investments minus liabilities'}
-              </p>
+            {/* Main Balance + Quiet View Wallets Corner Link */}
+            <div className="mt-2.5 sm:mt-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  {heroMode === 'cash'
+                    ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
+                    : 'Cash + investments minus liabilities'}
+                </p>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {showPaydayNudge && onOpenPaydaySplit && (
+                    <button
+                      type="button"
+                      onClick={onOpenPaydaySplit}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90 transition"
+                    >
+                      Split Payday
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-overview-view-wallets
+                    onClick={() => onNavigate('accounts')}
+                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-brand-ink hover:underline"
+                  >
+                    <span>View wallets</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
               <HeroLiveMoney amount={heroMode === 'cash' ? readyCashTotal : netWorth} currency={currency} />
             </div>
 
@@ -1229,152 +1077,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             )}
           </div>
-
-          {/* Hero Footer: Collapsible `X Wallets` Accordion + Check balance + Split Payday */}
-          <div className="mt-3.5 pt-3 border-t border-brand-ink/[0.12] dark:border-[rgba(213,207,255,0.10)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-expanded={walletsOpen}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setWalletsOpen((v) => !v);
-                }}
-                className="relative inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.10)] dark:hover:bg-[rgba(213,207,255,0.16)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#F2EFFF] transition"
-              >
-                <Wallet className="h-3.5 w-3.5 text-brand-ink" />
-                <span>
-                  {liquidWallets.length} {liquidWallets.length === 1 ? 'Wallet' : 'Wallets'}
-                </span>
-                {hasLowStoredValue && !walletsOpen && (
-                  <span
-                    title="A stored-value card is below its low-balance alert"
-                    className="h-2 w-2 rounded-full bg-[#D97706]"
-                    aria-label="Low stored-value balance alert"
-                  />
-                )}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${walletsOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              <div className="flex items-center gap-1.5">
-                {onOpenPaydaySplit && (
-                  <button
-                    type="button"
-                    onClick={onOpenPaydaySplit}
-                    className="hidden sm:inline-flex min-h-[34px] items-center rounded-full bg-white/70 hover:bg-white dark:bg-[rgba(213,207,255,0.10)] dark:hover:bg-[rgba(213,207,255,0.16)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#F2EFFF] transition"
-                  >
-                    Split Payday
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openCheckInModal()}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.18)] dark:hover:bg-[rgba(213,207,255,0.24)] px-3 text-xs font-semibold text-brand-ink dark:text-[#F7F5FF] transition"
-                >
-                  <Scale className="h-3.5 w-3.5" />
-                  <span>Check balance</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Expandable 2-Column Pinned Liquid Wallets Accordion (Exact Whole Pesos + Tap-to-Filter) */}
-            <AnimatePresence initial={false}>
-              {walletsOpen && (
-                <motion.div
-                  key="hero-wallets-accordion"
-                  initial={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -6}}
-                  animate={prefersReducedMotion ? {opacity: 1} : {opacity: 1, y: 0}}
-                  exit={prefersReducedMotion ? {opacity: 0} : {opacity: 0, y: -4}}
-                  transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
-                >
-                  <div className="pt-3 space-y-2.5">
-                    {pinnedWallets.length === 0 ? (
-                      <p className="text-xs text-[#54526E] dark:text-[#BDB5DC]">
-                        No liquid wallets yet. Add your first bank or e-wallet in Wallets.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        {pinnedWallets.map(({account, totalInNative, isLow}) => {
-                          const selected = filterAccountId === account.id;
-                          return (
-                            <button
-                              key={account.id}
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() => {
-                                triggerHaptic('selection');
-                                setFilterAccountId(selected ? null : account.id);
-                              }}
-                              className={`min-w-0 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 text-left transition ${
-                                selected
-                                  ? 'bg-white dark:bg-[rgba(213,207,255,0.22)] ring-2 ring-brand-ink'
-                                  : 'bg-white/85 hover:bg-white dark:bg-[rgba(213,207,255,0.09)] dark:hover:bg-[rgba(213,207,255,0.15)]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <AccountLogo
-                                  preset={account.preset}
-                                  name={account.name}
-                                  institution={account.institution}
-                                  accountType={account.accountType}
-                                  color={account.color}
-                                  size="xs"
-                                />
-                                <span className="text-[11px] sm:text-xs font-semibold truncate text-[#141224] dark:text-[#F7F6FC]">
-                                  {account.name}
-                                </span>
-                                {isLow && (
-                                  <span
-                                    title="Low balance alert"
-                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
-                                  />
-                                )}
-                              </div>
-                              <span className="text-[11px] sm:text-xs font-bold tabular-nums shrink-0 text-[#141224] dark:text-[#F7F6FC]">
-                                <LiveMoney amount={totalInNative} currency={account.currency} whole />
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      {onOpenPaydaySplit ? (
-                        <button
-                          type="button"
-                          onClick={onOpenPaydaySplit}
-                          className="sm:hidden inline-flex min-h-[34px] items-center justify-center rounded-xl bg-white/85 dark:bg-[#211D30] dark:border dark:border-[rgba(196,181,253,0.15)] px-3 text-xs font-semibold text-[#34364A] dark:text-[#ECEAF8]"
-                        >
-                          Split Payday
-                        </button>
-                      ) : (
-                        <span />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('accounts')}
-                        className="ml-auto inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-brand-ink hover:underline"
-                      >
-                        <span>All wallets</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
 
-        {/* TABLET & DESKTOP RIGHT BENTO (40%): 14-Day Spending Pulse */}
-        <div className="hidden md:block md:col-span-5 min-w-0">{renderSpendingPulseCard(false)}</div>
-      </section>
-
       {/* MOBILE ABOVE-THE-FOLD: 1-Tap Routines Strip */}
-      <section className="md:hidden space-y-2">
+      <section data-tour="overview-routines-mobile" className="md:hidden space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
             1-Tap Routines
@@ -1424,7 +1130,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
-            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-white/80 dark:bg-[#141417] px-3.5 py-2.5 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2]"
+            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-ink/30 bg-white/80 dark:bg-[var(--surface-card)] px-3.5 py-2.5 text-xs font-medium text-[#514E66] dark:text-[#B8B3D2]"
           >
             <span className="inline-flex items-center gap-2">
               <Plus className="h-3.5 w-3.5 text-brand-ink" />
@@ -1439,13 +1145,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {mobileNextUp && (
         <section className="md:hidden">
           {mobileNextUp.kind === 'bill' && (
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.14] bg-accent/65 dark:bg-[#1D1933] px-3.5 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.14] bg-accent/65 dark:bg-[var(--surface-card)] px-3.5 py-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
                 <span className="font-semibold truncate text-[#141224] dark:text-white">
                   Next bill: {mobileNextUp.bill.title}
                 </span>
-                <span className="text-[11px] text-[#514E66] dark:text-[#B8B3D2] shrink-0 tabular-nums">
+                <span className="text-[11px] text-[#514E66] dark:text-[#9A9AA3] shrink-0 tabular-nums">
                   · {formatShortDate(mobileNextUp.bill.nextDueDate)}
                 </span>
               </div>
@@ -1454,7 +1160,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 disabled={payingBillId === mobileNextUp.bill.id}
                 onClick={() => void handleMarkBillPaid(mobileNextUp.bill)}
                 aria-label={`Mark ${mobileNextUp.bill.title} paid`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#15102A]/12 dark:border-white/14 bg-white dark:bg-[#231F36] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#141224] dark:text-[#F4F3FB] hover:border-brand-ink/40 shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#15102A]/12 dark:border-white/14 bg-white dark:bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#141224] dark:text-[#F2F2F3] hover:border-brand-ink/40 shrink-0"
               >
                 {payingBillId === mobileNextUp.bill.id ? (
                   '...'
@@ -1476,7 +1182,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenPaydaySplit}
-              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.16] bg-accent/70 dark:bg-[#1D1933] px-3.5 py-2.5 text-xs font-semibold text-brand-ink"
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-brand-ink/[0.16] bg-accent/70 dark:bg-[var(--surface-card)] px-3.5 py-2.5 text-xs font-semibold text-brand-ink"
             >
               <span className="inline-flex items-center gap-2">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -1523,31 +1229,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
       )}
 
-      {/* MAIN ROW: RECENT ACTIVITY (60% Tablet/Desktop) + ROUTINES & BILLS (40% Tablet/Desktop) */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-        {/* Recent Activity Card (Grouped strictly by Calendar Day) */}
-        <div className="md:col-span-7 surface-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
-                Recent Activity
-              </h2>
-              {activeFilterAccount && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setFilterAccountId(null);
-                  }}
-                  title={`Clear filter: ${activeFilterAccount.name}`}
-                  className="inline-flex max-w-[180px] sm:max-w-[240px] items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90"
-                >
-                  <span className="truncate">{activeFilterAccount.name}</span>
-                  <span className="shrink-0">Clear</span>
-                  <X className="h-3 w-3 shrink-0" />
-                </button>
-              )}
-            </div>
+        {/* Recent Activity Card (Directly beneath Hero Card with constant tight gap) */}
+        <div
+          data-overview-recent-activity
+          className="surface-card rounded-[24px] sm:rounded-[28px] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F2F3]">
+              Recent Activity
+            </h2>
             <button
               type="button"
               onClick={() => onNavigate('transactions')}
@@ -1559,10 +1249,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           {groupedRecentActivity.groups.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <p className="text-sm font-medium text-[#514E66] dark:text-[#A39EB8] text-pretty">
-                {activeFilterAccount
-                  ? `No recent entries for ${activeFilterAccount.name}.`
-                  : 'No transactions logged yet.'}
+              <p className="text-sm font-medium text-[#514E66] dark:text-[#9A9AA3] text-pretty">
+                No transactions logged yet.
               </p>
               <button
                 type="button"
@@ -1574,152 +1262,34 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {groupedRecentActivity.groups.map((group) => (
-                <div key={group.date} className="space-y-1">
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#76728C] dark:text-[#8E89A8]">
+                <div key={group.date} className="space-y-0.5">
+                  <p className="px-2.5 sm:px-3 text-[10px] font-bold uppercase tracking-wider text-[#76728C] dark:text-[#8E8F94]">
                     {group.label}
                   </p>
                   <div className="space-y-0.5">
                     {group.items.map((tx) => {
                       const cat = categoryMap.get(tx.categoryId);
-                      const colorMeta = CATEGORY_COLOR_META[cat?.color ?? 'slate'];
-                      const isIncome = tx.type === 'income';
-                      const isTransfer = tx.type === 'transfer';
-                      const isReconciliation = Boolean(tx.isReconciliation);
-                      const txCurr = tx.currency ?? currency;
-                      const timeStr = formatTimeLabel(tx.time, tx.createdAt);
                       const actorName = tx.loggedByName || 'You';
-
                       return (
-                        <div
+                        <TransactionRow
                           key={tx.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => onEditTransaction(tx)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onEditTransaction(tx);
-                            }
-                          }}
-                          className="group flex items-center justify-between gap-2.5 rounded-2xl px-2.5 py-2.5 hover:bg-[#F7F6FC] dark:hover:bg-[#1B182C] transition cursor-pointer"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            {!isTransfer && !isReconciliation ? (
-                              <MerchantLogo
-                                name={tx.merchant}
-                                color={cat?.color ?? 'slate'}
-                                size="sm"
-                                fallbackIcon={cat?.icon ?? 'layers'}
-                              />
-                            ) : (
-                              <span
-                                className={`icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorMeta.bg} ${colorMeta.text}`}
-                              >
-                                <CategoryIcon icon={cat?.icon ?? 'layers'} className="h-4 w-4" />
-                              </span>
-                            )}
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <p
-                                  dir="auto"
-                                  title={tx.merchant}
-                                  className="text-xs sm:text-sm font-semibold truncate text-[#141224] dark:text-[#F4F3FB]"
-                                >
-                                  {tx.merchant}
-                                </p>
-                                {tx.note && (
-                                  <span title={tx.note} className="text-[#5B586B] dark:text-[#A8A4BE] shrink-0">
-                                    <FileText className="h-3.5 w-3.5" />
-                                  </span>
-                                )}
-                              </div>
-                              <div className="mt-0.5 flex flex-nowrap items-center gap-1 overflow-hidden text-[11px] text-[#6A667E] dark:text-[#9A96B2] min-w-0">
-                                <span
-                                  title={tx.accountName || tx.categoryName || 'Uncategorized'}
-                                  className="truncate min-w-0"
-                                >
-                                  {tx.accountName || tx.categoryName || 'Uncategorized'}
-                                </span>
-                                {timeStr && (
-                                  <>
-                                    <span className="shrink-0">·</span>
-                                    <span className="tabular-nums shrink-0 whitespace-nowrap">{timeStr}</span>
-                                  </>
-                                )}
-                                {tx.tags && tx.tags.length > 0 && (
-                                  <span className="shrink-0 max-w-[96px] truncate rounded bg-accent/80 px-1.5 py-0.5 text-[10px] font-medium text-brand-ink">
-                                    #{tx.tags[0]}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <div className="text-right">
-                              <p
-                                className={`text-xs sm:text-sm font-medium tabular-nums ${
-                                  isReconciliation
-                                    ? 'text-[#6E6C7A] dark:text-[#A39EB8]'
-                                    : isIncome
-                                      ? 'text-cf-pos'
-                                      : 'text-[#1E1D26] dark:text-[#F2F1FA]'
-                                }`}
-                              >
-                                <LiveMoney
-                                  amount={tx.amount}
-                                  currency={txCurr}
-                                  prefix={isIncome ? '+' : isTransfer ? '' : '−'}
-                                  asMoneyText
-                                />
-                              </p>
-                              {typeof tx.cashback === 'number' && tx.cashback > 0 && (
-                                <p className="inline-flex items-center justify-end gap-0.5 text-[10px] font-semibold tabular-nums text-cf-pos">
-                                  <Gift className="h-2.5 w-2.5" />
-                                  <LiveMoney amount={tx.cashback} currency={txCurr} prefix="+" />
-                                </p>
-                              )}
-                            </div>
-
-                            {showMemberAvatar && (
-                              <span
-                                title={actorName}
-                                className={`hidden sm:inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
-                              >
-                                {getInitials(actorName)}
-                              </span>
-                            )}
-
-                            {!isReconciliation && (
-                              <Tooltip
-                                label={
-                                  justDuplicatedTxId === tx.id
-                                    ? 'Logged for today'
-                                    : 'Duplicate for today'
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  onClick={(e) => void handleLogAgain(e, tx)}
-                                  disabled={duplicatingTxId === tx.id}
-                                  aria-label={`Duplicate ${tx.merchant} for today`}
-                                  className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-xl text-[#5B586B] dark:text-[#B4B0CA] sm:opacity-75 sm:group-hover:opacity-100 sm:hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-brand-ink transition-[opacity,background-color,color] duration-150"
-                                >
-                                  <span className="icon-morph-stack">
-                                    <span data-hidden={justDuplicatedTxId === tx.id ? 'true' : undefined}>
-                                      <Copy className="h-3.5 w-3.5" />
-                                    </span>
-                                    <span data-hidden={justDuplicatedTxId === tx.id ? undefined : 'true'}>
-                                      <Check className="h-3.5 w-3.5 text-cf-pos" weight="bold" />
-                                    </span>
-                                  </span>
-                                </button>
-                              </Tooltip>
-                            )}
-                          </div>
-                        </div>
+                          tx={tx}
+                          category={cat}
+                          displayAccountName={tx.accountName}
+                          displayToAccountName={tx.toAccountName}
+                          displayCategoryName={tx.categoryName}
+                          currency={currency}
+                          fxRates={fxRates}
+                          privacyMode={privacyMode}
+                          togetherSpaceName={togetherSpace?.name}
+                          showMemberAvatar={showMemberAvatar}
+                          actorName={actorName}
+                          onSelect={onEditTransaction}
+                          onActionClick={(_e, rowTx) => onEditTransaction(rowTx)}
+                          actionAriaLabel={`Edit ${tx.merchant}`}
+                        />
                       );
                     })}
                   </div>
@@ -1729,10 +1299,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
 
-        {/* TABLET & DESKTOP RIGHT COLUMN (40%): 1-Tap Routines + Upcoming Bills & Owed to You */}
-        <div className="hidden md:block md:col-span-5 space-y-4 min-w-0">
+        {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
+        <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
+        </div>
+
+        {/* RIGHT COLUMN (40% Desktop/Tablet — independent stack: Spending Pulse -> 1-Tap Routines -> Upcoming Bills) */}
+        <div
+          data-overview-right-col
+          className="hidden md:flex md:col-span-5 flex-col gap-4 min-w-0"
+        >
+          {renderSpendingPulseCard(false)}
+
           {/* 1-Tap Routines */}
-          <section className="surface-card rounded-[28px] p-5 space-y-3">
+          <section data-tour="overview-routines-desktop" className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
                 1-Tap Routines
@@ -1767,7 +1346,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       key={routine.id}
                       type="button"
                       onClick={() => handleRunRoutine(routine)}
-                      className="w-full flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[#191629] hover:bg-accent/70 dark:hover:bg-[#231E3E] px-3.5 py-2.5 text-left transition"
+                      className="w-full flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] hover:bg-accent/70 dark:hover:bg-[#2A2B2E] px-3.5 py-2.5 text-left transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
@@ -1830,7 +1409,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {dueSoonBills.slice(0, 3).map((bill) => (
                   <div
                     key={bill.id}
-                    className="flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[#191629] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2.5 rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] px-3 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <MerchantLogo
@@ -1859,7 +1438,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           disabled={payingBillId === bill.id}
                           onClick={() => void handleMarkBillPaid(bill)}
                           aria-label={`Mark ${bill.title} paid`}
-                          className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-[#15102A]/10 dark:border-white/12 bg-white dark:bg-[#231F36] px-2 text-[11px] font-medium text-[#4E5D6C] dark:text-[#C5C0E0] hover:border-brand-ink/40 hover:text-brand-ink transition-colors shrink-0"
+                          className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-[#15102A]/10 dark:border-white/12 bg-white dark:bg-[#2A2B2E] px-2 text-[11px] font-medium text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 hover:text-brand-ink transition-colors shrink-0"
                         >
                           <Check className="h-3 w-3" weight="bold" />
                           <span>{payingBillId === bill.id ? '…' : 'Pay'}</span>
@@ -1890,163 +1469,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </section>
         </div>
       </section>
-
-      {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
-      <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
-
-      {/* Set Actual Balance Modal */}
-      <SheetModal
-        open={checkInOpen && Boolean(selectedCheckInAccount)}
-        onClose={() => setCheckInOpen(false)}
-        title="Set Actual Balance"
-        subtitle="Snap your wallet to what your bank, e-wallet, or card shows right now"
-        maxWidthClass="sm:max-w-md"
-      >
-        {selectedCheckInAccount && (
-          <form onSubmit={handleSaveCheckIn} className="space-y-4">
-            {activePersonalAccounts.length > 1 && (
-              <div className="mobile-h-scroll flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                {activePersonalAccounts.map((acc) => {
-                  const isSelected = acc.id === selectedCheckInAccount.id;
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => selectCheckInAccount(acc)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
-                        isSelected
-                          ? 'border-brand-ink bg-accent text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                      }`}
-                    >
-                      <AccountLogo
-                        preset={acc.preset}
-                        name={acc.name}
-                        institution={acc.institution}
-                        accountType={acc.accountType}
-                        color={acc.color}
-                        size="xs"
-                      />
-                      <span>{acc.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="rounded-2xl surface-recessed p-4 space-y-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <AccountLogo
-                  preset={selectedCheckInAccount.preset}
-                  name={selectedCheckInAccount.name}
-                  institution={selectedCheckInAccount.institution}
-                  accountType={selectedCheckInAccount.accountType}
-                  color={selectedCheckInAccount.color}
-                  size="sm"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                    {selectedCheckInAccount.name}
-                  </p>
-                  <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#8E9EAE]">
-                    {checkInPocketsTotal > 0 ? (
-                      <>
-                        Total in Stakd:{' '}
-                        <LiveMoney
-                          amount={selectedCheckInAccount.balance + checkInPocketsTotal}
-                          currency={selectedCheckInAccount.currency}
-                        />{' '}
-                        (incl. pockets)
-                      </>
-                    ) : (
-                      <>
-                        In Stakd:{' '}
-                        <LiveMoney
-                          amount={selectedCheckInAccount.balance}
-                          currency={selectedCheckInAccount.currency}
-                        />
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1">
-                  Actual balance in your bank ({selectedCheckInAccount.currency})
-                </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  value={checkInActualInput}
-                  onChange={(e) => setCheckInActualInput(formatNumericInput(e.target.value, {allowNegative: true}))}
-                  className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#0E0E11] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-                />
-              </div>
-
-              {checkInPreview && (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">Difference</span>
-                  {Math.abs(checkInPreview.delta) < 0.005 ? (
-                    <span className="font-medium text-[#738291] dark:text-[#8E9EAE]">
-                      Already matches
-                    </span>
-                  ) : (
-                    <span
-                      className={`font-semibold tabular-nums ${
-                        checkInPreview.delta > 0
-                          ? 'text-cf-pos'
-                          : 'text-cf-neg'
-                      }`}
-                    >
-                      {checkInPreview.delta > 0 ? '+' : '−'}
-                      {formatCurrency(Math.abs(checkInPreview.delta), selectedCheckInAccount.currency)}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={checkInNote}
-                  onChange={(e) => setCheckInNote(e.target.value)}
-                  placeholder="Optional note (e.g. interest or fee)"
-                  className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#0E0E11] px-3.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-                />
-              </div>
-
-              <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
-                Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setCheckInOpen(false)}
-                className="min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={
-                  savingCheckIn ||
-                  !Number.isFinite(parsedCheckInActual) ||
-                  !checkInPreview ||
-                  Math.abs(checkInPreview.delta) < 0.005
-                }
-                className="btn-primary min-h-[42px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
-              >
-                {savingCheckIn ? 'Saving…' : 'Save Balance'}
-              </button>
-            </div>
-          </form>
-        )}
-      </SheetModal>
     </div>
   );
 };

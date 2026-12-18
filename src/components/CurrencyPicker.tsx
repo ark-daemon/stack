@@ -73,7 +73,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
       className="p-2.5 space-y-2"
     >
       {/* Multi-field instant search */}
-      <div className="flex items-center gap-2 rounded-xl border border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#0E0E11] px-2.5 py-1.5 focus-within:border-brand-ink">
+      <div className="flex items-center gap-2 rounded-xl border border-[#ECEBF5] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[var(--surface-input)] px-2.5 py-1.5 focus-within:border-brand-ink">
         <Search className="h-3.5 w-3.5 shrink-0 text-[#6E6C7A] dark:text-[#9B97B0]" />
         <input
           ref={searchRef}
@@ -117,7 +117,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                   className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
                     active
                       ? 'border-brand-ink bg-primary text-primary-foreground'
-                      : 'border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#141417] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
+                      : 'border-[#ECEBF5] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[var(--surface-card)] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
                   }`}
                 >
                   <CurrencyFlag code={code} size="sm" />
@@ -148,7 +148,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                   className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
                     active
                       ? 'border-brand-ink bg-accent text-brand-ink'
-                      : 'border-[#ECEBF5] dark:border-[#26262C] bg-[#F8F8FC] dark:bg-[#141417] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
+                      : 'border-[#ECEBF5] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[var(--surface-card)] text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/45'
                   }`}
                 >
                   <CurrencyFlag code={item.code} size="sm" />
@@ -183,7 +183,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                 className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
                   active
                     ? 'bg-accent text-brand-ink'
-                    : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F8F8FC] dark:hover:bg-[#1C1C21]'
+                    : 'text-[#1E1D26] dark:text-[#F2F1FA] hover:bg-[#F8F8FC] dark:hover:bg-[#2A2B2E]'
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -259,8 +259,8 @@ export const CurrencyPicker: React.FC<CurrencyPickerProps> = ({
         }}
         className={`w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-sm transition disabled:opacity-60 ${
           open
-            ? 'border-brand-ink bg-white dark:bg-[#141417] ring-2 ring-brand-ink/20'
-            : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
+            ? 'border-brand-ink bg-white dark:bg-[var(--surface-card)] ring-2 ring-brand-ink/20'
+            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
         } ${className}`}
       >
         <span className="flex items-center gap-2 min-w-0">

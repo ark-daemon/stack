@@ -352,7 +352,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             <div
               className={`icon-squircle mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                 item.status === 'paused'
-                  ? 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#738291] dark:text-[#6E7E8F]'
+                  ? 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#738291] dark:text-[#6E7E8F]'
                   : overdue
                     ? 'bg-[#FDECEF] dark:bg-[#351820] text-[#C84050] dark:text-[#F87D8A]'
                     : isIncome
@@ -417,7 +417,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   data-undo-paid-btn={item.id}
                   disabled={revertingId === item.id}
                   onClick={(e) => void handleUndoPaid(item, undefined, e)}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[#1B1B20] px-2.5 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#242429] disabled:opacity-50 transition whitespace-nowrap"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#2A2B2E] disabled:opacity-50 transition whitespace-nowrap"
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
                   <span className="btn-label-stack">
@@ -432,7 +432,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 data-mark-paid-btn={item.id}
                 disabled={payingId === item.id}
                 onClick={(e) => void handleMarkPaid(item, e)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F4F3FA] dark:bg-[#1B1B20] px-3.5 text-xs font-medium text-[#2B2840] dark:text-[#E5E5EC] hover:bg-primary hover:text-primary-foreground hover:border-transparent dark:hover:bg-[#25252C] disabled:opacity-50 transition whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-3.5 text-xs font-medium text-[#2B2840] dark:text-[#E5E5EC] hover:bg-primary hover:text-primary-foreground hover:border-transparent dark:hover:bg-[#25252C] disabled:opacity-50 transition whitespace-nowrap shrink-0"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="btn-label-stack">
@@ -451,41 +451,41 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   return (
     <div className="space-y-6">
       {/* Header with standardized left-aligned filter pills directly under title & subtitle */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Bills &amp; Routines
             </h1>
-            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Scheduled bills, subscriptions, and 1-tap daily routines
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {sectionTab === 'routines' && onOpenManageRoutines ? (
-              <button
-                type="button"
-                onClick={onOpenManageRoutines}
-                className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                New Routine
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setModalOpen(true);
-                }}
-                className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium transition"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                Add Bill
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {sectionTab === 'routines' && onOpenManageRoutines ? (
+                <button
+                  type="button"
+                  onClick={onOpenManageRoutines}
+                  className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  New Routine
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(null);
+                    setModalOpen(true);
+                  }}
+                  className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  Add Bill
+                </button>
+              )}
+            </div>
           </div>
+          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+            Scheduled bills, subscriptions, and 1-tap daily routines
+          </p>
         </div>
 
         {/* Compact left-aligned filter pills directly below title & subtitle */}
@@ -641,7 +641,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     className={`min-w-0 rounded-2xl border p-4 space-y-3 transition ${
                       isDragOver
                         ? 'border-brand-ink bg-accent/40'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2.5">
@@ -680,7 +680,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                               disabled={idx === 0}
                               onClick={() => handleMoveRoutine(idx, idx - 1)}
                               aria-label={`Move ${routine.name} up`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -689,7 +689,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                               disabled={idx === routines.length - 1}
                               onClick={() => handleMoveRoutine(idx, idx + 1)}
                               aria-label={`Move ${routine.name} down`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] disabled:opacity-30 transition"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] disabled:opacity-30 transition"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
@@ -700,7 +700,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                             type="button"
                             onClick={onOpenManageRoutines}
                             aria-label={`Edit ${routine.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#1C1C21] hover:text-brand-ink transition"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -847,7 +847,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
         <div className="space-y-4">
           {sections.dueThisCutoff.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
                   Due This Cutoff ({sections.dueThisCutoff.length})
                 </h2>
@@ -863,7 +863,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
 
           {sections.later.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9A9AA3]">
                   Later ({sections.later.length})
                 </h2>
@@ -905,7 +905,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
 
           {sections.paused.length > 0 && (
             <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                   Paused ({sections.paused.length})
                 </h2>
@@ -931,7 +931,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     setSelectedDay(null);
                   }}
                   aria-label="Previous month"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -942,7 +942,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     setSelectedDay(null);
                   }}
                   aria-label="Next month"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -972,10 +972,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                     key={cell.day}
                     className={`min-w-0 min-h-[50px] sm:min-h-[82px] rounded-xl sm:rounded-2xl border p-1 sm:p-1.5 flex flex-col justify-between sm:justify-start gap-1 transition ${
                       isSelected
-                        ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[#0E0E11]'
+                        ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] sm:border-[#111820]/[0.06] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC] sm:dark:bg-[var(--surface-input)]'
                         : isToday
                           ? 'border-brand-ink/55 bg-[#F8F6FF] dark:bg-[#1B1533]'
-                          : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]'
+                          : 'border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]'
                     }`}
                   >
                     {/* Mobile full-cell accessible button */}
@@ -1094,7 +1094,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 : Array.from(dedupedMonthMap.values());
               return (
                 <>
-                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                       {selectedDay !== null
                         ? `${formatAppDate(`${monthKey}-${String(selectedDay).padStart(2, '0')}`, {style: 'full'})} (${itemsToShow.length})`

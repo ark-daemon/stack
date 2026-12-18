@@ -275,24 +275,24 @@ export const ReceivablesView: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-        <div>
-          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
             Owed to You
           </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Track split bills, shared rides, and reimbursements waiting to come back
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={openAddForm}
-          className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] self-start sm:self-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition"
-        >
-          <Plus className="h-4 w-4 shrink-0" />
-          Add Owed
-        </button>
+          <button
+            type="button"
+            onClick={openAddForm}
+            className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Add Owed
+          </button>
+        </div>
+        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+          Track split bills, shared rides, and reimbursements waiting to come back
+        </p>
       </div>
 
       {/* Compact Summary Strip */}
@@ -605,7 +605,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Marco, Jules, Mom"
               value={personName}
               onChange={(e) => setPersonName(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -619,7 +619,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Dinner split, Grab, tickets"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -628,7 +628,7 @@ export const ReceivablesView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Amount
               </label>
-              <div className="flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 focus-within:border-brand-ink">
+              <div className="flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 focus-within:border-brand-ink">
                 <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
                   {(CURRENCIES.find((c) => c.code === itemCurrency)?.symbol ?? '₱').trim()}
                 </span>
@@ -695,7 +695,7 @@ export const ReceivablesView: React.FC = () => {
               placeholder="e.g. Paying via GCash on payday"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full resize-none rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#1B1B20] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
+              className="w-full resize-none rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:outline-none focus:border-brand-ink"
             />
           </div>
 
@@ -710,6 +710,8 @@ export const ReceivablesView: React.FC = () => {
         open={Boolean(settlingItem)}
         onClose={() => setSettlingItem(null)}
         title="Mark as Settled"
+        mobileLayout="dialog"
+        maxWidthClass="sm:max-w-md"
         subtitle={
           settlingItem
             ? `${settlingItem.personName} · ${formatCurrency(settlingItem.amount, settlingItem.currency, {masked: privacyMode})}`

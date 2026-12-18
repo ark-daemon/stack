@@ -132,6 +132,8 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
   return (
     <SheetModal
       open={open}
+      mobileLayout="dialog"
+      maxWidthClass="sm:max-w-md"
       onClose={onClose}
       title="Monthly Savings Target"
       subtitle="Compare net monthly savings directly against total income and expenses"
@@ -142,7 +144,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               type="button"
               disabled={saving}
               onClick={handleResetToDefault}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
             >
               <RotateCcw className="h-4 w-4" />
               Reset to Default
@@ -254,7 +256,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
               value={valueInput}
               onChange={(e) => setValueInput(e.target.value)}
               placeholder={mode === 'percent' ? '25' : '2000'}
-              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition ${
+              className={`w-full min-h-[52px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-xl font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition ${
                 mode === 'fixed' ? 'pl-11 pr-4' : 'pl-4 pr-11'
               }`}
             />
@@ -277,7 +279,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
                     className={`min-h-[40px] rounded-xl text-xs font-medium tabular-nums transition ${
                       active
                         ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink border border-brand-ink/40'
-                        : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                        : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
                     {pct}%
@@ -289,7 +291,7 @@ export const SavingsTargetModal: React.FC<SavingsTargetModalProps> = ({
         </div>
 
         {/* Live Month Preview */}
-        <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2 text-xs sm:text-sm">
+        <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-2 text-xs sm:text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 flex-1 text-[#4E5D6C] dark:text-[#9AA8B6]">
               {monthLabel} Goal

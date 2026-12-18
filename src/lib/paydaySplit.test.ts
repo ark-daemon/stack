@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildStarterPaydaySplitPlan,
   computePaydaySplitBreakdown,
+  getExactPaydayStatus,
   isPaydayWindow,
 } from './paydaySplit';
 import type {Account, Goal, PaydaySplitItem, Pocket} from '../types/finance';
@@ -140,4 +141,29 @@ test('isPaydayWindow detects semi-monthly and month-end clamped windows and resp
 
   // Irregular / biweekly returns false (no fixed calendar day trigger)
   assert.equal(isPaydayWindow('2026-12-15', {preset: 'irregular'}), false);
+});
+
+test('getExactPaydayStatus clamps payday strictly to the exact date and 1 day prior', () => {
+  assert.deepEqual(getExactPaydayStatus('2026-12-14', {preset: '15_30'}), {
+    isExactPayday: false,
+    isPaydayTomorrow: true,
+  });
+  assert.deepEqual(getExactPaydayStatus('2026-12-15', {preset: '15_30'}), {
+    isExactPayday: true,
+    isPaydayTomorrow: false,
+  });
+  // Dec 16 & Dec 17 must NOT stay in payday mode
+  assert.deepEqual(getExactPaydayStatus('2026-12-16', {preset: '15_30'}), {
+    isExactPayday: false,
+    isPaydayTomorrow: false,
+  });
+  assert.deepEqual(getExactPaydayStatus('2026-12-17', {preset: '15_30'}), {
+    isExactPayday: false,
+    isPaydayTomorrow: false,
+  });
+  // Month-end clamp in February (non-leap)
+  assert.deepEqual(getExactPaydayStatus('2026-02-28', {preset: '15_30'}), {
+    isExactPayday: true,
+    isPaydayTomorrow: false,
+  });
 });

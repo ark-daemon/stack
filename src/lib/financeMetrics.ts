@@ -87,7 +87,7 @@ export const LIQUIDITY_TIER_META: Record<
   liquid: {
     label: 'Cash & Banks',
     shortLabel: 'Cash',
-    description: 'Banks, e-wallets, cash, and forex you can spend right now',
+    description: 'Banks, e-wallets, cash, and multi-currency wallets you can spend right now',
   },
   marketable: {
     label: 'Stocks & Crypto',

@@ -307,27 +307,27 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-          <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Budget
             </h1>
-            <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Monthly allowances, parent category pace, and savings target
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenAddCategory}
-              className="btn-primary flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              New Category
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenAddCategory}
+                className="btn-primary min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                New Category
+              </button>
+            </div>
           </div>
+          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+            Monthly allowances, parent category pace, and savings target
+          </p>
         </div>
 
         {/* Standardized Left-Aligned Filter Bar (Month Stepper + Scalable Space Dropdown) */}
@@ -456,7 +456,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setTargetModalOpen(true)}
             className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-medium transition whitespace-nowrap shrink-0 ${
               savingsGoal.hasTarget
-                ? 'border border-[#E2E0EC] dark:border-[#26262C] bg-white/80 dark:bg-[#1B1B20] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#242429]'
+                ? 'border border-[#E2E0EC] dark:border-white/[0.08] bg-white/80 dark:bg-[var(--surface-elevated)] text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
                 : 'btn-primary'
             }`}
           >
@@ -536,7 +536,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               </div>
             </div>
 
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[#1C1C21]">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[var(--surface-elevated)]">
               <div
                 className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   savingsGoal.netSaved < 0
@@ -567,7 +567,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       {formatPercent(Math.max(0, savingsGoal.savingsRate))}
                     </span>
                   </div>
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[#1C1C21]">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#D9D3F5] dark:bg-[var(--surface-elevated)]">
                     {savingsGoal.savedShare > 0 && (
                       <div
                         className="absolute inset-0 origin-left bg-[#5B45C6] dark:bg-[#9B87F5] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
@@ -741,7 +741,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     <div
                       key={grp.id}
                       data-budget-group={grp.id}
-                      className="h-full flex flex-col justify-between rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11] overflow-hidden"
+                      className="h-full flex flex-col justify-between rounded-2xl border border-[#111820]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] overflow-hidden"
                     >
                       <button
                         type="button"
@@ -771,7 +771,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                 >
                                   {grp.name}
                                 </span>
-                                <span className="shrink-0 rounded-full bg-[#EAE6FF] dark:bg-[#242429] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#4C3F99] dark:text-[#C5BEE8]">
+                                <span className="shrink-0 rounded-full bg-[#EAE6FF] dark:bg-[#2A2B2E] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#4C3F99] dark:text-[#C5BEE8]">
                                   {grp.activeItems.length}/{grp.items.length}
                                 </span>
                               </div>
@@ -824,7 +824,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+                        <div className="relative mt-3 h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[var(--surface-elevated)]">
                           <div className="h-full w-full overflow-hidden rounded-full">
                             <div
                               className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-150 ${barClass}`}
@@ -845,7 +845,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
                       {/* Expandable Subcategory Rows */}
                       {isExpanded && (
-                        <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/80 dark:bg-[#141417]/80 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                        <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/80 dark:bg-[var(--surface-card)]/80 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
                           {visibleSubs.map((cat) => {
                             const catTone =
                               CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
@@ -855,7 +855,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                 key={cat.id}
                                 type="button"
                                 onClick={() => onEditCategory(cat)}
-                                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
+                                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <span
@@ -956,7 +956,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                           type="button"
                           title={cat.name}
                           onClick={() => onEditCategory(cat)}
-                          className="inline-flex max-w-full min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45 transition"
+                          className="inline-flex max-w-full min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/45 transition"
                         >
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
@@ -1001,7 +1001,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search merchant or #tag..."
-                className="filter-input-compact w-full sm:w-64 lg:w-56 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
+                className="filter-input-compact w-full sm:w-64 lg:w-56 min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-10 lg:pl-8 pr-3.5 lg:pr-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -1066,7 +1066,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     key={`${tx.scope ?? 'mine'}_${tx.id}`}
                     type="button"
                     onClick={() => onEditTransaction(tx)}
-                    className="w-full min-h-[64px] py-3.5 px-4 sm:px-6 flex items-start justify-between gap-3 sm:gap-4 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
+                    className="w-full min-h-[64px] py-3.5 px-4 sm:px-6 flex items-start justify-between gap-3 sm:gap-4 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] active:bg-[#F1F0F6] dark:active:bg-[#242038] transition"
                   >
                     <div className="flex flex-1 items-start gap-3.5 min-w-0 overflow-hidden">
                       {isTransfer ? (
@@ -1085,7 +1085,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                                   ? `${catTone.bg} ${catTone.text}`
                                   : isIncome
                                     ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                                    : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                    : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                               }`}
                             >
                               {txCat ? (
@@ -1149,7 +1149,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               })}
             </div>
             {filteredTransactions.length > visibleLimit && (
-              <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#F8F7FC] dark:bg-[#0E0E11]">
+              <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
                 <span className="text-xs tabular-nums text-[#738291] dark:text-[#6E7E8F]">
                   Showing {visibleLimit} of {filteredTransactions.length}
                 </span>

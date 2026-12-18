@@ -214,7 +214,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           data-google-fallback-btn
           disabled={disabled || fallbackBusy}
           onClick={() => void handleFallbackClick()}
-          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] dark:border-white/[0.16] bg-white dark:bg-[#1C1C21] px-5 text-sm font-semibold text-[#1F1F2B] dark:text-[#F3F2FA] shadow-xs hover:bg-[#F8F7FC] dark:hover:bg-[#26223A] disabled:opacity-60 transition"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-full border border-[#DADCE0] dark:border-white/[0.16] bg-white dark:bg-[var(--surface-elevated)] px-5 text-sm font-semibold text-[#1F1F2B] dark:text-[#F3F2FA] shadow-xs hover:bg-[#F8F7FC] dark:hover:bg-[#26223A] disabled:opacity-60 transition"
         >
           {fallbackBusy ? (
             <>
@@ -258,7 +258,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         {status === 'loading' && !verifying && (
           <div
             aria-hidden="true"
-            className="shimmer-block absolute inset-0 h-[44px] rounded-full border border-[#E2E0EC] dark:border-[#26262C]"
+            className="shimmer-block absolute inset-0 h-[44px] rounded-full border border-[#E2E0EC] dark:border-white/[0.08]"
           />
         )}
 
@@ -267,7 +267,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="absolute inset-0 flex items-center justify-center gap-2 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[#1B182C]/95 text-xs font-semibold text-[#141224] dark:text-[#F3F2FA]"
+            className="absolute inset-0 flex items-center justify-center gap-2 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[var(--surface-elevated)]/95 text-xs font-semibold text-[#141224] dark:text-[#F3F2FA]"
           >
             <Loader2 className="h-4 w-4 animate-spin text-brand-ink" />
             <span>Signing you in…</span>

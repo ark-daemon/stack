@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Copy,
   FileText,
   Gift,
   Hash,
@@ -17,6 +18,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   User,
   Users,
   Wallet,
@@ -87,17 +89,20 @@ import {
   type RecurringEndCondition,
   type RecurringPaymentHandling,
   type RoutinePreset,
+  type Transaction,
   type TransactionType,
 } from '../types/finance';
 
 interface QuickEntryModalProps {
   open: boolean;
   instant?: boolean;
+  editing?: Transaction | null;
   defaultScope?: 'mine' | 'together';
+  defaultType?: TransactionType;
   defaultTransferToAccountId?: string;
+  defaultAmount?: number;
   defaultCurrency?: CurrencyCode;
   onClose: () => void;
-  onOpenManualForm?: () => void;
   onOpenManageRoutines?: () => void;
 }
 
@@ -137,7 +142,13 @@ const MATH_STRIP_TOKENS: {label: string; token: string; ariaLabel: string}[] = [
 
 const CADENCE_KEYS = Object.keys(RECURRING_CADENCE_META) as RecurringCadence[];
 
-type ActivePopover = 'space' | 'currency' | 'category' | 'account' | 'toAccount' | 'cadence' | null;
+type ActivePopover = 'space' | 'tags' | 'currency' | 'category' | 'account' | 'toAccount' | 'cadence' | null;
+
+const PAYMENT_METHOD_CHIPS: {id: 'qr' | 'card' | 'transfer'; label: string}[] = [
+  {id: 'qr', label: 'QR'},
+  {id: 'card', label: 'Card'},
+  {id: 'transfer', label: 'Transfer'},
+];
 
 const QUICK_ENTRY_DRAFT_KEY = 'stakd_quick_entry_draft_v1';
 
@@ -193,15 +204,17 @@ interface QuickEntryModalInnerProps extends QuickEntryModalProps {
 const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   open,
   instant = false,
+  editing = null,
   defaultScope = 'mine',
+  defaultType,
   defaultTransferToAccountId,
+  defaultAmount,
   defaultCurrency,
   onClose,
-  onOpenManualForm,
   onOpenManageRoutines,
   sheet,
 }) => {
-  const {profile, spaces} = useFinanceAuth();
+  const {user, profile, spaces} = useFinanceAuth();
   const {currency, fxRates, togetherSpace} = useFinanceUI();
   const {accounts, creditCards, categories, categoryGroups, transactions} = useFinanceLedger();
   const {privacyMode} = usePrivacyMode();
@@ -209,21 +222,23 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     setActiveSpace,
     saveTransaction,
     deleteTransaction,
+    restoreTransaction,
     saveCategory,
     updatePreferences,
     logRoutinePreset,
   } = useFinanceActions();
   const prefersReduced = useReducedMotion();
 
-  const initialDraft = useMemo(() => readQuickEntryDraft(), []);
+  const initialDraft = useMemo(() => (editing ? null : readQuickEntryDraft()), [editing]);
+  const isReadOnlyMemberTx = Boolean(editing && user && editing.ownerId !== user.uid);
 
   const [rawInput, setRawInput] = useState(() => initialDraft?.rawInput ?? '');
   const [amountFocused, setAmountFocused] = useState(false);
   const [typeOverride, setTypeOverride] = useState<TransactionType | null>(
-    () => initialDraft?.typeOverride ?? null
+    () => initialDraft?.typeOverride ?? defaultType ?? null
   );
   const [currencyOverride, setCurrencyOverride] = useState<CurrencyCode | null>(
-    () => initialDraft?.currencyOverride ?? null
+    () => initialDraft?.currencyOverride ?? defaultCurrency ?? null
   );
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [timeInput, setTimeInput] = useState<string>(() => getCurrentTimeHHMM());
@@ -236,10 +251,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [fxBaseBilledInput, setFxBaseBilledInput] = useState<string>('');
   const [fxOverrideSource, setFxOverrideSource] = useState<FxRateSource>('live');
   const [expenseFeeRaw, setExpenseFeeRaw] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'qr' | 'card' | 'transfer' | null>(null);
   const [cashbackMode, setCashbackMode] = useState<'percent' | 'fixed'>('percent');
   const [cashbackRaw, setCashbackRaw] = useState<string>('');
   const [cashbackAccountId, setCashbackAccountId] = useState<string>('');
   const [extraTagsRaw, setExtraTagsRaw] = useState('');
+  const [newTagInput, setNewTagInput] = useState('');
   const [noteInput, setNoteInput] = useState(() => initialDraft?.noteInput ?? '');
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [showHoursSetup, setShowHoursSetup] = useState(false);
@@ -270,6 +287,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     defaultScope === 'together' && togetherSpace ? 'together' : 'mine'
   );
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
+  const amountBlurTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (amountBlurTimerRef.current !== null) {
+        window.clearTimeout(amountBlurTimerRef.current);
+      }
+    };
+  }, []);
   const [mobileViewport, setMobileViewport] = useState<{
     top: number;
     height: number;
@@ -349,15 +374,68 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const cadenceBtnRef = useRef<HTMLButtonElement>(null);
   const categorySearchRef = useRef<HTMLInputElement>(null);
   const accountSearchRef = useRef<HTMLInputElement>(null);
+  const tagInputRef = useRef<HTMLInputElement>(null);
   const lastParsedCurrencyRef = useRef<CurrencyCode | null>(null);
 
   const {isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} = sheet;
 
-  // Persist lightweight in-progress draft so accidental dismissal never loses typed input
+  // Hydrate form cleanly whenever opening in Edit mode or with preset type/amount
   useEffect(() => {
     if (!open) return;
+    if (editing) {
+      const amtStr = Number.isInteger(editing.amount)
+        ? String(editing.amount)
+        : editing.amount.toFixed(2);
+      setRawInput(
+        editing.type === 'transfer'
+          ? amtStr
+          : `${amtStr}${editing.merchant ? ` ${editing.merchant}` : ''}`
+      );
+      setTypeOverride(editing.type);
+      setCurrencyOverride(editing.currency ?? currency);
+      setDateOverride(editing.date);
+      setTimeInput(editing.time || getCurrentTimeHHMM());
+      setCategoryIdOverride(editing.categoryId || null);
+      setAccountIdOverride(editing.accountId ?? null);
+      setToAccountIdOverride(editing.toAccountId ?? null);
+      setReceivedAmountOverride(editing.toAmount ? String(editing.toAmount) : '');
+      setTransferFeeRaw(editing.transferFee && editing.transferFee > 0 ? String(editing.transferFee) : '');
+      setExpenseFeeRaw(editing.fee && editing.fee > 0 ? String(editing.fee) : '');
+      setPaymentMethod(editing.paymentMethod ?? null);
+      setCashbackMode('fixed');
+      setCashbackRaw(editing.cashback && editing.cashback > 0 ? String(editing.cashback) : '');
+      setCashbackAccountId(editing.cashbackAccountId ?? '');
+      setExtraTagsRaw((editing.tags ?? []).map((t) => `#${t}`).join(' '));
+      setNoteInput(editing.note || '');
+      setScope(editing.scope === 'together' && togetherSpace ? 'together' : 'mine');
+      setIsRecurring(false);
+      setMoreOptionsOpen(
+        Boolean(
+          editing.note?.trim() ||
+            (editing.fee && editing.fee > 0) ||
+            (editing.cashback && editing.cashback > 0) ||
+            editing.paymentMethod
+        )
+      );
+      setError('');
+      return;
+    }
+    if (defaultType) {
+      setTypeOverride(defaultType);
+    }
+    if (typeof defaultAmount === 'number' && defaultAmount > 0) {
+      setRawInput(String(defaultAmount));
+    }
+    if (defaultCurrency) {
+      setCurrencyOverride(defaultCurrency);
+    }
+  }, [open, editing, defaultType, defaultAmount, defaultCurrency, currency, togetherSpace]);
+
+  // Persist lightweight in-progress draft so accidental dismissal never loses typed input (New Entry only)
+  useEffect(() => {
+    if (!open || editing) return;
     writeQuickEntryDraft({rawInput, noteInput, typeOverride, currencyOverride});
-  }, [open, rawInput, noteInput, typeOverride, currencyOverride]);
+  }, [open, editing, rawInput, noteInput, typeOverride, currencyOverride]);
 
   // Focus smart input once on open only on fine-pointer hover devices (avoids popping mobile/tablet keyboards)
   useEffect(() => {
@@ -405,6 +483,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     if (activePopover === 'account' || activePopover === 'toAccount') {
       setAccountSearch('');
       const t = window.setTimeout(() => accountSearchRef.current?.focus(), 35);
+      return () => window.clearTimeout(t);
+    }
+    if (activePopover === 'tags') {
+      setNewTagInput('');
+      const t = window.setTimeout(() => tagInputRef.current?.focus(), 35);
       return () => window.clearTimeout(t);
     }
   }, [activePopover]);
@@ -848,13 +931,109 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const moreOptionsCount = useMemo(() => {
     let count = 0;
+    if (dateOverride && dateOverride !== getTodayISO()) count += 1;
     if (noteInput.trim()) count += 1;
-    if (effectiveTags.length > 0) count += 1;
+    if (paymentMethod) count += 1;
     if (parsedExpenseFee > 0 || parsedTransferFee > 0) count += 1;
     if (computedCashback > 0) count += 1;
     if (isRecurring) count += 1;
     return count;
-  }, [noteInput, effectiveTags.length, parsedExpenseFee, parsedTransferFee, computedCashback, isRecurring]);
+  }, [dateOverride, noteInput, paymentMethod, parsedExpenseFee, parsedTransferFee, computedCashback, isRecurring]);
+
+  const quickCategoryChips = useMemo(() => {
+    const basePool = effectiveType === 'income' ? incomeCategories : expenseCategories;
+    const top = basePool.slice(0, effectiveType === 'income' ? 6 : 7);
+    if (effectiveCategory && !top.some((c) => c.id === effectiveCategory.id)) {
+      return [effectiveCategory, ...top.slice(0, 6)];
+    }
+    return top;
+  }, [effectiveType, incomeCategories, expenseCategories, effectiveCategory]);
+
+  const handleAddCustomTag = () => {
+    const clean = newTagInput.replace(/^#/, '').trim().toLowerCase().replace(/\s+/g, '-');
+    if (!clean) return;
+    if (!effectiveTags.includes(clean)) {
+      toggleTagChip(clean);
+    }
+    setNewTagInput('');
+  };
+
+  const handleDuplicateEditing = async () => {
+    if (!editing || saving) return;
+    triggerHaptic('selection');
+    setSaving(true);
+    try {
+      const duplicated = await saveTransaction({
+        type: editing.type,
+        amount: editing.amount,
+        currency: editing.currency ?? currency,
+        categoryId: editing.categoryId,
+        categoryName: editing.categoryName,
+        merchant: editing.merchant,
+        note: editing.note,
+        date: getTodayISO(),
+        time: getCurrentTimeHHMM(),
+        accountId: editing.accountId,
+        accountName: editing.accountName,
+        toAccountId: editing.toAccountId,
+        toAccountName: editing.toAccountName,
+        toAmount: editing.toAmount,
+        toCurrency: editing.toCurrency,
+        transferFee: editing.transferFee,
+        fee: editing.fee,
+        cashback: editing.cashback,
+        cashbackAccountId: editing.cashbackAccountId,
+        cashbackAccountName: editing.cashbackAccountName,
+        paymentMethod: editing.paymentMethod,
+        tags: editing.tags,
+        scope: editing.scope ?? 'mine',
+      });
+      onClose();
+      triggerHaptic('success');
+      toast.success(`Duplicated "${editing.merchant}" for today`, {
+        duration: 5000,
+        ...(duplicated
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void deleteTransaction(duplicated).then(() => {
+                    toast('Removed duplicate');
+                  });
+                },
+              },
+            }
+          : {}),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteEditing = async () => {
+    if (!editing || isReadOnlyMemberTx || saving) return;
+    const deleted = {...editing};
+    setSaving(true);
+    try {
+      await deleteTransaction(editing);
+      onClose();
+      triggerHaptic('warning');
+      toast(`Deleted "${deleted.merchant}"`, {
+        duration: 7000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void restoreTransaction(deleted).then(() => {
+              triggerHaptic('success');
+              toast.success('Transaction restored');
+            });
+          },
+        },
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const currencyMeta = CURRENCIES.find((c) => c.code === effectiveCurrency);
   const toCurrencyMeta = effectiveToAccount
@@ -867,6 +1046,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const togglePopover = (target: Exclude<ActivePopover, null>) => {
     triggerHaptic('selection');
+    if (amountBlurTimerRef.current !== null) {
+      window.clearTimeout(amountBlurTimerRef.current);
+      amountBlurTimerRef.current = null;
+    }
+    setAmountFocused(false);
     setActivePopover((prev) => (prev === target ? null : target));
   };
 
@@ -1071,87 +1255,98 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     writeQuickEntryDraft(null);
     triggerHaptic('success');
 
-    const savePromise = saveTransaction({
-      type: effectiveType,
-      amount: parsed.amount,
-      currency: effectiveCurrency,
-      ...(resolvedHistoricalFx
-        ? {
-            fxRateAtTx: resolvedHistoricalFx.fxRateAtTx,
-            baseCurrencyAtTx: resolvedHistoricalFx.baseCurrencyAtTx,
-            baseAmountSnapshot: resolvedHistoricalFx.baseAmountSnapshot,
-            fxRateSource: resolvedHistoricalFx.fxRateSource,
-          }
-        : {}),
-      categoryId:
-        effectiveType === 'transfer'
-          ? 'transfer'
-          : effectiveCategory?.id ?? (effectiveType === 'income' ? 'income' : 'general'),
-      categoryName: resolvedCategoryName,
-      merchant: resolvedMerchant,
-      note: noteInput.trim(),
-      date: effectiveDate,
-      time: timeInput || getCurrentTimeHHMM(),
-      accountId: effectiveFromAccount?.id,
-      accountName: effectiveFromAccount?.name,
-      toAccountId: effectiveType === 'transfer' ? effectiveToAccount?.id : undefined,
-      toAccountName: effectiveType === 'transfer' ? effectiveToAccount?.name : undefined,
-      toAmount: effectiveType === 'transfer' ? finalTransferCreditAmount : undefined,
-      toCurrency: effectiveType === 'transfer' ? effectiveToAccount?.currency : undefined,
-      transferFee:
-        effectiveType === 'transfer' && parsedTransferFee > 0 ? parsedTransferFee : undefined,
-      fee: effectiveType === 'expense' && parsedExpenseFee > 0 ? parsedExpenseFee : undefined,
-      cashback:
-        effectiveType === 'expense' && computedCashback > 0 ? computedCashback : undefined,
-      cashbackAccountId:
-        effectiveType === 'expense' && computedCashback > 0
-          ? effectiveCashbackAccount?.id
-          : undefined,
-      cashbackAccountName:
-        effectiveType === 'expense' && computedCashback > 0
-          ? effectiveCashbackAccount?.name
-          : undefined,
-      tags: effectiveTags,
-      scope: togetherSpace ? scope : 'mine',
-      recurringCadence: effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
-      recurringPaymentHandling:
-        effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
-      recurringEndCondition:
-        effectiveType !== 'transfer' && isRecurring ? recurringEndCond : undefined,
-      recurringEndDate:
-        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'until_date'
-          ? recurringEndDate
-          : undefined,
-      recurringMaxPayments:
-        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'payments'
-          ? parseInt(recurringMaxPayments, 10) || 12
-          : undefined,
-      recurringMaxTotalAmount:
-        effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'total'
-          ? parseFloat(recurringMaxTotal) || undefined
-          : undefined,
-    });
+    const savePromise = saveTransaction(
+      {
+        type: effectiveType,
+        amount: parsed.amount,
+        currency: effectiveCurrency,
+        ...(resolvedHistoricalFx
+          ? {
+              fxRateAtTx: resolvedHistoricalFx.fxRateAtTx,
+              baseCurrencyAtTx: resolvedHistoricalFx.baseCurrencyAtTx,
+              baseAmountSnapshot: resolvedHistoricalFx.baseAmountSnapshot,
+              fxRateSource: resolvedHistoricalFx.fxRateSource,
+            }
+          : {}),
+        categoryId:
+          effectiveType === 'transfer'
+            ? 'transfer'
+            : effectiveCategory?.id ?? (effectiveType === 'income' ? 'income' : 'general'),
+        categoryName: resolvedCategoryName,
+        merchant: resolvedMerchant,
+        note: noteInput.trim(),
+        date: effectiveDate,
+        time: timeInput || getCurrentTimeHHMM(),
+        accountId: effectiveFromAccount?.id,
+        accountName: effectiveFromAccount?.name,
+        toAccountId: effectiveType === 'transfer' ? effectiveToAccount?.id : undefined,
+        toAccountName: effectiveType === 'transfer' ? effectiveToAccount?.name : undefined,
+        toAmount: effectiveType === 'transfer' ? finalTransferCreditAmount : undefined,
+        toCurrency: effectiveType === 'transfer' ? effectiveToAccount?.currency : undefined,
+        transferFee:
+          effectiveType === 'transfer' && parsedTransferFee > 0 ? parsedTransferFee : undefined,
+        fee: effectiveType === 'expense' && parsedExpenseFee > 0 ? parsedExpenseFee : undefined,
+        cashback:
+          effectiveType === 'expense' && computedCashback > 0 ? computedCashback : undefined,
+        cashbackAccountId:
+          effectiveType === 'expense' && computedCashback > 0
+            ? effectiveCashbackAccount?.id
+            : undefined,
+        cashbackAccountName:
+          effectiveType === 'expense' && computedCashback > 0
+            ? effectiveCashbackAccount?.name
+            : undefined,
+        paymentMethod: effectiveType === 'expense' && paymentMethod ? paymentMethod : undefined,
+        tags: effectiveTags,
+        scope: togetherSpace ? scope : 'mine',
+        recurringCadence: !editing && effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
+        recurringPaymentHandling:
+          !editing && effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
+        recurringEndCondition:
+          !editing && effectiveType !== 'transfer' && isRecurring ? recurringEndCond : undefined,
+        recurringEndDate:
+          !editing && effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'until_date'
+            ? recurringEndDate
+            : undefined,
+        recurringMaxPayments:
+          !editing && effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'payments'
+            ? parseInt(recurringMaxPayments, 10) || 12
+            : undefined,
+        recurringMaxTotalAmount:
+          !editing && effectiveType !== 'transfer' && isRecurring && recurringEndCond === 'total'
+            ? parseFloat(recurringMaxTotal) || undefined
+            : undefined,
+      },
+      editing?.id,
+      editing?.scope
+    );
 
     const cbSuffix =
       cashbackSnapshot > 0
         ? ` (+${formatCurrency(cashbackSnapshot, currencySnapshot)} cashback)`
         : '';
     const entryToastId = toast.success(
-      typeSnapshot === 'transfer' && fromAccSnapshot && toAccSnapshot
-        ? `Transferred ${formatCurrency(amountSnapshot, currencySnapshot)} (${fromAccSnapshot.name} to ${toAccSnapshot.name})`
-        : `Logged ${formatCurrency(amountSnapshot, currencySnapshot)} · ${resolvedMerchant}${cbSuffix}`,
+      editing
+        ? `Updated ${resolvedMerchant} (${formatCurrency(amountSnapshot, currencySnapshot)})`
+        : typeSnapshot === 'transfer' && fromAccSnapshot && toAccSnapshot
+          ? `Transferred ${formatCurrency(amountSnapshot, currencySnapshot)} (${fromAccSnapshot.name} to ${toAccSnapshot.name})`
+          : `Logged ${formatCurrency(amountSnapshot, currencySnapshot)} · ${resolvedMerchant}${cbSuffix}`,
       {
         duration: 4800,
-        action: {
-          label: 'Undo',
-          onClick: () => {
-            void savePromise.then(async (createdTx) => {
-              if (!createdTx) return;
-              await deleteTransaction(createdTx);
-              toast(`Undid ${createdTx.merchant}`);
-            });
-          },
-        },
+        ...(!editing
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  void savePromise.then(async (createdTx) => {
+                    if (!createdTx) return;
+                    await deleteTransaction(createdTx);
+                    toast(`Undid ${createdTx.merchant}`);
+                  });
+                },
+              },
+            }
+          : {}),
       }
     );
 
@@ -1160,7 +1355,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       toast.error('Could not save entry. Please try again.', {id: entryToastId});
     });
 
-    if (keepOpenAfterSave) {
+    if (!editing && keepOpenAfterSave) {
       setRawInput('');
       setNoteInput('');
       setExtraTagsRaw('');
@@ -1169,6 +1364,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setFxBaseBilledInput('');
       setFxOverrideSource('live');
       setExpenseFeeRaw('');
+      setPaymentMethod(null);
       setCashbackRaw('');
       setCashbackAccountId('');
       setReceivedAmountOverride('');
@@ -1208,8 +1404,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         ? '3k transfer bpi to gotyme'
         : '245 coffee · 145+85 lunch';
 
-  const baseActionVerb =
-    effectiveType === 'income'
+  const baseActionVerb = editing
+    ? 'Save Changes'
+    : effectiveType === 'income'
       ? 'Save Income'
       : effectiveType === 'transfer'
         ? 'Save Transfer'
@@ -1221,7 +1418,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     ? baseActionVerb
     : saving
       ? 'Saving…'
-      : `${baseActionVerb} · ${formatCurrency(parsed.amount, effectiveCurrency)}`;
+      : editing
+        ? baseActionVerb
+        : `${baseActionVerb} · ${formatCurrency(parsed.amount, effectiveCurrency)}`;
 
   const fromBalInfo = effectiveFromAccount ? accountBalanceById.get(effectiveFromAccount.id) : undefined;
   const toBalInfo = effectiveToAccount ? accountBalanceById.get(effectiveToAccount.id) : undefined;
@@ -1243,7 +1442,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
           selected
             ? 'bg-accent text-brand-ink'
-            : 'hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21] text-[#111820] dark:text-[#F1F5F9]'
+            : 'hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E] text-[#111820] dark:text-[#F1F5F9]'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1304,22 +1503,23 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="New Entry"
+      aria-label={editing ? 'Edit Entry' : 'New Entry'}
     >
       <motion.div
         ref={panelRef}
         data-sheet-panel
+        data-unified-composer
         style={panelStyle}
         className={`w-full max-w-full m-0 ${
-          isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[88dvh]'
-        } sm:max-h-[85dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#16161F] border-t sm:border border-[#15102A]/[0.08] dark:border-[var(--border-subtle)] glass-sheet overflow-hidden`}
+          isMobileKeyboardOpen ? 'max-h-[calc(100%-6px)]' : 'max-h-[90dvh]'
+        } sm:max-h-[86dvh] sm:h-auto sm:w-full sm:max-w-[540px] md:max-w-[540px] md:mx-auto flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-card)] border-t sm:border border-[#15102A]/[0.08] dark:border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* HEADER: Drag Handle + Mascot + Title + Scalable Space Dropdown + Type Switcher */}
+        {/* COMPACT HEADER: Drag Handle + Mascot + Title + Space + Top-Right # Tags Icon + Close + Type Switcher */}
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-4 pb-3 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2.5 bg-white dark:bg-[#16161F] ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-3.5 pb-2.5 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2 bg-white dark:bg-[var(--surface-card)] ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -1328,25 +1528,27 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
               className={`h-1.5 w-10 origin-center rounded-full transition-[transform,background-color] duration-150 ease-[var(--ease-out)] ${
                 isDragging
                   ? 'scale-x-[1.2] bg-primary'
-                  : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#383350]'
+                  : 'scale-x-100 bg-[#D5D1E4] dark:bg-[#3A3B3F]'
               }`}
             />
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <StakdMark className="h-7 w-7 shrink-0" />
-              <div className="flex items-center gap-2 min-w-0">
-                <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
-                  New Entry
+            <div className="flex items-center gap-2 min-w-0">
+              <StakdMark className="h-6 w-6 sm:h-7 sm:w-7 shrink-0" />
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F2F3] truncate">
+                  {editing ? 'Edit Entry' : 'New Entry'}
                 </h2>
-                <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-[#26262C] bg-[#F7F7FA] dark:bg-[#0E0E11] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                  N
-                </kbd>
+                {!editing && (
+                  <kbd className="desktop-kbd-only items-center justify-center rounded-md border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F7F7FA] dark:bg-[var(--surface-input)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                    N
+                  </kbd>
+                )}
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               {spaces.length > 0 && (
                 <button
                   ref={spaceBtnRef}
@@ -1354,10 +1556,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   onClick={() => togglePopover('space')}
                   aria-expanded={activePopover === 'space'}
                   aria-label="Entry visibility space"
-                  className={`inline-flex h-8 max-w-[138px] items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex h-8 max-w-[122px] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${
                     scope === 'together'
                       ? 'border-brand-ink/40 bg-accent text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#A39EB8]'
+                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#B3B3B8]'
                   }`}
                 >
                   {scope === 'together' ? (
@@ -1370,24 +1572,42 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </button>
               )}
 
-              {onOpenManualForm && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenManualForm();
-                  }}
-                  className="hidden sm:inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap"
-                >
-                  Full form
-                </button>
-              )}
+              {/* Dedicated Top-Right # Tags Icon Trigger with Active Count Badge */}
+              <button
+                type="button"
+                data-qe-tags-btn
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => togglePopover('tags')}
+                aria-expanded={activePopover === 'tags'}
+                aria-label={
+                  effectiveTags.length > 0
+                    ? `Tags (${effectiveTags.length} selected)`
+                    : 'Add tags'
+                }
+                className={`relative flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl border transition ${
+                  activePopover === 'tags' || effectiveTags.length > 0
+                    ? 'border-brand-ink/35 bg-accent text-brand-ink'
+                    : 'border-transparent text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#B3B3B8] dark:hover:bg-[#2A2B2E]'
+                }`}
+              >
+                <Hash className="h-4 w-4" />
+                {effectiveTags.length > 0 && (
+                  <span
+                    data-qe-tags-badge
+                    className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground"
+                  >
+                    {effectiveTags.length}
+                  </span>
+                )}
+              </button>
 
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={onClose}
                 aria-label="Close New Entry"
-                className="flex h-10 w-10 sm:h-8 sm:w-8 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#9AA8B6] dark:hover:bg-[#1C1C21] transition"
+                className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#B3B3B8] dark:hover:bg-[#2A2B2E] transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1397,7 +1617,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           <div
             role="tablist"
             aria-label="Entry type"
-            className="surface-recessed grid grid-cols-3 gap-1 rounded-2xl p-1"
+            className="surface-recessed grid grid-cols-3 gap-1 rounded-2xl p-0.5 sm:p-1"
           >
             {(
               [
@@ -1413,16 +1633,17 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  disabled={isReadOnlyMemberTx}
                   onClick={() => {
                     triggerHaptic('selection');
                     setActivePopover(null);
                     setTypeOverride(opt.key);
                     setCategoryIdOverride(null);
                   }}
-                  className={`h-8 pointer-coarse:min-h-[40px] rounded-xl text-xs font-semibold transition-colors duration-150 ${
+                  className={`h-8 rounded-xl text-xs font-semibold transition-colors duration-150 ${
                     active
-                      ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#2A2B2E] shadow-xs text-[#111820] dark:text-[#F2F2F3]'
+                      : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F2F2F3]'
                   }`}
                 >
                   {opt.label}
@@ -1433,24 +1654,123 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          {/* SCROLLABLE COMPOSER BODY (scroll-safe pull down at scrollTop === 0) */}
+          {/* Dedicated In-Sheet Select Tags Tray (zero portal lag, instant visibility above keyboard & math bar) */}
+          {activePopover === 'tags' && (
+            <div
+              data-qe-tags-popover
+              className="shrink-0 mx-4 sm:mx-5 mt-2.5 rounded-2xl border border-brand-ink/30 bg-[#F4F3FB] dark:bg-[#232426] p-3 space-y-2.5 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                  Select tags
+                </span>
+                <div className="flex items-center gap-2.5">
+                  {effectiveTags.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExtraTagsRaw('')}
+                      className="text-[11px] font-medium text-[#738291] hover:text-brand-ink"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActivePopover(null)}
+                    className="text-[11px] font-semibold text-brand-ink hover:underline"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={tagInputRef}
+                  type="text"
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomTag();
+                    }
+                  }}
+                  placeholder="Create tag (e.g. coffee)"
+                  className="flex-1 min-w-0 min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.10] bg-white dark:bg-[var(--surface-input)] px-2.5 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!newTagInput.trim()}
+                  onClick={handleAddCustomTag}
+                  className="btn-primary h-[34px] rounded-xl px-2.5 text-xs font-semibold shrink-0 disabled:opacity-45"
+                >
+                  + Add
+                </button>
+              </div>
+
+              {Array.from(new Set([...effectiveTags, ...recentTags])).length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto overscroll-contain">
+                  {Array.from(new Set([...effectiveTags, ...recentTags])).map((tag) => {
+                    const active = effectiveTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleTagChip(tag)}
+                        className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                          active
+                            ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
+                            : 'border-[#E2E0EC] dark:border-white/[0.10] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#B3B3B8]'
+                        }`}
+                      >
+                        <span>#{tag}</span>
+                        {active && <Check className="h-3 w-3 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                  Type a tag name above to group related entries.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ZERO-SCROLL COMPOSER BODY */}
           <div
             ref={scrollBodyRef}
             data-sheet-body
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-3.5 space-y-3.5"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y px-4 sm:px-5 py-3 space-y-2.5"
           >
-            {/* TIER 1: SMART INPUT + INLINE CURRENCY PILL + SLIM QUICK STRIP */}
-            <div className="space-y-2.5">
-              <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition space-y-2">
+            {/* TIER 1: HERO SMART INPUT + COMPACT CURRENCY PILL + SLIM QUICK STRIP */}
+            <div className="space-y-2">
+              <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition space-y-1.5">
                 <div className="flex items-center gap-2">
                   <input
                     ref={inputRef}
                     type="text"
                     inputMode="text"
                     enterKeyHint="done"
+                    readOnly={isReadOnlyMemberTx}
                     value={rawInput}
-                    onFocus={() => setAmountFocused(true)}
-                    onBlur={() => setAmountFocused(false)}
+                    onFocus={() => {
+                      if (amountBlurTimerRef.current !== null) {
+                        window.clearTimeout(amountBlurTimerRef.current);
+                        amountBlurTimerRef.current = null;
+                      }
+                      setAmountFocused(true);
+                    }}
+                    onBlur={() => {
+                      if (amountBlurTimerRef.current !== null) {
+                        window.clearTimeout(amountBlurTimerRef.current);
+                      }
+                      amountBlurTimerRef.current = window.setTimeout(() => {
+                        amountBlurTimerRef.current = null;
+                        setAmountFocused(false);
+                      }, 150);
+                    }}
                     onChange={(e) => setRawInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (
@@ -1466,15 +1786,15 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     placeholder={placeholderText}
                     aria-label="Transaction smart line"
                     autoComplete="off"
-                    className="focus-ring-none flex-1 min-w-0 bg-transparent text-base font-medium text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] dark:placeholder:text-[#5B6478] focus:outline-none"
+                    className="focus-ring-none flex-1 min-w-0 bg-transparent text-base font-medium text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] dark:placeholder:text-[#767780] focus:outline-none"
                   />
 
-                  {hasContent && (
+                  {hasContent && !isReadOnlyMemberTx && (
                     <button
                       type="button"
                       onClick={() => {
                         setRawInput('');
-                        writeQuickEntryDraft(null);
+                        if (!editing) writeQuickEntryDraft(null);
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear entry input"
@@ -1487,15 +1807,16 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   <button
                     ref={currencyBtnRef}
                     type="button"
+                    disabled={isReadOnlyMemberTx}
                     onClick={() => togglePopover('currency')}
                     aria-expanded={activePopover === 'currency'}
                     aria-label="Select currency"
-                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs tabular-nums font-semibold transition ${
+                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs tabular-nums font-semibold transition ${
                       activePopover === 'currency'
                         ? 'border-brand-ink bg-accent text-brand-ink'
                         : parsed.currencyMatched && !currencyOverride
                           ? 'border-brand-ink/40 bg-accent/70 text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] text-[#34364A] dark:text-[#E5E3F5]'
+                          : 'border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] text-[#34364A] dark:text-[#E5E5EA]'
                     }`}
                   >
                     <CurrencyFlag code={effectiveCurrency} size="sm" />
@@ -1518,7 +1839,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             ? 'text-cf-pos'
                             : effectiveType === 'transfer'
                               ? 'text-[#6355D8] dark:text-[#C7BFFE]'
-                              : 'text-[#1E1D26] dark:text-[#F2F1FA]'
+                              : 'text-[#1E1D26] dark:text-[#F2F2F3]'
                         }`}
                       >
                         {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
@@ -1526,7 +1847,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       </span>
                     )}
                     {parsed.valid && parsed.merchant && effectiveType !== 'transfer' && (
-                      <span className="inline-flex items-center gap-1.5 text-[#514E66] dark:text-[#A39EB8] min-w-0 max-w-[190px]">
+                      <span className="inline-flex items-center gap-1.5 text-[#514E66] dark:text-[#B3B3B8] min-w-0 max-w-[190px]">
                         {hasMerchantLogo(parsed.merchant) && (
                           <MerchantLogo
                             name={parsed.merchant}
@@ -1544,7 +1865,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       </span>
                     )}
                     {parsed.valid && effectiveCurrency !== currency && (
-                      <span className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+                      <span className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
                         ≈ {formatCurrency(convertAmount(parsed.amount, effectiveCurrency, currency, fxRates), currency)}
                       </span>
                     )}
@@ -1558,7 +1879,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 )}
 
                 {/* Live Non-Blocking Merchant Autocomplete Bar */}
-                {merchantSuggestions.length > 0 && (
+                {merchantSuggestions.length > 0 && !editing && (
                   <div
                     data-qe-autocomplete-bar
                     className="mobile-h-scroll scroll-fade-x flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pr-5"
@@ -1569,7 +1890,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         type="button"
                         data-qe-autocomplete-pill
                         onClick={() => applyMerchantSuggestion(s)}
-                        className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-[#34315A] bg-white dark:bg-[#1B1830] pl-1.5 pr-2.5 text-[11px] font-medium text-[#1E1D26] dark:text-[#F2F1FA] hover:border-brand-ink transition"
+                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-white/[0.12] bg-white dark:bg-[var(--surface-elevated)] pl-1.5 pr-2.5 text-[11px] font-medium text-[#1E1D26] dark:text-[#F2F2F3] hover:border-brand-ink transition"
                       >
                         <MerchantLogo
                           name={s.merchant}
@@ -1580,7 +1901,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         />
                         <span className="font-semibold">{s.merchant}</span>
                         {s.categoryName && (
-                          <span className="text-[10px] text-[#6E6C7A] dark:text-[#9B97B0]">
+                          <span className="text-[10px] text-[#6E6C7A] dark:text-[#9A9AA3]">
                             · {s.categoryName}
                           </span>
                         )}
@@ -1588,36 +1909,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     ))}
                   </div>
                 )}
-
-                {/* Desktop-only subtle inline math bar (Mobile uses bottom thumb-zone bar) */}
-                <div className="hidden sm:flex items-center gap-1 pt-1 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
-                  {MATH_STRIP_TOKENS.map((btn) => (
-                    <button
-                      key={btn.token}
-                      type="button"
-                      aria-label={btn.ariaLabel}
-                      onClick={() => appendMathToken(btn.token)}
-                      className="h-7 min-w-[30px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-xs font-semibold tabular-nums text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/50 transition"
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-                  {parsed.amountExpression && (
-                    <button
-                      type="button"
-                      aria-label="Evaluate math expression"
-                      onClick={simplifyMathInInput}
-                      className="h-7 min-w-[32px] rounded-lg bg-accent px-2 text-xs font-bold text-brand-ink hover:opacity-90 transition"
-                    >
-                      =
-                    </button>
-                  )}
-                </div>
               </div>
 
-              {/* Slim Uniform Horizontal Strip: 1-Tap Routines + Frequent/Starter Chips */}
-              {!hasContent && (
-                <div className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-5 -mx-0.5 px-0.5">
+              {/* Single Tight Horizontal Strip: 1-Tap Routines + Frequent/Starter Chips */}
+              {!hasContent && !editing && (
+                <div className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-5 -mx-0.5 px-0.5">
                   {effectiveType === 'expense' &&
                     savedRoutines.map((routine) => {
                       const total = getRoutineTotal(routine);
@@ -1628,11 +1924,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           type="button"
                           disabled={runningRoutineId !== null}
                           onClick={() => void handleRunRoutine(routine)}
-                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-[#34315A] bg-[#F2F0FE] dark:bg-[#1E1A36] px-3 text-xs font-medium text-brand-ink hover:border-brand-ink/45 disabled:opacity-60 transition whitespace-nowrap"
+                          className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border border-[#DCD8F6] dark:border-brand-ink/30 bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] px-2.5 text-[11px] font-medium text-brand-ink hover:border-brand-ink/45 disabled:opacity-60 transition whitespace-nowrap"
                         >
-                          <Play className="h-3 w-3 shrink-0" weight="fill" />
+                          <Play className="h-2.5 w-2.5 shrink-0" weight="fill" />
                           <span>{isRunning ? 'Logging…' : routine.name}</span>
-                          <span className="text-[11px] tabular-nums opacity-75">
+                          <span className="tabular-nums opacity-75">
                             {formatCurrency(total, currency, {whole: true})}
                           </span>
                         </button>
@@ -1648,12 +1944,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         setRawInput(chip.text);
                         inputRef.current?.focus();
                       }}
-                      className="inline-flex h-8 max-w-[210px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-medium text-[#34364A] dark:text-[#DDDCEB] hover:border-brand-ink/45 transition whitespace-nowrap"
+                      className="inline-flex h-7.5 max-w-[200px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-[11px] font-medium text-[#34364A] dark:text-[#D1D1D6] hover:border-brand-ink/45 transition whitespace-nowrap"
                     >
                       <span className="truncate tabular-nums">{chip.label}</span>
                       {chip.toLabel && (
                         <>
-                          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
+                          <ArrowRight className="h-3 w-3 shrink-0 text-[#738291]" />
                           <span className="truncate">{chip.toLabel}</span>
                         </>
                       )}
@@ -1664,9 +1960,9 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenManageRoutines}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-dashed border-[#C7C2DE] dark:border-[#342F4E] px-3 text-xs font-medium text-brand-ink whitespace-nowrap"
+                      className="inline-flex h-7.5 shrink-0 items-center gap-1 rounded-full border border-dashed border-[#C7C2DE] dark:border-white/[0.16] px-2.5 text-[11px] font-medium text-brand-ink whitespace-nowrap"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-3 w-3" />
                       <span>Add Routine</span>
                     </button>
                   )}
@@ -1686,7 +1982,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className={`min-h-[52px] flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                       activePopover === 'account'
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
+                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
                     }`}
                   >
                     {effectiveFromAccount ? (
@@ -1722,7 +2018,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     type="button"
                     onClick={handleSwapTransferAccounts}
                     aria-label="Swap accounts"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50 hover:text-brand-ink transition"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6] hover:border-brand-ink/50 hover:text-brand-ink transition"
                   >
                     <ArrowLeftRight className="h-4 w-4" />
                   </button>
@@ -1735,7 +2031,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className={`min-h-[52px] flex items-center gap-2 min-w-0 text-left rounded-2xl border px-3 py-2 transition ${
                       activePopover === 'toAccount'
                         ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
+                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
                     }`}
                   >
                     {effectiveToAccount ? (
@@ -1769,7 +2065,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
 
                 {isCrossCurrencyTransfer && effectiveToAccount && (
-                  <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5">
+                  <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 py-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                         Received in {effectiveToAccount.currency}
@@ -1797,7 +2093,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 )}
 
                 {/* Transfer / Reload Fee (First-class PH InstaPay / RFID reload flow) */}
-                <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-2.5 space-y-2">
+                <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2.5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="qe-transfer-fee-inline"
@@ -1820,7 +2116,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             className={`h-6 rounded-lg px-2 text-[11px] font-semibold tabular-nums transition ${
                               isActive
                                 ? 'bg-accent text-brand-ink'
-                                : 'bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6] border border-[#E2E0EC] dark:border-[#26262C]'
+                                : 'bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#9AA8B6] border border-[#E2E0EC] dark:border-white/[0.08]'
                             }`}
                           >
                             {presetFee === '0' ? 'Free' : `+${currencyMeta?.symbol ?? ''}${presetFee}`}
@@ -1839,7 +2135,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       value={transferFeeRaw}
                       onChange={(e) => setTransferFeeRaw(e.target.value)}
                       placeholder="0 (optional InstaPay / load fee)"
-                      className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                     />
                   </div>
                   {parsed.valid && parsedTransferFee > 0 && effectiveFromAccount && (
@@ -1857,7 +2153,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
 
                 {/* Date selector for Transfer */}
-                <div className="min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-1.5">
+                <div className="min-h-[48px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-1.5">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                     <CalendarIcon className="h-4 w-4 text-brand-ink" />
                     <span>Date</span>
@@ -1901,157 +2197,102 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
               </div>
             ) : (
-              /* Expense / Income: 3 Uniform Core Selectors */
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {/* 1. Category Selector */}
+              /* COMPACT 1-TAP CATEGORY WRAP-GRID (Account sits in pinned sticky bottom rail — zero scrolling!) */
+              <div className="space-y-1.5" data-qe-category-grid>
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
+                    <span>Category</span>
+                    {isCategoryAutoSuggested && (
+                      <span
+                        data-qe-auto-badge
+                        className="inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-brand-ink"
+                      >
+                        <Sparkles className="h-2.5 w-2.5" />
+                        Auto
+                      </span>
+                    )}
+                  </span>
                   <button
                     ref={categoryBtnRef}
                     type="button"
                     data-qe-category-btn
+                    disabled={isReadOnlyMemberTx}
                     onClick={() => togglePopover('category')}
                     aria-expanded={activePopover === 'category'}
-                    className={`min-h-[52px] flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
-                      activePopover === 'category'
-                        ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : isCategoryAutoSuggested
-                          ? 'border-brand-ink/35 bg-[#F5F4FD] dark:bg-[#19162D] hover:border-brand-ink/60'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
-                    }`}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink hover:underline"
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`icon-squircle flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
+                    <span>All categories</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform duration-150 ${
+                        activePopover === 'category' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {quickCategoryChips.map((cat) => {
+                    const active = effectiveCategory?.id === cat.id;
+                    const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        disabled={isReadOnlyMemberTx}
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          setCategoryIdOverride(cat.id);
+                        }}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
+                            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#1E1D26] dark:text-[#E5E5EA] hover:border-brand-ink/40'
+                        }`}
                       >
-                        <CategoryIcon icon={effectiveCategory?.icon ?? 'layers'} className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] leading-tight">
-                            Category
-                          </span>
-                          {isCategoryAutoSuggested && (
-                            <span
-                              data-qe-auto-badge
-                              className="inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-brand-ink"
-                            >
-                              <Sparkles className="h-2.5 w-2.5" />
-                              Auto
-                            </span>
-                          )}
+                        <span
+                          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
+                        >
+                          <CategoryIcon icon={cat.icon} className="h-3 w-3" />
                         </span>
-                        <span className="block truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                          {effectiveCategory?.name ?? parsed.inferredCategoryLabel}
-                        </span>
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                        activePopover === 'category' ? 'rotate-180 text-brand-ink' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {/* 2. Account Selector (with Bank/Wallet Logo + Balance Preview) */}
-                  <button
-                    ref={accountBtnRef}
-                    type="button"
-                    data-qe-account-btn
-                    onClick={() => togglePopover('account')}
-                    aria-expanded={activePopover === 'account'}
-                    className={`min-h-[52px] flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
-                      activePopover === 'account'
-                        ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
-                        : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      {effectiveFromAccount ? (
-                        <AccountLogo
-                          name={effectiveFromAccount.name}
-                          institution={effectiveFromAccount.institution}
-                          preset={effectiveFromAccount.preset}
-                          accountType={effectiveFromAccount.accountType}
-                          isCreditCard={effectiveFromAccount.isCreditCard}
-                          color={effectiveFromAccount.color}
-                          size="sm"
-                          className="h-8 w-8 rounded-xl"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink">
-                          <Wallet className="h-4 w-4" />
-                        </span>
-                      )}
-                      <span className="min-w-0">
-                        <span className="block text-[10px] font-medium text-[#738291] dark:text-[#8A99A8] leading-tight">
-                          {effectiveFromAccount?.isCreditCard ? 'Card' : 'Account'}
-                          {fromBalInfo
-                            ? ` · ${formatCurrency(fromBalInfo.balance, fromBalInfo.currency, {
-                                masked: privacyMode,
-                                whole: true,
-                              })}`
-                            : ''}
-                        </span>
-                        <span className="block truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                          {effectiveFromAccount ? effectiveFromAccount.name : 'Select account'}
-                        </span>
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
-                        activePopover === 'account' ? 'rotate-180 text-brand-ink' : ''
-                      }`}
-                    />
-                  </button>
+                        <span className="truncate max-w-[116px]">{cat.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
+            )}
 
-                {/* 3. Date Selector (Uniform Compact Row — single calendar trigger on right) */}
-                <div className="min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-1.5">
-                  <span className="inline-flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-medium text-[#738291] dark:text-[#8E8E9A] shrink-0">
-                      Date
-                    </span>
-                    <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] truncate tabular-nums">
-                      {dateDisplayLabel}
-                    </span>
+            {/* Edit Mode Quick Actions (Duplicate & Delete cleanly accessible inside unified composer) */}
+            {editing && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 py-2">
+                {isReadOnlyMemberTx ? (
+                  <span className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
+                    Logged by {editing.loggedByName || 'Member'} · View only
                   </span>
-                  <div className="flex items-center gap-1 shrink-0">
+                ) : (
+                  <>
                     <button
                       type="button"
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setDateOverride(todayISO);
-                      }}
-                      className={`h-7 rounded-lg px-2 text-[11px] font-semibold transition ${
-                        effectiveDate === todayISO
-                          ? 'bg-accent text-brand-ink'
-                          : 'text-[#738291] hover:text-[#111820] dark:hover:text-white'
-                      }`}
+                      data-qe-duplicate-btn
+                      disabled={saving}
+                      onClick={() => void handleDuplicateEditing()}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-white dark:bg-[var(--surface-elevated)] border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition"
                     >
-                      Today
+                      <Copy className="h-3.5 w-3.5 text-brand-ink" />
+                      <span>Duplicate</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setDateOverride(yesterdayISO);
-                      }}
-                      className={`h-7 rounded-lg px-2 text-[11px] font-semibold transition ${
-                        effectiveDate === yesterdayISO
-                          ? 'bg-accent text-brand-ink'
-                          : 'text-[#738291] hover:text-[#111820] dark:hover:text-white'
-                      }`}
+                      data-qe-delete-btn
+                      disabled={saving}
+                      onClick={() => void handleDeleteEditing()}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#F0D3D7] dark:border-[#4D242C] px-3 text-xs font-semibold text-cf-neg hover:bg-cf-neg-soft transition"
                     >
-                      Yesterday
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete</span>
                     </button>
-                    <DatePicker
-                      variant="icon"
-                      align="right"
-                      value={effectiveDate}
-                      onChange={(iso) => setDateOverride(iso)}
-                    />
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -2059,7 +2300,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             {isForeignCurrency && parsed.valid && resolvedHistoricalFx && (
               <div
                 data-qe-fx-card
-                className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 py-2.5 space-y-2"
+                className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 py-2.5 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -2115,7 +2356,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           setFxBaseBilledInput('');
                         }
                       }}
-                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                     />
                   </div>
                   <div>
@@ -2148,7 +2389,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           setFxRateInput('');
                         }
                       }}
-                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                      className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                     />
                   </div>
                 </div>
@@ -2168,10 +2409,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   triggerHaptic('selection');
                   setMoreOptionsOpen((v) => !v);
                 }}
-                className={`w-full min-h-[42px] flex items-center justify-between gap-2 rounded-2xl border px-3.5 text-xs font-semibold transition ${
+                className={`w-full min-h-[38px] flex items-center justify-between gap-2 rounded-2xl border px-3.5 text-xs font-semibold transition ${
                   moreOptionsOpen || moreOptionsCount > 0
-                    ? 'border-brand-ink/35 bg-[#F6F5FD] dark:bg-[#19162D] text-brand-ink'
-                    : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#A39EB8] hover:border-brand-ink/40'
+                    ? 'border-brand-ink/35 bg-[#F6F5FD] dark:bg-[var(--surface-elevated)] text-brand-ink'
+                    : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#B3B3B8] hover:border-brand-ink/40'
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -2180,11 +2421,18 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     {moreOptionsCount > 0 ? `More options (${moreOptionsCount})` : 'More options'}
                   </span>
                 </span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                    moreOptionsOpen ? 'rotate-180' : ''
-                  }`}
-                />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-[#738291] dark:text-[#8E8F94]">
+                  {!moreOptionsOpen && (
+                    <span className="tabular-nums">
+                      {effectiveDate === todayISO ? 'Today' : dateDisplayLabel}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      moreOptionsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
               </button>
 
               <AnimatePresence initial={false}>
@@ -2196,13 +2444,25 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     exit={prefersReduced ? {opacity: 0} : {opacity: 0, y: -4}}
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                   >
-                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC]/75 dark:bg-[#0E0E11]/80 p-3.5 space-y-3">
-                      {/* Time (Native input type="time") + Note */}
-                      <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2.5">
-                        <div>
+                    <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC]/75 dark:bg-[var(--surface-input)]/80 p-3 space-y-2.5 overflow-x-hidden">
+                      {/* Side-by-Side Date & Time (grid-cols-2, zero overflow at 360px) */}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="min-w-0">
+                          <label className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1">
+                            <CalendarIcon className="h-3 w-3 text-brand-ink" />
+                            <span>Date</span>
+                          </label>
+                          <DatePicker
+                            value={effectiveDate}
+                            onChange={(iso) => setDateOverride(iso)}
+                            className="w-full"
+                          />
+                        </div>
+
+                        <div className="min-w-0">
                           <label
                             htmlFor="qe-native-time"
-                            className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1"
+                            className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1"
                           >
                             <Clock className="h-3 w-3 text-brand-ink" />
                             <span>Time</span>
@@ -2212,69 +2472,62 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             type="time"
                             value={timeInput}
                             onChange={(e) => setTimeInput(e.target.value)}
-                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="qe-note-input"
-                            className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1"
-                          >
-                            <FileText className="h-3 w-3 text-brand-ink" />
-                            <span>Note</span>
-                          </label>
-                          <input
-                            id="qe-note-input"
-                            type="text"
-                            maxLength={LIMITS.NOTE_MAX}
-                            value={noteInput}
-                            onChange={(e) => setNoteInput(e.target.value)}
-                            placeholder="Optional receipt memo or detail"
-                            className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                            className="w-full min-w-0 max-w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none"
                           />
                         </div>
                       </div>
 
-                      {/* #Tags multi-select + inline quick-add */}
-                      <div className="space-y-1.5">
+                      {/* Note */}
+                      <div>
                         <label
-                          htmlFor="qe-tags-input"
-                          className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                          htmlFor="qe-note-input"
+                          className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1"
                         >
-                          <Hash className="h-3 w-3 text-brand-ink" />
-                          <span>Tags</span>
+                          <FileText className="h-3 w-3 text-brand-ink" />
+                          <span>Note</span>
                         </label>
-                        {recentTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {recentTags.map((tag) => {
-                              const active = effectiveTags.includes(tag);
+                        <input
+                          id="qe-note-input"
+                          type="text"
+                          maxLength={LIMITS.NOTE_MAX}
+                          value={noteInput}
+                          onChange={(e) => setNoteInput(e.target.value)}
+                          placeholder="Optional receipt memo or detail"
+                          className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                        />
+                      </div>
+
+                      {/* Optional Payment Method micro-chips (QR · Card · Transfer) tucked right above Cashback */}
+                      {effectiveType === 'expense' && (
+                        <div className="flex items-center justify-between gap-2" data-qe-payment-method>
+                          <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                            Payment Method <span className="opacity-65">(optional)</span>
+                          </span>
+                          <div className="inline-flex items-center gap-1">
+                            {PAYMENT_METHOD_CHIPS.map((pm) => {
+                              const active = paymentMethod === pm.id;
                               return (
                                 <button
-                                  key={tag}
+                                  key={pm.id}
                                   type="button"
-                                  onClick={() => toggleTagChip(tag)}
-                                  className={`h-7 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                                  aria-pressed={active}
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setPaymentMethod((prev) => (prev === pm.id ? null : pm.id));
+                                  }}
+                                  className={`h-6.5 rounded-lg border px-2 text-[11px] font-semibold transition ${
                                     active
                                       ? 'border-brand-ink bg-accent text-brand-ink'
-                                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#514E66] dark:text-[#B3B3B8]'
                                   }`}
                                 >
-                                  #{tag}
+                                  {pm.label}
                                 </button>
                               );
                             })}
                           </div>
-                        )}
-                        <input
-                          id="qe-tags-input"
-                          type="text"
-                          value={extraTagsRaw}
-                          onChange={(e) => setExtraTagsRaw(e.target.value)}
-                          placeholder="Add tags (e.g. #coffee #work #trip)"
-                          className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
-                        />
-                      </div>
+                        </div>
+                      )}
 
                       {/* Fee & Cashback numeric inputs */}
                       {effectiveType !== 'income' && (
@@ -2282,7 +2535,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           <div>
                             <label
                               htmlFor="qe-fee-input"
-                              className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1"
+                              className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1"
                             >
                               {effectiveType === 'transfer' ? 'Transfer Fee' : 'Service / Delivery Fee'} (
                               {currencyMeta?.symbol ?? effectiveCurrency})
@@ -2300,7 +2553,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   : setExpenseFeeRaw(e.target.value)
                               }
                               placeholder="0"
-                              className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                              className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                             />
                           </div>
 
@@ -2309,18 +2562,18 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               <div className="flex items-center justify-between gap-1 mb-1">
                                 <label
                                   htmlFor="qe-cashback-input"
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]"
                                 >
                                   <Gift className="h-3 w-3 text-cf-pos" />
                                   <span>Cashback</span>
                                 </label>
-                                <div className="inline-flex rounded-lg bg-[#EFEFF6] dark:bg-[#1E1B30] p-0.5 text-[10px] font-semibold">
+                                <div className="inline-flex rounded-lg bg-[#EFEFF6] dark:bg-[var(--surface-recessed)] p-0.5 text-[10px] font-semibold">
                                   <button
                                     type="button"
                                     onClick={() => setCashbackMode('percent')}
                                     className={`rounded-md px-1.5 py-0.5 ${
                                       cashbackMode === 'percent'
-                                        ? 'bg-white dark:bg-[#2B2644] text-brand-ink'
+                                        ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink'
                                         : 'text-[#738291]'
                                     }`}
                                   >
@@ -2331,7 +2584,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                     onClick={() => setCashbackMode('fixed')}
                                     className={`rounded-md px-1.5 py-0.5 ${
                                       cashbackMode === 'fixed'
-                                        ? 'bg-white dark:bg-[#2B2644] text-brand-ink'
+                                        ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink'
                                         : 'text-[#738291]'
                                     }`}
                                   >
@@ -2348,7 +2601,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 value={cashbackRaw}
                                 onChange={(e) => setCashbackRaw(e.target.value)}
                                 placeholder={cashbackMode === 'percent' ? 'e.g. 2' : '0'}
-                                className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                                className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs tabular-nums text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                               />
                               {computedCashback > 0 && (
                                 <p className="mt-1 text-[10px] font-semibold tabular-nums text-cf-pos">
@@ -2361,34 +2614,63 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         </div>
                       )}
 
-                      {/* Repeat Schedule + Optional Work Hours Row */}
-                      {effectiveType !== 'transfer' && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={isRecurring}
-                            onClick={() => {
-                              triggerHaptic('selection');
-                              setIsRecurring((v) => !v);
-                            }}
-                            className="inline-flex items-center gap-2 text-xs font-medium text-[#34364A] dark:text-[#DDDCEB]"
-                          >
-                            <Repeat className="h-3.5 w-3.5 text-brand-ink" />
-                            <span>Repeat schedule</span>
-                            <span
-                              aria-hidden="true"
-                              className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
-                                isRecurring ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
-                              }`}
+                      {/* Repeat Schedule + Add Another + Work Hours */}
+                      {!editing && (
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                          <div className="flex flex-wrap items-center gap-3">
+                            {effectiveType !== 'transfer' && (
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={isRecurring}
+                                onClick={() => {
+                                  triggerHaptic('selection');
+                                  setIsRecurring((v) => !v);
+                                }}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#34364A] dark:text-[#D1D1D6]"
+                              >
+                                <Repeat className="h-3.5 w-3.5 text-brand-ink" />
+                                <span>Repeat</span>
+                                <span
+                                  aria-hidden="true"
+                                  className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
+                                    isRecurring ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2B2E]'
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
+                                      isRecurring ? 'translate-x-3' : 'translate-x-0'
+                                    }`}
+                                  />
+                                </span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={keepOpenAfterSave}
+                              onClick={() => {
+                                triggerHaptic('selection');
+                                setKeepOpenAfterSave((v) => !v);
+                              }}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#34364A] dark:text-[#D1D1D6]"
                             >
+                              <span>Add another</span>
                               <span
-                                className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
-                                  isRecurring ? 'translate-x-3' : 'translate-x-0'
+                                aria-hidden="true"
+                                className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
+                                  keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2B2E]'
                                 }`}
-                              />
-                            </span>
-                          </button>
+                              >
+                                <span
+                                  className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
+                                    keepOpenAfterSave ? 'translate-x-3' : 'translate-x-0'
+                                  }`}
+                                />
+                              </span>
+                            </button>
+                          </div>
 
                           {effectiveType === 'expense' && (
                             <button
@@ -2404,13 +2686,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       )}
 
                       {isRecurring && effectiveType !== 'transfer' && (
-                        <div className="space-y-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] p-2.5">
+                        <div className="space-y-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <button
                               ref={cadenceBtnRef}
                               type="button"
                               onClick={() => togglePopover('cadence')}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] px-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
                             >
                               <span>{RECURRING_CADENCE_META[cadence].label}</span>
                               <ChevronDown className="h-3 w-3 opacity-70" />
@@ -2424,7 +2706,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                   onClick={() => setRecurringHandling(h)}
                                   className={`rounded-md px-2 py-1 ${
                                     recurringHandling === h
-                                      ? 'bg-white dark:bg-[#242429] text-brand-ink font-semibold'
+                                      ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink font-semibold'
                                       : 'text-[#738291]'
                                   }`}
                                 >
@@ -2450,7 +2732,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 className={`h-7 rounded-lg text-[11px] font-medium border transition ${
                                   recurringEndCond === opt.id
                                     ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                                    : 'border-[#E2E0EC] dark:border-[#26262C] text-[#738291]'
+                                    : 'border-[#E2E0EC] dark:border-white/[0.08] text-[#738291]'
                                 }`}
                               >
                                 {opt.label}
@@ -2473,7 +2755,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxPayments}
                               onChange={(e) => setRecurringMaxPayments(e.target.value)}
                               placeholder="Number of payments (e.g. 12)"
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
                             />
                           )}
                           {recurringEndCond === 'total' && (
@@ -2485,7 +2767,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxTotal}
                               onChange={(e) => setRecurringMaxTotal(e.target.value)}
                               placeholder={`Stop after total (${effectiveCurrency})`}
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
                             />
                           )}
 
@@ -2496,7 +2778,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       )}
 
                       {showHoursSetup && effectiveType === 'expense' && (
-                        <div className="rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] p-2.5 space-y-2">
+                        <div className="rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-2.5 space-y-2">
                           <p className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                             See spending as hours of work (monthly take-home / work hours)
                           </p>
@@ -2508,7 +2790,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={incomeInput}
                               onChange={(e) => setIncomeInput(e.target.value)}
                               placeholder={`Monthly net (${currency})`}
-                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs tabular-nums"
+                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs tabular-nums"
                             />
                             <input
                               type="number"
@@ -2518,7 +2800,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={hoursInput}
                               onChange={(e) => setHoursInput(e.target.value)}
                               placeholder="160 hrs/mo"
-                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs tabular-nums"
+                              className="min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs tabular-nums"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
@@ -2548,11 +2830,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             <InlineFormError message={error} />
           </div>
 
-          {/* THUMB-FRIENDLY BOTTOM MOBILE MATH ACCESSORY STRIP (Mobile < 640px ONLY when amount input is focused) */}
-          {amountFocused && (
+          {/* FOCUS-GATED CALCULATOR MATH BAR (Strictly only while amount field is focused) */}
+          {amountFocused && !isReadOnlyMemberTx && (
             <div
               data-qe-mobile-math-strip
-              className="sm:hidden shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[#111114] px-3 py-1.5"
+              className="shrink-0 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F7F6FC] dark:bg-[var(--surface-recessed)] px-3 py-1.5"
             >
               <div className="grid grid-cols-7 gap-1.5">
                 {MATH_STRIP_TOKENS.map((btn) => (
@@ -2563,7 +2845,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     onPointerDown={(e) => e.preventDefault()}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => appendMathToken(btn.token)}
-                    className="h-9 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#1C1C21] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F1F5F9]"
+                    className="h-8 sm:h-9 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-elevated)] text-sm font-semibold tabular-nums text-[#141224] dark:text-[#F2F2F3]"
                   >
                     {btn.label}
                   </button>
@@ -2575,7 +2857,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={simplifyMathInInput}
-                  className="h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B20] dark:disabled:text-[#7E7E8C]"
+                  className="h-8 sm:h-9 rounded-xl border border-brand-ink/25 bg-[#E6E0FF] text-sm font-bold text-[#2B2166] dark:border-[#C4B5FD]/35 dark:bg-[#9B87F5]/25 dark:text-[#E5DEFF] disabled:border-black/[0.06] disabled:bg-[#EBEAF3] disabled:text-[#8E8C9B] dark:disabled:border-white/[0.08] dark:disabled:bg-[#1B1B1D] dark:disabled:text-[#7E7E8C]"
                 >
                   =
                 </button>
@@ -2583,79 +2865,92 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             </div>
           )}
 
-          {/* STICKY FOOTER: Add another + Full-width Submit CTA */}
+          {/* PINNED SIDE-BY-SIDE STICKY BOTTOM RAIL: [Account ▾] + [Save Expense] */}
           <div
-            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-[var(--border-subtle)] bg-white dark:bg-[#16161F] px-4 sm:px-5 ${
+            data-qe-sticky-footer
+            className={`shrink-0 border-t border-[#111820]/[0.06] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] px-4 sm:px-5 ${
               isMobileKeyboardOpen
-                ? 'py-2 space-y-0'
-                : 'pt-2.5 pb-[max(16px,env(safe-area-inset-bottom,0px))] space-y-2'
+                ? 'py-2'
+                : 'pt-2.5 pb-[max(14px,env(safe-area-inset-bottom,0px))]'
             }`}
           >
-            <div className={`${isMobileKeyboardOpen ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={keepOpenAfterSave}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setKeepOpenAfterSave((v) => !v);
-                }}
-                className="inline-flex items-center gap-2 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150 ${
-                    keepOpenAfterSave ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#3A3A44]'
+            <div className="flex items-center gap-2">
+              {effectiveType !== 'transfer' && (
+                <button
+                  ref={accountBtnRef}
+                  type="button"
+                  data-qe-account-btn
+                  disabled={isReadOnlyMemberTx}
+                  onClick={() => togglePopover('account')}
+                  aria-expanded={activePopover === 'account'}
+                  aria-label={
+                    effectiveFromAccount
+                      ? `Account: ${effectiveFromAccount.name}`
+                      : 'Select account'
+                  }
+                  className={`min-h-[46px] max-w-[44%] sm:max-w-[42%] shrink-0 flex items-center gap-2 rounded-2xl border px-2.5 sm:px-3 text-left transition ${
+                    activePopover === 'account'
+                      ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
+                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
                   }`}
                 >
-                  <span
-                    className={`inline-block h-3 w-3 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
-                      keepOpenAfterSave ? 'translate-x-3' : 'translate-x-0'
+                  {effectiveFromAccount ? (
+                    <AccountLogo
+                      name={effectiveFromAccount.name}
+                      institution={effectiveFromAccount.institution}
+                      preset={effectiveFromAccount.preset}
+                      accountType={effectiveFromAccount.accountType}
+                      isCreditCard={effectiveFromAccount.isCreditCard}
+                      color={effectiveFromAccount.color}
+                      size="xs"
+                      className="h-6 w-6 rounded-lg shrink-0"
+                    />
+                  ) : (
+                    <Wallet className="h-4 w-4 text-brand-ink shrink-0" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] leading-tight">
+                      {effectiveFromAccount ? effectiveFromAccount.name : 'Wallet'}
+                    </span>
+                    {fromBalInfo && (
+                      <span className="block truncate text-[10px] tabular-nums text-[#738291] dark:text-[#8E8F94] leading-tight">
+                        {formatCurrency(fromBalInfo.balance, fromBalInfo.currency, {
+                          masked: privacyMode,
+                          whole: true,
+                        })}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 text-[#738291] transition-transform duration-150 ${
+                      activePopover === 'account' ? 'rotate-180 text-brand-ink' : ''
                     }`}
                   />
-                </span>
-                <span>Add another</span>
-              </button>
-
-              {onOpenManualForm && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenManualForm();
-                  }}
-                  className="sm:hidden inline-flex items-center gap-1 text-xs font-medium text-brand-ink whitespace-nowrap"
-                >
-                  <span>Full form</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               )}
 
-              <span className="desktop-inline-only text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-                Press <kbd className="font-mono">Enter</kbd> to save
-              </span>
+              <button
+                type="submit"
+                data-qe-submit-btn
+                disabled={isReadOnlyMemberTx || !parsed.valid || saving || showSavedState}
+                className={`flex-1 min-w-0 inline-flex min-h-[46px] items-center justify-center rounded-2xl px-4 text-sm font-semibold tabular-nums transition-colors duration-150 ${
+                  showSavedState
+                    ? 'bg-[var(--cf-pos)] text-white dark:text-[#0B1220]'
+                    : 'btn-primary'
+                }`}
+              >
+                <span className="btn-label-stack">
+                  <span data-hidden={showSavedState ? 'true' : undefined}>
+                    <span className="truncate">{submitLabel}</span>
+                    {parsed.valid && !saving && !editing && <ChevronRight className="h-4 w-4 shrink-0" />}
+                  </span>
+                  <span data-hidden={showSavedState ? undefined : 'true'}>
+                    <Check className="h-4 w-4 shrink-0" weight="bold" />
+                    <span>Saved</span>
+                  </span>
+                </span>
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={!parsed.valid || saving || showSavedState}
-              className={`w-full inline-flex min-h-[46px] items-center justify-center rounded-2xl px-4 text-sm font-semibold tabular-nums transition-colors duration-150 ${
-                showSavedState
-                  ? 'bg-[var(--cf-pos)] text-white dark:text-[#0B1220]'
-                  : 'btn-primary'
-              }`}
-            >
-              <span className="btn-label-stack">
-                <span data-hidden={showSavedState ? 'true' : undefined}>
-                  <span className="truncate">{submitLabel}</span>
-                  {parsed.valid && !saving && <ChevronRight className="h-4 w-4 shrink-0" />}
-                </span>
-                <span data-hidden={showSavedState ? undefined : 'true'}>
-                  <Check className="h-4 w-4 shrink-0" weight="bold" />
-                  <span>Saved</span>
-                </span>
-              </span>
-            </button>
           </div>
         </form>
       </motion.div>
@@ -2680,7 +2975,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
             scope === 'mine'
               ? 'bg-accent text-brand-ink'
-              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
+              : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E]'
           }`}
         >
           <span className="inline-flex items-center gap-2">
@@ -2707,7 +3002,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
                 isSelected
                   ? 'bg-accent text-brand-ink'
-                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
+                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E]'
               }`}
             >
               <span className="inline-flex items-center gap-2 min-w-0">
@@ -2777,7 +3072,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
                         active
                           ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40'
                       }`}
                     >
                       <span
@@ -2810,7 +3105,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   }
                 }}
                 placeholder="New category name"
-                className="flex-1 min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs focus:border-brand-ink focus:outline-none"
+                className="flex-1 min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs focus:border-brand-ink focus:outline-none"
               />
               <button
                 type="button"
@@ -2943,7 +3238,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
               cadence === key
                 ? 'bg-accent text-brand-ink font-semibold'
-                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
+                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E]'
             }`}
           >
             <span>{RECURRING_CADENCE_META[key].label}</span>

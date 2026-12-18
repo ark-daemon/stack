@@ -293,3 +293,56 @@ export function isPaydayWindow(
     return diffDays >= -1 && diffDays <= 2;
   });
 }
+
+/**
+ * Strict single-day payday check used by Home greetings & payday mode so
+ * payday greetings never linger across multiple days.
+ */
+export function getExactPaydayStatus(
+  todayISO: string,
+  schedule?: PaydaySchedule
+): {isExactPayday: boolean; isPaydayTomorrow: boolean} {
+  const todayMs = isoToUtcMs(todayISO);
+  if (todayMs === null) return {isExactPayday: false, isPaydayTomorrow: false};
+
+  const preset = schedule?.preset ?? '15_30';
+  if (preset === 'irregular' || preset === 'biweekly') {
+    return {isExactPayday: false, isPaydayTomorrow: false};
+  }
+
+  const parsed = parseIsoParts(todayISO)!;
+  const candidateIsos: string[] = [];
+
+  for (const offset of [0, 1]) {
+    let m = parsed.month + offset;
+    let y = parsed.year;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    const maxDay = daysInUtcMonth(y, m);
+    if (preset === '1_15') {
+      candidateIsos.push(toIsoDate(y, m, 1), toIsoDate(y, m, Math.min(15, maxDay)));
+    } else if (preset === 'monthly') {
+      const targetDay = Math.min(maxDay, Math.max(1, Math.round(schedule?.dayOfMonth ?? 30)));
+      candidateIsos.push(toIsoDate(y, m, targetDay));
+    } else {
+      candidateIsos.push(
+        toIsoDate(y, m, Math.min(15, maxDay)),
+        toIsoDate(y, m, Math.min(30, maxDay))
+      );
+    }
+  }
+
+  let isExactPayday = false;
+  let isPaydayTomorrow = false;
+  for (const iso of candidateIsos) {
+    const candMs = isoToUtcMs(iso);
+    if (candMs === null) continue;
+    const diffDays = Math.round((candMs - todayMs) / 86_400_000);
+    if (diffDays === 0) isExactPayday = true;
+    if (diffDays === 1) isPaydayTomorrow = true;
+  }
+
+  return {isExactPayday, isPaydayTomorrow};
+}

@@ -57,7 +57,7 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
       () => ({
         baseline: {
           label: 'Start',
-          colors: {light: ['#D8D5E6'], dark: ['#2E2E38']},
+          colors: {light: ['#D8D5E6'], dark: ['#3A3B40']},
         },
         netWorth: {
           label: 'Net Worth',
@@ -70,37 +70,61 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
     const portfolioChartOptions = useMemo(
       () => ({
         textStyle: {fontFamily: CHART_FONT_FAMILY},
-        grid: {left: 6, right: 12, top: 12, bottom: 4, containLabel: true},
-        yAxis: buildYAxisOption({
-          isDark,
-          min: yDomain[0],
-          max: yDomain[1],
-          tickFormatter: (v) =>
-            formatCurrency(Number(v ?? 0), currency, {
-              compact: true,
-              compactDecimals: Math.abs(Number(v ?? 0)) >= 1_000_000 ? 2 : 1,
-              masked: privacyRef.current,
-            }),
-        }),
-        tooltip: buildAxisTooltipOption({
-          isDark,
-          ignoreSeriesKeys: ['baseline'],
-          colorMap: {
-            netWorth: isDark ? '#C4B5FD' : '#6D56D8',
+        grid: {left: 4, right: 10, top: 14, bottom: 6, containLabel: true},
+        xAxis: {
+          splitLine: {show: false},
+          axisLine: {show: false},
+          axisTick: {show: false},
+          axisLabel: {
+            color: isDark ? '#8E8F94' : '#6E6C7A',
+            fontSize: 11,
+            fontFamily: CHART_FONT_FAMILY,
+            margin: 10,
           },
-          formatTitle: (axisVal, idx) => chartSeries[idx]?.fullLabel ?? axisVal,
-          formatValue: (val) => formatCurrency(val, currency, {masked: privacyRef.current}),
-          formatFooter: (idx) => {
-            const point = chartSeries[idx];
-            if (!point || point.momDelta === null || privacyRef.current) return null;
-            return {
-              text: `${formatCurrency(point.momDelta, currency, {signed: true})} ${
-                isDailyWindow ? 'day' : 'MoM'
-              }`,
-              tone: point.momDelta >= 0 ? 'positive' : 'negative',
-            };
+        },
+        yAxis: {
+          ...buildYAxisOption({
+            isDark,
+            min: yDomain[0],
+            max: yDomain[1],
+            tickFormatter: (v) =>
+              formatCurrency(Number(v ?? 0), currency, {
+                compact: true,
+                compactDecimals: Math.abs(Number(v ?? 0)) >= 1_000_000 ? 2 : 1,
+                masked: privacyRef.current,
+              }),
+          }),
+          splitLine: {
+            show: true,
+            lineStyle: {
+              color: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 32, 0.06)',
+              type: 'dashed',
+            },
           },
-        }),
+        },
+        tooltip: {
+          ...buildAxisTooltipOption({
+            isDark,
+            ignoreSeriesKeys: ['baseline'],
+            colorMap: {
+              netWorth: isDark ? '#C4B5FD' : '#6D56D8',
+            },
+            formatTitle: (axisVal, idx) => chartSeries[idx]?.fullLabel ?? axisVal,
+            formatValue: (val) => formatCurrency(val, currency, {masked: privacyRef.current}),
+            formatFooter: (idx) => {
+              const point = chartSeries[idx];
+              if (!point || point.momDelta === null || privacyRef.current) return null;
+              return {
+                text: `${formatCurrency(point.momDelta, currency, {signed: true})} ${
+                  isDailyWindow ? 'day' : 'MoM'
+                }`,
+                tone: point.momDelta >= 0 ? 'positive' : 'negative',
+              };
+            },
+          }),
+          confine: true,
+          triggerOn: 'mousemove|click',
+        },
       }),
       [isDark, yDomain, currency, chartSeries, isDailyWindow]
     );

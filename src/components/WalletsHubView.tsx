@@ -71,67 +71,68 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
   }, [subTab]);
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+    <div className="space-y-3.5 sm:space-y-5">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] shrink-0">
             Wallets
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Liquid accounts, savings pockets, and long-term net worth
-          </p>
-        </div>
 
-        {/* Standardized left-aligned filter switcher directly under page title & subtitle */}
-        <div
-          role="tablist"
-          aria-label="Wallets view switcher"
-          className="inline-flex rounded-2xl surface-recessed p-1 gap-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'accounts'}
-            onPointerEnter={() => void loadAccountsView()}
-            onTouchStart={() => void loadAccountsView()}
-            onClick={() => {
-              if (subTab !== 'accounts') {
-                triggerHaptic('selection');
-                onChangeSubTab('accounts');
-              }
-            }}
-            className={`no-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
-              subTab === 'accounts'
-                ? 'seg-pill-active'
-                : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
-            }`}
+          {/* Inline Accounts | Net Worth segmented switch right beside Wallets title */}
+          <div
+            role="tablist"
+            aria-label="Wallets view switcher"
+            data-wallets-switcher
+            className="inline-flex rounded-2xl surface-recessed p-0.5 sm:p-1 gap-0.5 sm:gap-1 shrink-0"
           >
-            <Wallet className="h-3.5 w-3.5" weight={subTab === 'accounts' ? 'fill' : 'regular'} />
-            <span>Accounts</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'portfolio'}
-            onPointerEnter={() => void loadPortfolioView()}
-            onTouchStart={() => void loadPortfolioView()}
-            onFocus={() => void loadPortfolioView()}
-            onClick={() => {
-              if (subTab !== 'portfolio') {
-                triggerHaptic('selection');
-                onChangeSubTab('portfolio');
-              }
-            }}
-            className={`no-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
-              subTab === 'portfolio'
-                ? 'seg-pill-active'
-                : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
-            }`}
-          >
-            <PieChart className="h-3.5 w-3.5" weight={subTab === 'portfolio' ? 'fill' : 'regular'} />
-            <span>Net Worth</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'accounts'}
+              onPointerEnter={() => void loadAccountsView()}
+              onTouchStart={() => void loadAccountsView()}
+              onClick={() => {
+                if (subTab !== 'accounts') {
+                  triggerHaptic('selection');
+                  onChangeSubTab('accounts');
+                }
+              }}
+              className={`no-press inline-flex min-h-[34px] sm:min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 text-xs font-semibold whitespace-nowrap ${
+                subTab === 'accounts'
+                  ? 'seg-pill-active'
+                  : 'text-[#514E66] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-white'
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" weight={subTab === 'accounts' ? 'fill' : 'regular'} />
+              <span>Accounts</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'portfolio'}
+              onPointerEnter={() => void loadPortfolioView()}
+              onTouchStart={() => void loadPortfolioView()}
+              onFocus={() => void loadPortfolioView()}
+              onClick={() => {
+                if (subTab !== 'portfolio') {
+                  triggerHaptic('selection');
+                  onChangeSubTab('portfolio');
+                }
+              }}
+              className={`no-press inline-flex min-h-[34px] sm:min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 text-xs font-semibold whitespace-nowrap ${
+                subTab === 'portfolio'
+                  ? 'seg-pill-active'
+                  : 'text-[#514E66] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-white'
+              }`}
+            >
+              <PieChart className="h-3.5 w-3.5" weight={subTab === 'portfolio' ? 'fill' : 'regular'} />
+              <span>Net Worth</span>
+            </button>
+          </div>
         </div>
+        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+          Liquid accounts, savings pockets, and long-term net worth
+        </p>
       </div>
 
       <Suspense fallback={<SubTabFallback />}>

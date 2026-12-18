@@ -534,6 +534,79 @@ export function getGreeting(now = new Date(), opts?: {isPayday?: boolean}): stri
   return 'Late night';
 }
 
+export function getContextualGreeting(
+  name: string,
+  now = new Date(),
+  opts?: {isExactPayday?: boolean; isPaydayTomorrow?: boolean}
+): string {
+  const safeName = name.trim() || 'there';
+
+  // Strict contextual overrides (payday -> payday tomorrow -> Friday -> weekend)
+  if (opts?.isExactPayday) return `Happy payday, ${safeName}`;
+  if (opts?.isPaydayTomorrow) return `Payday tomorrow, ${safeName}`;
+
+  const dow = now.getDay(); // 0 = Sun, 5 = Fri, 6 = Sat
+  const hour = now.getHours();
+  const daySeed = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate();
+
+  if (dow === 5 && hour >= 7 && hour < 22) {
+    return `Happy Friday, ${safeName}`;
+  }
+  if ((dow === 0 || dow === 6) && hour >= 7 && hour < 22) {
+    return `Easy weekend, ${safeName}`;
+  }
+
+  // Deterministic time-of-day pools (stable per day & slot — zero reload flicker)
+  if (hour >= 5 && hour < 12) {
+    const pool = [
+      `Good morning, ${safeName}`,
+      `Fresh start, ${safeName}`,
+      `Morning check-in, ${safeName}`,
+    ];
+    return pool[daySeed % pool.length];
+  }
+  if (hour >= 12 && hour < 18) {
+    const pool = [
+      `Good afternoon, ${safeName}`,
+      `Hey ${safeName}`,
+      `Midday check-in, ${safeName}`,
+    ];
+    return pool[(daySeed + 1) % pool.length];
+  }
+  if (hour >= 18 && hour < 22) {
+    const pool = [
+      `Good evening, ${safeName}`,
+      `Winding down, ${safeName}`,
+      `Evening check-in, ${safeName}`,
+    ];
+    return pool[(daySeed + 2) % pool.length];
+  }
+  const latePool = [
+    `Late night, ${safeName}`,
+    `Still up, ${safeName}?`,
+    `Quiet night, ${safeName}`,
+  ];
+  return latePool[(daySeed + 3) % latePool.length];
+}
+
+export function formatGlanceableTodaySubline(
+  now = new Date(),
+  opts?: {daysUntilPayday?: number; isExactPayday?: boolean; isPaydayTomorrow?: boolean}
+): string {
+  const datePart = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(now);
+
+  if (opts?.isExactPayday) return `${datePart} · Payday today`;
+  if (opts?.isPaydayTomorrow) return `${datePart} · Payday tomorrow`;
+  if (typeof opts?.daysUntilPayday === 'number' && opts.daysUntilPayday > 0) {
+    return `${datePart} · Payday in ${opts.daysUntilPayday}d`;
+  }
+  return datePart;
+}
+
 const AVATAR_PALETTE = [
   'bg-[#E6E2FF] text-[#2B2166] dark:bg-[#2A2644] dark:text-[#DDD8FF]',
   'bg-[#DDE7FF] text-[#223B7A] dark:bg-[#1E2A45] dark:text-[#B9D0FF]',

@@ -769,10 +769,10 @@ export const InsightsView: React.FC = () => {
       {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
       <div className="space-y-3">
         <div>
-          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
             Insights
           </h1>
-          <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+          <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
             Spending pace, category mix, cash flow, budget limits, and #tags
           </p>
         </div>
@@ -964,7 +964,7 @@ export const InsightsView: React.FC = () => {
 
           <div className="h-52 w-full shrink-0">
             {activeSpendingDays < 2 ? (
-              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-center">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                   <TrendingUp className="h-4 w-4" />
                 </span>
@@ -1044,7 +1044,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {categoryBreakdown.rows.length === 0 ? (
-            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] text-xs text-[#738291] dark:text-[#8A99A8]">
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-xs text-[#738291] dark:text-[#8A99A8]">
               No category spend in {periodLabel}
             </div>
           ) : (
@@ -1119,7 +1119,7 @@ export const InsightsView: React.FC = () => {
                           className={`no-press flex w-full min-h-[32px] items-center justify-between gap-2 rounded-xl px-2 text-left text-xs transition ${
                             isSelected
                               ? 'bg-accent text-brand-ink font-semibold'
-                              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
+                              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -1170,7 +1170,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {topMerchants.rows.length === 0 ? (
-            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] text-xs text-[#738291] dark:text-[#8A99A8]">
+            <div className="flex h-52 items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-xs text-[#738291] dark:text-[#8A99A8]">
               No merchants recorded yet
             </div>
           ) : (
@@ -1213,7 +1213,7 @@ export const InsightsView: React.FC = () => {
                         <MoneyText value={formatCurrency(m.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#978CE8] dark:bg-[#C1B8FA]"
                         style={{width: `${widthPct}%`}}
@@ -1317,7 +1317,7 @@ export const InsightsView: React.FC = () => {
 
           <div className="h-52 w-full shrink-0">
             {netCashflowData.length < 2 ? (
-              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-center">
                 <p
                   className={`text-lg font-semibold tabular-nums ${
                     isPositiveNet ? 'text-cf-pos' : 'text-cf-neg'
@@ -1485,7 +1485,7 @@ export const InsightsView: React.FC = () => {
                       ? 'bg-cf-neg-soft text-cf-neg'
                       : overallPct >= 80
                         ? 'bg-[#FDF4E6] dark:bg-[#312412] text-cf-warn'
-                        : 'bg-[#F2F0FE] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#D5CFFF]'
+                        : 'bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#D5CFFF]'
                   }`}
                 >
                   {privacyMode ? '••%' : `${overallPct}%`}
@@ -1495,7 +1495,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {budgetPace.rows.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                 <Target className="h-4 w-4" />
               </span>
@@ -1558,7 +1558,7 @@ export const InsightsView: React.FC = () => {
                         </span>
                       </span>
                     </div>
-                    <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+                    <div className="relative h-2 w-full rounded-full bg-[#EAE7F5] dark:bg-[var(--surface-elevated)]">
                       <div className="h-full w-full overflow-hidden rounded-full">
                         {row.pct > 0 && (
                           <div
@@ -1596,7 +1596,7 @@ export const InsightsView: React.FC = () => {
           </div>
 
           {tagLeaderboard.length === 0 ? (
-            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-center">
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-brand-ink">
                 <Hash className="h-4 w-4" />
               </span>
@@ -1622,7 +1622,7 @@ export const InsightsView: React.FC = () => {
                       setTagFilter((prev) => (prev === row.tag ? 'all' : row.tag));
                     }}
                     className={`w-full rounded-xl p-1.5 -mx-1.5 text-left transition ${
-                      active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
+                      active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -1636,7 +1636,7 @@ export const InsightsView: React.FC = () => {
                         <MoneyText value={formatCurrency(row.amount, currency, {masked: privacyMode})} />
                       </span>
                     </div>
-                    <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[#1C1C21] overflow-hidden">
+                    <div className="mt-1 h-2 w-full rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#978CE8] dark:bg-[#C1B8FA]"
                         style={{width: `${widthPct}%`}}

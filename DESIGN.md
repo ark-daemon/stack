@@ -1,6 +1,6 @@
 # Stakd Design System Specification (`DESIGN.md`)
 
-Stakd is a calm, local-first personal and shared finance PWA built on a **Cool Soft + Soft Lilac** visual identity with a **Matte Near-Black Dark Mode**. Every color, surface, spacing, typography, and interactive rule below uses exact numeric values wired to CSS custom properties in `src/index.css`.
+Stakd is a calm, local-first personal and shared finance PWA built on a **Cool Soft + Soft Lilac** visual identity in Light Mode and an **Achromatic Matte Charcoal Dark Mode** (zero blue/purple cast on neutral surfaces so Soft Lilac carries the sole chromatic focal weight). Every color, surface, spacing, typography, and interactive rule below uses exact numeric values wired to CSS custom properties in `src/index.css`.
 
 ---
 
@@ -25,31 +25,31 @@ Soft Lilac is Stakd's permanent brand color. Surfaces remain ~90% lilac-tinted n
 
 ## 2. Semantic Surface, Border, Text & Shadow Tokens
 
-Neutral greys are tinted subtly toward Stakd's cool lilac hue. Pure `#000000` backgrounds and sterile untinted greys are prohibited.
+Neutral greys in Light Mode are subtly lilac-tinted, while Dark Mode surfaces are **achromatic matte charcoal** (perceptually neutral graphite with zero blue cast) so Soft Lilac active states, primary CTAs, and cashflow colors read with crisp figure-ground clarity. Pure `#000000` backgrounds remain prohibited.
 
 | Semantic Token | Light Mode | Dark Mode | Notes / Contrast |
 |---|---|---|---|
-| `--surface-canvas` | `#F8F7FC` | `#0B0B0F` | Full-viewport app background |
-| `--surface-card` | `#FFFFFF` | `#13131A` | Standard cards, lists, sheets |
-| `--surface-elevated` | `#FFFFFF` | `#1B1B24` | Popovers, menus, elevated panels |
-| `--surface-recessed` | `#F2F0FE` | `#0F0F15` | Segmented control tracks, wells |
-| `--surface-input` | `#F8F7FC` | `#171720` | Text/numeric inputs & selects |
-| `--border-subtle` | `rgba(23, 21, 46, 0.08)` | `rgba(213, 207, 255, 0.09)` | Default 1px card/control border |
-| `--border-strong` | `rgba(23, 21, 46, 0.14)` | `rgba(213, 207, 255, 0.15)` | Hover/active dividers |
-| `--text-primary` | `#1E1D26` | `#F4F3FA` | `15.6:1` Light / `16.9:1` Dark |
-| `--text-secondary` | `#5B586B` | `#B4B1C4` | `6.7:1` Light / `8.8:1` Dark |
-| `--text-muted` | `#686578` | `#9895A8` | `5.4:1` Light / `6.3:1` Dark (`>= 4.5:1`) |
+| `--surface-canvas` | `#F8F7FC` | `#0E0E0F` | Full-viewport app background |
+| `--surface-card` | `#FFFFFF` | `#18181A` | Standard cards, lists, sheets |
+| `--surface-elevated` | `#FFFFFF` | `#232426` | Popovers, menus, elevated panels |
+| `--surface-recessed` | `#F2F0FE` | `#131314` | Segmented control tracks, wells |
+| `--surface-input` | `#F8F7FC` | `#202123` | Text/numeric inputs & selects |
+| `--border-subtle` | `rgba(23, 21, 46, 0.08)` | `rgba(255, 255, 255, 0.08)` | Default 1px card/control border |
+| `--border-strong` | `rgba(23, 21, 46, 0.14)` | `rgba(255, 255, 255, 0.14)` | Hover/active dividers |
+| `--text-primary` | `#1E1D26` | `#F2F2F3` | `15.6:1` Light / `16.4:1` Dark |
+| `--text-secondary` | `#5B586B` | `#B3B3B8` | `6.7:1` Light / `8.5:1` Dark |
+| `--text-muted` | `#686578` | `#8E8F94` | `5.4:1` Light / `5.5:1` Dark (`>= 4.5:1`) |
 | `--accent-interactive` | `#D5CFFF` | `#D1CBFA` | Primary button fill (`9.8:1` / `10.9:1` with ink) |
 | `--accent-hover` | `#C2B8FF` | `#C0B8F5` | Gated behind `@media (hover: hover)` |
 | `--accent-pressed` | `#B3A6FF` | `#AFA5ED` | Active pointer-down fill (`scale(0.97)`, `100ms`) |
 | `--focus-ring` | `rgba(99, 85, 216, 0.36)` | `rgba(201, 191, 250, 0.45)` | `0 0 0 2px var(--focus-ring)` on `:focus-visible` |
-| `--shadow-card` | `0 1px 2px rgba(23, 21, 46, 0.05), 0 2px 8px -4px rgba(43, 33, 102, 0.05)` | `none` | Lilac-tinted neutral elevation |
-| `--shadow-hover` | `0 4px 12px -4px rgba(43, 33, 102, 0.10), 0 1px 3px rgba(23, 21, 46, 0.06)` | `0 4px 14px -4px rgba(6, 5, 14, 0.52)` | Interactive cards only |
-| `--shadow-elevated` | `0 24px 64px -16px rgba(27, 21, 58, 0.22), 0 6px 20px -6px rgba(27, 21, 58, 0.09)` | `0 28px 72px -14px rgba(5, 4, 12, 0.76), 0 8px 24px -8px rgba(5, 4, 12, 0.52)` | Sheets, modals, popovers |
+| `--shadow-card` | `0 1px 2px rgba(23, 21, 46, 0.05), 0 2px 8px -4px rgba(43, 33, 102, 0.05)` | `none` | Calm elevation |
+| `--shadow-hover` | `0 4px 12px -4px rgba(43, 33, 102, 0.10), 0 1px 3px rgba(23, 21, 46, 0.06)` | `0 4px 14px -4px rgba(0, 0, 0, 0.45)` | Interactive cards only |
+| `--shadow-elevated` | `0 24px 64px -16px rgba(27, 21, 58, 0.22), 0 6px 20px -6px rgba(27, 21, 58, 0.09)` | `0 28px 72px -14px rgba(0, 0, 0, 0.72), 0 8px 24px -8px rgba(0, 0, 0, 0.48)` | Sheets, modals, popovers |
 
 ### Overview Hero Card (Dark Mode Special Surface)
-- Scoped exclusively to `.dark .surface-hero-overview`: matte lilac-slate `#1B182B`, border `1px solid rgba(213, 207, 255, 0.16)`, top inner hairline `inset 0 1px 0 rgba(255, 255, 255, 0.08)`, primary ink `#F8F7FD`, muted cents `#A49DC4` (`6.4:1`).
-- All other Dark Mode KPI/hero cards (`.dark .surface-hero`) stay on `--surface-card` (`#13131A`) with `1px solid rgba(201, 191, 250, 0.20)`.
+- Scoped exclusively to `.dark .surface-hero-overview`: elevated matte charcoal `#1C1C1E`, border `1px solid rgba(255, 255, 255, 0.10)`, top inner hairline `inset 0 1px 0 rgba(255, 255, 255, 0.06)`, primary ink `#F2F2F3`, muted cents `#9E9FA5`.
+- All other Dark Mode KPI/hero cards (`.dark .surface-hero`) stay on `--surface-card` (`#18181A`) with `1px solid rgba(255, 255, 255, 0.10)`.
 
 ---
 

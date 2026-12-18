@@ -30,6 +30,7 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {Tooltip} from '../components/Tooltip';
+import {TransactionRow} from '../components/TransactionRow';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -39,8 +40,8 @@ import {
 } from '../context/FinanceContext';
 import {toast} from 'sonner';
 
-const TransactionModal = lazy(() =>
-  import('../components/TransactionModal').then((m) => ({default: m.TransactionModal}))
+const QuickEntryModal = lazy(() =>
+  import('../components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
 );
 import {isExcludedFromCashflow} from '../lib/financeMetrics';
 import {
@@ -556,7 +557,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     } catch {
       // ignore storage errors
     }
-    return 'compact';
+    return 'comfortable';
   });
 
   const handleSetDensity = (next: DensityMode) => {
@@ -1504,7 +1505,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     );
   };
 
-  const renderTransactionRow = (tx: Transaction, showExplicitDate: boolean) => {
+  const renderTransactionRow = (tx: Transaction, _showExplicitDate: boolean) => {
     const rowKey = `${tx.scope ?? 'mine'}_${tx.id}`;
     const cat = categoryMap.get(tx.categoryId);
     const fromAcc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
@@ -1512,32 +1513,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     const displayCategoryName = cat?.name || tx.categoryName;
     const displayAccountName = fromAcc?.name || tx.accountName || '';
     const displayToAccountName = toAcc?.name || tx.toAccountName || '';
-    const tone = cat ? CATEGORY_COLOR_META[cat.color] : CATEGORY_COLOR_META.slate;
-    const txCurr = tx.currency ?? currency;
-    const isTransfer = tx.type === 'transfer';
-    const isReconciliation = isBalanceAdjustmentTransaction(tx);
-    const isIncome = tx.type === 'income';
-    const txFee =
-      tx.type === 'expense'
-        ? tx.fee && tx.fee > 0
-          ? tx.fee
-          : 0
-        : tx.type === 'transfer' && tx.transferFee && tx.transferFee > 0
-          ? tx.transferFee
-          : 0;
-    const txCashback =
-      tx.type === 'expense' && tx.cashback && tx.cashback > 0 ? tx.cashback : 0;
-    const txTimeLabel = formatTimeLabel(tx.time, tx.createdAt);
-    const hasNote = Boolean(tx.note && tx.note.trim().length > 0);
     const notePreviewOpen = openNoteRowKey === rowKey;
-    const txTags = (tx.tags ?? []).filter(Boolean);
-    const visibleTags = txTags.slice(0, 2);
-    const overflowTags = Math.max(0, txTags.length - 2);
     const actorName =
       tx.loggedByName || (user && tx.ownerId === user.uid ? 'You' : 'Member');
     const isOwned = !user || tx.ownerId === user.uid;
     const menuOpen = openRowMenu?.rowKey === rowKey;
-    const isCompact = density === 'compact';
 
     return (
       <SwipeableTxRow
@@ -1547,351 +1527,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         onDuplicate={() => void handleQuickDuplicate(tx)}
         onDelete={() => void handleQuickDelete(tx)}
       >
-        <div
-          role="button"
-          tabIndex={0}
-          data-tx-row={tx.id}
-          data-tx-density={density}
-          onClick={() => {
+        <TransactionRow
+          tx={tx}
+          category={cat}
+          displayAccountName={displayAccountName}
+          displayToAccountName={displayToAccountName}
+          displayCategoryName={displayCategoryName}
+          currency={currency}
+          fxRates={fxRates}
+          privacyMode={privacyMode}
+          density={density}
+          togetherSpaceName={togetherSpace?.name}
+          showMemberAvatar={spaceMembers.length > 1}
+          actorName={actorName}
+          queryTokens={queryTokens}
+          selectedTags={selectedTags}
+          notePreviewOpen={notePreviewOpen}
+          menuOpen={menuOpen}
+          onSelect={(rowTx) => {
             setOpenRowMenu(null);
-            setEditingTx(tx);
+            setEditingTx(rowTx);
             setTxModalMounted(true);
             setTxModalOpen(true);
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setEditingTx(tx);
-              setTxModalMounted(true);
-              setTxModalOpen(true);
-            }
+          onActionClick={(e, rowTx) => {
+            rowMenuAnchorRef.current = e.currentTarget;
+            setOpenRowMenu((prev) => (prev?.rowKey === rowKey ? null : {rowKey, tx: rowTx}));
           }}
-          className={`no-press w-full rounded-xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] cursor-pointer ${
-            isCompact ? 'px-2 sm:px-2.5 py-2' : 'px-2 sm:px-2.5 py-3'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2.5 min-w-0">
-            {/* Left: Brand/Category Icon + Merchant + Density-Adaptive Meta */}
-            <div className={`flex items-center min-w-0 flex-1 overflow-hidden ${isCompact ? 'gap-2' : 'gap-3'}`}>
-              {!isReconciliation && !isTransfer && hasMerchantLogo(tx.merchant) ? (
-                <MerchantLogo
-                  name={tx.merchant}
-                  color={cat?.color ?? 'slate'}
-                  size={isCompact ? 'xs' : 'sm'}
-                  className={isCompact ? 'h-7 w-7 rounded-lg' : 'h-10 w-10 rounded-xl'}
-                  fallbackIcon={cat?.icon ?? 'layers'}
-                />
-              ) : (
-                <div
-                  className={`icon-squircle ${
-                    isCompact ? 'h-7 w-7 rounded-lg' : 'h-10 w-10 rounded-xl'
-                  } flex shrink-0 items-center justify-center ${
-                    isReconciliation
-                      ? 'bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
-                      : isTransfer
-                        ? 'bg-[#EBF3FB] dark:bg-[#16293B] text-[#2563A8] dark:text-[#75B4F8]'
-                        : isIncome
-                          ? 'bg-cf-pos-soft text-cf-pos'
-                          : `${tone.bg} ${tone.text}`
-                  }`}
-                >
-                  {isReconciliation ? (
-                    <Scale className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} weight="duotone" />
-                  ) : isTransfer ? (
-                    <ArrowLeftRight className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} weight="duotone" />
-                  ) : (
-                    <CategoryIcon
-                      icon={cat?.icon ?? 'layers'}
-                      className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'}
-                    />
-                  )}
-                </div>
-              )}
-
-              {isCompact ? (
-                /* COMPACT MODE: Crisp single-line dense row (merchant gets priority; category & wallet truncate first) */
-                <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">
-                  <p
-                    dir="auto"
-                    title={tx.merchant}
-                    className="truncate min-w-0 shrink-0 max-w-[70%] sm:max-w-[58%] text-[13px] font-medium text-[#111820] dark:text-[#F4F4F6]"
-                  >
-                    <HighlightText text={tx.merchant} tokens={queryTokens} />
-                  </p>
-                  {isReconciliation && (
-                    <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-brand-ink">
-                      Balance Adj
-                    </span>
-                  )}
-                  <span className="hidden sm:inline truncate min-w-0 flex-1 text-[11px] text-[#738291] dark:text-[#9A9AA3]">
-                    {isTransfer ? (
-                      tx.merchant.includes('→') ? (
-                        <>· Transfer</>
-                      ) : (
-                        <>
-                          · <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
-                          {' → '}
-                          <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
-                        </>
-                      )
-                    ) : (
-                      <>
-                        {displayCategoryName && (
-                          <>
-                            · <HighlightText text={displayCategoryName} tokens={queryTokens} />
-                          </>
-                        )}
-                        {displayAccountName && (
-                          <>
-                            {' · '}
-                            <HighlightText text={displayAccountName} tokens={queryTokens} />
-                          </>
-                        )}
-                      </>
-                    )}
-                  </span>
-                </div>
-              ) : (
-                /* COMFORTABLE MODE: Airy 2-line row with tags, wallet pill, cashback & note snippet */
-                <div className="min-w-0 flex-1 overflow-hidden">
-                  <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                    <p
-                      dir="auto"
-                      title={tx.merchant}
-                      className="truncate min-w-0 font-semibold text-sm text-[#111820] dark:text-[#F4F4F6]"
-                    >
-                      <HighlightText text={tx.merchant} tokens={queryTokens} />
-                    </p>
-
-                    {isReconciliation && (
-                      <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink">
-                        Balance Adjustment
-                      </span>
-                    )}
-
-                    {/* Note Indicator: Portal hover-group tooltip on desktop + tap inline preview */}
-                    {hasNote && (
-                      <span
-                        data-no-swipe="true"
-                        className="relative inline-flex shrink-0"
-                      >
-                        <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
-                          <button
-                            type="button"
-                            aria-label="Preview note"
-                            aria-expanded={notePreviewOpen}
-                            data-note-trigger={tx.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              triggerHaptic('selection');
-                              setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey));
-                            }}
-                            className={`flex h-5 w-5 items-center justify-center rounded-md ${
-                              notePreviewOpen
-                                ? 'bg-accent text-brand-ink'
-                                : 'text-[#738291] dark:text-[#9A9AA3] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[#231B42]'
-                            }`}
-                          >
-                            <StickyNote className="h-3.5 w-3.5" />
-                          </button>
-                        </Tooltip>
-                      </span>
-                    )}
-
-                    {/* Compact inline #tag pills (max 2 visible + +N badge) */}
-                    {visibleTags.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        data-no-swipe="true"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleTagFilter(tag);
-                        }}
-                        title={`#${tag}`}
-                        className={`shrink-0 max-w-[116px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
-                          selectedTags.includes(tag.toLowerCase())
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-[#F1F0F6] dark:bg-[#1B1B20] text-brand-ink hover:bg-accent'
-                        }`}
-                      >
-                        #<HighlightText text={tag} tokens={queryTokens} />
-                      </button>
-                    ))}
-                    {overflowTags > 0 && (
-                      <span className="shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[#1B1B20] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#9A9AA3]">
-                        +{overflowTags}
-                      </span>
-                    )}
-
-                    {txCashback > 0 && (
-                      <span className="shrink-0 inline-flex items-center gap-0.5 rounded-md bg-cf-pos-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-cf-pos">
-                        <Gift className="h-2.5 w-2.5" />
-                        <MoneyText value={`+${formatCurrency(txCashback, txCurr, {masked: privacyMode})}`} />
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Meta Line: Category · Wallet · Space */}
-                  <div className="mt-1 flex items-center gap-1.5 min-w-0 overflow-hidden text-[11px] text-[#738291] dark:text-[#9A9AA3]">
-                    <span className="truncate">
-                      {isTransfer ? (
-                        tx.merchant.includes('→') ? (
-                          <>
-                            Transfer
-                            {tx.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
-                          </>
-                        ) : (
-                          <>
-                            <HighlightText text={displayAccountName || 'Account'} tokens={queryTokens} />
-                            {' → '}
-                            <HighlightText text={displayToAccountName || 'Account'} tokens={queryTokens} />
-                          </>
-                        )
-                      ) : (
-                        <>
-                          {displayCategoryName && (
-                            <HighlightText text={displayCategoryName} tokens={queryTokens} />
-                          )}
-                          {tx.scope === 'together' && togetherSpace && ` · ${togetherSpace.name}`}
-                        </>
-                      )}
-                    </span>
-
-                    {!isTransfer && displayAccountName && (
-                      <>
-                        {displayCategoryName && <span aria-hidden="true" className="opacity-50">·</span>}
-                        <span
-                          title={displayAccountName}
-                          className="inline-flex max-w-[130px] items-center gap-1 rounded-md bg-[#F1F0F6] dark:bg-[#1B1B20] px-1.5 py-0.5 text-[10px] font-medium text-[#4E5D6C] dark:text-[#C4C4CC] shrink-0"
-                        >
-                          <Wallet className="h-2.5 w-2.5 shrink-0 opacity-70" />
-                          <span className="truncate">{displayAccountName}</span>
-                        </span>
-                      </>
-                    )}
-
-                    {hasNote && !notePreviewOpen && (
-                      <span className="hidden md:inline truncate max-w-[180px] text-[11px] text-[#8E96A4] dark:text-[#787882]">
-                        · {tx.note}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Amount + Time + Portaled 3-Dot Action Menu */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <div className="text-right">
-                <p
-                  data-tx-amount
-                  data-tx-type={tx.type}
-                  className={`${
-                    isCompact ? 'text-[13px]' : 'text-sm'
-                  } font-medium tabular-nums leading-tight ${
-                    isReconciliation
-                      ? 'text-[#6E6C7A] dark:text-[#9A9AA3]'
-                      : isIncome
-                        ? 'text-cf-pos'
-                        : 'text-[#1E1D26] dark:text-[#F4F4F6]'
-                  }`}
-                >
-                  <MoneyText
-                    value={`${isIncome ? '+' : isTransfer ? '' : '−'}${formatCurrency(
-                      tx.amount,
-                      txCurr,
-                      {masked: privacyMode}
-                    )}`}
-                  />
-                </p>
-
-                {!isCompact && (
-                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#787882]">
-                    {txCurr !== currency && !privacyMode && (
-                      <span title={tx.fxRateSource ? `Locked FX (${tx.fxRateSource})` : 'Converted'}>
-                        ≈{' '}
-                        <MoneyText
-                          value={formatCurrency(
-                            resolveTransactionBaseAmount(tx, currency, fxRates),
-                            currency
-                          )}
-                        />{' '}
-                        ·
-                      </span>
-                    )}
-                    {txFee > 0 && (
-                      <span>
-                        <MoneyText value={`+${formatCurrency(txFee, txCurr, {masked: privacyMode})}`} />{' '}
-                        fee ·
-                      </span>
-                    )}
-                    {spaceMembers.length > 1 && (
-                      <span
-                        title={actorName}
-                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(actorName)}`}
-                      >
-                        {getInitials(actorName)}
-                      </span>
-                    )}
-                    <span>
-                      {showExplicitDate
-                        ? txTimeLabel
-                          ? `${formatShortDate(tx.date)} · ${txTimeLabel}`
-                          : formatShortDate(tx.date)
-                        : txTimeLabel || formatShortDate(tx.date)}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="relative shrink-0" data-no-swipe="true">
-                <button
-                  type="button"
-                  data-row-menu-btn={tx.id}
-                  aria-label={`More actions for ${tx.merchant}`}
-                  aria-expanded={menuOpen}
-                  aria-haspopup="menu"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerHaptic('selection');
-                    rowMenuAnchorRef.current = e.currentTarget;
-                    setOpenRowMenu((prev) =>
-                      prev?.rowKey === rowKey ? null : {rowKey, tx}
-                    );
-                  }}
-                  className={`flex items-center justify-center rounded-lg text-[#738291] dark:text-[#9A9AA3] hover:bg-accent hover:text-brand-ink transition ${
-                    isCompact ? 'h-6 w-6' : 'h-7 w-7'
-                  }`}
-                >
-                  <MoreVertical className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Lightweight tap-to-preview note card (no long-press required on mobile) */}
-          {hasNote && notePreviewOpen && (
-            <div
-              data-no-swipe="true"
-              data-note-preview={tx.id}
-              onClick={(e) => e.stopPropagation()}
-              className="mt-2 ml-10 flex items-start justify-between gap-2 rounded-xl border border-brand-ink/15 bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 py-2 text-xs text-[#4E5D6C] dark:text-[#CBD5E1]"
-            >
-              <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1">
-                <HighlightText text={tx.note} tokens={queryTokens} />
-              </p>
-              <button
-                type="button"
-                aria-label="Close note preview"
-                onClick={() => setOpenNoteRowKey(null)}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-        </div>
+          actionAriaLabel={`More actions for ${tx.merchant}`}
+          actionHasMenu
+          onTagClick={toggleTagFilter}
+          onToggleNotePreview={() =>
+            setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey))
+          }
+        />
       </SwipeableTxRow>
     );
   };
@@ -1905,8 +1574,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
               Activity
             </h1>
-            <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
+            <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
               Every expense, income, and transfer in one place
+              <span className="lg:hidden tabular-nums text-[#738291] dark:text-[#8E8F94]">
+                {' '}· {visibleTransactions.length}{' '}
+                {visibleTransactions.length === 1 ? 'entry' : 'entries'}
+              </span>
             </p>
           </div>
 
@@ -2079,7 +1752,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             ) : (
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none desktop-kbd-only absolute right-2 top-1/2 -translate-y-1/2 items-center justify-center rounded border border-[#E2E0EC] dark:border-white/[0.12] bg-[#F7F7FA] dark:bg-[#1B1B20] px-1.5 py-0.2 font-mono text-[10px] leading-4 text-[#6E6C7A] dark:text-[#B4B4BE]"
+                className="pointer-events-none desktop-kbd-only absolute right-2 top-1/2 -translate-y-1/2 items-center justify-center rounded border border-[#E2E0EC] dark:border-white/[0.12] bg-[#F7F7FA] dark:bg-[var(--surface-elevated)] px-1.5 py-0.2 font-mono text-[10px] leading-4 text-[#6E6C7A] dark:text-[#B4B4BE]"
               >
                 /
               </kbd>
@@ -2234,7 +1907,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
                 showMobileCalendar || selectedDate
                   ? 'border-brand-ink bg-accent text-brand-ink'
-                  : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#A99EC9]'
+                  : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#A99EC9]'
               }`}
             >
               <CalendarIcon className="h-4 w-4" />
@@ -2249,7 +1922,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               className={`relative inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
                 mobileFilterBadgeCount > 0
                   ? 'border-brand-ink bg-accent text-brand-ink'
-                  : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#A99EC9]'
+                  : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#A99EC9]'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -2320,157 +1993,105 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       >
         {/* Left Column: Summary Metric Strip + Borderless Ledger */}
         <div className="space-y-4 min-w-0 [overflow-anchor:auto]">
-          {/* Clean Single-Row 3-Column Metric Strip */}
-          <div className="space-y-1 border-b border-[#ECEBF5] dark:border-white/[0.08] pb-3.5 pt-0.5">
-            <div className="grid grid-cols-3 gap-x-2.5 sm:gap-x-4 xl:gap-x-5 items-end min-w-0">
-              <div className="min-w-0">
-                <p
-                  title="Net Cash Flow"
-                  className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
-                >
-                  <span className="sm:hidden">Net</span>
-                  <span className="hidden sm:inline">Net Cash Flow</span>
-                </p>
-                <p
-                  data-activity-kpi-amount="net"
-                  title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
-                  className={`mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
-                    kpis.net >= 0
-                      ? 'text-cf-pos'
-                      : 'text-[#1E1D26] dark:text-[#F4F4F6]'
-                  }`}
-                >
-                  <span className="sm:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.net, currency, {
-                        signed: true,
-                        compact: Math.abs(kpis.net) >= 10_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden sm:inline xl:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.net, currency, {
-                        signed: true,
-                        compact: Math.abs(kpis.net) >= 100_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden xl:inline">
-                    <MoneyText
-                      value={formatCurrency(kpis.net, currency, {
-                        signed: true,
-                        compact: Math.abs(kpis.net) >= 100_000_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                </p>
-              </div>
-
-              <div className="min-w-0">
-                <p
-                  title="Income"
-                  className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] truncate"
-                >
-                  <span className="sm:hidden">In</span>
-                  <span className="hidden sm:inline">Income</span>
-                </p>
-                <p
-                  data-activity-kpi-amount="income"
-                  title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
-                  className="mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap"
-                >
-                  <span className="sm:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.income, currency, {
-                        compact: Math.abs(kpis.income) >= 10_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden sm:inline xl:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.income, currency, {
-                        compact: Math.abs(kpis.income) >= 100_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden xl:inline">
-                    <MoneyText
-                      value={formatCurrency(kpis.income, currency, {
-                        compact: Math.abs(kpis.income) >= 100_000_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                </p>
-              </div>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
+          {/* Compact Matte-Charcoal Hairline-Divided 3-Column Summary Bar (Uniform .00 Precision) */}
+          {(() => {
+            const maxKpiAbs = Math.max(
+              Math.abs(kpis.net),
+              Math.abs(kpis.income),
+              Math.abs(kpis.expenses)
+            );
+            // Uniform precision across all 3 siblings: only abbreviate if any figure reaches 10M+
+            const compactUniform = maxKpiAbs >= 10_000_000;
+            const netFormatted = formatCurrency(kpis.net, currency, {
+              signed: true,
+              compact: compactUniform,
+              masked: privacyMode,
+            });
+            const incomeFormatted = formatCurrency(kpis.income, currency, {
+              compact: compactUniform,
+              masked: privacyMode,
+            });
+            const expensesFormatted = formatCurrency(kpis.expenses, currency, {
+              compact: compactUniform,
+              masked: privacyMode,
+            });
+            return (
+              <div
+                data-activity-kpi-bar
+                className="surface-card rounded-2xl grid grid-cols-3 divide-x divide-[#15102A]/[0.08] dark:divide-white/[0.08] py-3 sm:py-3.5"
+              >
+                <div className="min-w-0 px-2.5 sm:px-4">
                   <p
-                    title="Expenses"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8E98] whitespace-nowrap"
+                    title="Net Cash Flow"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] truncate"
                   >
-                    <span className="sm:hidden">Out</span>
-                    <span className="hidden sm:inline">Expenses</span>
+                    <span className="sm:hidden">Net</span>
+                    <span className="hidden sm:inline">Net Cash Flow</span>
                   </p>
-                  {kpis.expenseDeltaPct !== null && !privacyMode && (
-                    <span
-                      className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
-                        kpis.expenseDeltaPct <= 0
-                          ? 'bg-cf-pos-soft text-cf-pos'
-                          : 'bg-cf-neg-soft text-cf-neg'
-                      }`}
-                    >
-                      {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
-                      {kpis.expenseDeltaPct > 0 ? '+' : ''}
-                      {Math.round(kpis.expenseDeltaPct)}%
-                    </span>
-                  )}
+                  <p
+                    data-activity-kpi-amount="net"
+                    title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+                    className={`mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
+                      kpis.net >= 0
+                        ? 'text-cf-pos'
+                        : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                    }`}
+                  >
+                    <MoneyText value={netFormatted} />
+                  </p>
                 </div>
-                <p
-                  data-activity-out-total
-                  data-activity-kpi-amount="expenses"
-                  title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
-                  className="mt-1 text-sm xl:text-base min-[1400px]:text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F4F4F6] whitespace-nowrap"
-                >
-                  <span className="sm:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.expenses, currency, {
-                        compact: Math.abs(kpis.expenses) >= 10_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden sm:inline xl:hidden">
-                    <MoneyText
-                      value={formatCurrency(kpis.expenses, currency, {
-                        compact: Math.abs(kpis.expenses) >= 100_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                  <span className="hidden xl:inline">
-                    <MoneyText
-                      value={formatCurrency(kpis.expenses, currency, {
-                        compact: Math.abs(kpis.expenses) >= 100_000_000,
-                        masked: privacyMode,
-                      })}
-                    />
-                  </span>
-                </p>
+
+                <div className="min-w-0 px-2.5 sm:px-4">
+                  <p
+                    title="Income"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] truncate"
+                  >
+                    <span className="sm:hidden">Income</span>
+                    <span className="hidden sm:inline">Income</span>
+                  </p>
+                  <p
+                    data-activity-kpi-amount="income"
+                    title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
+                    className="mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap"
+                  >
+                    <MoneyText value={incomeFormatted} />
+                  </p>
+                </div>
+
+                <div className="min-w-0 px-2.5 sm:px-4">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <p
+                      title="Expenses"
+                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] whitespace-nowrap"
+                    >
+                      Expenses
+                    </p>
+                    {kpis.expenseDeltaPct !== null && !privacyMode && (
+                      <span
+                        className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
+                          kpis.expenseDeltaPct <= 0
+                            ? 'bg-cf-pos-soft text-cf-pos'
+                            : 'bg-cf-neg-soft text-cf-neg'
+                        }`}
+                      >
+                        {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
+                        {kpis.expenseDeltaPct > 0 ? '+' : ''}
+                        {Math.round(kpis.expenseDeltaPct)}%
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    data-activity-out-total
+                    data-activity-kpi-amount="expenses"
+                    title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+                    className="mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F2F3] whitespace-nowrap"
+                  >
+                    <MoneyText value={expensesFormatted} />
+                  </p>
+                </div>
               </div>
-            </div>
-            <p className="lg:hidden text-[11px] font-medium tabular-nums text-[#738291] dark:text-[#8A99A8]">
-              {visibleTransactions.length}{' '}
-              {visibleTransactions.length === 1 ? 'entry' : 'entries'}
-            </p>
-          </div>
+            );
+          })()}
 
           {/* Mobile Collapsible Calendar */}
           {showMobileCalendar && (
@@ -2568,7 +2189,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         setCollapsedDays((prev) => ({...prev, [group.date]: !prev[group.date]}));
                       }}
                       aria-expanded={!isCollapsed}
-                      className="no-press group mb-1 flex w-full items-center justify-between gap-2.5 rounded-xl px-2 sm:px-2.5 py-1 text-left transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                      className="no-press group mb-1 flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 sm:px-3 py-1 text-left transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
                         <ChevronDown
@@ -2700,7 +2321,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
                     checked
                       ? 'bg-accent text-brand-ink font-semibold'
-                      : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#1C1C21]'
+                      : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
@@ -2818,7 +2439,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 setMoreFiltersOpen(false);
                 onOpenCsvImport();
               }}
-              className="w-full inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 transition"
+              className="w-full inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40 transition"
             >
               <Upload className="h-3.5 w-3.5 text-brand-ink" />
               <span>Import CSV</span>
@@ -2841,7 +2462,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 clearAllFilters();
                 setMobileFiltersOpen(false);
               }}
-              className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
+              className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6]"
             >
               Reset
             </button>
@@ -3006,7 +2627,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       className={`min-h-[32px] rounded-xl border px-2.5 text-xs font-medium transition ${
                         active
                           ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
                       #{tag}
@@ -3064,7 +2685,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition ${
                     sortBy === opt.id
                       ? 'border-brand-ink bg-accent text-brand-ink'
-                      : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                   }`}
                 >
                   {opt.label}
@@ -3080,7 +2701,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 setMobileFiltersOpen(false);
                 onOpenCsvImport();
               }}
-              className="w-full inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+              className="w-full inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
             >
               <Upload className="h-4 w-4 text-brand-ink" />
               <span>Import CSV</span>
@@ -3150,18 +2771,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </FloatingPopover>
 
-      {/* Transaction Details Sheet (Desktop Slide-Over Drawer / Mobile Swipe-Down Bottom Sheet) */}
+      {/* Unified Entry Composer in Edit Mode */}
       {(txModalMounted || txModalOpen) && (
         <Suspense fallback={null}>
-          <TransactionModal
+          <QuickEntryModal
             open={txModalOpen}
             editing={editingTx}
-            defaultMonthKey={monthKey}
-            onFilterByMerchant={(merchantName) => {
-              setSearchQuery(merchantName);
-              setDateRangeMode('all');
-              setSelectedDate(null);
-            }}
             onClose={() => {
               setTxModalOpen(false);
               setEditingTx(null);

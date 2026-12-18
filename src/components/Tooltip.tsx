@@ -347,7 +347,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
                   }`,
                 } as React.CSSProperties
               }
-              className="stakd-tooltip pointer-events-none select-none rounded-xl border border-[rgba(213,207,255,0.16)] bg-[#1E1D26] dark:bg-[#1B1B24] px-2.5 py-1.5 text-[11px] font-medium leading-snug text-[#F4F3FA] shadow-[0_10px_28px_-8px_rgba(23,21,46,0.34),0_2px_6px_rgba(23,21,46,0.12)] dark:shadow-[0_14px_32px_-8px_rgba(5,4,12,0.72)] whitespace-pre-wrap break-words"
+              className="stakd-tooltip pointer-events-none select-none rounded-xl border border-[rgba(213,207,255,0.16)] bg-[#1E1D26] dark:bg-[var(--surface-elevated)] px-2.5 py-1.5 text-[11px] font-medium leading-snug text-[#F4F3FA] shadow-[0_10px_28px_-8px_rgba(23,21,46,0.34),0_2px_6px_rgba(23,21,46,0.12)] dark:shadow-[0_14px_32px_-8px_rgba(5,4,12,0.72)] whitespace-pre-wrap break-words"
             >
               {label}
             </div>,

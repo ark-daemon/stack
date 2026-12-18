@@ -366,7 +366,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         type="button"
         disabled={savingPlan || running}
         onClick={() => void handleSavePlan()}
-        className="min-h-[42px] inline-flex items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
+        className="min-h-[42px] inline-flex items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
       >
         <span className="btn-label-stack">
           <span data-hidden={savingPlan ? 'true' : undefined}>
@@ -448,7 +448,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
 
         {/* Empty Accounts Guard */}
         {personalAccounts.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] surface-recessed p-4 flex items-start gap-3">
+          <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] surface-recessed p-4 flex items-start gap-3">
             <AlertCircle className="h-5 w-5 shrink-0 text-[#D97706] mt-0.5" />
             <div className="min-w-0 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] space-y-1">
               <p className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -485,7 +485,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                     placeholder="25000"
                     value={netPayText}
                     onChange={(e) => setNetPayText(e.target.value)}
-                    className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#FFFFFF] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
+                    className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
                   />
                 </div>
               </div>
@@ -524,7 +524,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                   disabled={!logIncome}
                   onChange={(e) => setIncomeTitle(e.target.value)}
                   placeholder="Payday Salary"
-                  className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#FFFFFF] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
+                  className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
                 />
               </div>
             </div>
@@ -625,7 +625,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                   type="button"
                   disabled={items.length >= MAX_PAYDAY_SPLIT_ITEMS}
                   onClick={handleAddBucket}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141222] px-3 text-xs font-semibold text-brand-ink hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-45 transition"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#141222] px-3 text-xs font-semibold text-brand-ink hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-45 transition"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Bucket</span>
@@ -640,8 +640,8 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                       key={item.id}
                       className={`rounded-2xl border p-3 space-y-2.5 transition ${
                         isEnabled
-                          ? 'border-[#E2E0EC] dark:border-[#26262C] bg-[#FFFFFF] dark:bg-[#0E0E11]'
-                          : 'border-[#E2E0EC]/60 dark:border-[#26262C]/60 bg-[#F8F7FC]/60 dark:bg-[#0E0E11]/50 opacity-70'
+                          ? 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[var(--surface-input)]'
+                          : 'border-[#E2E0EC]/60 dark:border-white/[0.08]/60 bg-[#F8F7FC]/60 dark:bg-[var(--surface-input)]/50 opacity-70'
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -752,7 +752,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                                 ? 'Switch to fixed amount'
                                 : 'Switch to percentage'
                             }
-                            className="min-h-[38px] min-w-[38px] shrink-0 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#141222] px-2 text-xs font-semibold text-brand-ink hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] transition"
+                            className="min-h-[38px] min-w-[38px] shrink-0 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#141222] px-2 text-xs font-semibold text-brand-ink hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] transition"
                           >
                             {item.mode === 'percent' ? '%' : currencySymbol}
                           </button>
@@ -770,7 +770,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
                                 value: Number.isFinite(raw) && raw >= 0 ? raw : 0,
                               });
                             }}
-                            className="min-w-0 w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#FFFFFF] dark:bg-[#0E0E11] px-2.5 text-right text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
+                            className="min-w-0 w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[var(--surface-input)] px-2.5 text-right text-xs sm:text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-brand-ink/30"
                           />
                         </div>
                       </div>

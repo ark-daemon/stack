@@ -30,7 +30,7 @@
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 
     if (isPublicRoute || pref === 'light' || pref === 'dark') {
-      var color = isDark ? '#0B0B0F' : '#F8F7FC';
+      var color = isDark ? '#0E0E0F' : '#F8F7FC';
       var metas = document.querySelectorAll('meta[name="theme-color"]');
       for (var i = 0; i < metas.length; i++) {
         metas[i].setAttribute('content', color);

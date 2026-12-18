@@ -94,7 +94,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         ref={panelRef}
         style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141417] border border-[#15102A]/12 dark:border-white/10 glass-sheet"
+        className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/12 dark:border-white/10 glass-sheet"
       >
         {/* Drag-to-dismiss header */}
         <div
@@ -137,7 +137,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close privacy and terms dialog"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink transition"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink transition"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -148,7 +148,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         <div
           role="tablist"
           aria-label="Policy documents"
-          className="shrink-0 flex items-center gap-1.5 px-5 sm:px-6 py-2.5 bg-[#F8F7FC] dark:bg-[#0E0E11] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
+          className="shrink-0 flex items-center gap-1.5 px-5 sm:px-6 py-2.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-b border-[#15102A]/[0.07] dark:border-white/[0.07]"
         >
           {LEGAL_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -165,7 +165,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                 className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink ${
                   selected
                     ? 'border-transparent bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border-[#E2E0EC] dark:border-[#26262C] hover:border-brand-ink/45'
+                    : 'bg-white dark:bg-[#181526] text-[#45415C] dark:text-[#B5B0CC] border-[#E2E0EC] dark:border-white/[0.08] hover:border-brand-ink/45'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -204,7 +204,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
                   When you sign in with Google or an email magic link through Supabase Auth, Stakd stores your user ID, email address, and display name so only you can open your workspace.
                 </p>
                 <p>
-                  Stakd also stores the entries you create: accounts, savings pockets, categories, transactions, recurring bills, goals, investments, optional modules (credit cards, loans, insurance, forex), and app settings.
+                  Stakd also stores the entries you create: accounts, savings pockets, categories, transactions, recurring bills, goals, investments, optional modules (credit cards, loans, insurance), and app settings.
                 </p>
                 <p>
                   Stakd never asks for bank logins, OTPs, card numbers, CVVs, or government IDs.
@@ -291,7 +291,7 @@ export const LegalCenterModal: React.FC<LegalCenterModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#0E0E11]">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
           {onOpenContact ? (
             <button
               type="button"

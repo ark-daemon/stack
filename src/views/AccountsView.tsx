@@ -21,16 +21,23 @@ import {AccountModal} from '../components/AccountModal';
 import {MoneyText} from '../components/MoneyText';
 import {PocketModal} from '../components/PocketModal';
 import {SelectDropdown} from '../components/SelectDropdown';
+import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {Tooltip} from '../components/Tooltip';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {
   LIQUIDITY_TIER_META,
+  computeAccountReconciliation,
   isAccountLowBalance,
   resolveAccountLiquidityTier,
 } from '../lib/financeMetrics';
-import {formatCurrency, formatShortDate} from '../lib/format';
+import {
+  formatCurrency,
+  formatNumericInput,
+  formatShortDate,
+  parseNumericInput,
+} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
 import {
   type Account,
@@ -69,6 +76,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     spaceMembers,
     convertToBase,
     archiveAccount,
+    reconcileAccountBalance,
   } = useFinance();
   const [archivedCollapsed, setArchivedCollapsed] = useState(true);
 
@@ -213,6 +221,94 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     };
   }, [filteredAccounts, pockets, visibleCreditCards, convertToBase]);
 
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInAccountId, setCheckInAccountId] = useState<string>('');
+  const [checkInActualInput, setCheckInActualInput] = useState('');
+  const [checkInNote, setCheckInNote] = useState('');
+  const [savingCheckIn, setSavingCheckIn] = useState(false);
+
+  const ownedAccounts = useMemo(
+    () =>
+      filteredAccounts.filter(
+        (a) => !user || a.ownerId === user.uid
+      ),
+    [filteredAccounts, user]
+  );
+
+  const selectedCheckInAccount = useMemo(
+    () => ownedAccounts.find((a) => a.id === checkInAccountId) ?? ownedAccounts[0] ?? null,
+    [ownedAccounts, checkInAccountId]
+  );
+
+  const checkInPocketsTotal = useMemo(() => {
+    if (!selectedCheckInAccount) return 0;
+    return pockets
+      .filter((p) => p.accountId === selectedCheckInAccount.id)
+      .reduce((sum, p) => sum + p.balance, 0);
+  }, [pockets, selectedCheckInAccount]);
+
+  const parsedCheckInActual = parseNumericInput(checkInActualInput);
+  const checkInPreview = useMemo(() => {
+    if (!selectedCheckInAccount || !Number.isFinite(parsedCheckInActual)) return null;
+    return computeAccountReconciliation({
+      spendableBalance: selectedCheckInAccount.balance,
+      pocketsTotal: checkInPocketsTotal,
+      actualTotal: parsedCheckInActual,
+    });
+  }, [selectedCheckInAccount, parsedCheckInActual, checkInPocketsTotal]);
+
+  const openCheckBalanceDialog = (preferredAccount?: Account) => {
+    const target = preferredAccount ?? ownedAccounts[0];
+    if (!target) {
+      toast('Add a wallet first to check its balance.');
+      return;
+    }
+    const targetPockets = pockets
+      .filter((p) => p.accountId === target.id)
+      .reduce((sum, p) => sum + p.balance, 0);
+    setCheckInAccountId(target.id);
+    setCheckInActualInput(
+      formatNumericInput((target.balance + targetPockets).toFixed(2), {allowNegative: true})
+    );
+    setCheckInNote('');
+    setCheckInOpen(true);
+  };
+
+  const handleSwitchCheckInAccount = (acc: Account) => {
+    const accPocketsSum = pockets
+      .filter((p) => p.accountId === acc.id)
+      .reduce((sum, p) => sum + p.balance, 0);
+    setCheckInAccountId(acc.id);
+    setCheckInActualInput(
+      formatNumericInput((acc.balance + accPocketsSum).toFixed(2), {allowNegative: true})
+    );
+    setCheckInNote('');
+  };
+
+  const handleSaveCheckIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCheckInAccount || !checkInPreview || savingCheckIn) return;
+    if (Math.abs(checkInPreview.delta) < 0.005) return;
+    setSavingCheckIn(true);
+    try {
+      const {delta} = await reconcileAccountBalance(
+        selectedCheckInAccount,
+        parsedCheckInActual,
+        checkInNote.trim() || undefined
+      );
+      triggerHaptic('success');
+      toast.success(
+        `Updated ${selectedCheckInAccount.name} (${delta > 0 ? '+' : '−'}${formatCurrency(
+          Math.abs(delta),
+          selectedCheckInAccount.currency
+        )}).`
+      );
+      setCheckInOpen(false);
+    } finally {
+      setSavingCheckIn(false);
+    }
+  };
+
   const openNewAccount = () => {
     setEditingAccount(null);
     setAccountModalMode('details');
@@ -272,8 +368,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     return map;
   }, [transactions]);
 
+  const getDistinctInstitutionSubtitle = (acc: Account): string | null => {
+    const inst = (acc.institution ?? '').trim();
+    if (!inst) return null;
+    const normName = acc.name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const normInst = inst.toLowerCase().replace(/\s+/g, ' ');
+    if (normName === normInst || normName.includes(normInst) || normInst.includes(normName)) {
+      return null;
+    }
+    return inst;
+  };
+
   const renderAccountCard = (acc: Account) => {
     const isOwner = !user || acc.ownerId === user.uid;
+    const distinctInstitution = getDistinctInstitutionSubtitle(acc);
     const accPockets =
       acc.scope !== 'together' ? (pocketsByAccount.get(acc.id) ?? []) : [];
     const pocketsSum = accPockets.reduce((sum, p) => sum + p.balance, 0);
@@ -295,7 +403,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           }`}
         >
           {isCardTile ? (
-            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21]/70 transition">
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition">
               {/* Top Row: On <sm, logo + icons on top line and full-width name below; on >=sm, logo + name + icons side-by-side */}
               <div className="space-y-2 sm:space-y-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
                 <div className="flex items-start justify-between gap-2 sm:flex-1 sm:min-w-0">
@@ -332,10 +440,17 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           />
                         )}
                       </div>
-                      <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
-                        {acc.institution || acc.currency}
-                        {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
-                      </p>
+                      {(distinctInstitution || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
+                        <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                          {[
+                            distinctInstitution,
+                            acc.currency !== currency ? acc.currency : null,
+                            acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
                   </button>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -344,7 +459,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         type="button"
                         onClick={() => openEditAccount(acc)}
                         aria-label={`Edit ${acc.name}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink transition"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -356,7 +471,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         setExpandedAccountId(isExpanded ? null : acc.id);
                       }}
                       aria-label={isExpanded ? `Collapse ${acc.name}` : `Expand ${acc.name}`}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                     >
                       <ChevronDown
                         className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -391,10 +506,17 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       />
                     )}
                   </div>
-                  <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
-                    {acc.institution || acc.currency}
-                    {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
-                  </p>
+                  {(distinctInstitution || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
+                    <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                      {[
+                        distinctInstitution,
+                        acc.currency !== currency ? acc.currency : null,
+                        acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                 </button>
               </div>
 
@@ -472,7 +594,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
           ) : (
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition">
             <button
               type="button"
               onClick={() => {
@@ -511,15 +633,25 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     />
                   )}
                 </div>
-                <p className="text-[11px] text-[#738291] dark:text-[#8A99A8] truncate">
-                  {acc.institution || acc.currency}
-                  {accPockets.length > 0 && (
-                    <span className="sm:hidden text-brand-ink font-medium">
-                      {' '}· {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
-                    </span>
-                  )}
-                  {acc.scope === 'together' && togetherSpace ? ` · ${togetherSpace.name}` : ''}
-                </p>
+                {(distinctInstitution || accPockets.length > 0 || (acc.scope === 'together' && togetherSpace) || acc.currency !== currency) && (
+                  <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                    {[
+                      distinctInstitution,
+                      acc.currency !== currency ? acc.currency : null,
+                      acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    {accPockets.length > 0 && (
+                      <span className="sm:hidden text-brand-ink font-medium">
+                        {distinctInstitution || acc.currency !== currency || (acc.scope === 'together' && togetherSpace)
+                          ? ' · '
+                          : ''}
+                        {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
@@ -551,7 +683,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 type="button"
                 onClick={() => openEditAccount(acc)}
                 aria-label={`Edit ${acc.name}`}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink transition"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
               >
                 <Edit3 className="h-3.5 w-3.5" />
               </button>
@@ -561,7 +693,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
           {/* Expandable Pockets + Recent Activity Drawer inside Compact Card */}
           {isExpanded && (
-            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0E0E11]/85 px-3.5 py-3 space-y-3">
+            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[var(--surface-input)]/85 px-3.5 py-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
                   Spendable:{' '}
@@ -592,7 +724,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openReconcileAccount(acc)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-[11px] font-semibold text-brand-ink"
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2 text-[11px] font-semibold text-brand-ink"
                     >
                       <Scale className="h-3 w-3" />
                       Set actual balance
@@ -618,7 +750,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {accPockets.map((pocket) => (
                       <div
                         key={pocket.id}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#141417] px-2.5 py-1.5 text-xs min-w-0"
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[var(--surface-card)] px-2.5 py-1.5 text-xs min-w-0"
                       >
                         <span
                           title={pocket.name}
@@ -634,7 +766,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                              className="rounded-lg bg-[#F1F0F6] dark:bg-[#242429] px-2 py-0.5 text-[10px] font-semibold text-brand-ink shrink-0"
+                              className="rounded-lg bg-[#F1F0F6] dark:bg-[#2A2B2E] px-2 py-0.5 text-[10px] font-semibold text-brand-ink shrink-0"
                             >
                               Move
                             </button>
@@ -728,7 +860,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {togetherSpace && acc.scope !== 'together' && (
                     <span
                       title={`Private — hidden from ${togetherSpace.name}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
                       <span>Private</span>
@@ -736,19 +868,23 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   )}
                 </div>
                 <p
-                  title={`${acc.institution || acc.accountType} · ${acc.currency}${
+                  title={`${distinctInstitution ?? (acc.accountType === 'stored_value' ? 'Stored-Value Card' : acc.currency)} · ${acc.currency}${
                     acc.scope === 'together' && togetherSpace
                       ? ` · ${togetherSpace.name}${!isOwner && acc.ownerName ? ` (${acc.ownerName})` : ''}`
                       : ''
                   }`}
-                  className="truncate text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                  className="truncate text-xs text-[#4E5D6C] dark:text-[#9A9AA3]"
                 >
-                  {acc.institution ||
-                    (acc.accountType === 'stored_value' ? 'Stored-Value Card' : acc.accountType)}{' '}
-                  · {acc.currency}
-                  {resolveAccountLiquidityTier(acc) !== 'liquid' && (
-                    <span> · {LIQUIDITY_TIER_META[resolveAccountLiquidityTier(acc)].shortLabel}</span>
-                  )}
+                  {[
+                    distinctInstitution ??
+                      (acc.accountType === 'stored_value' ? 'Stored-Value Card' : null),
+                    acc.currency,
+                    resolveAccountLiquidityTier(acc) !== 'liquid'
+                      ? LIQUIDITY_TIER_META[resolveAccountLiquidityTier(acc)].shortLabel
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   {acc.scope === 'together' && togetherSpace && (
                     <span className="text-brand-ink">
                       {' '}
@@ -766,7 +902,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openReconcileAccount(acc)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
                     aria-label={`Set actual balance for ${acc.name}`}
                   >
                     <Scale className="h-3.5 w-3.5" />
@@ -776,7 +912,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditAccount(acc)}
-                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                     aria-label={`Edit ${acc.name}`}
                   >
                     <Edit3 className="h-4 w-4" />
@@ -932,7 +1068,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'transfer')}
-                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
+                              className="inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 sm:px-2.5 text-xs sm:text-[11px] font-medium text-brand-ink hover:bg-[#E6E6FA] dark:hover:bg-[#21203B] transition"
                             >
                               <ArrowLeftRight className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                               Move
@@ -940,7 +1076,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditPocket(acc, pocket, 'details')}
-                              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#1C1C21] transition"
+                              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-white dark:hover:bg-[#2A2B2E] transition"
                               aria-label={`Edit ${pocket.name}`}
                             >
                               <Edit3 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -949,7 +1085,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         </div>
 
                         {pocket.targetAmount > 0 && (
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[var(--surface-elevated)]">
                             <div
                               className="h-full w-full origin-left rounded-full bg-brand-track transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
                               style={{transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`}}
@@ -1049,7 +1185,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           className="surface-card rounded-2xl overflow-hidden transition"
         >
           {isCardTile ? (
-            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21]/70 transition">
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
@@ -1087,7 +1223,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     setExpandedCardId(isExpanded ? null : card.id);
                   }}
                   aria-label={isExpanded ? `Collapse ${card.name}` : `Expand ${card.name}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -1125,13 +1261,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     />
                   </p>
                 </div>
-                <span className="shrink-0 rounded-md bg-[#F2F0FE] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#514E66] dark:text-[#A4A4B0] whitespace-nowrap">
+                <span className="shrink-0 rounded-md bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#514E66] dark:text-[#A4A4B0] whitespace-nowrap">
                   {privacyMode ? '••%' : `${util}% used`}
                 </span>
               </button>
             </div>
           ) : (
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#1C1C21] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition">
             <button
               type="button"
               onClick={() => {
@@ -1157,7 +1293,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   >
                     {card.name}
                   </h3>
-                  <span className="shrink-0 rounded-md bg-[#F2F0FE] dark:bg-[#1C1C21] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#514E66] dark:text-[#A4A4B0]">
+                  <span className="shrink-0 rounded-md bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#514E66] dark:text-[#A4A4B0]">
                     {privacyMode ? '••%' : `${util}% used`}
                   </span>
                 </div>
@@ -1191,7 +1327,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           )}
 
           {isExpanded && (
-            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[#0E0E11]/85 px-3.5 py-3 space-y-2.5 text-xs">
+            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[var(--surface-input)]/85 px-3.5 py-3 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
                   Limit:{' '}
@@ -1220,7 +1356,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate('credit_cards')}
-                      className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-2 text-[11px] font-medium text-brand-ink"
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2 text-[11px] font-medium text-brand-ink"
                     >
                       Manage
                     </button>
@@ -1265,7 +1401,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {togetherSpace && (
                     <span
                       title={`Private — hidden from ${togetherSpace.name}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[#1C1C21] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
                       <span>Private</span>
@@ -1287,7 +1423,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   type="button"
                   onClick={() => onNavigate('credit_cards')}
                   aria-label={`Manage ${card.name} in Credit Cards`}
-                  className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <ArrowUpRight className="h-4 w-4" />
                 </button>
@@ -1337,7 +1473,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
           {/* Credit utilization bar */}
           <div className="mt-3.5 space-y-1.5">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE7F5] dark:bg-[var(--surface-elevated)]">
               <div
                 className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
                   util > 70
@@ -1367,7 +1503,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
 
         {/* Footer: recent activity + quick Pay shortcut */}
-        <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[#0E0E11]/70 px-5 sm:px-6 py-2.5">
+        <div className="border-t border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/70 dark:bg-[var(--surface-input)]/70 px-5 sm:px-6 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -1576,20 +1712,31 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {ownedAccounts.length > 0 && (
+              <button
+                type="button"
+                data-wallets-check-balance-btn
+                onClick={() => openCheckBalanceDialog()}
+                className="surface-card inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] whitespace-nowrap"
+              >
+                <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-ink" />
+                <span>Check balance</span>
+              </button>
+            )}
             {onOpenTransfer && (
               <button
                 type="button"
                 onClick={() => onOpenTransfer()}
-                className="surface-card inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] whitespace-nowrap"
+                className="surface-card inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] whitespace-nowrap"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-ink" />
-                Transfer
+                <span className="hidden min-[400px]:inline">Transfer</span>
               </button>
             )}
             <button
               type="button"
               onClick={openNewAccount}
-              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] items-center justify-center gap-1 sm:gap-1.5 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
+              className="btn-primary inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span className="sm:hidden">Add</span>
@@ -1599,99 +1746,75 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
       </div>
 
-      {/* Summary strip (tightened on mobile so MY ACCOUNTS sits above the fold) */}
-      <div
-        className={`grid grid-cols-2 ${
-          visibleCreditCards.length > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'
-        } gap-2 sm:gap-4`}
-      >
-        <div className="col-span-2 sm:col-span-1 surface-hero rounded-2xl sm:rounded-[28px] p-3 sm:p-5 min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Total Liquid ({currency})</p>
-            <p className="text-[11px] tabular-nums text-[#544A86] dark:text-[#A8A4BA] sm:hidden">
-              {filteredAccounts.length} {filteredAccounts.length === 1 ? 'acct' : 'accts'}
-            </p>
-          </div>
-          <p
-            title={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
-            className="mt-0.5 sm:mt-1 text-[clamp(1.2rem,5vw,1.6rem)] sm:text-2xl xl:text-[26px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
-          >
-            <MoneyText
-              value={formatCurrency(totals.combinedBase, currency, {
-                compact: Math.abs(totals.combinedBase) >= 1_000_000,
-                masked: privacyMode,
-              })}
-            />
+      {/* Unboxed Canvas Total + Quiet Inline Breakdown Strip (wallets appear immediately above the fold) */}
+      <div data-wallets-unboxed-summary className="px-0.5 py-0.5 space-y-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#9A9AA3]">
+            Total Liquid ({currency})
           </p>
-          <p className="hidden sm:block mt-1 text-xs tabular-nums text-[#738291] dark:text-[#8E8E98]">
-            {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
-          </p>
+          <span className="text-[11px] tabular-nums text-[#738291] dark:text-[#8E8F94]">
+            {filteredAccounts.length} {filteredAccounts.length === 1 ? 'wallet' : 'wallets'}
+          </span>
         </div>
-
-        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E8E98] truncate">Spendable</p>
-          <p
-            title={formatCurrency(totals.spendableBase, currency, {masked: privacyMode})}
-            className="mt-0.5 sm:mt-1 text-[clamp(0.95rem,4.1vw,1.2rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
-          >
-            <MoneyText
-              value={formatCurrency(totals.spendableBase, currency, {
-                compact: Math.abs(totals.spendableBase) >= 1_000_000,
-                masked: privacyMode,
-              })}
-            />
-          </p>
-          <p className="mt-0.5 text-[10px] sm:text-xs text-[#738291] dark:text-[#8E8E98] truncate">Everyday bills &amp; transfers</p>
-        </div>
-
-        <div className="surface-card rounded-2xl sm:rounded-[24px] p-3 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E8E98] truncate">Savings Pockets</p>
-          <p
-            title={formatCurrency(totals.pocketsBase, currency, {masked: privacyMode})}
-            className="mt-0.5 sm:mt-1 text-[clamp(0.95rem,4.1vw,1.2rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-brand-ink"
-          >
-            <MoneyText
-              value={formatCurrency(totals.pocketsBase, currency, {
-                compact: Math.abs(totals.pocketsBase) >= 1_000_000,
-                masked: privacyMode,
-              })}
-            />
-          </p>
-          <p className="mt-0.5 text-[10px] sm:text-xs tabular-nums text-[#738291] dark:text-[#8E8E98] truncate">
-            {totals.visiblePocketCount} {totals.visiblePocketCount === 1 ? 'pocket' : 'pockets'}
-          </p>
-        </div>
-
-        {visibleCreditCards.length > 0 && (
-          <div className="col-span-2 sm:col-span-1 surface-card rounded-2xl sm:rounded-[24px] p-3 sm:p-5 min-w-0 flex sm:block items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#8E8E98] truncate">Credit Card Debt</p>
-              <p className="mt-0.5 text-[10px] sm:hidden tabular-nums text-[#738291] dark:text-[#8E8E98] truncate">
-                {visibleCreditCards.length} {visibleCreditCards.length === 1 ? 'card' : 'cards'} ·{' '}
-                {privacyMode ? '••% used' : `${totals.cardUtilization}% used`}
-              </p>
-            </div>
-            <p
-              title={formatCurrency(totals.cardDebtBase, currency, {masked: privacyMode})}
-              className={`sm:mt-1 text-[clamp(0.95rem,4.1vw,1.2rem)] sm:text-xl xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums shrink-0 ${
-                totals.cardDebtBase > 0
-                  ? 'text-[#C84050] dark:text-[#F87D8A]'
-                  : 'text-[#111820] dark:text-[#F1F5F9]'
-              }`}
-            >
+        <p
+          title={formatCurrency(totals.combinedBase, currency, {masked: privacyMode})}
+          className="money-hero text-[clamp(1.75rem,7.8vw,2.45rem)] sm:text-4xl leading-[1.08] font-semibold tracking-[-0.03em] tabular-nums text-[#111820] dark:text-[#F2F2F3]"
+        >
+          <MoneyText
+            value={formatCurrency(totals.combinedBase, currency, {
+              compact: Math.abs(totals.combinedBase) >= 10_000_000,
+              masked: privacyMode,
+            })}
+          />
+        </p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs tabular-nums text-[#5A6978] dark:text-[#9A9AA3]">
+          <span>
+            Spendable{' '}
+            <strong className="font-semibold text-[#111820] dark:text-[#E5E5EA]">
               <MoneyText
-                value={formatCurrency(totals.cardDebtBase, currency, {
-                  compact: Math.abs(totals.cardDebtBase) >= 1_000_000,
+                value={formatCurrency(totals.spendableBase, currency, {
+                  compact: Math.abs(totals.spendableBase) >= 1_000_000,
                   masked: privacyMode,
                 })}
+                muteCents={false}
               />
-            </p>
-            <p className="hidden sm:block mt-1 text-xs tabular-nums text-[#738291] dark:text-[#8E8E98] truncate">
-              {visibleCreditCards.length} {visibleCreditCards.length === 1 ? 'card' : 'cards'} ·{' '}
-              {privacyMode ? '••% used' : `${totals.cardUtilization}% used`}
-            </p>
-          </div>
-        )}
+            </strong>
+          </span>
+          <span aria-hidden="true" className="opacity-45">·</span>
+          <span>
+            Pockets{' '}
+            <strong className="font-semibold text-brand-ink">
+              <MoneyText
+                value={formatCurrency(totals.pocketsBase, currency, {
+                  compact: Math.abs(totals.pocketsBase) >= 1_000_000,
+                  masked: privacyMode,
+                })}
+                muteCents={false}
+              />
+            </strong>
+          </span>
+          {visibleCreditCards.length > 0 && (
+            <>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span>
+                Card debt{' '}
+                <strong
+                  className={`font-semibold ${
+                    totals.cardDebtBase > 0 ? 'text-cf-neg' : 'text-[#111820] dark:text-[#E5E5EA]'
+                  }`}
+                >
+                  <MoneyText
+                    value={formatCurrency(totals.cardDebtBase, currency, {
+                      compact: Math.abs(totals.cardDebtBase) >= 1_000_000,
+                      masked: privacyMode,
+                    })}
+                    muteCents={false}
+                  />
+                </strong>
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Collapsible Account & Credit Card Groups */}
@@ -1926,7 +2049,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               triggerHaptic('success');
                               toast.success(`Restored ${acc.name}`);
                             }}
-                            className="shrink-0 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
+                            className="shrink-0 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 py-1.5 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
                           >
                             Restore
                           </button>
@@ -1942,9 +2065,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       )}
 
       {!togetherSpace && !sharedBannerDismissed && (
-        <div className="rounded-[24px] bg-[#ECE8FF] dark:bg-[#191822] border border-[#D7D0FA] dark:border-[#2C2A3B] p-4 flex items-center justify-between gap-3">
+        <div className="rounded-[24px] bg-[#ECE8FF] dark:bg-[var(--surface-card)] border border-[#D7D0FA] dark:border-white/[0.08] p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 dark:bg-[#242233] text-brand-ink">
+            <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 dark:bg-[var(--surface-elevated)] text-brand-ink">
               <Users className="h-4.5 w-4.5" />
             </span>
             <p className="text-xs text-[#3B2A85] dark:text-[#D5C9FF]">
@@ -1969,6 +2092,167 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* Centered Check / Update Balance Dialog */}
+      <SheetModal
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        title="Check balance"
+        subtitle="Enter what your bank app currently shows"
+        mobileLayout="dialog"
+        maxWidthClass="sm:max-w-md"
+      >
+        {selectedCheckInAccount && (
+          <form onSubmit={handleSaveCheckIn} data-check-balance-dialog className="space-y-4">
+            {ownedAccounts.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {ownedAccounts.map((acc) => {
+                  const active = acc.id === selectedCheckInAccount.id;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => handleSwitchCheckInAccount(acc)}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
+                        active
+                          ? 'border-brand-ink bg-accent text-brand-ink'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9A9AA3]'
+                      }`}
+                    >
+                      <AccountLogo
+                        preset={acc.preset}
+                        name={acc.name}
+                        institution={acc.institution}
+                        accountType={acc.accountType}
+                        color={acc.color}
+                        size="xs"
+                      />
+                      <span>{acc.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="rounded-2xl surface-recessed p-3.5 space-y-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AccountLogo
+                  preset={selectedCheckInAccount.preset}
+                  name={selectedCheckInAccount.name}
+                  institution={selectedCheckInAccount.institution}
+                  accountType={selectedCheckInAccount.accountType}
+                  color={selectedCheckInAccount.color}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                    {selectedCheckInAccount.name}
+                  </p>
+                  <p className="text-[11px] tabular-nums text-[#738291] dark:text-[#9A9AA3]">
+                    {checkInPocketsTotal > 0 ? (
+                      <>
+                        Total in Stakd:{' '}
+                        <MoneyText
+                          value={formatCurrency(
+                            selectedCheckInAccount.balance + checkInPocketsTotal,
+                            selectedCheckInAccount.currency,
+                            {masked: privacyMode}
+                          )}
+                        />{' '}
+                        (incl. pockets)
+                      </>
+                    ) : (
+                      <>
+                        In Stakd:{' '}
+                        <MoneyText
+                          value={formatCurrency(
+                            selectedCheckInAccount.balance,
+                            selectedCheckInAccount.currency,
+                            {masked: privacyMode}
+                          )}
+                        />
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1">
+                  Actual balance in your bank ({selectedCheckInAccount.currency})
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={checkInActualInput}
+                  onChange={(e) =>
+                    setCheckInActualInput(formatNumericInput(e.target.value, {allowNegative: true}))
+                  }
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-3.5 text-lg font-semibold tabular-nums text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+
+              {checkInPreview && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#4E5D6C] dark:text-[#9A9AA3]">Difference</span>
+                  {Math.abs(checkInPreview.delta) < 0.005 ? (
+                    <span className="font-medium text-[#738291] dark:text-[#8E8F94]">
+                      Already matches
+                    </span>
+                  ) : (
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        checkInPreview.delta > 0 ? 'text-cf-pos' : 'text-cf-neg'
+                      }`}
+                    >
+                      {checkInPreview.delta > 0 ? '+' : '−'}
+                      {formatCurrency(Math.abs(checkInPreview.delta), selectedCheckInAccount.currency)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={checkInNote}
+                  onChange={(e) => setCheckInNote(e.target.value)}
+                  placeholder="Optional note (e.g. interest or fee)"
+                  className="w-full min-h-[40px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-3.5 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+
+              <p className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCheckInOpen(false)}
+                className="min-h-[40px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-sm font-medium text-[#4E5D6C] dark:text-[#9A9AA3]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  savingCheckIn ||
+                  !Number.isFinite(parsedCheckInActual) ||
+                  !checkInPreview ||
+                  Math.abs(checkInPreview.delta) < 0.005
+                }
+                className="btn-primary min-h-[40px] rounded-2xl px-5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {savingCheckIn ? 'Saving…' : 'Save Balance'}
+              </button>
+            </div>
+          </form>
+        )}
+      </SheetModal>
 
       <AccountModal
         open={accountModalOpen}

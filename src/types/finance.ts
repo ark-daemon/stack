@@ -71,7 +71,7 @@ export interface PaydaySchedule {
   preset: PaydaySchedulePreset;
   dayOfMonth?: number; // 1..31, used when preset === 'monthly'
 }
-export type TrackModuleKey = 'investments' | 'credit_cards' | 'loans' | 'insurance' | 'forex';
+export type TrackModuleKey = 'investments' | 'credit_cards' | 'loans' | 'insurance';
 export type ScopeFilter = 'all' | 'mine' | 'together';
 export type InsurancePolicyType = 'life' | 'health' | 'auto' | 'property' | 'travel';
 export type BillingCycle = 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
@@ -176,7 +176,6 @@ export type NavTab =
   | 'loans'
   | 'receivables'
   | 'insurance'
-  | 'forex'
   | 'settings';
 
 export interface UserProfile {
@@ -296,6 +295,7 @@ export interface Transaction {
   cashback?: number;
   cashbackAccountId?: string;
   cashbackAccountName?: string;
+  paymentMethod?: 'qr' | 'card' | 'transfer';
   isReconciliation?: boolean;
   isBalanceAdjustment?: boolean;
   currency?: CurrencyCode;
@@ -2168,11 +2168,6 @@ export const TRACK_MODULES: {
     key: 'insurance',
     label: 'Insurance',
     description: 'Life, HMO/health, auto, property, and travel policies with renewal tracking.',
-  },
-  {
-    key: 'forex',
-    label: 'Forex Positions',
-    description: 'Foreign cash holdings comparing entry exchange rates against live FX rates.',
   },
 ];
 

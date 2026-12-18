@@ -175,28 +175,28 @@ export const GoalsView: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-          <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Goals
             </h1>
-            <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Track personal and shared savings targets and see if you are on pace
-            </p>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="btn-primary inline-flex min-h-[40px] sm:min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-3.5 sm:px-4 text-xs sm:text-sm font-medium transition self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            New Goal
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setModalOpen(true);
+              }}
+              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              New Goal
+            </button>
+          </div>
+          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+            Track personal and shared savings targets and see if you are on pace
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -412,7 +412,7 @@ export const GoalsView: React.FC = () => {
                         />
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-[#EAE7F5] dark:bg-[#1C1C21] overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-[#EAE7F5] dark:bg-[var(--surface-elevated)] overflow-hidden">
                       <motion.div
                         className={`h-full w-full rounded-full origin-left ${tone.bar}`}
                         initial={false}
@@ -486,7 +486,7 @@ export const GoalsView: React.FC = () => {
                         type="button"
                         onClick={(e) => handleQuickStatus(goal, 'completed', e)}
                         aria-label={`Mark ${goal.name} complete`}
-                        className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#432EA8] dark:hover:text-[#C4B5FD]"
+                        className="inline-flex h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#432EA8] dark:hover:text-[#C4B5FD]"
                       >
                         <CheckCircle2 className="h-4 w-4 shrink-0" />
                         <span className="hidden sm:inline">Done</span>
@@ -497,7 +497,7 @@ export const GoalsView: React.FC = () => {
                         type="button"
                         onClick={(e) => handleQuickStatus(goal, 'archived', e)}
                         aria-label={`Archive ${goal.name}`}
-                        className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
+                        className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]"
                       >
                         <Archive className="h-4 w-4" />
                       </button>
@@ -556,7 +556,7 @@ export const GoalsView: React.FC = () => {
                 value={contribAmount}
                 onChange={(e) => setContribAmount(e.target.value)}
                 placeholder="2500"
-                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[50px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-10 pr-4 text-xl tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             {contributingGoal && (
@@ -566,7 +566,7 @@ export const GoalsView: React.FC = () => {
                     key={preset}
                     type="button"
                     onClick={() => setContribAmount(String(preset))}
-                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] transition"
+                    className="min-h-[34px] rounded-xl bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-3 tabular-nums text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#E6E3F2] dark:hover:bg-[#2A2B2E] transition"
                   >
                     +{new Intl.NumberFormat('en-US').format(preset)}
                   </button>

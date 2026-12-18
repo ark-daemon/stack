@@ -226,24 +226,24 @@ export const InsuranceView: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-        <div>
-          <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
             Insurance
           </h1>
-          <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Keep life, health, car, home, and travel policies organized with renewal dates
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => openModal()}
-          className="btn-primary inline-flex min-h-[44px] w-full sm:w-auto shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-medium"
-        >
-          <Plus className="h-4 w-4 shrink-0" />
-          Add Policy
-        </button>
+          <button
+            type="button"
+            onClick={() => openModal()}
+            className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Add Policy
+          </button>
+        </div>
+        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+          Keep life, health, car, home, and travel policies organized with renewal dates
+        </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
@@ -393,7 +393,7 @@ export const InsuranceView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openModal(pol)}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                       aria-label={`Edit ${pol.name}`}
                     >
                       <Edit3 className="h-4 w-4" />
@@ -475,7 +475,7 @@ export const InsuranceView: React.FC = () => {
                       setPayingPolicy(pol);
                       setPayAccountId(ownedAccounts[0]?.id ?? '');
                     }}
-                    className="shrink-0 whitespace-nowrap min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[#1C1C21] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#242429] disabled:opacity-40 transition"
+                    className="shrink-0 whitespace-nowrap min-h-[42px] rounded-xl bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-4 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#E6E3F2] dark:hover:bg-[#2A2B2E] disabled:opacity-40 transition"
                   >
                     Log Premium
                   </button>
@@ -514,7 +514,7 @@ export const InsuranceView: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
+                    className="inline-flex min-h-[46px] items-center rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]"
                   >
                     Cancel
                   </button>
@@ -592,7 +592,7 @@ export const InsuranceView: React.FC = () => {
                       className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[36px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap transition ${
                         selected
                           ? 'border-brand-ink bg-primary text-primary-foreground'
-                          : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
+                          : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[var(--surface-card)] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
                       }`}
                     >
                       <AccountLogo name={p.provider} institution={p.provider} size="xs" />
@@ -621,7 +621,7 @@ export const InsuranceView: React.FC = () => {
                 maxWidth={340}
                 className="p-2"
               >
-                <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+                <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
                   <input
                     ref={insurerSearchInputRef}
@@ -681,7 +681,7 @@ export const InsuranceView: React.FC = () => {
                               className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
                                 active
                                   ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                                  : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
                               }`}
                             >
                               <span className="flex items-center gap-2.5 min-w-0">
@@ -724,7 +724,7 @@ export const InsuranceView: React.FC = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Health & Critical Illness"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
             <div>
@@ -737,7 +737,7 @@ export const InsuranceView: React.FC = () => {
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 placeholder="e.g. AIA, Sun Life, Maxicare"
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -780,7 +780,7 @@ export const InsuranceView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Coverage
               </label>
-              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                 <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
                   {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
@@ -799,7 +799,7 @@ export const InsuranceView: React.FC = () => {
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
                 Premium
               </label>
-              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+              <div className="flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
                 <span className="pointer-events-none shrink-0 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
                   {(CURRENCIES.find((c) => c.code === polCurrency)?.symbol ?? '₱').trim()}
                 </span>
@@ -862,7 +862,7 @@ export const InsuranceView: React.FC = () => {
                 maxLength={LIMITS.SHORT_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>

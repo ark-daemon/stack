@@ -1,7 +1,6 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Check, Plus, Search, Trash2, TrendingDown, TrendingUp, X} from './icons';
+import React, {useEffect, useMemo, useState} from 'react';
+import {Plus, Trash2, TrendingDown, TrendingUp} from './icons';
 import {AccountLogo} from './AccountLogo';
-import {FloatingPopover} from './FloatingPopover';
 import {SelectDropdown, type SelectOptionGroup} from './SelectDropdown';
 import {SheetModal} from './SheetModal';
 import {SpaceDropdown} from './SpaceDropdown';
@@ -27,7 +26,6 @@ import {
   ASSET_CLASS_META,
   CURRENCIES,
   LIMITS,
-  PORTFOLIO_ASSET_CLASSES,
   type AssetClass,
   type CurrencyCode,
   type Holding,
@@ -42,20 +40,30 @@ interface HoldingModalProps {
   onClose: () => void;
 }
 
-const PLATFORM_GROUPS: InvestmentPlatformGroup[] = [
-  'PH Brokers & Funds',
-  'Global Brokers',
-  'Crypto & Custody',
+type HoldingDomain = 'stocks_funds' | 'crypto' | 'other';
+
+function resolveHoldingDomain(cls: AssetClass): HoldingDomain {
+  if (cls === 'stocks' || cls === 'etfs') return 'stocks_funds';
+  if (cls === 'crypto') return 'crypto';
+  return 'other';
+}
+
+const OTHER_ASSET_SUBTYPES: AssetClass[] = [
+  'govt_savings',
+  'fixed_income',
+  'real_estate',
+  'gold',
+  'vehicles',
+  'business',
+  'other',
 ];
-const TOP_BROKER_IDS = ['col', 'dragonfi', 'firstmetrosec', 'gotrade', 'ibkr', 'pagibigmp2', 'binance'] as const;
-const TOP_BROKERS = TOP_BROKER_IDS.map((id) =>
-  INVESTMENT_PLATFORMS.find((p) => p.id === id)
-).filter((p): p is (typeof INVESTMENT_PLATFORMS)[number] => Boolean(p));
+
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
 
-function formatNumericInput(n: number): string {
+function formatNumericInput(n: number, maxDecimals = 6): string {
   if (!Number.isFinite(n) || n <= 0) return '';
-  return String(Math.round(n * 1_000_000) / 1_000_000);
+  const factor = 10 ** maxDecimals;
+  return String(Math.round(n * factor) / factor);
 }
 
 export const HoldingModal: React.FC<HoldingModalProps> = ({
@@ -97,52 +105,40 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [brokerPickerOpen, setBrokerPickerOpen] = useState(false);
-  const [brokerSearch, setBrokerSearch] = useState('');
-  const brokerMoreBtnRef = useRef<HTMLButtonElement>(null);
-  const brokerSearchInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!brokerPickerOpen) {
-      setBrokerSearch('');
-      return;
-    }
-    const id = window.setTimeout(() => brokerSearchInputRef.current?.focus(), 40);
-    return () => window.clearTimeout(id);
-  }, [brokerPickerOpen]);
-
-  const groupedSearchBrokers = useMemo(() => {
-    const q = brokerSearch.trim().toLowerCase();
-    return PLATFORM_GROUPS.map((grp) => ({
-      label: grp,
-      items: INVESTMENT_PLATFORMS.filter((p) => {
-        if (p.group !== grp) return false;
-        if (!q) return true;
-        return (
-          p.name.toLowerCase().includes(q) ||
-          (p.shortName?.toLowerCase().includes(q) ?? false) ||
-          p.keywords.some((k) => k.toLowerCase().includes(q))
-        );
-      }),
-    })).filter((section) => section.items.length > 0);
-  }, [brokerSearch]);
-
+  const activeDomain = resolveHoldingDomain(assetClass);
+  const precisionDecimals = activeDomain === 'crypto' ? 8 : 6;
   const meta = ASSET_CLASS_META[assetClass] ?? ASSET_CLASS_META.other;
   const currencyMeta = CURRENCIES.find((c) => c.code === holdingCurrency);
   const currencySymbol = currencyMeta?.symbol ?? '$';
 
-  const visibleClassList = useMemo<AssetClass[]>(() => {
-    if (assetClass === 'debt' || editing?.assetClass === 'debt') {
-      return [...PORTFOLIO_ASSET_CLASSES, 'debt'];
-    }
-    if (assetClass === 'cash' || editing?.assetClass === 'cash') {
-      return [...PORTFOLIO_ASSET_CLASSES, 'cash'];
-    }
-    return PORTFOLIO_ASSET_CLASSES;
+  const otherAssetOptions = useMemo(() => {
+    const list: AssetClass[] = [...OTHER_ASSET_SUBTYPES];
+    if (assetClass === 'debt' || editing?.assetClass === 'debt') list.push('debt');
+    if (assetClass === 'cash' || editing?.assetClass === 'cash') list.push('cash');
+    return list.map((cls) => ({
+      value: cls,
+      label: ASSET_CLASS_META[cls].label,
+      sublabel: ASSET_CLASS_META[cls].description,
+      icon: (
+        <span
+          className={`inline-flex h-6 w-6 items-center justify-center rounded-lg ${ASSET_CLASS_META[cls].softBg} ${ASSET_CLASS_META[cls].softText}`}
+        >
+          <AssetClassIcon assetClass={cls} className="h-3.5 w-3.5" />
+        </span>
+      ),
+    }));
   }, [assetClass, editing?.assetClass]);
 
   const platformGroups = useMemo<SelectOptionGroup[]>(() => {
-    const groups: SelectOptionGroup[] = PLATFORM_GROUPS.map((grp) => ({
+    const orderedGroups: InvestmentPlatformGroup[] =
+      activeDomain === 'crypto'
+        ? ['Crypto & Custody']
+        : activeDomain === 'stocks_funds'
+          ? ['PH Brokers & Funds', 'Global Brokers']
+          : ['PH Brokers & Funds', 'Global Brokers', 'Crypto & Custody'];
+
+    const groups: SelectOptionGroup[] = orderedGroups.map((grp) => ({
       label: grp,
       options: INVESTMENT_PLATFORMS.filter((p) => p.group === grp).map((p) => ({
         value: p.name,
@@ -157,8 +153,14 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
       options: [
         {
           value: '__custom__',
-          label: 'Custom broker / platform…',
-          sublabel: 'Type any bank, broker, or wallet name',
+          label:
+            activeDomain === 'crypto'
+              ? 'Custom exchange or wallet…'
+              : 'Custom broker / platform…',
+          sublabel:
+            activeDomain === 'crypto'
+              ? 'Type any exchange, hardware wallet, or DeFi protocol'
+              : 'Type any bank, broker, or custodian name',
           icon: (
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
               <Plus className="h-3.5 w-3.5" />
@@ -167,13 +169,19 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         },
         {
           value: '',
-          label: 'None / Direct ownership',
-          sublabel: 'Property, vehicles, physical gold, or private equity',
+          label:
+            activeDomain === 'crypto'
+              ? 'Self-custody / Unassigned'
+              : 'None / Direct ownership',
+          sublabel:
+            activeDomain === 'crypto'
+              ? 'Cold storage or hardware wallet without an exchange'
+              : 'Property, vehicles, physical gold, or private equity',
         },
       ],
     });
     return groups;
-  }, []);
+  }, [activeDomain]);
 
   const walletOptions = useMemo(() => {
     return accounts.map((acc) => ({
@@ -286,6 +294,22 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     }
   };
 
+  const handleSelectDomain = (domain: HoldingDomain) => {
+    if (domain === activeDomain) return;
+    const nextClass: AssetClass =
+      domain === 'stocks_funds' ? 'stocks' : domain === 'crypto' ? 'crypto' : 'govt_savings';
+    handleSelectAssetClass(nextClass);
+    // Clear mismatched platform selection when crossing between broker & crypto domains
+    if (platformSelection && platformSelection !== '__custom__') {
+      const matched = matchInvestmentPlatform(platformSelection);
+      if (domain === 'crypto' && matched && matched.group !== 'Crypto & Custody') {
+        setPlatformSelection('');
+      } else if (domain === 'stocks_funds' && matched && matched.group === 'Crypto & Custody') {
+        setPlatformSelection('');
+      }
+    }
+  };
+
   const handleQuantityChange = (raw: string) => {
     setQuantity(raw);
     const q = parseFloat(raw);
@@ -293,9 +317,9 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     const total = parseFloat(costBasis);
     if (Number.isFinite(q) && q > 0) {
       if (Number.isFinite(avg) && avg > 0) {
-        setCostBasis(formatNumericInput(q * avg));
+        setCostBasis(formatNumericInput(q * avg, precisionDecimals));
       } else if (Number.isFinite(total) && total > 0) {
-        setAvgBuyPrice(formatNumericInput(total / q));
+        setAvgBuyPrice(formatNumericInput(total / q, precisionDecimals));
       }
     }
   };
@@ -305,7 +329,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     const avg = parseFloat(raw);
     const q = parseFloat(quantity);
     if (Number.isFinite(avg) && avg >= 0 && Number.isFinite(q) && q > 0) {
-      setCostBasis(formatNumericInput(q * avg));
+      setCostBasis(formatNumericInput(q * avg, precisionDecimals));
     } else if (!raw.trim()) {
       setCostBasis('');
     }
@@ -317,7 +341,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
     const q = parseFloat(quantity);
     if (entryMode === 'units') {
       if (Number.isFinite(total) && total >= 0 && Number.isFinite(q) && q > 0) {
-        setAvgBuyPrice(formatNumericInput(total / q));
+        setAvgBuyPrice(formatNumericInput(total / q, precisionDecimals));
       } else if (!raw.trim()) {
         setAvgBuyPrice('');
       }
@@ -457,47 +481,108 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
       }
     >
       <form id="holding-editor-form" onSubmit={handleSubmit} className="space-y-4 overflow-x-hidden pb-2">
-        {/* 10 Real-World Asset Classes */}
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+        {/* Clean 3-Domain Selector: Stocks & Funds | Crypto | Other Assets */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
             <label className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Asset Class
+              Asset Category
             </label>
             <span className="text-[11px] text-[#738291] dark:text-[#9A9AA3] truncate">
               {meta.description}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {visibleClassList.map((cls) => {
-              const active = assetClass === cls;
-              const clsMeta = ASSET_CLASS_META[cls];
+          <div
+            role="tablist"
+            aria-label="Position domain"
+            data-holding-domain-tabs
+            className="grid grid-cols-3 gap-1 rounded-2xl surface-recessed p-1"
+          >
+            {(
+              [
+                {key: 'stocks_funds', label: 'Stocks & Funds'},
+                {key: 'crypto', label: 'Crypto'},
+                {key: 'other', label: 'Other Assets'},
+              ] as const
+            ).map((tab) => {
+              const active = activeDomain === tab.key;
               return (
                 <button
-                  key={cls}
+                  key={tab.key}
                   type="button"
-                  onClick={() => handleSelectAssetClass(cls)}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition whitespace-nowrap ${
+                  role="tab"
+                  data-holding-domain={tab.key}
+                  aria-selected={active}
+                  onClick={() => handleSelectDomain(tab.key)}
+                  className={`min-h-[36px] rounded-xl px-2 text-xs font-semibold transition whitespace-nowrap ${
                     active
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                      ? 'seg-pill-active'
+                      : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  <AssetClassIcon assetClass={cls} className="h-3.5 w-3.5 shrink-0" />
-                  <span>{clsMeta.label}</span>
+                  {tab.label}
                 </button>
               );
             })}
           </div>
+
+          {activeDomain === 'stocks_funds' && (
+            <div className="grid grid-cols-2 gap-1.5" data-holding-subtype-toggle>
+              {(
+                [
+                  {key: 'stocks', label: 'Stocks & REITs'},
+                  {key: 'etfs', label: 'ETFs & Mutual Funds'},
+                ] as const
+              ).map((sub) => {
+                const active = assetClass === sub.key;
+                return (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    onClick={() => handleSelectAssetClass(sub.key)}
+                    className={`min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition whitespace-nowrap ${
+                      active
+                        ? 'border-brand-ink bg-accent text-brand-ink'
+                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                    }`}
+                  >
+                    <AssetClassIcon assetClass={sub.key} className="h-3.5 w-3.5 shrink-0" />
+                    <span>{sub.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeDomain === 'other' && (
+            <div>
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Asset Type
+              </label>
+              <SelectDropdown
+                ariaLabel="Other asset type"
+                value={assetClass}
+                onChange={(next) => handleSelectAssetClass(next as AssetClass)}
+                options={otherAssetOptions}
+                className="min-h-[44px]"
+              />
+            </div>
+          )}
         </div>
 
-        {/* Name + Optional Ticker */}
+        {/* Name + Domain-Tailored Ticker / Symbol */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
             <label
               htmlFor="pos-name"
               className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
             >
-              {assetClass === 'debt' ? 'Liability Name' : 'Holding Name'}
+              {assetClass === 'debt'
+                ? 'Liability Name'
+                : activeDomain === 'crypto'
+                  ? 'Coin / Token Name'
+                  : activeDomain === 'stocks_funds'
+                    ? 'Stock or Fund Name'
+                    : 'Asset Name'}
             </label>
             <input
               id="pos-name"
@@ -508,11 +593,11 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               placeholder={
                 assetClass === 'stocks'
-                  ? 'e.g. Apple Inc. or BDO Unibank'
+                  ? 'e.g. Apple Inc., BDO, or AREIT'
                   : assetClass === 'etfs'
                     ? 'e.g. Vanguard S&P 500 ETF'
                     : assetClass === 'crypto'
-                      ? 'e.g. Bitcoin or Solana'
+                      ? 'e.g. Bitcoin, Ethereum, or Solana'
                       : assetClass === 'govt_savings'
                         ? 'e.g. Pag-IBIG MP2 (2024–2029)'
                         : assetClass === 'fixed_income'
@@ -527,7 +612,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                                   ? 'e.g. Coffee Shop Equity'
                                   : 'e.g. Asset Name'
               }
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
 
@@ -536,7 +621,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               htmlFor="pos-symbol"
               className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
             >
-              Ticker / Symbol
+              {activeDomain === 'crypto' ? 'Coin Symbol' : 'Ticker / Symbol'}
             </label>
             <input
               id="pos-symbol"
@@ -549,171 +634,50 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               onChange={(e) => setSymbol(e.target.value)}
               placeholder={
                 assetClass === 'etfs'
-                  ? 'VOO'
+                  ? 'VOO / QQQ'
                   : assetClass === 'stocks'
                     ? 'AAPL / BDO'
                     : assetClass === 'crypto'
                       ? 'BTC / SOL'
                       : 'Optional'
               }
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 tabular-nums text-sm uppercase text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>
 
-        {/* Quick Broker / Platform Presets (2 rows max + More searchable picker) */}
-        {!editing && (
-          <div className="space-y-1.5" data-broker-presets>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Popular PH &amp; Global Platforms
-              </span>
-              <span className="text-[11px] text-[#738291] dark:text-[#8E8E9A]">
-                {INVESTMENT_PLATFORMS.length}+ brokers &amp; wallets
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5" data-broker-presets-grid>
-              {TOP_BROKERS.map((p, idx) => {
-                const active = platformSelection === p.name;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    data-broker-preset={p.id}
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setPlatformSelection(p.name);
-                      setCustomInstitution('');
-                    }}
-                    className={`${idx >= 5 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[34px] pointer-coarse:min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-left text-xs font-medium whitespace-nowrap transition ${
-                      active
-                        ? 'border-brand-ink bg-primary text-primary-foreground'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F8FC] dark:bg-[#141417] text-[#2A2838] dark:text-[#E5E5EC] hover:border-brand-ink/40'
-                    }`}
-                  >
-                    <PlatformLogo institution={p.name} size="xs" />
-                    <span>{p.shortName ?? p.name}</span>
-                  </button>
-                );
-              })}
-              <button
-                ref={brokerMoreBtnRef}
-                type="button"
-                data-broker-presets-more
-                onClick={() => setBrokerPickerOpen((v) => !v)}
-                className="min-h-[34px] pointer-coarse:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-ink/35 bg-[#F2F0FE]/70 dark:bg-[#9B87F5]/12 px-2.5 py-1 text-xs font-medium text-brand-ink hover:bg-[#E6E2FF] dark:hover:bg-[#9B87F5]/20 whitespace-nowrap transition"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span>More</span>
-              </button>
-            </div>
-
-            <FloatingPopover
-              open={brokerPickerOpen}
-              anchorRef={brokerMoreBtnRef}
-              onClose={() => setBrokerPickerOpen(false)}
-              align="right"
-              minWidth={280}
-              maxWidth={340}
-              className="p-2"
-            >
-              <div className="shrink-0 flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2.5 py-2 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
-                <Search className="h-3.5 w-3.5 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
-                <input
-                  ref={brokerSearchInputRef}
-                  type="text"
-                  enterKeyHint="search"
-                  autoCorrect="off"
-                  value={brokerSearch}
-                  onChange={(e) => setBrokerSearch(e.target.value)}
-                  placeholder="Search COL, PDAX, Bybit, ATRAM, Ledger…"
-                  className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#6E7E8F] focus:outline-none"
-                />
-                {brokerSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setBrokerSearch('')}
-                    aria-label="Clear platform search"
-                    className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#738291] hover:bg-black/5 hover:text-[#111820] dark:hover:bg-white/10 dark:hover:text-[#F1F5F9]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
-                {brokerSearch.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlatformSelection('__custom__');
-                      setCustomInstitution(brokerSearch.trim());
-                      setBrokerPickerOpen(false);
-                    }}
-                    className="w-full min-h-[36px] flex items-center justify-between gap-2 rounded-xl border border-dashed border-brand-ink/40 bg-[#E6E6FA]/40 dark:bg-[#21203B]/50 px-2.5 py-1.5 text-left text-xs font-medium text-brand-ink"
-                  >
-                    <span className="truncate">Use custom: &ldquo;{brokerSearch.trim()}&rdquo;</span>
-                  </button>
-                )}
-
-                {groupedSearchBrokers.length === 0 ? (
-                  <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-                    No matching platforms
-                  </p>
-                ) : (
-                  groupedSearchBrokers.map((section) => (
-                    <div key={section.label} className="space-y-0.5">
-                      <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-                        {section.label}
-                      </p>
-                      {section.items.map((p) => {
-                        const active = platformSelection === p.name;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => {
-                              triggerHaptic('selection');
-                              setPlatformSelection(p.name);
-                              setCustomInstitution('');
-                              setBrokerPickerOpen(false);
-                            }}
-                            className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
-                              active
-                                ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              <PlatformLogo institution={p.name} size="xs" />
-                              <span className="truncate">{p.name}</span>
-                            </span>
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))
-                )}
-              </div>
-            </FloatingPopover>
-          </div>
-        )}
-
-        {/* Platform / Broker Picker + Currency */}
+        {/* Single Searchable Broker / Exchange Picker (Domain-Filtered, Zero Duplicate Chip Wall) + Currency */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="min-w-0">
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Platform / Broker
+              {activeDomain === 'crypto'
+                ? 'Exchange / Wallet'
+                : activeDomain === 'stocks_funds'
+                  ? 'Broker / Platform'
+                  : 'Institution / Custodian'}
             </label>
             <SelectDropdown
-              ariaLabel="Platform or broker"
+              ariaLabel={
+                activeDomain === 'crypto'
+                  ? 'Crypto exchange or wallet'
+                  : 'Platform or broker'
+              }
               value={platformSelection}
               onChange={(next) => setPlatformSelection(next)}
               groups={platformGroups}
-              placeholder="Choose broker or wallet…"
+              placeholder={
+                activeDomain === 'crypto'
+                  ? 'Search exchange or wallet…'
+                  : activeDomain === 'stocks_funds'
+                    ? 'Search PH or global broker…'
+                    : 'Choose institution or direct…'
+              }
               searchable
-              searchPlaceholder="Search GoTrade, Binance, COL, MP2…"
+              searchPlaceholder={
+                activeDomain === 'crypto'
+                  ? 'Search Binance, Coins.ph, PDAX, Ledger…'
+                  : 'Search COL, DragonFi, GoTrade, IBKR, MP2…'
+              }
               menuMinWidth={260}
               className="min-h-[44px]"
             />
@@ -723,8 +687,12 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 maxLength={LIMITS.INSTITUTION_MAX}
                 value={customInstitution}
                 onChange={(e) => setCustomInstitution(e.target.value)}
-                placeholder="Enter custom broker, bank, or wallet"
-                className="mt-2 w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none transition"
+                placeholder={
+                  activeDomain === 'crypto'
+                    ? 'Enter custom exchange or wallet'
+                    : 'Enter custom broker, bank, or custodian'
+                }
+                className="mt-2 w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none transition"
               />
             )}
           </div>
@@ -816,7 +784,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   htmlFor="pos-qty"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Quantity / Shares
+                  {activeDomain === 'crypto' ? 'Coin Quantity' : 'Shares / Units'}
                 </label>
                 <input
                   id="pos-qty"
@@ -827,8 +795,8 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   required
                   value={quantity}
                   onChange={(e) => handleQuantityChange(e.target.value)}
-                  placeholder="e.g. 10 or 0.05"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  placeholder={activeDomain === 'crypto' ? 'e.g. 0.02540000' : 'e.g. 10 or 2.5'}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
 
@@ -837,7 +805,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   htmlFor="pos-unit-price"
                   className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
                 >
-                  Current Price
+                  {activeDomain === 'crypto' ? 'Spot Price (24/7)' : 'Current Share Price'}
                 </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#738291] dark:text-[#8E8E9A]">
@@ -853,7 +821,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     value={unitPrice}
                     onChange={(e) => setUnitPrice(e.target.value)}
                     placeholder="0.00"
-                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               </div>
@@ -880,7 +848,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     value={avgBuyPrice}
                     onChange={(e) => handleAvgBuyChange(e.target.value)}
                     placeholder="Auto-syncs cost"
-                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               </div>
@@ -905,7 +873,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     value={costBasis}
                     onChange={(e) => handleCostBasisChange(e.target.value)}
                     placeholder="Auto-syncs avg"
-                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] dark:placeholder:text-[#8E8E9A] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               </div>
@@ -936,7 +904,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
             </div>
@@ -962,7 +930,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                     value={costBasis}
                     onChange={(e) => handleCostBasisChange(e.target.value)}
                     placeholder="Defaults to current value"
-                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                 </div>
               </div>
@@ -971,7 +939,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         )}
 
         {/* Live Valuation & Unrealized P&L Preview */}
-        <div className="rounded-2xl bg-[#F1F0F6]/85 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-1.5">
+        <div className="rounded-2xl bg-[#F1F0F6]/85 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
               {assetClass === 'debt' ? 'Net Worth Deduction' : 'Current Position Value'}
@@ -1004,8 +972,8 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                   Math.abs(unrealizedPnlNative) < 0.005
                     ? 'bg-[#EAE9F4] dark:bg-[#222229] text-[#4E5D6C] dark:text-[#B4B4BE]'
                     : unrealizedPnlNative > 0
-                      ? 'bg-[#EAF5F0] dark:bg-[#132C23] text-[#1F7A5A] dark:text-[#4ADEA8]'
-                      : 'bg-[#FCEEEF] dark:bg-[#32171D] text-[#C84050] dark:text-[#F87D8A]'
+                      ? 'bg-cf-pos-soft text-cf-pos'
+                      : 'bg-cf-neg-soft text-cf-neg'
                 }`}
               >
                 {Math.abs(unrealizedPnlNative) >= 0.005 && (
@@ -1031,7 +999,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
 
         {/* Already Owned Toggle (New Positions Only) */}
         {!editing && assetClass !== 'debt' && (
-          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#0E0E11] p-3.5 space-y-3">
+          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -1148,7 +1116,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 value={apr}
                 onChange={(e) => setApr(e.target.value)}
                 placeholder={assetClass === 'govt_savings' ? '7.05' : '5.50'}
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           )}
@@ -1167,7 +1135,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Maturity date, thesis, or target allocation"
-              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+              className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
             />
           </div>
         </div>

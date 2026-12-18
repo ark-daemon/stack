@@ -151,7 +151,7 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
       ? 'bg-cf-pos-soft text-cf-pos'
       : badgeTone === 'brand'
         ? 'bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink'
-        : 'bg-[#F1F0F6] dark:bg-[#1C1C21] text-[#4E5D6C] dark:text-[#9AA8B6]';
+        : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-[#4E5D6C] dark:text-[#9AA8B6]';
 
   return (
     <section className="surface-card rounded-2xl sm:rounded-[24px] overflow-hidden">
@@ -163,7 +163,7 @@ const SettingsAccordionCard: React.FC<SettingsAccordionProps> = ({
           triggerHaptic('selection');
           onToggle(id);
         }}
-        className="w-full flex items-center justify-between gap-3 px-3.5 py-3 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#1C1C21]/50 transition"
+        className="w-full flex items-center justify-between gap-3 px-3.5 py-3 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#2A2B2E]/50 transition"
       >
         <div className="flex items-center gap-3 min-w-0">
           <span className="icon-squircle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
@@ -1125,10 +1125,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div data-settings-view className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 pb-8">
       <div>
-        <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F4F4F6]">
+        <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
           Settings
         </h1>
-        <p className="lg:mt-1 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+        <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
           Manage shared spaces, device alerts, preferences, and date-range backups
         </p>
       </div>
@@ -1137,6 +1137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div
         role="tablist"
         aria-label="Settings sections"
+        data-tour="settings-tabs"
         className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1"
       >
         <button
@@ -1229,7 +1230,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                     !togetherSpace
                       ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
-                      : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
+                      : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -1259,7 +1260,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`no-press flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
                         active
                           ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B]'
-                          : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
+                          : 'border-[#111820]/[0.07] dark:border-white/[0.07] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -1297,7 +1298,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         maxLength={LIMITS.SPACE_NAME_MAX}
                         value={renameValue}
                         onChange={(e) => setRenameValue(e.target.value)}
-                        className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                        className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                       />
                       <button
                         type="submit"
@@ -1327,7 +1328,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           type="button"
                           onClick={() => setRenamingSpace(true)}
                           aria-label="Rename space"
-                          className="-mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                          className="-mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] dark:text-[#6E7E8F] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -1361,7 +1362,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         disabled={busyAction === 'space'}
                         onClick={() => setConfirmLeaveSpace(false)}
-                        className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                        className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
                       >
                         Cancel
                       </button>
@@ -1388,7 +1389,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {spaceMembers.map((m) => (
                     <div
                       key={m.uid}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#F8F7FC] dark:bg-[#0E0E11]"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)]"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(m.name)}`}>
@@ -1460,7 +1461,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   {inviteIsUsable && (
-                    <div className="rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.09] bg-white dark:bg-[#141417] p-2.5 space-y-2.5">
+                    <div className="rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.09] bg-white dark:bg-[var(--surface-card)] p-2.5 space-y-2.5">
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
@@ -1493,7 +1494,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           type="button"
                           data-share-invite-btn
                           onClick={() => void shareInviteLink()}
-                          className="inline-flex min-h-[38px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[#1B1B20] px-3.5 text-xs font-semibold text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/40 transition"
+                          className="inline-flex min-h-[38px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-[#F8F8FC] dark:bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[#1E1D26] dark:text-[#F4F4F6] hover:border-brand-ink/40 transition"
                         >
                           <Share className="h-3.5 w-3.5 text-brand-ink" />
                           <span>Share</span>
@@ -1576,7 +1577,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       disabled={busyAction === 'space'}
                       onClick={() => setConfirmLeaveSpace(false)}
-                      className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
+                      className="min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
                     >
                       Cancel
                     </button>
@@ -1623,7 +1624,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <form
                 onSubmit={handleCreateSpace}
-                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
               >
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Create a New Space
@@ -1634,7 +1635,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={spaceNameInput}
                   onChange={(e) => setSpaceNameInput(e.target.value)}
                   placeholder="e.g. Partner Fund, Family, Japan Trip"
-                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
                 <SelectDropdown
                   ariaLabel="New space invite expiration"
@@ -1665,7 +1666,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <form
                 onSubmit={handleJoinSpace}
-                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[#0E0E11] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
+                className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] p-4 space-y-3"
               >
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
                   Join with an Invite
@@ -1680,7 +1681,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={joinInput}
                   onChange={(e) => setJoinInput(e.target.value)}
                   placeholder="Paste invite link or Space ID"
-                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3.5 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
                 <div className="flex gap-2">
                   <input
@@ -1693,7 +1694,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                     placeholder="Manual Code (Optional)"
-                    className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3 tabular-nums text-xs uppercase text-[#111820] dark:text-[#F4F4F6] placeholder:normal-case placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 tabular-nums text-xs uppercase text-[#111820] dark:text-[#F4F4F6] placeholder:normal-case placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                   />
                   <button
                     type="submit"
@@ -1750,7 +1751,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Enter the name to use"
-                  className="mt-1.5 w-full min-h-[40px] sm:min-h-[44px] rounded-xl sm:rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="mt-1.5 w-full min-h-[40px] sm:min-h-[44px] rounded-xl sm:rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
               </div>
               <button
@@ -1996,7 +1997,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
                         selected
                           ? 'border-brand-ink bg-[#EFEBFD]/85 dark:bg-[#241B47]/85'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-brand-ink/40'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
                       }`}
                     >
                       <div className="min-w-0">
@@ -2024,7 +2025,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   triggerHaptic('selection');
                   void togglePrivacyMode();
                 }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="shrink-0 text-brand-ink">
@@ -2048,7 +2049,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[var(--surface-card)] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       privacyMode ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -2061,7 +2062,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 aria-checked={hapticsEnabled}
                 aria-label="Toggle haptic feedback"
                 onClick={handleToggleHaptics}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#101013] px-3.5 py-2.5 text-left hover:border-brand-ink/40 transition"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="shrink-0 text-brand-ink">
@@ -2089,7 +2090,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141417] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
+                    className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[var(--surface-card)] shadow-xs transition-transform duration-150 ease-[var(--ease-out)] ${
                       hapticsEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
@@ -2227,7 +2228,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         data-daily-reminder-preview
                         onClick={() => void handleSendDailyReminderPreview()}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#2C2C35] bg-white dark:bg-[#141417] px-3 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.12] bg-white dark:bg-[var(--surface-card)] px-3 text-xs font-medium text-brand-ink hover:bg-accent/60 transition"
                       >
                         <BellRing className="h-3.5 w-3.5" />
                         Send test preview
@@ -2338,7 +2339,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     role="switch"
                     aria-checked={enabled}
                     onClick={() => handleToggleNotifPref(item.key)}
-                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#F8F7FC] dark:bg-[#0E0E11] text-left hover:bg-[#EFEBFD]/50 dark:hover:bg-[#1C1830] transition"
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-left hover:bg-[#EFEBFD]/50 dark:hover:bg-[#1C1830] transition"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
@@ -2451,7 +2452,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             }}
                             className={`min-h-[34px] flex-1 sm:flex-initial rounded-xl px-2.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap ${
                               active
-                                ? 'bg-white dark:bg-[#242429] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
+                                ? 'bg-white dark:bg-[#2A2B2E] shadow-xs text-[#111820] dark:text-[#F1F5F9]'
                                 : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
                             }`}
                           >
@@ -2548,7 +2549,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`min-h-[38px] w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 rounded-xl border px-3.5 text-xs font-medium transition shrink-0 ${
                         hoursActive
                           ? 'border-brand-ink/30 bg-[#E6E6FA]/80 dark:bg-[#21203B]/80 text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5">
@@ -2590,7 +2591,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         value={incomeInput}
                         onChange={(e) => setIncomeInput(e.target.value)}
                         placeholder="e.g. 32000"
-                        className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
+                        className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none"
                       />
                     </div>
                     <div>
@@ -2608,7 +2609,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         max="744"
                         value={hoursPerMonthInput}
                         onChange={(e) => setHoursPerMonthInput(e.target.value)}
-                        className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
+                        className="w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none"
                       />
                     </div>
                     <button
@@ -2631,7 +2632,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenManageRoutines}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <Layers className="h-4 w-4 text-brand-ink shrink-0" />
                   <span className="truncate">Routines ({profile?.routines?.length ?? 0})</span>
@@ -2641,7 +2642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenPaydaySplit}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <Coins className="h-4 w-4 text-brand-ink shrink-0" />
                   <span className="truncate">Payday Split</span>
@@ -2651,7 +2652,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenTrackMore}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                 >
                   <LayoutGrid className="h-4 w-4 text-brand-ink shrink-0" />
                   <span className="truncate">Modules ({activeModules.length})</span>
@@ -2687,7 +2688,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCsvImport}
-                  className="min-h-[38px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] px-3.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap shrink-0"
+                  className="min-h-[38px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3.5 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap shrink-0"
                 >
                   <Upload className="h-3.5 w-3.5 text-brand-ink" />
                   Import CSV
@@ -2704,7 +2705,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
                 <span
                   data-export-summary-badge
-                  className="rounded-full bg-white dark:bg-[#141417] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink"
+                  className="rounded-full bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink"
                 >
                   {exportTransactions.length}{' '}
                   {exportTransactions.length === 1 ? 'transaction' : 'transactions'} ·{' '}
@@ -2736,7 +2737,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`min-h-[34px] rounded-xl border px-3 text-xs font-semibold transition ${
                         active
                           ? 'border-brand-ink bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-                          : 'border-[#E2E0EC] dark:border-[#26262C] bg-white dark:bg-[#141417] text-[#4E5D6C] dark:text-[#9AA8B6]'
+                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#9AA8B6]'
                       }`}
                     >
                       {opt.label}
@@ -2850,7 +2851,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         aria-valuenow={exportState.percent}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        className="h-1.5 w-full rounded-full bg-[#E2E0EC]/80 dark:bg-[#242429] overflow-hidden"
+                        className="h-1.5 w-full rounded-full bg-[#E2E0EC]/80 dark:bg-[#2A2B2E] overflow-hidden"
                       >
                         <motion.div
                           initial={{scaleX: 0}}
@@ -2870,7 +2871,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 disabled={isExportingCsv}
                 onClick={handleExportTransactionsCsv}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-60 disabled:cursor-wait transition"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-60 disabled:cursor-wait transition"
               >
                 <Download className="h-3.5 w-3.5 text-brand-ink" />
                 Transactions CSV
@@ -2879,7 +2880,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 disabled={isExportingCsv}
                 onClick={handleExportPortfolioCsv}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-60 disabled:cursor-wait transition"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-60 disabled:cursor-wait transition"
               >
                 <Download className="h-3.5 w-3.5 text-brand-ink" />
                 Portfolio CSV
@@ -2888,7 +2889,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 disabled={isExportingCsv}
                 onClick={() => handleExportFullBackupJson(false)}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] disabled:opacity-60 transition"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] disabled:opacity-60 transition"
               >
                 <FileJson className="h-3.5 w-3.5 text-brand-ink" />
                 Download Full JSON Backup
@@ -2962,7 +2963,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={signOutUser}
-                className="min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition whitespace-nowrap shrink-0"
+                className="min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap shrink-0"
               >
                 <LogOut className="h-4 w-4" />
                 Sign Out
@@ -2987,7 +2988,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setLegalTab(item.tab);
                       setLegalOpen(true);
                     }}
-                    className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-[#26262C] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+                    className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                   >
                     <Scale className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
                     <span>{item.label}</span>
@@ -3042,6 +3043,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Delete Account Confirmation Modal */}
           <SheetModal
             open={deleteAccountOpen}
+            mobileLayout="dialog"
+            maxWidthClass="sm:max-w-md"
             onClose={() => {
               if (busyAction !== 'delete_account') {
                 setDeleteAccountOpen(false);
@@ -3069,7 +3072,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 data-delete-backup-shortcut
                 onClick={() => handleExportFullBackupJson(true)}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#DCD9EB] dark:border-white/[0.12] bg-white dark:bg-[#1E1E28] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] shadow-[0_1px_2px_rgba(21,16,42,0.05)] hover:bg-[#F7F6FC] dark:hover:bg-[#262633] hover:border-brand-ink/40 transition"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#DCD9EB] dark:border-white/[0.12] bg-white dark:bg-[var(--surface-elevated)] px-4 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9] shadow-[0_1px_2px_rgba(21,16,42,0.05)] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E] hover:border-brand-ink/40 transition"
               >
                 <FileJson className="h-4 w-4 text-brand-ink" />
                 <span>Download JSON backup first</span>
@@ -3097,7 +3100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
                   placeholder="Type DELETE"
-                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-3.5 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#C84050] focus:outline-none focus:ring-2 focus:ring-[#C84050]/20 transition"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 font-mono text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-[#C84050] focus:outline-none focus:ring-2 focus:ring-[#C84050]/20 transition"
                 />
               </div>
 
@@ -3115,7 +3118,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setDeleteAccountOpen(false);
                     setDeleteConfirmInput('');
                   }}
-                  className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-[#26262C] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
+                  className="min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
                 >
                   Cancel
                 </button>
@@ -3155,6 +3158,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {onStartTour && (
                 <button
                   type="button"
+                  data-start-tour-btn
                   onClick={() => onStartTour()}
                   className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#4D3EB0] hover:bg-[#3F319A] text-white dark:bg-[#D5CFFF] dark:hover:bg-[#E2DCFF] dark:text-[#181626] px-4 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
                 >
@@ -3166,7 +3170,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenSetupWizard}
-                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white/80 dark:bg-[#0D0D11] px-4 text-xs font-semibold text-[#111820] dark:text-[#F4F4F6] hover:bg-[#F1F0F6] dark:hover:bg-[rgba(155,135,245,0.12)] dark:hover:border-[rgba(196,181,253,0.28)] transition whitespace-nowrap"
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white/80 dark:bg-[var(--surface-recessed)] px-4 text-xs font-semibold text-[#111820] dark:text-[#F4F4F6] hover:bg-[#F1F0F6] dark:hover:bg-[rgba(155,135,245,0.12)] dark:hover:border-[rgba(196,181,253,0.28)] transition whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-brand-ink" />
                   <span>Run Setup Wizard</span>
@@ -3220,7 +3224,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   bullets: [
                     'Safe to Spend & Privacy Eye: Turn Safe to Spend on or off in Settings → Personal → Payday, Routines & Modules, and tap the top-bar Eye icon anytime (or press H) to mask balances as •••• while commuting.',
                     'Personal style: Switch between Light, System, and Matte Black Dark mode, pick from 4 Date Formats, customize category icons or emojis, and drag-and-drop category order.',
-                    'Track More modules: Turn Portfolio, Credit Cards, Loans & OLA, Insurance, and Forex on or off anytime via Manage or More → Track More without ever losing saved data.',
+                    'Track More modules: Turn Portfolio, Credit Cards, Loans & OLA, and Insurance on or off anytime via Manage or More → Track More without ever losing saved data.',
                   ],
                 },
                 {
@@ -3251,7 +3255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       triggerHaptic('selection');
                       setOpenGuideId((prev) => (prev === guide.id ? null : guide.id));
                     }}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#1C1C21]/50 transition"
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 text-left hover:bg-[#F8F7FC]/70 dark:hover:bg-[#2A2B2E]/50 transition"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="icon-squircle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFEBFD] dark:bg-[#241B47] text-brand-ink">
@@ -3331,7 +3335,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-xs"
                   >
                     <span className="text-[#4E5D6C] dark:text-[#9AA8B6]">{row.label}</span>
-                    <kbd className="shrink-0 rounded-lg border border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] px-2 py-0.5 font-mono text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9]">
+                    <kbd className="shrink-0 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#111820] dark:text-[#F1F5F9]">
                       {row.keys}
                     </kbd>
                   </div>
@@ -3358,7 +3362,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ].map((ex) => (
                   <div
                     key={ex.cmd}
-                    className="rounded-xl bg-[#F8F7FC] dark:bg-[#0E0E11] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2"
+                    className="rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] border border-[#15102A]/[0.05] dark:border-white/[0.06] px-3 py-2"
                   >
                     <p className="break-words tabular-nums text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
                       {ex.cmd}

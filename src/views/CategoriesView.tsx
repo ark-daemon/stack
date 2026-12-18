@@ -319,8 +319,8 @@ export const CategoriesView: React.FC = () => {
           isDragTarget
             ? 'bg-accent/55 ring-1 ring-inset ring-brand-ink/40'
             : isDraggingThis
-              ? 'opacity-45 bg-[#F8F7FC] dark:bg-[#1C1C21]'
-              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21]'
+              ? 'opacity-45 bg-[#F8F7FC] dark:bg-[var(--surface-elevated)]'
+              : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -409,7 +409,7 @@ export const CategoriesView: React.FC = () => {
                 disabled={index === 0}
                 onClick={() => moveCategoryByOffset(cat.id, -1, groupItems)}
                 aria-label={`Move ${cat.name} up`}
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] hover:text-brand-ink disabled:opacity-25 transition"
               >
                 <ArrowUp className="h-3 w-3" />
               </button>
@@ -418,7 +418,7 @@ export const CategoriesView: React.FC = () => {
                 disabled={index === groupItems.length - 1}
                 onClick={() => moveCategoryByOffset(cat.id, 1, groupItems)}
                 aria-label={`Move ${cat.name} down`}
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] hover:text-brand-ink disabled:opacity-25 transition"
               >
                 <ArrowDown className="h-3 w-3" />
               </button>
@@ -433,7 +433,7 @@ export const CategoriesView: React.FC = () => {
               setCatModalOpen(true);
             }}
             aria-label={`Edit ${cat.name}`}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-white dark:hover:bg-[#242429] hover:text-brand-ink transition"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-white dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -450,57 +450,57 @@ export const CategoriesView: React.FC = () => {
       onTouchCancel={handleTouchEndOnPage}
     >
       {/* Header + Left-Aligned Filter Bar Directly Under Title & Subtitle */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div>
-            <h1 className="hidden lg:block font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Categories
             </h1>
-            <p className="lg:mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Drag to put favorites first — reflected in Quick Entry, Budget, and Bills
-            </p>
-          </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            {categories.length < 15 && (
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {categories.length < 15 && (
+                <button
+                  type="button"
+                  disabled={seedingStarter}
+                  onClick={() => void handleLoadStarterCategories()}
+                  className="hidden sm:inline-flex surface-card min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="btn-label-stack">
+                    <span data-hidden={seedingStarter ? 'true' : undefined}>Starter Pack</span>
+                    <span data-hidden={seedingStarter ? undefined : 'true'}>Loading…</span>
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                disabled={seedingStarter}
-                onClick={() => void handleLoadStarterCategories()}
-                className="surface-card inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
+                onClick={() => {
+                  setEditingGroup(null);
+                  setGroupModalOpen(true);
+                }}
+                className="surface-card inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
               >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span className="btn-label-stack">
-                  <span data-hidden={seedingStarter ? 'true' : undefined}>Starter Pack</span>
-                  <span data-hidden={seedingStarter ? undefined : 'true'}>Loading…</span>
-                </span>
+                <FolderPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <span>Group</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setEditingGroup(null);
-                setGroupModalOpen(true);
-              }}
-              className="surface-card flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F8F7FC] dark:hover:bg-[#1C1C21] transition"
-            >
-              <FolderPlus className="h-4 w-4 shrink-0" />
-              Add Group
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingCat(null);
-                setDefaultGroupId(orderedAllGroups[0]?.id);
-                setDefaultCatType('expense');
-                setCatModalOpen(true);
-              }}
-              className="btn-primary flex-1 sm:flex-initial inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap transition"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              Add Category
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCat(null);
+                  setDefaultGroupId(orderedAllGroups[0]?.id);
+                  setDefaultCatType('expense');
+                  setCatModalOpen(true);
+                }}
+                className="btn-primary inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap transition"
+              >
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <span>Add Category</span>
+              </button>
+            </div>
           </div>
+          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
+            Drag to put favorites first — reflected in Quick Entry, Budget, and Bills
+          </p>
         </div>
 
         {/* Standardized left-aligned filter tabs + Expand/Collapse all */}
@@ -674,7 +674,7 @@ export const CategoriesView: React.FC = () => {
                         >
                           {group.name}
                         </span>
-                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#242429] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#2A2B2E] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
                           {items.length}
                         </span>
                       </div>
@@ -702,7 +702,7 @@ export const CategoriesView: React.FC = () => {
                           disabled={idx === 0}
                           onClick={() => moveGroupByOffset(group.id, -1)}
                           aria-label={`Move ${group.name} group up`}
-                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink disabled:opacity-25 transition"
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
@@ -711,7 +711,7 @@ export const CategoriesView: React.FC = () => {
                           disabled={idx === groupedSections.sections.length - 1}
                           onClick={() => moveGroupByOffset(group.id, 1)}
                           aria-label={`Move ${group.name} group down`}
-                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] hover:text-brand-ink disabled:opacity-25 transition"
+                          className="flex h-7 w-6 items-center justify-center rounded-md text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink disabled:opacity-25 transition"
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
@@ -728,7 +728,7 @@ export const CategoriesView: React.FC = () => {
                           setCatModalOpen(true);
                         }}
                         aria-label={`Add category to ${group.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -742,7 +742,7 @@ export const CategoriesView: React.FC = () => {
                           setGroupModalOpen(true);
                         }}
                         aria-label={`Edit ${group.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -752,7 +752,7 @@ export const CategoriesView: React.FC = () => {
                       type="button"
                       onClick={() => toggleExpand(group.id)}
                       aria-label={isExpanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#242429] transition"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                     >
                       <ChevronDown
                         className={`h-4 w-4 transition-transform duration-150 ${
@@ -792,7 +792,7 @@ export const CategoriesView: React.FC = () => {
                   <span className="truncate text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     Other Categories
                   </span>
-                  <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#242429] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
+                  <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F1F0F6] dark:bg-[#2A2B2E] px-1.5 text-[11px] font-semibold tabular-nums text-[#4E5D6C] dark:text-[#A99EC9]">
                     {groupedSections.ungrouped.length}
                   </span>
                 </div>

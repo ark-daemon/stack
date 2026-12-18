@@ -172,7 +172,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
             open || activeIcon || Boolean(value)
               ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
-              : 'text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+              : 'text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
           } ${className}`}
         >
           <CalendarIcon className="h-4 w-4" />
@@ -187,7 +187,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           className={`flex items-center gap-2.5 text-left rounded-2xl border px-3 py-2 transition disabled:opacity-60 ${
             open
               ? 'border-brand-ink bg-[#E6E6FA]/55 dark:bg-[#21203B]/55 ring-2 ring-brand-ink/20'
-              : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+              : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
           } ${className}`}
         >
           <CalendarIcon className="h-4 w-4 shrink-0 text-[#738291] dark:text-[#6E7E8F]" />
@@ -209,8 +209,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           aria-expanded={open}
           className={`w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border px-3.5 text-left text-sm transition disabled:opacity-60 ${
             open
-              ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[#0E0E11]'
-              : 'border-[#E2E0EC] dark:border-[#26262C] bg-[#F8F7FC] dark:bg-[#0E0E11] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+              ? 'border-brand-ink ring-2 ring-brand-ink/20 bg-white dark:bg-[var(--surface-input)]'
+              : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-[#C5C0DA] dark:hover:border-[#383354]'
           } ${className}`}
         >
           <span className="flex items-center gap-2.5 min-w-0">
@@ -232,7 +232,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                 tabIndex={-1}
                 aria-label="Clear date"
                 onClick={handleClear}
-                className="flex h-6 w-6 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+                className="flex h-6 w-6 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
               >
                 <X className="h-3.5 w-3.5" />
               </span>
@@ -269,7 +269,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                     : {year: prev.year, month: prev.month - 1}
               )
             }
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -277,7 +277,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           <button
             type="button"
             onClick={() => setPickingMonthYear((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+            className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
           >
             <span>
               {pickingMonthYear ? view.year : `${MONTHS[view.month]} ${view.year}`}
@@ -301,7 +301,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                     : {year: prev.year, month: prev.month + 1}
               )
             }
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-[#111820] dark:hover:text-[#F1F5F9] transition"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -322,7 +322,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                   className={`h-9 rounded-xl text-xs font-medium transition ${
                     active
                       ? 'bg-primary text-primary-foreground font-semibold'
-                      : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
+                      : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
                   }`}
                 >
                   {labelMonth}
@@ -360,8 +360,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                         : isToday
                           ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink font-semibold ring-1 ring-brand-ink/35'
                           : cell.inMonth
-                            ? 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21]'
-                            : 'text-[#A0AEBC] dark:text-[#4E4869] hover:bg-[#F1F0F6]/60 dark:hover:bg-[#1C1C21]/60'
+                            ? 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
+                            : 'text-[#A0AEBC] dark:text-[#4E4869] hover:bg-[#F1F0F6]/60 dark:hover:bg-[#2A2B2E]/60'
                     }`}
                   >
                     {cell.day}
@@ -385,7 +385,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             <button
               type="button"
               onClick={() => handleClear()}
-              className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#738291] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#1C1C21] transition"
+              className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#738291] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
             >
               Clear
             </button>

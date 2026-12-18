@@ -64,7 +64,7 @@ export const BreakUiToggle: React.FC<BreakUiToggleProps> = ({mode, onChange}) =>
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[#1C1C21]/95 px-3 py-1 text-[11px] font-medium text-[#111827] dark:text-[#f3f2fa] shadow-md hover:bg-white dark:hover:bg-[#2a2640]"
+          className="rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[var(--surface-elevated)]/95 px-3 py-1 text-[11px] font-medium text-[#111827] dark:text-[#f3f2fa] shadow-md hover:bg-white dark:hover:bg-[#2a2640]"
         >
           UI: {SEGMENTS.find((s) => s.value === mode)?.label ?? 'Live'}
         </button>
@@ -76,7 +76,7 @@ export const BreakUiToggle: React.FC<BreakUiToggleProps> = ({mode, onChange}) =>
     <div
       role="region"
       aria-label="Break-UI fixture switcher"
-      className="fixed bottom-[84px] lg:bottom-2 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-0.75rem)] overflow-x-auto overscroll-x-contain no-scrollbar rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[#1C1C21]/95 p-0.5 shadow-md"
+      className="fixed bottom-[84px] lg:bottom-2 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-0.75rem)] overflow-x-auto overscroll-x-contain no-scrollbar rounded-full border border-black/15 dark:border-white/15 bg-[#e5e7eb]/95 dark:bg-[var(--surface-elevated)]/95 p-0.5 shadow-md"
       style={{fontFamily: 'system-ui, -apple-system, sans-serif'}}
     >
       <div className="inline-flex items-center gap-0.5 whitespace-nowrap">

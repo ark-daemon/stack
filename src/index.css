@@ -350,21 +350,21 @@
 html.dark,
 :root.dark {
   color-scheme: dark;
-  /* Lilac-Tinted Matte Near-Black Dark Surfaces */
-  --surface-canvas: #0B0B0F;
-  --surface-card: #13131A;
-  --surface-elevated: #1B1B24;
-  --surface-recessed: #0F0F15;
-  --surface-input: #171720;
-  --border-subtle: rgba(213, 207, 255, 0.09);
+  /* Achromatic Matte Charcoal Dark Surfaces (Zero Blue Cast) */
+  --surface-canvas: #0E0E0F;
+  --surface-card: #18181A;
+  --surface-elevated: #232426;
+  --surface-recessed: #131314;
+  --surface-input: #202123;
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --border-hairline: var(--border-subtle);
-  --border-strong: rgba(213, 207, 255, 0.15);
-  --divider-inset: rgba(213, 207, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --divider-inset: rgba(255, 255, 255, 0.07);
 
-  /* Dark Mode Text Roles (>= 4.5:1 on #13131A and #1B1B24) */
-  --text-primary: #F4F3FA;
-  --text-secondary: #B4B1C4;
-  --text-muted: #9895A8;
+  /* Dark Mode Text Roles (>= 4.5:1 on #18181A and #232426) */
+  --text-primary: #F2F2F3;
+  --text-secondary: #B3B3B8;
+  --text-muted: #8E8F94;
   --ink-primary: var(--text-primary);
   --ink-secondary: var(--text-secondary);
   --ink-muted: var(--text-muted);
@@ -384,10 +384,10 @@ html.dark,
   --brand-ink-hover: #DDD6FE;
   --brand-track: var(--accent-tint);
 
-  /* Dark Mode Shadows */
+  /* Dark Mode Shadows (Neutral Charcoal) */
   --shadow-card: none;
-  --shadow-hover: 0 4px 14px -4px rgba(6, 5, 14, 0.52);
-  --shadow-elevated: 0 28px 72px -14px rgba(5, 4, 12, 0.76), 0 8px 24px -8px rgba(5, 4, 12, 0.52);
+  --shadow-hover: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 28px 72px -14px rgba(0, 0, 0, 0.72), 0 8px 24px -8px rgba(0, 0, 0, 0.48);
 
   /* Dark Mode Cashflow Semantic Status Roles */
   --cf-pos: #60A5FA;
@@ -483,29 +483,29 @@ html.dark[data-cashflow-palette="teal-coral"] {
 .dark .surface-hero {
   background-color: var(--surface-card);
   background-image: none;
-  border: 1px solid rgba(201, 191, 250, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: none;
 }
 
-/* Pure Matte Lilac-Slate Hero Card — strictly scoped to Overview in Dark Mode */
+/* Achromatic Matte Charcoal Hero Card — strictly scoped to Overview in Dark Mode */
 .dark .surface-hero-overview {
-  background-color: #1B182B;
+  background-color: #1C1C1E;
   background-image: none;
-  border: 1px solid rgba(213, 207, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #F8F7FD;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #F2F2F3;
   --brand-ink: #D5CFFF;
-  --muted-foreground: #BDB5DC;
-  --border: rgba(213, 207, 255, 0.10);
+  --muted-foreground: #9E9FA5;
+  --border: rgba(255, 255, 255, 0.08);
 }
 
 .dark .surface-hero-overview .money-cents {
-  color: #A49DC4;
+  color: #9E9FA5;
   opacity: 1;
 }
 
 .dark .surface-hero-overview .safe-to-spend-lilac .money-cents {
-  color: #B4ACD6;
+  color: #B3B3B8;
   opacity: 1;
 }
 
@@ -527,7 +527,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
   }
 
   .dark .surface-interactive:hover {
-    border-color: rgba(201, 191, 250, 0.24);
+    border-color: rgba(255, 255, 255, 0.16);
     box-shadow: var(--shadow-hover);
   }
 }
@@ -912,9 +912,9 @@ html.dark[data-cashflow-palette="teal-coral"] {
 .dark .btn-primary:disabled,
 .dark .btn-card-action:disabled,
 .dark .filter-pill-compact:disabled {
-  background-color: #1B1B24;
-  color: #7C7A8C;
-  border-color: rgba(213, 207, 255, 0.08);
+  background-color: #232426;
+  color: #7E7F85;
+  border-color: rgba(255, 255, 255, 0.07);
   opacity: 1;
   cursor: not-allowed;
   transform: none;
@@ -983,14 +983,14 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .glass-chrome-top {
-  background: rgba(11, 11, 15, 0.86);
+  background: rgba(14, 14, 15, 0.88);
   border-bottom-color: var(--border-subtle);
 }
 
 .dark .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(11, 11, 15, 0.94);
+  background: rgba(14, 14, 15, 0.95);
   border-bottom-color: var(--border-strong);
-  box-shadow: 0 8px 24px -14px rgba(5, 4, 12, 0.72);
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
 }
 
 /* Subtle frosted-glass floating mobile dock capsule */
@@ -1006,11 +1006,11 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .glass-dock-pill {
-  background: rgba(19, 19, 26, 0.92);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
-  border: 1px solid var(--border-subtle);
-  box-shadow: 0 12px 28px -10px rgba(5, 4, 12, 0.78);
+  background: rgba(24, 24, 26, 0.94);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.78);
 }
 
 /* Matte Soft Lilac circular '+' trigger matching primary brand CTAs in both themes */
@@ -1049,8 +1049,8 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .glass-pill-chip {
-  background: #1B1B20;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #232426;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.55);
 }
 
@@ -1086,9 +1086,9 @@ html.dark[data-cashflow-palette="teal-coral"] {
 .dark .glass-dock-scrim {
   background: linear-gradient(
     to top,
-    rgba(11, 11, 15, 0.98) 0%,
-    rgba(11, 11, 15, 0.85) 52%,
-    rgba(11, 11, 15, 0) 100%
+    rgba(14, 14, 15, 0.98) 0%,
+    rgba(14, 14, 15, 0.85) 52%,
+    rgba(14, 14, 15, 0) 100%
   );
 }
 
@@ -1102,7 +1102,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
 .dark .glass-sheet {
   box-shadow:
     var(--shadow-elevated),
-    inset 0 1px 0 rgba(213, 207, 255, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 /* Materialized modal backdrop (avoid per-frame backdrop-filter re-blur during 1:1 touch drags on coarse pointers) */
@@ -1121,7 +1121,7 @@ html.dark[data-cashflow-palette="teal-coral"] {
 }
 
 .dark .glass-backdrop {
-  background: rgba(5, 4, 10, 0.64);
+  background: rgba(0, 0, 0, 0.68);
 }
 
 /* Preserve snappy asymmetric 100ms press-in timing even when buttons also use Tailwind utility transitions */
@@ -1158,9 +1158,9 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
 
 [data-sonner-toaster].stakd-toaster[data-sonner-theme="dark"] {
   --normal-bg: var(--surface-elevated);
-  --normal-bg-hover: #22222E;
+  --normal-bg-hover: #2A2B2E;
   --normal-border: var(--border-strong);
-  --normal-border-hover: rgba(213, 207, 255, 0.24);
+  --normal-border-hover: rgba(255, 255, 255, 0.20);
   --normal-text: var(--text-primary);
 }
 
@@ -1185,8 +1185,8 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
 
 [data-sonner-toaster].stakd-toaster[data-sonner-theme="dark"] [data-sonner-toast][data-styled="true"] {
   box-shadow:
-    0 18px 42px -10px rgba(5, 4, 12, 0.68),
-    inset 0 1px 0 rgba(213, 207, 255, 0.08);
+    0 18px 42px -10px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 [data-sonner-toaster].stakd-toaster [data-sonner-toast][data-styled="true"] [data-title] {
