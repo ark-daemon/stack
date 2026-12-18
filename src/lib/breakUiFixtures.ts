@@ -109,6 +109,26 @@ export function writeBreakUiModeToUrl(mode: BreakUiMode | null): void {
   window.history.replaceState({}, '', url.pathname + url.search + url.hash);
 }
 
+export function readPublicDemoFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('preview') === 'demo';
+}
+
+export function writePublicDemoToUrl(enabled: boolean, options?: {openSignIn?: boolean}): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (enabled) {
+    url.searchParams.set('preview', 'demo');
+    url.searchParams.delete('view');
+  } else {
+    url.searchParams.delete('preview');
+    if (options?.openSignIn) {
+      url.searchParams.set('view', 'signin');
+    }
+  }
+  window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+}
+
 function isoWithDayOffset(dayOffset: number): string {
   const d = new Date();
   d.setDate(d.getDate() + dayOffset);

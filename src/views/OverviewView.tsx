@@ -147,6 +147,7 @@ interface OverviewViewProps {
     currency?: CurrencyCode;
   }) => void;
   onEditTransaction: (tx: Transaction) => void;
+  onViewReceipt?: (tx: Transaction) => void;
   onOpenAddHolding: () => void;
   onOpenPaydaySplit?: () => void;
   onOpenManageRoutines?: () => void;
@@ -169,6 +170,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onOpenAddTransaction,
   onEditTransaction,
+  onViewReceipt,
   onOpenPaydaySplit,
   onOpenManageRoutines,
   onStartTour,
@@ -1289,6 +1291,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           onSelect={onEditTransaction}
                           onActionClick={(_e, rowTx) => onEditTransaction(rowTx)}
                           actionAriaLabel={`Edit ${tx.merchant}`}
+                          onViewReceipt={onViewReceipt}
                         />
                       );
                     })}

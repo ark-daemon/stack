@@ -16,6 +16,7 @@ import {
   EyeOff,
   FileJson,
   FileSpreadsheet,
+  Image as ImageIcon,
   Keyboard,
   Layers,
   LayoutGrid,
@@ -27,6 +28,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Scale,
   Share,
   Coins,
@@ -62,6 +64,9 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {isSpaceInviteExpired, useFinance} from '../context/FinanceContext';
+import {getDaysRemainingInTrash} from '../lib/recentlyDeleted';
+import {computeReceiptStorageSummary, formatReceiptBytes} from '../lib/receiptImage';
+import {hapticSuccess, hapticTap} from '../lib/haptics';
 import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
@@ -229,6 +234,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     pockets,
     categories,
     transactions,
+    deletedTransactions,
     recurringItems,
     goals,
     sharedAccounts,
@@ -261,15 +267,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     renameTogetherSpace,
     leaveTogetherSpace,
     deleteMyAccount,
+    restoreTransaction,
+    permanentlyDeleteTransaction,
+    emptyRecentlyDeleted,
+    clearReceiptsOlderThanOneYear,
     seedSampleData,
     clearAllData,
     signOutUser,
+    signOutAllDevices,
+    isPublicDemo,
   } = useFinance();
   const [cashflowPalette, setCashflowPalette] = useCashflowPalette();
   const prefersReduced = useReducedMotion();
 
   const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
   const [openPersonalSection, setOpenPersonalSection] = useState<PersonalSectionKey | null>(null);
+  const [emptyTrashOpen, setEmptyTrashOpen] = useState(false);
+  const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
+  const [clearOldReceiptsOpen, setClearOldReceiptsOpen] = useState(false);
+  const [clearingOldReceipts, setClearingOldReceipts] = useState(false);
+  const [signOutAllOpen, setSignOutAllOpen] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
+  const receiptStorage = useMemo(
+    () => computeReceiptStorageSummary(transactions, deletedTransactions),
+    [transactions, deletedTransactions]
+  );
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -986,7 +1008,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (res.ok) {
         setDeleteAccountOpen(false);
         setDeleteConfirmInput('');
-        toast('Your account and personal data have been permanently deleted.');
+        toast('Account and all data permanently deleted');
       } else {
         setDeleteAccountError(res.error || 'Could not delete account right now.');
       }
@@ -2661,11 +2683,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </SettingsAccordionCard>
 
-          {/* 4. Import, Export & Data Portability */}
+          {/* 4. Data & Privacy: Import, Export, Recently Deleted & Danger Zone */}
           <SettingsAccordionCard
             id="data"
-            title="Import, Export & Backup"
-            subtitle={`${exportTransactions.length} ${exportTransactions.length === 1 ? 'transaction' : 'transactions'} · ${exportAccounts.length} ${exportAccounts.length === 1 ? 'account' : 'accounts'} matched (${resolvedExportBounds.label})`}
+            title="Data & Privacy"
+            subtitle={`Backup (${exportTransactions.length} entries) · ${
+              deletedTransactions.length > 0
+                ? `${deletedTransactions.length} recently deleted`
+                : 'Recently Deleted empty'
+            }`}
             icon={Download}
             open={openPersonalSection === 'data'}
             onToggle={togglePersonalSection}
@@ -2896,6 +2922,162 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
+            {/* Receipt Storage Meter & Optional 1-Year Cleanup */}
+            <div
+              data-settings-receipt-storage
+              className="surface-recessed rounded-2xl p-3.5 sm:p-4 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon className="h-3.5 w-3.5 text-brand-ink shrink-0" />
+                    <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                      Receipt storage
+                    </p>
+                  </div>
+                  <p
+                    data-settings-receipt-summary
+                    className="mt-0.5 text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#C4C4CC]"
+                  >
+                    {receiptStorage.count}{' '}
+                    {receiptStorage.count === 1 ? 'photo' : 'photos'} ·{' '}
+                    {formatReceiptBytes(receiptStorage.totalBytes)} used
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5B586B] dark:text-[#9A9AA3]">
+                    Photos are compressed on your device and kept private to your account or shared space.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-clear-old-receipts-btn
+                  disabled={receiptStorage.olderThanOneYearCount === 0 || clearingOldReceipts}
+                  onClick={() => {
+                    hapticTap();
+                    setClearOldReceiptsOpen(true);
+                  }}
+                  className="min-h-[34px] shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 disabled:opacity-50 disabled:cursor-not-allowed transition whitespace-nowrap"
+                >
+                  <span>Clear photos older than 1 year</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Recently Deleted (30-Day Undo Bin) */}
+            <div
+              data-settings-recently-deleted
+              className="surface-recessed rounded-2xl p-3.5 sm:p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                      Recently Deleted
+                    </p>
+                    <span className="rounded-full bg-white dark:bg-[var(--surface-card)] border border-[#E2E0EC] dark:border-white/[0.08] px-2 py-px text-[10px] font-semibold tabular-nums text-[#5B586B] dark:text-[#B3B3B8]">
+                      {deletedTransactions.length}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#5B586B] dark:text-[#9A9AA3]">
+                    Deleted transactions stay here for 30 days so you can restore them with exact balance recovery.
+                  </p>
+                </div>
+
+                {deletedTransactions.length > 0 && (
+                  <button
+                    type="button"
+                    data-empty-trash-btn
+                    onClick={() => {
+                      hapticTap();
+                      setEmptyTrashOpen(true);
+                    }}
+                    className="min-h-[34px] shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-2.5 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition whitespace-nowrap"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Empty trash</span>
+                  </button>
+                )}
+              </div>
+
+              {deletedTransactions.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[#DCD8EA] dark:border-white/[0.08] bg-white/70 dark:bg-[var(--surface-card)]/60 px-3 py-3 text-center text-xs text-[#686578] dark:text-[#8E8F94]">
+                  No deleted transactions in the last 30 days.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto overscroll-contain pr-0.5">
+                  {deletedTransactions.map((tx) => {
+                    const daysLeft = getDaysRemainingInTrash(tx.deletedAt);
+                    const busy = trashBusyId === tx.id;
+                    return (
+                      <div
+                        key={tx.id}
+                        data-deleted-tx-row={tx.id}
+                        className="rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="truncate text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                              {tx.merchant || tx.categoryName}
+                            </p>
+                            <span className="shrink-0 rounded-full bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] px-1.5 py-px text-[10px] font-medium tabular-nums text-[#5B586B] dark:text-[#B3B3B8]">
+                              {daysLeft}d left
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] tabular-nums text-[#686578] dark:text-[#8E8F94]">
+                            {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : ''}
+                            {formatCurrency(tx.amount, tx.currency ?? currency)}
+                            {tx.accountName ? ` · ${tx.accountName}` : ''} · {tx.date}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            data-restore-deleted-tx={tx.id}
+                            disabled={busy}
+                            onClick={async () => {
+                              setTrashBusyId(tx.id);
+                              try {
+                                await restoreTransaction(tx);
+                                hapticSuccess();
+                                toast.success(`Restored "${tx.merchant || tx.categoryName}"`);
+                              } finally {
+                                setTrashBusyId(null);
+                              }
+                            }}
+                            className="min-h-[34px] inline-flex items-center gap-1 rounded-xl bg-accent px-2.5 text-[11px] font-semibold text-brand-ink hover:opacity-90 disabled:opacity-50 transition"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-purge-deleted-tx={tx.id}
+                            disabled={busy}
+                            onClick={async () => {
+                              setTrashBusyId(tx.id);
+                              try {
+                                await permanentlyDeleteTransaction(tx.id);
+                                hapticTap();
+                                toast(`Permanently removed "${tx.merchant || tx.categoryName}"`);
+                              } finally {
+                                setTrashBusyId(null);
+                              }
+                            }}
+                            aria-label={`Delete ${tx.merchant || tx.categoryName} permanently`}
+                            className="min-h-[34px] inline-flex items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-[11px] font-medium text-[#686578] dark:text-[#9A9AA3] hover:text-[#C84050] dark:hover:text-[#F87D8A] hover:border-[#C84050]/35 disabled:opacity-50 transition"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span className="sm:hidden">Delete</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="pt-3 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
               {import.meta.env.DEV && (
                 <button
@@ -2951,23 +3133,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             open={openPersonalSection === 'account'}
             onToggle={togglePersonalSection}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
-                  {profile?.displayName || 'Your Workspace'}
-                </p>
-                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
-                  {user?.email || 'Google Account'} · Real-time cloud sync active
-                </p>
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] truncate">
+                    {profile?.displayName || 'Your Workspace'}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6] truncate">
+                    {isPublicDemo
+                      ? 'Demo preview · Sign in to sync across devices'
+                      : `${user?.email || 'Google Account'} · Automatic cloud sync active`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-settings-sign-out
+                    onClick={() => void signOutUser()}
+                    className="min-h-[40px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Sign Out</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-settings-sign-out-all
+                    onClick={() => {
+                      hapticTap();
+                      setSignOutAllOpen(true);
+                    }}
+                    className="min-h-[40px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-medium text-[#5B586B] dark:text-[#B3B3B8] hover:text-[#111820] dark:hover:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
+                  >
+                    <span>Sign out of all devices</span>
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={signOutUser}
-                className="min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap shrink-0"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
+              <p className="text-[11px] text-[#686578] dark:text-[#8E8F94]">
+                Sign Out only logs out this device so your phone stays signed in.
+              </p>
             </div>
 
             <div className="pt-3.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] space-y-2">
@@ -3009,7 +3212,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     Danger Zone
                   </p>
                   <p className="mt-0.5 text-[11px] sm:text-xs text-[#6B333C] dark:text-[#E5B4BB] leading-relaxed">
-                    Permanently delete your account, wallets, transactions, budgets, goals, portfolio positions, and shared space membership.
+                    Permanently erase your transactions, wallets, budgets, goals, uploaded receipt photos, shared space memberships, and account login.
                   </p>
                 </div>
               </div>
@@ -3040,6 +3243,145 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </Suspense>
           )}
 
+          {/* Clear Receipts Older Than 1 Year Confirmation Dialog (Centered Dialog) */}
+          <SheetModal
+            open={clearOldReceiptsOpen}
+            mobileLayout="dialog"
+            maxWidthClass="sm:max-w-sm"
+            onClose={() => {
+              if (!clearingOldReceipts) setClearOldReceiptsOpen(false);
+            }}
+            title="Clear old receipt photos?"
+            subtitle={`Removes ${receiptStorage.olderThanOneYearCount} ${
+              receiptStorage.olderThanOneYearCount === 1 ? 'photo' : 'photos'
+            } (${formatReceiptBytes(receiptStorage.olderThanOneYearBytes)}) from entries older than 1 year.`}
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={clearingOldReceipts}
+                  onClick={() => setClearOldReceiptsOpen(false)}
+                  className="min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-confirm-clear-old-receipts
+                  disabled={clearingOldReceipts}
+                  onClick={async () => {
+                    setClearingOldReceipts(true);
+                    try {
+                      const res = await clearReceiptsOlderThanOneYear();
+                      hapticSuccess();
+                      setClearOldReceiptsOpen(false);
+                      toast.success(
+                        `Cleared ${res.clearedCount} old ${
+                          res.clearedCount === 1 ? 'photo' : 'photos'
+                        } (${formatReceiptBytes(res.freedBytes)})`
+                      );
+                    } finally {
+                      setClearingOldReceipts(false);
+                    }
+                  }}
+                  className="min-h-[40px] rounded-xl bg-[#C84050] px-4 text-xs font-semibold text-white hover:bg-[#B23645] disabled:opacity-60 transition"
+                >
+                  {clearingOldReceipts ? 'Clearing…' : 'Clear old photos'}
+                </button>
+              </div>
+            }
+          >
+            <p className="text-xs text-[#5B586B] dark:text-[#B3B3B8] leading-relaxed">
+              Your transactions, notes, and wallet balances stay completely untouched. Only the old photo files are deleted.
+            </p>
+          </SheetModal>
+
+          {/* Empty Recently Deleted Confirmation Dialog (Centered Dialog, zero drag physics) */}
+          <SheetModal
+            open={emptyTrashOpen}
+            mobileLayout="dialog"
+            maxWidthClass="sm:max-w-sm"
+            onClose={() => setEmptyTrashOpen(false)}
+            title="Empty Recently Deleted?"
+            subtitle={`This permanently removes ${deletedTransactions.length} ${
+              deletedTransactions.length === 1 ? 'deleted entry' : 'deleted entries'
+            }. Wallet balances will not change.`}
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEmptyTrashOpen(false)}
+                  className="min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-confirm-empty-trash
+                  onClick={async () => {
+                    await emptyRecentlyDeleted();
+                    hapticSuccess();
+                    setEmptyTrashOpen(false);
+                    toast('Emptied Recently Deleted');
+                  }}
+                  className="min-h-[40px] rounded-xl bg-[#C84050] px-4 text-xs font-semibold text-white hover:bg-[#B23645] transition"
+                >
+                  Empty Trash
+                </button>
+              </div>
+            }
+          >
+            <p className="text-xs text-[#5B586B] dark:text-[#B3B3B8] leading-relaxed">
+              Once emptied, these transactions cannot be restored from Settings.
+            </p>
+          </SheetModal>
+
+          {/* Sign Out of All Devices Confirmation Dialog (Centered Dialog) */}
+          <SheetModal
+            open={signOutAllOpen}
+            mobileLayout="dialog"
+            maxWidthClass="sm:max-w-sm"
+            onClose={() => {
+              if (!signingOutAll) setSignOutAllOpen(false);
+            }}
+            title="Sign out of all devices?"
+            subtitle="Revokes active Stakd sessions on every phone, tablet, and browser signed into this account."
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={signingOutAll}
+                  onClick={() => setSignOutAllOpen(false)}
+                  className="min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-xs font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-confirm-sign-out-all
+                  disabled={signingOutAll}
+                  onClick={async () => {
+                    setSigningOutAll(true);
+                    try {
+                      await signOutAllDevices();
+                      setSignOutAllOpen(false);
+                      toast('Signed out of all devices');
+                    } finally {
+                      setSigningOutAll(false);
+                    }
+                  }}
+                  className="min-h-[40px] rounded-xl bg-[#C84050] px-4 text-xs font-semibold text-white hover:bg-[#B23645] disabled:opacity-60 transition"
+                >
+                  {signingOutAll ? 'Signing out…' : 'Sign out everywhere'}
+                </button>
+              </div>
+            }
+          >
+            <p className="text-xs text-[#5B586B] dark:text-[#B3B3B8] leading-relaxed">
+              Your saved data stays safely synced in the cloud—you will just need to sign back in on each device.
+            </p>
+          </SheetModal>
+
           {/* Delete Account Confirmation Modal */}
           <SheetModal
             open={deleteAccountOpen}
@@ -3058,13 +3400,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="space-y-4">
               <div className="rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 bg-[#FCEEEF]/70 dark:bg-[#32171D]/60 p-3.5 space-y-2 text-xs text-[#5E232B] dark:text-[#F2C3CA]">
                 <p className="font-semibold text-[#C84050] dark:text-[#F87D8A]">
-                  The following data will be permanently deleted:
+                  The following will be permanently erased:
                 </p>
                 <ul className="list-disc pl-4 space-y-1 leading-relaxed">
-                  <li>All personal wallets, savings pockets, and reconciliation history</li>
-                  <li>All transactions, scheduled bills, 1-tap routines, and category groups</li>
-                  <li>All budgets, savings goals, portfolio positions, and Track More records</li>
-                  <li>Your membership in shared spaces (and any spaces you solely own)</li>
+                  <li>All transactions, notes, recurring bills, and 1-tap routines</li>
+                  <li>All wallets, savings pockets, budgets, goals, and portfolio positions</li>
+                  <li>All uploaded receipt photos in private cloud storage and on this device</li>
+                  <li>Your shared space memberships (and any spaces where you are the sole member)</li>
+                  <li>Your Stakd account login and notification preferences</li>
                 </ul>
               </div>
 

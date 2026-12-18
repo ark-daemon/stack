@@ -1600,8 +1600,43 @@ export async function manageSpaceInviteRpc(params: {
   };
 }
 
-export async function deleteMyAccountRpc(): Promise<{ok: boolean; usedFallback?: boolean; error?: string}> {
+export async function deleteMyAccountRpc(): Promise<{
+  ok: boolean;
+  usedFallback?: boolean;
+  deletedReceipts?: number;
+  error?: string;
+}> {
   const client = requireClient();
+
+  // 1. Primary path: hardened `delete-account` Edge Function (wipes Storage receipts + DB + Auth user)
+  try {
+    const {data: fnData, error: fnError} = await client.functions.invoke('delete-account', {
+      method: 'POST',
+    });
+    if (!fnError) {
+      const parsed = (fnData ?? {ok: true}) as {
+        ok?: boolean;
+        deletedReceipts?: number;
+        error?: string;
+      };
+      if (parsed.ok !== false) {
+        return {ok: true, deletedReceipts: parsed.deletedReceipts ?? 0};
+      }
+      return {ok: false, error: parsed.error || 'Could not delete account right now.'};
+    }
+    const fnMsg = String(fnError.message || '').toLowerCase();
+    const fnMissing =
+      fnMsg.includes('not found') ||
+      fnMsg.includes('404') ||
+      fnMsg.includes('failed to send a request to the edge function');
+    if (!fnMissing) {
+      return {ok: false, error: fnError.message || 'Could not delete account right now.'};
+    }
+  } catch {
+    // Fall through to legacy SQL RPC / client cleanup if Edge Function is not yet deployed
+  }
+
+  // 2. Fallback path: legacy SQL RPC `delete_my_account`
   const {data, error} = await client.rpc('delete_my_account');
   if (error) {
     const msg = String(error.message || '').toLowerCase();

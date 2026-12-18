@@ -111,7 +111,9 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
       setCategoryId(editing.categoryId);
       setAccountId(editing.accountId ?? '');
       setStatus(editing.status);
-      setPaymentHandling(editing.paymentHandling ?? 'manual');
+      const resolvedAuto =
+        typeof editing.autoLog === 'boolean' ? editing.autoLog : editing.paymentHandling === 'auto';
+      setPaymentHandling(resolvedAuto ? 'auto' : 'manual');
       setStartLater(Boolean(editing.startDate));
       setStartDate(editing.startDate ?? '');
       setEndCondition(editing.endCondition ?? 'forever');
@@ -185,6 +187,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           accountId: acc?.id ?? card?.id ?? '',
           accountName: acc?.name ?? card?.name ?? '',
           status,
+          autoLog: paymentHandling === 'auto',
           paymentHandling,
           startDate: resolvedStartDate,
           endCondition,
@@ -406,41 +409,41 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
           </div>
         </div>
 
-        {/* Payment Handling: Auto-deduct vs Manual mark */}
+        {/* Opt-In Auto-Log on Due Date (Default OFF) */}
         <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-3 space-y-2">
-          <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
-            Payment Handling
-          </span>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(
-              [
-                {id: 'auto', label: 'Auto-deduct'},
-                {id: 'manual', label: 'Manual mark'},
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={isReadOnly}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setPaymentHandling(opt.id);
-                }}
-                className={`min-h-[36px] rounded-xl border text-xs font-semibold transition ${
-                  paymentHandling === opt.id
-                    ? 'border-brand-ink bg-[#EFEBFD] dark:bg-[#231B42] text-brand-ink'
-                    : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#9AA8B6]'
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                Auto-log on due date
+              </p>
+              <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                {paymentHandling === 'auto'
+                  ? 'Logs once automatically when due (idempotent, with Undo).'
+                  : 'Default OFF. Appears in Due Soon until you tap Mark Paid.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              data-recurring-autolog-toggle
+              aria-checked={paymentHandling === 'auto'}
+              aria-label="Auto-log on due date"
+              disabled={isReadOnly}
+              onClick={() => {
+                triggerHaptic('selection');
+                setPaymentHandling((prev) => (prev === 'auto' ? 'manual' : 'auto'));
+              }}
+              className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-1 transition-colors ${
+                paymentHandling === 'auto' ? 'bg-brand-track' : 'bg-[#D2CFE0] dark:bg-[#2A2A30]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#141224] transition-transform duration-150 ease-[var(--ease-out)] ${
+                  paymentHandling === 'auto' ? 'translate-x-4' : 'translate-x-0'
                 }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+              />
+            </button>
           </div>
-          <p className="text-[11px] text-[#738291] dark:text-[#8A99A8]">
-            {paymentHandling === 'auto'
-              ? 'stakd logs and deducts this automatically on the due date (with 1-tap Undo).'
-              : 'Appears in Due Soon & Notifications until you tap Mark Paid.'}
-          </p>
         </div>
 
         {/* Start Later Toggle */}

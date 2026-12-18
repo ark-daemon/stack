@@ -176,6 +176,7 @@ export type NavTab =
   | 'loans'
   | 'receivables'
   | 'insurance'
+  | 'more'
   | 'settings';
 
 export interface UserProfile {
@@ -308,6 +309,12 @@ export interface Transaction {
   scope?: 'mine' | 'together';
   spaceId?: string;
   memberIds?: string[];
+  /** Optional single receipt photo attachment metadata (stored in Supabase Storage or local IndexedDB). */
+  receiptPath?: string;
+  receiptBytes?: number;
+  receiptMime?: string;
+  /** Soft-delete tombstone ISO timestamp (kept for 30 days in Settings -> Recently Deleted). */
+  deletedAt?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -327,6 +334,10 @@ export interface RecurringItem {
   accountName?: string;
   status: 'active' | 'paused';
   lastPaidDate?: string;
+  /** Opt-in per-recurring auto-log on due date (strictly false by default). */
+  autoLog?: boolean;
+  /** Deterministic cycle guard (YYYY-MM-DD of the last due date auto-logged). */
+  lastAutoLoggedDueDate?: string;
   paymentHandling?: RecurringPaymentHandling;
   startDate?: string; // YYYY-MM-DD
   endCondition?: RecurringEndCondition;
@@ -340,6 +351,12 @@ export interface RecurringItem {
   scope?: 'mine' | 'together';
   spaceId?: string;
   memberIds?: string[];
+  /** Optional single receipt photo attachment metadata (stored in Supabase Storage or local IndexedDB). */
+  receiptPath?: string;
+  receiptBytes?: number;
+  receiptMime?: string;
+  /** Soft-delete tombstone ISO timestamp (kept for 30 days in Settings -> Recently Deleted). */
+  deletedAt?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -361,6 +378,12 @@ export interface Goal {
   scope?: 'mine' | 'together';
   spaceId?: string;
   memberIds?: string[];
+  /** Optional single receipt photo attachment metadata (stored in Supabase Storage or local IndexedDB). */
+  receiptPath?: string;
+  receiptBytes?: number;
+  receiptMime?: string;
+  /** Soft-delete tombstone ISO timestamp (kept for 30 days in Settings -> Recently Deleted). */
+  deletedAt?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

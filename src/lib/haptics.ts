@@ -1,13 +1,14 @@
-export type HapticKind = 'selection' | 'impact' | 'success' | 'warning' | 'error';
+export type HapticKind = 'selection' | 'impact' | 'success' | 'warning' | 'error' | 'dismiss';
 
 const LOCAL_HAPTICS_KEY = 'stakd_haptics_enabled';
 
 const HAPTIC_PATTERNS: Record<HapticKind, number | number[]> = {
-  selection: 6,
+  selection: 8,
   impact: 10,
-  success: [8, 36, 12],
-  warning: [12, 30, 10],
-  error: [14, 28, 14],
+  dismiss: 10,
+  success: [12, 30, 16],
+  warning: [16, 32, 16],
+  error: [25, 40, 25],
 };
 
 let cachedHapticsEnabled: boolean | null = null;
@@ -93,4 +94,24 @@ export function triggerHaptic(kind: HapticKind = 'selection') {
   } catch {
     // Ignore browser autoplay / gesture-gate vibration errors
   }
+}
+
+/** 8ms micro-tap for 1-tap routine/habit chips and tag toggles. */
+export function hapticTap(): void {
+  triggerHaptic('selection');
+}
+
+/** [12, 30, 16]ms confirmation pulse for saving an entry or completing a recurring log. */
+export function hapticSuccess(): void {
+  triggerHaptic('success');
+}
+
+/** 10ms subtle detent for swipe-down sheet dismissal. */
+export function hapticDismiss(): void {
+  triggerHaptic('dismiss');
+}
+
+/** [25, 40, 25]ms alert pulse for invalid form input or failed actions. */
+export function hapticError(): void {
+  triggerHaptic('error');
 }

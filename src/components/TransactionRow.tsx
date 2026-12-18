@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ArrowLeftRight,
   Gift,
+  Image as ImageIcon,
   MoreVertical,
   Scale,
   StickyNote,
@@ -52,6 +53,7 @@ export interface TransactionRowProps {
   actionHasMenu?: boolean;
   onTagClick?: (tag: string) => void;
   onToggleNotePreview?: () => void;
+  onViewReceipt?: (tx: Transaction) => void;
 }
 
 const HighlightTokens: React.FC<{text: string; tokens?: string[]}> = React.memo(
@@ -107,6 +109,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     actionHasMenu = false,
     onTagClick,
     onToggleNotePreview,
+    onViewReceipt,
   }) => {
     const tone = category ? CATEGORY_COLOR_META[category.color] : CATEGORY_COLOR_META.slate;
     const txCurr = tx.currency ?? currency;
@@ -132,6 +135,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
       : formatShortDate(tx.date);
 
     const hasNote = Boolean(tx.note && tx.note.trim().length > 0);
+    const hasReceipt = Boolean(tx.receiptPath && tx.receiptPath.trim().length > 0);
     const txTags = (tx.tags ?? []).filter(Boolean);
     const visibleTags = txTags.slice(0, 2);
     const overflowTags = Math.max(0, txTags.length - 2);
@@ -214,13 +218,33 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                 >
                   <HighlightTokens text={tx.merchant} tokens={queryTokens} />
                 </p>
-                {hasNote && (
-                  <span
-                    title={tx.note}
-                    data-tx-note-icon={tx.id}
-                    className="shrink-0 text-[#738291] dark:text-[#8E8F94]"
-                  >
-                    <StickyNote className="h-3 w-3" />
+                {(hasNote || hasReceipt) && (
+                  <span data-no-swipe="true" className="inline-flex items-center gap-1 shrink-0">
+                    {hasNote && (
+                      <span
+                        title={tx.note}
+                        data-tx-note-icon={tx.id}
+                        className="inline-flex h-4 w-4 items-center justify-center text-[#738291] dark:text-[#8E8F94]"
+                      >
+                        <StickyNote className="h-[13px] w-[13px]" />
+                      </span>
+                    )}
+                    {hasReceipt && (
+                      <button
+                        type="button"
+                        aria-label={`View receipt for ${tx.merchant}`}
+                        title="View receipt photo"
+                        data-tx-receipt-icon={tx.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerHaptic('selection');
+                          onViewReceipt?.(tx);
+                        }}
+                        className="inline-flex h-4 w-4 items-center justify-center rounded text-[#738291] dark:text-[#8E8F94] hover:text-brand-ink transition-colors"
+                      >
+                        <ImageIcon className="h-[13px] w-[13px]" />
+                      </button>
+                    )}
                   </span>
                 )}
                 {isReconciliation && (
@@ -274,38 +298,60 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                     </span>
                   )}
 
-                  {hasNote && (
-                    <span data-no-swipe="true" className="relative inline-flex shrink-0">
-                      <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
-                        {onToggleNotePreview ? (
+                  {(hasNote || hasReceipt) && (
+                    <span data-no-swipe="true" className="inline-flex items-center gap-1 shrink-0">
+                      {hasNote && (
+                        <span className="relative inline-flex shrink-0">
+                          <Tooltip label={tx.note} disabled={notePreviewOpen} side="top">
+                            {onToggleNotePreview ? (
+                              <button
+                                type="button"
+                                aria-label="Preview note"
+                                aria-expanded={notePreviewOpen}
+                                data-note-trigger={tx.id}
+                                data-tx-note-icon={tx.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  triggerHaptic('selection');
+                                  onToggleNotePreview();
+                                }}
+                                className={`flex h-5 w-5 items-center justify-center rounded-md ${
+                                  notePreviewOpen
+                                    ? 'bg-accent text-brand-ink'
+                                    : 'text-[#738291] dark:text-[#8E8F94] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[var(--surface-elevated)]'
+                                }`}
+                              >
+                                <StickyNote className="h-[13px] w-[13px]" />
+                              </button>
+                            ) : (
+                              <span
+                                data-tx-note-icon={tx.id}
+                                className="inline-flex h-4 w-4 items-center justify-center text-[#738291] dark:text-[#8E8F94]"
+                              >
+                                <StickyNote className="h-[13px] w-[13px]" />
+                              </span>
+                            )}
+                          </Tooltip>
+                        </span>
+                      )}
+
+                      {hasReceipt && (
+                        <Tooltip label="View receipt photo" side="top">
                           <button
                             type="button"
-                            aria-label="Preview note"
-                            aria-expanded={notePreviewOpen}
-                            data-note-trigger={tx.id}
-                            data-tx-note-icon={tx.id}
+                            aria-label={`View receipt for ${tx.merchant}`}
+                            data-tx-receipt-icon={tx.id}
                             onClick={(e) => {
                               e.stopPropagation();
                               triggerHaptic('selection');
-                              onToggleNotePreview();
+                              onViewReceipt?.(tx);
                             }}
-                            className={`flex h-5 w-5 items-center justify-center rounded-md ${
-                              notePreviewOpen
-                                ? 'bg-accent text-brand-ink'
-                                : 'text-[#738291] dark:text-[#8E8F94] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[var(--surface-elevated)]'
-                            }`}
+                            className="flex h-5 w-5 items-center justify-center rounded-md text-[#738291] dark:text-[#8E8F94] hover:bg-[#EFEBFD] hover:text-brand-ink dark:hover:bg-[var(--surface-elevated)] transition-colors"
                           >
-                            <StickyNote className="h-3.5 w-3.5" />
+                            <ImageIcon className="h-[13px] w-[13px]" />
                           </button>
-                        ) : (
-                          <span
-                            data-tx-note-icon={tx.id}
-                            className="inline-flex h-4 w-4 items-center justify-center text-[#738291] dark:text-[#8E8F94]"
-                          >
-                            <StickyNote className="h-3.5 w-3.5" />
-                          </span>
-                        )}
-                      </Tooltip>
+                        </Tooltip>
+                      )}
                     </span>
                   )}
                 </div>

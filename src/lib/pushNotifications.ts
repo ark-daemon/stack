@@ -94,6 +94,21 @@ export async function getPushStatus(): Promise<PushStatus> {
   };
 }
 
+export async function unregisterBrowserPushSubscription(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || !('pushManager' in reg)) return false;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return false;
+    return await sub.unsubscribe();
+  } catch {
+    return false;
+  }
+}
+
 export async function sendLocalSystemNotification(
   title: string,
   body: string,

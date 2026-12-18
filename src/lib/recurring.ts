@@ -245,3 +245,70 @@ export function findMatchingRecurringItem(
     }) ?? null
   );
 }
+
+/**
+ * Returns true strictly when a recurring item has opted into Auto-log on due date.
+ * Default is always false unless explicitly enabled by the user.
+ */
+export function isAutoLogEnabled(
+  item: Pick<RecurringItem, 'autoLog' | 'paymentHandling'>
+): boolean {
+  if (typeof item.autoLog === 'boolean') return item.autoLog;
+  return item.paymentHandling === 'auto';
+}
+
+/**
+ * Deterministic idempotency key for a single recurring schedule cycle (item + due date).
+ */
+export function getRecurringCycleKey(itemId: string, dueDate: string): string {
+  return `${itemId}::${dueDate}`;
+}
+
+/**
+ * Pure, idempotent catch-up selector: returns active opt-in recurring items whose
+ * due date is today or newly passed and have NOT been logged yet for that cycle.
+ */
+export function selectDueAutoLogItems(opts: {
+  items: RecurringItem[];
+  ownerId: string;
+  todayISO?: string;
+  processedCycleKeys?: ReadonlySet<string>;
+}): RecurringItem[] {
+  const {items, ownerId, todayISO = getTodayISO(), processedCycleKeys} = opts;
+  const due: RecurringItem[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const item of items) {
+    if (item.status !== 'active') continue;
+    if (!isAutoLogEnabled(item)) continue;
+    if (item.ownerId !== ownerId) continue;
+    if (item.startDate && item.startDate > todayISO) continue;
+    if (item.nextDueDate > todayISO) continue;
+    if (isRecurringCompleted(item)) continue;
+    if (item.lastAutoLoggedDueDate === item.nextDueDate) continue;
+    const cycleKey = getRecurringCycleKey(item.id, item.nextDueDate);
+    if (processedCycleKeys?.has(cycleKey) || seenKeys.has(cycleKey)) continue;
+    seenKeys.add(cycleKey);
+    due.push(item);
+  }
+
+  return due;
+}
+
+/**
+ * Builds a single calm summary toast copy for 1+ auto-logged recurring items.
+ */
+export function buildAutoLogSummaryMessage(
+  logged: {title: string; formattedAmount: string}[]
+): string {
+  if (logged.length === 0) return '';
+  if (logged.length === 1) {
+    return `Auto-logged ${logged[0].title} (${logged[0].formattedAmount})`;
+  }
+  const preview = logged
+    .slice(0, 2)
+    .map((item) => item.title)
+    .join(', ');
+  const extra = logged.length > 2 ? ` +${logged.length - 2} more` : '';
+  return `Auto-logged ${logged.length} recurring items (${preview}${extra})`;
+}

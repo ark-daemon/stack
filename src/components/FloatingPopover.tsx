@@ -130,14 +130,13 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       if (!renderedRef.current) {
         renderedRef.current = true;
         setRendered(true);
-        setEntered(false);
       }
+      // Enter immediately so floating popovers inside bottom sheets never stall at opacity: 0
+      setEntered(true);
 
-      // Kick CSS transition on next frame without cancelling on rendered state change
       enterRafRef.current = window.requestAnimationFrame(() => {
         enterRafRef.current = null;
         updatePosition();
-        setEntered(true);
       });
       return;
     }

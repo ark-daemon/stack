@@ -17,9 +17,19 @@ const LazyBreakUiToggle = import.meta.env.DEV
 import {
   buildBreakUiFixture,
   readBreakUiModeFromUrl,
+  readPublicDemoFromUrl,
   writeBreakUiModeToUrl,
+  writePublicDemoToUrl,
   type BreakUiMode,
 } from '../lib/breakUiFixtures';
+import {wipeLocalDeviceData} from '../lib/accountCleanup';
+import {clearAllLocalReceipts} from '../lib/localReceipts';
+import {
+  isTerminalAuthRevocationError,
+  requestPersistentStorage,
+  shouldPreserveActiveSession,
+  signOutWithScope,
+} from '../lib/sessionHardening';
 import {
   handleCloudError,
   isSupabaseConfigured,
@@ -88,7 +98,23 @@ import {
   type LedgerBalanceDeltas,
 } from '../lib/ledgerEngine';
 import {fromCents, roundMoney, toCents} from '../lib/moneyMath';
-import {computeNextRecurringState, isRecurringCompleted} from '../lib/recurring';
+import {
+  computeNextRecurringState,
+  getRecurringCycleKey,
+  selectDueAutoLogItems,
+} from '../lib/recurring';
+import {
+  loadRecentlyDeletedWithPruned,
+  persistRecentlyDeleted,
+  pruneExpiredTombstones,
+  stampSoftDelete,
+  stripDeletedTombstone,
+} from '../lib/recentlyDeleted';
+import {
+  findReceiptsOlderThanOneYear,
+  stripReceiptMetadata,
+} from '../lib/receiptImage';
+import {deleteReceiptObjects} from '../lib/receiptStorage';
 import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
   MAX_PAYDAY_SPLIT_ITEMS,
@@ -213,6 +239,9 @@ export interface TransactionInput {
   fxRateSource?: FxRateSource;
   tags?: string[];
   scope?: 'mine' | 'together';
+  receiptPath?: string | null;
+  receiptBytes?: number | null;
+  receiptMime?: string | null;
   recurringCadence?: RecurringCadence;
   recurringPaymentHandling?: RecurringPaymentHandling;
   recurringStartDate?: string;
@@ -234,6 +263,7 @@ export interface RecurringItemInput {
   accountId?: string;
   accountName?: string;
   status?: 'active' | 'paused';
+  autoLog?: boolean;
   paymentHandling?: RecurringPaymentHandling;
   startDate?: string;
   endCondition?: RecurringEndCondition;
@@ -454,6 +484,8 @@ interface FinanceContextValue {
   transactions: Transaction[];
   personalTransactions: Transaction[];
   sharedTransactions: Transaction[];
+  /** Soft-deleted transactions kept for 30 days in Settings -> Data & Privacy -> Recently Deleted. */
+  deletedTransactions: Transaction[];
   recurringItems: RecurringItem[];
   personalRecurringItems: RecurringItem[];
   sharedRecurringItems: RecurringItem[];
@@ -492,10 +524,14 @@ interface FinanceContextValue {
   fxIsLive: boolean;
   convertToBase: (amount: number, from: CurrencyCode) => number;
   authError: string | null;
+  isPublicDemo: boolean;
+  enterPublicDemo: () => void;
+  exitPublicDemo: (options?: {openSignIn?: boolean}) => void;
   signInWithGoogle: () => Promise<void>;
   signInWithGoogleToken: (idToken: string, rawNonce?: string) => Promise<{ok: boolean; error?: string}>;
   signInWithMagicLink: (email: string) => Promise<{ok: boolean; error?: string}>;
   signOutUser: () => Promise<void>;
+  signOutAllDevices: () => Promise<void>;
   toggleTheme: () => Promise<void>;
   togglePrivacyMode: () => Promise<void>;
   toggleModule: (moduleKey: TrackModuleKey) => Promise<void>;
@@ -542,6 +578,9 @@ interface FinanceContextValue {
   ) => Promise<BulkImportResult>;
   deleteTransaction: (tx: Transaction) => Promise<void>;
   restoreTransaction: (tx: Transaction) => Promise<void>;
+  permanentlyDeleteTransaction: (txId: string) => Promise<void>;
+  emptyRecentlyDeleted: () => Promise<void>;
+  clearReceiptsOlderThanOneYear: () => Promise<{clearedCount: number; freedBytes: number}>;
   saveRecurringItem: (
     input: RecurringItemInput,
     existingId?: string,
@@ -686,6 +725,7 @@ export type FinanceAuthContextValue = Pick<
   | 'pendingInvite'
   | 'authError'
   | 'autoDeductedNotices'
+  | 'isPublicDemo'
 >;
 
 export type FinanceLedgerContextValue = Pick<
@@ -699,6 +739,7 @@ export type FinanceLedgerContextValue = Pick<
   | 'transactions'
   | 'personalTransactions'
   | 'sharedTransactions'
+  | 'deletedTransactions'
   | 'recurringItems'
   | 'personalRecurringItems'
   | 'sharedRecurringItems'
@@ -732,10 +773,13 @@ const FinanceActionsContext = createContext<FinanceActionsContextValue | null>(n
 
 const FINANCE_ACTION_KEYS: (keyof FinanceActionsContextValue)[] = [
   'dismissPendingInvite',
+  'enterPublicDemo',
+  'exitPublicDemo',
   'signInWithGoogle',
   'signInWithGoogleToken',
   'signInWithMagicLink',
   'signOutUser',
+  'signOutAllDevices',
   'toggleTheme',
   'togglePrivacyMode',
   'toggleModule',
@@ -753,6 +797,9 @@ const FINANCE_ACTION_KEYS: (keyof FinanceActionsContextValue)[] = [
   'importTransactionsBatch',
   'deleteTransaction',
   'restoreTransaction',
+  'permanentlyDeleteTransaction',
+  'emptyRecentlyDeleted',
+  'clearReceiptsOlderThanOneYear',
   'saveRecurringItem',
   'deleteRecurringItem',
   'markRecurringPaid',
@@ -1295,7 +1342,16 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [breakUiMode, setBreakUiMode] = useState<BreakUiMode | null>(() =>
     ALLOW_DEMO_FIXTURE ? readBreakUiModeFromUrl() : null
   );
-  const [devTheme, setDevTheme] = useState<ThemeMode>(getInitialTheme);
+  const [publicDemoMode, setPublicDemoMode] = useState<boolean>(() => readPublicDemoFromUrl());
+  const isDevFixtureActive = Boolean(ALLOW_DEMO_FIXTURE && breakUiMode);
+  const isPublicDemo = Boolean(!user && publicDemoMode && !isDevFixtureActive);
+  const isSandboxActive = Boolean(isDevFixtureActive || isPublicDemo);
+  const activeUserRef = useRef<AppUser | null>(null);
+  activeUserRef.current = user;
+  const explicitSignOutRef = useRef(false);
+  const [devTheme, setDevTheme] = useState<ThemeMode>(() =>
+    readPublicDemoFromUrl() ? 'light' : getInitialTheme()
+  );
   const [devDateFormat, setDevDateFormat] = useState<DateFormatPreference>(getActiveDateFormat);
   const [devPrivacy, setDevPrivacy] = useState<boolean>(getInitialPrivacy);
   const [devShowSafeToSpend, setDevShowSafeToSpend] = useState<boolean>(getInitialShowSafeToSpend);
@@ -1319,14 +1375,85 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devReceivablesOverride, setDevReceivablesOverride] = useState<Receivable[] | null>(null);
   const [autoDeductedNotices, setAutoDeductedNotices] = useState<AutoDeductNotice[]>([]);
   const autoDeductProcessedRef = useRef<Set<string>>(new Set());
+  const [deletedTransactions, setDeletedTransactions] = useState<Transaction[]>([]);
+  const deletedTransactionsRef = useRef<Transaction[]>([]);
+  deletedTransactionsRef.current = deletedTransactions;
+  const [devDeletedTransactions, setDevDeletedTransactions] = useState<Transaction[]>([]);
+  const devDeletedTransactionsRef = useRef<Transaction[]>([]);
+  devDeletedTransactionsRef.current = devDeletedTransactions;
+
+  // Hydrate & auto-prune (>30 days) soft-deleted tombstones on user change, cleaning expired receipt files
+  useEffect(() => {
+    if (!user?.uid) {
+      setDeletedTransactions([]);
+      return;
+    }
+    const {kept, expiredReceiptPaths} = loadRecentlyDeletedWithPruned(user.uid);
+    setDeletedTransactions(kept);
+    if (expiredReceiptPaths.length > 0) {
+      void deleteReceiptObjects({
+        paths: expiredReceiptPaths,
+        useSupabase: Boolean(isSupabaseConfigured),
+      });
+    }
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!ALLOW_DEMO_FIXTURE || !breakUiMode) {
+      setDevDeletedTransactions([]);
+      return;
+    }
+    const {kept, expiredReceiptPaths} = loadRecentlyDeletedWithPruned(`dev_${breakUiMode}`);
+    setDevDeletedTransactions(kept);
+    if (expiredReceiptPaths.length > 0) {
+      void deleteReceiptObjects({
+        paths: expiredReceiptPaths,
+        useSupabase: false,
+      });
+    }
+  }, [breakUiMode]);
+
+  const permanentlyDeleteTransaction = useCallback(
+    async (txId: string) => {
+      if (!user) return;
+      const removedReceiptPath = deletedTransactionsRef.current.find(
+        (item) => item.id === txId
+      )?.receiptPath;
+      setDeletedTransactions((prev) => {
+        const next = prev.filter((item) => item.id !== txId);
+        persistRecentlyDeleted(user.uid, next);
+        return next;
+      });
+      if (removedReceiptPath) {
+        await deleteReceiptObjects({
+          paths: [removedReceiptPath],
+          useSupabase: Boolean(isSupabaseConfigured),
+        });
+      }
+    },
+    [user]
+  );
+
+  const emptyRecentlyDeleted = useCallback(async () => {
+    if (!user) return;
+    const pathsToDelete = deletedTransactionsRef.current
+      .map((item) => item.receiptPath || '')
+      .filter(Boolean);
+    setDeletedTransactions([]);
+    persistRecentlyDeleted(user.uid, []);
+    if (pathsToDelete.length > 0) {
+      await deleteReceiptObjects({
+        paths: pathsToDelete,
+        useSupabase: Boolean(isSupabaseConfigured),
+      });
+    }
+  }, [user]);
 
   const dismissAutoDeductedNotice = useCallback((id: string) => {
     setAutoDeductedNotices((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
-  const handleChangeBreakUiMode = useCallback((next: BreakUiMode | null) => {
-    writeBreakUiModeToUrl(next);
-    setBreakUiMode(next);
+  const resetSandboxOverrides = useCallback(() => {
     setDevActiveSpaceId('');
     setDevPrivacy(false);
     setDevEnabledModulesOverride(null);
@@ -1345,13 +1472,49 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     setDevLoansOverride(null);
     setDevCreditCardsOverride(null);
     setDevReceivablesOverride(null);
+    setDevDeletedTransactions([]);
   }, []);
+
+  const enterPublicDemo = useCallback(() => {
+    resetSandboxOverrides();
+    setDevTheme('light');
+    setPublicDemoMode(true);
+    writePublicDemoToUrl(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+    }
+  }, [resetSandboxOverrides]);
+
+  const exitPublicDemo = useCallback(
+    (options?: {openSignIn?: boolean}) => {
+      resetSandboxOverrides();
+      void clearAllLocalReceipts();
+      setPublicDemoMode(false);
+      writePublicDemoToUrl(false, options);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+      }
+    },
+    [resetSandboxOverrides]
+  );
+
+  const handleChangeBreakUiMode = useCallback(
+    (next: BreakUiMode | null) => {
+      writeBreakUiModeToUrl(next);
+      setBreakUiMode(next);
+      if (next) {
+        setPublicDemoMode(false);
+        writePublicDemoToUrl(false);
+      }
+      resetSandboxOverrides();
+    },
+    [resetSandboxOverrides]
+  );
 
   const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
 
   const themePreference: ThemeMode = profile?.theme ?? localTheme;
-  const effectiveThemePreference: ThemeMode =
-    ALLOW_DEMO_FIXTURE && breakUiMode ? devTheme : themePreference;
+  const effectiveThemePreference: ThemeMode = isSandboxActive ? devTheme : themePreference;
   const effectiveTheme: 'light' | 'dark' =
     effectiveThemePreference === 'system'
       ? systemPrefersDark
@@ -1366,13 +1529,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       : themePreference;
   const currency: CurrencyCode = profile?.currency ?? 'PHP';
   const dateFormat: DateFormatPreference = profile?.dateFormat ?? localDateFormat;
-  const effectiveDateFormat: DateFormatPreference =
-    ALLOW_DEMO_FIXTURE && breakUiMode ? devDateFormat : dateFormat;
+  const effectiveDateFormat: DateFormatPreference = isSandboxActive ? devDateFormat : dateFormat;
   const privacyMode: boolean = localPrivacy;
   const showSafeToSpend: boolean = profile?.showSafeToSpend ?? localShowSafeToSpend;
   const accentColor: string = normalizeHexColor(profile?.accentColor ?? localAccentColor);
-  const effectiveAccentColor: string =
-    ALLOW_DEMO_FIXTURE && breakUiMode ? normalizeHexColor(devAccentColor) : accentColor;
+  const effectiveAccentColor: string = isSandboxActive
+    ? normalizeHexColor(devAccentColor)
+    : accentColor;
   const enabledModules: TrackModuleKey[] = useMemo(
     () => profile?.enabledModules ?? [],
     [profile?.enabledModules]
@@ -1532,14 +1695,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   // Public Hero/Sign-In screens stay locked to Light Mode without overwriting saved user preferences.
   useEffect(() => {
     const root = document.documentElement;
-    const isPublicAuthScreen = !user && !(ALLOW_DEMO_FIXTURE && breakUiMode);
+    const isPublicAuthScreen = !user && !isSandboxActive;
     const appliedDark = !isPublicAuthScreen && effectiveTheme === 'dark';
 
     if (appliedDark) root.classList.add('dark');
     else root.classList.remove('dark');
     root.style.colorScheme = appliedDark ? 'dark' : 'light';
 
-    if (!isPublicAuthScreen && !(ALLOW_DEMO_FIXTURE && breakUiMode)) {
+    if (!isPublicAuthScreen && !isSandboxActive) {
       window.localStorage.setItem(LOCAL_THEME_KEY, themePreference);
     }
 
@@ -1572,35 +1735,50 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     if (appleStatusMeta) {
       appleStatusMeta.content = appliedDark ? 'black-translucent' : 'default';
     }
-  }, [user, effectiveTheme, effectiveThemePreference, themePreference, breakUiMode]);
+  }, [user, effectiveTheme, effectiveThemePreference, themePreference, isSandboxActive]);
 
   useEffect(() => {
-    const effectivePriv = ALLOW_DEMO_FIXTURE && breakUiMode ? devPrivacy : privacyMode;
+    if (isPublicDemo) return;
+    const effectivePriv = isDevFixtureActive ? devPrivacy : privacyMode;
     try {
       window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(effectivePriv));
     } catch {
       // ignore storage quota errors
     }
-  }, [privacyMode, devPrivacy, breakUiMode]);
+  }, [privacyMode, devPrivacy, isDevFixtureActive, isPublicDemo]);
 
   useEffect(() => {
-    const effectiveSafe =
-      ALLOW_DEMO_FIXTURE && breakUiMode ? devShowSafeToSpend : showSafeToSpend;
+    if (isPublicDemo) return;
+    const effectiveSafe = isDevFixtureActive ? devShowSafeToSpend : showSafeToSpend;
     try {
       window.localStorage.setItem(LOCAL_SAFE_TO_SPEND_KEY, String(effectiveSafe));
     } catch {
       // ignore storage quota errors
     }
-  }, [showSafeToSpend, devShowSafeToSpend, breakUiMode]);
+  }, [showSafeToSpend, devShowSafeToSpend, isDevFixtureActive, isPublicDemo]);
 
   useEffect(() => {
     applyAccentColorToRoot(effectiveAccentColor, effectiveTheme === 'dark');
+    if (isPublicDemo) return;
     try {
       window.localStorage.setItem(LOCAL_ACCENT_KEY, effectiveAccentColor);
     } catch {
       // ignore storage quota errors
     }
-  }, [effectiveAccentColor, effectiveTheme]);
+  }, [effectiveAccentColor, effectiveTheme, isPublicDemo]);
+
+  // Silently request persistent browser storage in standalone PWA mode or once signed in
+  // so iOS WebKit / Android Chrome protect saved auth tokens and caches from eviction.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isStandalonePwa =
+      (navigator as Navigator & {standalone?: boolean}).standalone === true ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(display-mode: standalone)').matches);
+    if (user || isStandalonePwa) {
+      void requestPersistentStorage();
+    }
+  }, [user]);
 
   useEffect(() => {
     setActiveDateFormat(effectiveDateFormat);
@@ -1742,21 +1920,60 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
     supabase.auth
       .getSession()
-      .then(({data}) => {
+      .then(({data, error}) => {
         if (!active) return;
-        void syncUserSession(mapSupabaseUser(data.session?.user));
+        if (error && !isTerminalAuthRevocationError(error)) {
+          // Transient offline/network wake-up error: do not bounce active user to Sign-In
+          if (activeUserRef.current) {
+            setAuthLoading(false);
+            return;
+          }
+        }
+        const mapped = mapSupabaseUser(data.session?.user);
+        if (mapped) {
+          setPublicDemoMode(false);
+          writePublicDemoToUrl(false);
+        }
+        void syncUserSession(mapped);
       })
       .catch((err) => {
         console.error('Supabase session init failed:', err);
         if (active) {
-          setAuthLoading(false);
-          setDataLoading(false);
+          if (isTerminalAuthRevocationError(err)) {
+            void syncUserSession(null);
+          } else {
+            setAuthLoading(false);
+            setDataLoading(false);
+          }
         }
       });
 
-    const {data: authSub} = supabase.auth.onAuthStateChange((_event, session) => {
+    const {data: authSub} = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      void syncUserSession(mapSupabaseUser(session?.user));
+      const nextUser = mapSupabaseUser(session?.user);
+      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+
+      if (
+        shouldPreserveActiveSession({
+          event,
+          hasSessionUser: Boolean(nextUser),
+          hasActiveUser: Boolean(activeUserRef.current),
+          isOnline,
+          explicitSignOutInProgress: explicitSignOutRef.current,
+        })
+      ) {
+        return;
+      }
+
+      if (nextUser) {
+        explicitSignOutRef.current = false;
+        setPublicDemoMode(false);
+        writePublicDemoToUrl(false);
+      } else if (event === 'SIGNED_OUT') {
+        explicitSignOutRef.current = false;
+      }
+
+      void syncUserSession(nextUser);
     });
 
     return () => {
@@ -2323,10 +2540,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [pendingInvite]
   );
 
+  // Device-local sign-out by default so desktop sign-out never silently logs out iOS/Android PWAs
   const signOutUser = useCallback(async () => {
+    explicitSignOutRef.current = true;
     resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
-    await supabase.auth.signOut();
+    await signOutWithScope(supabase.auth, 'local');
+  }, []);
+
+  // Explicit global sign-out revoking refresh tokens across every signed-in device
+  const signOutAllDevices = useCallback(async () => {
+    explicitSignOutRef.current = true;
+    resetStoreCache({clearLocalStorage: true});
+    if (!supabase) return;
+    await signOutWithScope(supabase.auth, 'global');
   }, []);
 
   const updatePreferences = useCallback(
@@ -3507,6 +3734,33 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         else if (existingId) optionalFields.accountId = '';
         if (safeAccountName) optionalFields.accountName = safeAccountName;
         else if (existingId) optionalFields.accountName = '';
+        const resolvedReceiptPath =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptPath === 'string' && input.receiptPath.trim()
+              ? input.receiptPath.trim()
+              : existingTx?.receiptPath;
+        const resolvedReceiptBytes =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptBytes === 'number' && input.receiptBytes > 0
+              ? input.receiptBytes
+              : existingTx?.receiptBytes;
+        const resolvedReceiptMime =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptMime === 'string' && input.receiptMime.trim()
+              ? input.receiptMime.trim()
+              : existingTx?.receiptMime;
+        if (input.receiptPath === null) {
+          optionalFields.receiptPath = null;
+          optionalFields.receiptBytes = null;
+          optionalFields.receiptMime = null;
+        } else if (resolvedReceiptPath) {
+          optionalFields.receiptPath = resolvedReceiptPath;
+          if (resolvedReceiptBytes !== undefined) optionalFields.receiptBytes = resolvedReceiptBytes;
+          if (resolvedReceiptMime) optionalFields.receiptMime = resolvedReceiptMime;
+        }
         if (isAdj) {
           optionalFields.isReconciliation = true;
           optionalFields.isBalanceAdjustment = true;
@@ -3599,6 +3853,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           loggedByName,
           scope: targetScope,
           ...(isShared && togetherSpace ? {spaceId: togetherSpace.id} : {}),
+          ...(resolvedReceiptPath
+            ? {
+                receiptPath: resolvedReceiptPath,
+                ...(resolvedReceiptBytes !== undefined
+                  ? {receiptBytes: resolvedReceiptBytes}
+                  : {}),
+                ...(resolvedReceiptMime ? {receiptMime: resolvedReceiptMime} : {}),
+              }
+            : {}),
         };
 
         if (existingId) {
@@ -4161,6 +4424,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         applyLedgerDeltasToBatch(batch, rollbackDeltas);
 
         await batch.commit();
+        const tombstoned = stampSoftDelete(tx);
+        setDeletedTransactions((prev) => {
+          const next = pruneExpiredTombstones([
+            tombstoned,
+            ...prev.filter((item) => item.id !== tx.id),
+          ]);
+          persistRecentlyDeleted(user.uid, next);
+          return next;
+        });
       } catch (error) {
         handleCloudError(error, OperationType.DELETE, path);
       }
@@ -4181,8 +4453,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         : doc(db, 'users', user.uid, 'transactions', tx.id);
 
       try {
+        const cleanTx = stripDeletedTombstone(tx);
         const batch = writeBatch(db);
-        const {id: _omitId, scope: _omitScope, spaceId: _omitSpaceId, ...rest} = tx;
+        const {id: _omitId, scope: _omitScope, spaceId: _omitSpaceId, ...rest} = cleanTx;
         void _omitId;
         void _omitScope;
         void _omitSpaceId;
@@ -4190,7 +4463,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           ...rest,
           ownerId: user.uid,
           updatedAt: serverTimestamp(),
-          createdAt: tx.createdAt ?? serverTimestamp(),
+          createdAt: cleanTx.createdAt ?? serverTimestamp(),
         };
         if (isShared && togetherSpace) {
           payload.memberIds = togetherSpace.memberIds;
@@ -4198,7 +4471,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         batch.set(txRef, payload);
 
         const restoreDeltas = computeTransactionBalanceDeltas({
-          tx,
+          tx: cleanTx,
           direction: 1,
           accounts,
           creditCards,
@@ -4209,12 +4482,74 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         applyLedgerDeltasToBatch(batch, restoreDeltas);
 
         await batch.commit();
+        setDeletedTransactions((prev) => {
+          const next = prev.filter((item) => item.id !== tx.id);
+          persistRecentlyDeleted(user.uid, next);
+          return next;
+        });
       } catch (error) {
         handleCloudError(error, OperationType.CREATE, path);
       }
     },
     [user, togetherSpace, accounts, creditCards, currency, fxRates, applyLedgerDeltasToBatch]
   );
+
+  const clearReceiptsOlderThanOneYear = useCallback(async (): Promise<{
+    clearedCount: number;
+    freedBytes: number;
+  }> => {
+    if (!user) return {clearedCount: 0, freedBytes: 0};
+    const activeMatch = findReceiptsOlderThanOneYear(transactions);
+    const deletedMatch = findReceiptsOlderThanOneYear(deletedTransactions);
+    const allPaths = Array.from(
+      new Set([...activeMatch.pathsToDelete, ...deletedMatch.pathsToDelete])
+    );
+    const totalCleared = allPaths.length;
+    const totalFreedBytes = activeMatch.freedBytes + deletedMatch.freedBytes;
+    if (totalCleared === 0) return {clearedCount: 0, freedBytes: 0};
+
+    await deleteReceiptObjects({
+      paths: allPaths,
+      useSupabase: Boolean(isSupabaseConfigured),
+    });
+
+    if (activeMatch.affectedIds.length > 0) {
+      const affectedSet = new Set(activeMatch.affectedIds);
+      const batch = writeBatch(db);
+      for (const tx of transactions) {
+        if (!affectedSet.has(tx.id)) continue;
+        if (tx.ownerId !== user.uid) continue;
+        const isShared = tx.scope === 'together' && Boolean(togetherSpace);
+        const txRef = isShared
+          ? doc(db, 'spaces', togetherSpace!.id, 'transactions', tx.id)
+          : doc(db, 'users', user.uid, 'transactions', tx.id);
+        batch.update(txRef, {
+          receiptPath: null,
+          receiptBytes: null,
+          receiptMime: null,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleCloudError(error, OperationType.UPDATE, 'transactions/clearOldReceipts');
+      }
+    }
+
+    if (deletedMatch.affectedIds.length > 0) {
+      const deletedSet = new Set(deletedMatch.affectedIds);
+      setDeletedTransactions((prev) => {
+        const next = prev.map((item) =>
+          deletedSet.has(item.id) ? stripReceiptMetadata(item) : item
+        );
+        persistRecentlyDeleted(user.uid, next);
+        return next;
+      });
+    }
+
+    return {clearedCount: totalCleared, freedBytes: totalFreedBytes};
+  }, [user, transactions, deletedTransactions, togetherSpace]);
 
   // Recurring Items
   const saveRecurringItem = useCallback(
@@ -4260,6 +4595,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
         'You';
 
+      const resolvedAutoLog =
+        typeof input.autoLog === 'boolean' ? input.autoLog : input.paymentHandling === 'auto';
       const payload: Record<string, unknown> = {
         title: safeTitle,
         type: input.type,
@@ -4270,7 +4607,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         categoryId: safeCatId,
         categoryName: safeCatName,
         status: input.status ?? 'active',
-        paymentHandling: input.paymentHandling ?? 'manual',
+        autoLog: resolvedAutoLog,
+        paymentHandling: resolvedAutoLog ? 'auto' : 'manual',
         endCondition: input.endCondition ?? 'forever',
         note: safeNote,
         updatedAt: serverTimestamp(),
@@ -4369,6 +4707,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         completedTotalAmount: nextState.completedTotalAmount,
         status: nextState.status,
         lastPaidDate: today,
+        lastAutoLoggedDueDate: item.nextDueDate,
         updatedAt: serverTimestamp(),
       });
 
@@ -4500,19 +4839,48 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, togetherSpace, deleteTransaction]
   );
 
-  // Auto-deduct runner: automatically logs due recurring items set to paymentHandling === 'auto'
+  // Idempotent opt-in recurring auto-log runner (fires on load and tab focus; logs each cycle at most once)
+  const [autoLogPulse, setAutoLogPulse] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const bump = () => {
+      if (document.visibilityState === 'visible') {
+        setAutoLogPulse((v) => v + 1);
+      }
+    };
+    window.addEventListener('focus', bump);
+    document.addEventListener('visibilitychange', bump);
+    return () => {
+      window.removeEventListener('focus', bump);
+      document.removeEventListener('visibilitychange', bump);
+    };
+  }, []);
+
   useEffect(() => {
     if (!user || dataLoading || (ALLOW_DEMO_FIXTURE && Boolean(breakUiMode))) return;
+    const cycleStorageKey = `stakd_autolog_cycles_v1:${user.uid}`;
+    const persistedKeys = new Set<string>(autoDeductProcessedRef.current);
+    try {
+      const raw = window.localStorage.getItem(cycleStorageKey);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          for (const k of arr) {
+            if (typeof k === 'string') persistedKeys.add(k);
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const today = getTodayISO();
-    const dueAutoItems = recurringItems.filter((item) => {
-      if (item.status !== 'active') return false;
-      if (item.paymentHandling !== 'auto') return false;
-      if (item.ownerId !== user.uid) return false;
-      if (item.startDate && item.startDate > today) return false;
-      if (item.nextDueDate > today) return false;
-      if (isRecurringCompleted(item)) return false;
-      const key = `${item.id}_${item.nextDueDate}`;
-      return !autoDeductProcessedRef.current.has(key);
+    const dueAutoItems = selectDueAutoLogItems({
+      items: recurringItems,
+      ownerId: user.uid,
+      todayISO: today,
+      processedCycleKeys: persistedKeys,
     });
     if (dueAutoItems.length === 0) return;
 
@@ -4520,8 +4888,17 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     (async () => {
       for (const item of dueAutoItems) {
         if (cancelled) break;
-        const key = `${item.id}_${item.nextDueDate}`;
-        autoDeductProcessedRef.current.add(key);
+        const cycleKey = getRecurringCycleKey(item.id, item.nextDueDate);
+        autoDeductProcessedRef.current.add(cycleKey);
+        persistedKeys.add(cycleKey);
+        try {
+          window.localStorage.setItem(
+            cycleStorageKey,
+            JSON.stringify(Array.from(persistedKeys).slice(-200))
+          );
+        } catch {
+          // ignore storage errors
+        }
         const logged = await markRecurringPaid(item);
         if (logged && !cancelled) {
           setAutoDeductedNotices((prev) => [
@@ -4542,7 +4919,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     return () => {
       cancelled = true;
     };
-  }, [user, dataLoading, breakUiMode, recurringItems, markRecurringPaid]);
+  }, [user, dataLoading, breakUiMode, recurringItems, markRecurringPaid, autoLogPulse]);
 
   // Goals
   const saveGoal = useCallback(
@@ -6803,21 +7180,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const deleteMyAccount = useCallback(async (): Promise<{ok: boolean; error?: string}> => {
     if (!user) return {ok: false, error: 'Not signed in.'};
     const uid = user.uid;
-    const wipeLocalStorage = () => {
-      if (typeof window === 'undefined') return;
-      try {
-        const toRemove: string[] = [];
-        for (let i = 0; i < window.localStorage.length; i++) {
-          const k = window.localStorage.key(i);
-          if (k && (k.startsWith('stakd_') || k.startsWith('vela_'))) {
-            toRemove.push(k);
-          }
-        }
-        toRemove.forEach((k) => window.localStorage.removeItem(k));
-      } catch {
-        // ignore storage errors
-      }
-    };
 
     try {
       const rpcRes = await deleteMyAccountRpc();
@@ -6826,6 +7188,16 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
 
       if (rpcRes.usedFallback) {
+        const receiptPaths = [
+          ...transactions.map((t) => t.receiptPath || ''),
+          ...deletedTransactionsRef.current.map((t) => t.receiptPath || ''),
+        ].filter(Boolean);
+        if (receiptPaths.length > 0) {
+          await deleteReceiptObjects({
+            paths: receiptPaths,
+            useSupabase: Boolean(isSupabaseConfigured),
+          });
+        }
         for (const sp of spaces) {
           try {
             await leaveTogetherSpace(sp.id);
@@ -6841,17 +7213,27 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
       }
 
-      wipeLocalStorage();
-      resetStoreCache();
+      explicitSignOutRef.current = true;
+      await wipeLocalDeviceData({
+        resetCache: () => resetStoreCache({clearLocalStorage: true}),
+      });
       if (supabase) {
-        await supabase.auth.signOut();
+        try {
+          await signOutWithScope(supabase.auth, 'local');
+        } catch {
+          // Account may already be removed server-side; clear client state below
+        }
       }
+      setUser(null);
+      setProfile(null);
+      setProfileReady(false);
+      setDeletedTransactions([]);
       return {ok: true};
     } catch (error) {
       handleCloudError(error, OperationType.DELETE, `users/${uid}/deleteAccount`);
       return {ok: false, error: 'Could not delete account right now. Please try again.'};
     }
-  }, [user, spaces, leaveTogetherSpace, clearAllData]);
+  }, [user, transactions, spaces, leaveTogetherSpace, clearAllData]);
 
   const value = useMemo<FinanceContextValue>(
     () => ({
@@ -6868,6 +7250,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       transactions,
       personalTransactions,
       sharedTransactions,
+      deletedTransactions,
       recurringItems,
       personalRecurringItems,
       sharedRecurringItems,
@@ -6906,10 +7289,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       fxIsLive,
       convertToBase,
       authError,
+      isPublicDemo: false,
+      enterPublicDemo,
+      exitPublicDemo,
       signInWithGoogle,
       signInWithGoogleToken,
       signInWithMagicLink,
       signOutUser,
+      signOutAllDevices,
       toggleTheme,
       togglePrivacyMode,
       toggleModule,
@@ -6927,6 +7314,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       importTransactionsBatch,
       deleteTransaction,
       restoreTransaction,
+      permanentlyDeleteTransaction,
+      emptyRecentlyDeleted,
+      clearReceiptsOlderThanOneYear,
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
@@ -6994,6 +7384,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       transactions,
       personalTransactions,
       sharedTransactions,
+      deletedTransactions,
       recurringItems,
       personalRecurringItems,
       sharedRecurringItems,
@@ -7032,10 +7423,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       fxIsLive,
       convertToBase,
       authError,
+      enterPublicDemo,
+      exitPublicDemo,
       signInWithGoogle,
       signInWithGoogleToken,
       signInWithMagicLink,
       signOutUser,
+      signOutAllDevices,
       toggleTheme,
       togglePrivacyMode,
       toggleModule,
@@ -7053,6 +7447,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       importTransactionsBatch,
       deleteTransaction,
       restoreTransaction,
+      permanentlyDeleteTransaction,
+      emptyRecentlyDeleted,
+      clearReceiptsOlderThanOneYear,
       saveRecurringItem,
       deleteRecurringItem,
       markRecurringPaid,
@@ -7108,13 +7505,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     ]
   );
 
-  const devFixture = useMemo(
-    () => (ALLOW_DEMO_FIXTURE && breakUiMode ? buildBreakUiFixture(breakUiMode) : null),
-    [breakUiMode]
-  );
+  const devFixture = useMemo(() => {
+    if (isDevFixtureActive && breakUiMode) return buildBreakUiFixture(breakUiMode);
+    if (isPublicDemo) return buildBreakUiFixture('demo');
+    return null;
+  }, [isDevFixtureActive, breakUiMode, isPublicDemo]);
 
   const effectiveValue = useMemo<FinanceContextValue>(() => {
-    if (!ALLOW_DEMO_FIXTURE || !devFixture) return value;
+    if (!isSandboxActive || !devFixture) return value;
     const effectiveSpaces = devSpacesOverride ?? devFixture.spaces;
     const chosenSpaceId =
       devActiveSpaceId === 'mine'
@@ -7206,6 +7604,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       transactions: effectiveTransactions,
       personalTransactions: effectiveTransactions.filter((t) => t.scope !== 'together'),
       sharedTransactions: effectiveTransactions.filter((t) => t.scope === 'together'),
+      deletedTransactions: devDeletedTransactions,
       recurringItems: effectiveRecurringItems,
       personalRecurringItems: effectiveRecurringItems.filter((r) => r.scope !== 'together'),
       sharedRecurringItems: effectiveRecurringItems.filter((r) => r.scope === 'together'),
@@ -7237,6 +7636,23 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       activeModules: effectiveActiveMods,
       investmentsEnabled: devInvestmentsEnabled,
       paydaySchedule: effectivePayday,
+      isPublicDemo,
+      enterPublicDemo,
+      exitPublicDemo,
+      signOutUser: async () => {
+        if (isPublicDemo) {
+          exitPublicDemo({openSignIn: true});
+          return;
+        }
+        handleChangeBreakUiMode(null);
+      },
+      signOutAllDevices: async () => {
+        if (isPublicDemo) {
+          exitPublicDemo({openSignIn: true});
+          return;
+        }
+        handleChangeBreakUiMode(null);
+      },
       convertToBase: (amount: number, from: CurrencyCode) =>
         convertAmount(amount, from, effectiveDevCurrency, fxRates),
       toggleTheme: async () => {
@@ -7420,7 +7836,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           accountId: input.accountId,
           accountName: input.accountName,
           status: input.status ?? 'active',
-          paymentHandling: input.paymentHandling ?? 'manual',
+          autoLog:
+            typeof input.autoLog === 'boolean' ? input.autoLog : input.paymentHandling === 'auto',
+          paymentHandling:
+            (typeof input.autoLog === 'boolean' ? input.autoLog : input.paymentHandling === 'auto')
+              ? 'auto'
+              : 'manual',
           startDate: input.startDate,
           endCondition: input.endCondition ?? 'forever',
           endDate: input.endDate,
@@ -7472,6 +7893,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                   completedTotalAmount: nextState.completedTotalAmount,
                   status: nextState.status,
                   lastPaidDate: today,
+                  lastAutoLoggedDueDate: item.nextDueDate,
                 }
               : r
           )
@@ -7745,6 +8167,24 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         const cbAccId = cashbackAmt > 0 ? input.cashbackAccountId || input.accountId : undefined;
         const cbAcc = cbAccId ? effectiveAccounts.find((a) => a.id === cbAccId) : undefined;
         const isAdj = Boolean(input.isReconciliation || input.isBalanceAdjustment);
+        const devResolvedReceiptPath =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptPath === 'string' && input.receiptPath.trim()
+              ? input.receiptPath.trim()
+              : existingTx?.receiptPath;
+        const devResolvedReceiptBytes =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptBytes === 'number' && input.receiptBytes > 0
+              ? input.receiptBytes
+              : existingTx?.receiptBytes;
+        const devResolvedReceiptMime =
+          input.receiptPath === null
+            ? undefined
+            : typeof input.receiptMime === 'string' && input.receiptMime.trim()
+              ? input.receiptMime.trim()
+              : existingTx?.receiptMime;
         const devTxNowIso = new Date().toISOString();
         const nextTx: Transaction = {
           id: existingId || makeSafeDocId('tx'),
@@ -7786,6 +8226,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           currency: safeCurrency,
           tags: input.tags,
           scope: input.scope ?? existingTx?.scope ?? 'mine',
+          ...(devResolvedReceiptPath
+            ? {
+                receiptPath: devResolvedReceiptPath,
+                ...(devResolvedReceiptBytes !== undefined
+                  ? {receiptBytes: devResolvedReceiptBytes}
+                  : {}),
+                ...(devResolvedReceiptMime ? {receiptMime: devResolvedReceiptMime} : {}),
+              }
+            : {}),
           createdAt: existingTx?.createdAt ?? devTxNowIso,
           updatedAt: devTxNowIso,
         };
@@ -7828,6 +8277,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         setDevTransactionsOverride((prev) =>
           (prev ?? devFixture.transactions).filter((t) => t.id !== tx.id)
         );
+        const tombstoned = stampSoftDelete(tx);
+        setDevDeletedTransactions((prev) => {
+          const next = pruneExpiredTombstones([
+            tombstoned,
+            ...prev.filter((item) => item.id !== tx.id),
+          ]);
+          if (breakUiMode) persistRecentlyDeleted(`dev_${breakUiMode}`, next);
+          return next;
+        });
         const rollbackDeltas = computeTransactionBalanceDeltas({
           tx,
           direction: -1,
@@ -7859,13 +8317,19 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
       },
       restoreTransaction: async (tx) => {
+        const cleanTx = stripDeletedTombstone(tx);
         setDevTransactionsOverride((prev) => {
           const list = prev ?? devFixture.transactions;
-          if (list.some((t) => t.id === tx.id)) return list;
-          return [tx, ...list].sort(compareTransactionsDesc);
+          if (list.some((t) => t.id === cleanTx.id)) return list;
+          return [cleanTx, ...list].sort(compareTransactionsDesc);
+        });
+        setDevDeletedTransactions((prev) => {
+          const next = prev.filter((item) => item.id !== cleanTx.id);
+          if (breakUiMode) persistRecentlyDeleted(`dev_${breakUiMode}`, next);
+          return next;
         });
         const restoreDeltas = computeTransactionBalanceDeltas({
-          tx,
+          tx: cleanTx,
           direction: 1,
           accounts: effectiveAccounts,
           creditCards: effectiveCreditCards,
@@ -7893,6 +8357,62 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             })
           );
         }
+      },
+      permanentlyDeleteTransaction: async (txId) => {
+        const removedPath = devDeletedTransactionsRef.current.find(
+          (item) => item.id === txId
+        )?.receiptPath;
+        setDevDeletedTransactions((prev) => {
+          const next = prev.filter((item) => item.id !== txId);
+          if (breakUiMode) persistRecentlyDeleted(`dev_${breakUiMode}`, next);
+          return next;
+        });
+        if (removedPath) {
+          await deleteReceiptObjects({paths: [removedPath], useSupabase: false});
+        }
+      },
+      emptyRecentlyDeleted: async () => {
+        const pathsToDelete = devDeletedTransactionsRef.current
+          .map((item) => item.receiptPath || '')
+          .filter(Boolean);
+        setDevDeletedTransactions([]);
+        if (breakUiMode) persistRecentlyDeleted(`dev_${breakUiMode}`, []);
+        if (pathsToDelete.length > 0) {
+          await deleteReceiptObjects({paths: pathsToDelete, useSupabase: false});
+        }
+      },
+      clearReceiptsOlderThanOneYear: async () => {
+        const activeList = devTransactionsOverride ?? devFixture.transactions;
+        const activeMatch = findReceiptsOlderThanOneYear(activeList);
+        const deletedMatch = findReceiptsOlderThanOneYear(devDeletedTransactions);
+        const allPaths = Array.from(
+          new Set([...activeMatch.pathsToDelete, ...deletedMatch.pathsToDelete])
+        );
+        if (allPaths.length === 0) return {clearedCount: 0, freedBytes: 0};
+        await deleteReceiptObjects({paths: allPaths, useSupabase: false});
+
+        if (activeMatch.affectedIds.length > 0) {
+          const affectedSet = new Set(activeMatch.affectedIds);
+          setDevTransactionsOverride((prev) =>
+            (prev ?? devFixture.transactions).map((tx) =>
+              affectedSet.has(tx.id) ? stripReceiptMetadata(tx) : tx
+            )
+          );
+        }
+        if (deletedMatch.affectedIds.length > 0) {
+          const deletedSet = new Set(deletedMatch.affectedIds);
+          setDevDeletedTransactions((prev) => {
+            const next = prev.map((tx) =>
+              deletedSet.has(tx.id) ? stripReceiptMetadata(tx) : tx
+            );
+            if (breakUiMode) persistRecentlyDeleted(`dev_${breakUiMode}`, next);
+            return next;
+          });
+        }
+        return {
+          clearedCount: allPaths.length,
+          freedBytes: activeMatch.freedBytes + deletedMatch.freedBytes,
+        };
       },
       importTransactionsBatch: async (inputs, options) => {
         if (inputs.length === 0) {
@@ -8632,11 +9152,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return {ok: true};
       },
       deleteMyAccount: async () => {
+        if (isPublicDemo) {
+          exitPublicDemo({openSignIn: true});
+          return {ok: true};
+        }
         return {ok: true};
       },
     };
   }, [
     value,
+    isSandboxActive,
+    isPublicDemo,
+    enterPublicDemo,
+    exitPublicDemo,
+    handleChangeBreakUiMode,
     devFixture,
     devTheme,
     devDateFormat,
@@ -8655,6 +9184,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     devCategoriesOverride,
     devProfilePatchOverride,
     devTransactionsOverride,
+    devDeletedTransactions,
+    breakUiMode,
     devRecurringOverride,
     devLoansOverride,
     devCreditCardsOverride,
@@ -8680,8 +9211,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     return out as unknown as FinanceActionsContextValue;
   }, []);
 
-  const resolvedPrivacyMode =
-    ALLOW_DEMO_FIXTURE && devFixture ? devPrivacy : privacyMode;
+  const resolvedPrivacyMode = isSandboxActive && devFixture ? devPrivacy : privacyMode;
 
   const privacyValue = useMemo<PrivacyContextValue>(
     () => ({
@@ -8754,6 +9284,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       pendingInvite: effectiveValue.pendingInvite,
       authError: effectiveValue.authError,
       autoDeductedNotices: effectiveValue.autoDeductedNotices,
+      isPublicDemo: effectiveValue.isPublicDemo,
     }),
     [
       effectiveValue.user,
@@ -8764,6 +9295,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       effectiveValue.pendingInvite,
       effectiveValue.authError,
       effectiveValue.autoDeductedNotices,
+      effectiveValue.isPublicDemo,
     ]
   );
 
@@ -8778,6 +9310,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       transactions: effectiveValue.transactions,
       personalTransactions: effectiveValue.personalTransactions,
       sharedTransactions: effectiveValue.sharedTransactions,
+      deletedTransactions: effectiveValue.deletedTransactions,
       recurringItems: effectiveValue.recurringItems,
       personalRecurringItems: effectiveValue.personalRecurringItems,
       sharedRecurringItems: effectiveValue.sharedRecurringItems,
@@ -8803,6 +9336,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       effectiveValue.transactions,
       effectiveValue.personalTransactions,
       effectiveValue.sharedTransactions,
+      effectiveValue.deletedTransactions,
       effectiveValue.recurringItems,
       effectiveValue.personalRecurringItems,
       effectiveValue.sharedRecurringItems,
@@ -8828,7 +9362,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             <PrivacyContext.Provider value={privacyValue}>
               <FinanceContext.Provider value={combinedFinanceValue}>
                 {children}
-                {LazyBreakUiToggle && (
+                {LazyBreakUiToggle && !isPublicDemo && (
                   <Suspense fallback={null}>
                     <LazyBreakUiToggle mode={breakUiMode} onChange={handleChangeBreakUiMode} />
                   </Suspense>

@@ -80,6 +80,7 @@ import {
 interface TransactionsViewProps {
   onOpenQuickEntry: () => void;
   onOpenCsvImport?: () => void;
+  onViewReceipt?: (tx: Transaction) => void;
   initialSearchQuery?: string;
   onConsumedInitialSearch?: () => void;
 }
@@ -519,6 +520,7 @@ const SwipeableTxRow: React.FC<{
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onOpenQuickEntry,
   onOpenCsvImport,
+  onViewReceipt,
   initialSearchQuery,
   onConsumedInitialSearch,
 }) => {
@@ -1560,6 +1562,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           onToggleNotePreview={() =>
             setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey))
           }
+          onViewReceipt={onViewReceipt}
         />
       </SwipeableTxRow>
     );

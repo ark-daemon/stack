@@ -55,6 +55,36 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Log Expense',
+              short_name: 'Expense',
+              description: 'Quickly log a new expense',
+              url: '/?action=expense',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Voice Log',
+              short_name: 'Voice',
+              description: 'Speak an expense into Stakd and verify before saving',
+              url: '/?action=voice',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Log Income',
+              short_name: 'Income',
+              description: 'Quickly record incoming cash or salary',
+              url: '/?action=income',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Transfer',
+              short_name: 'Transfer',
+              description: 'Move funds between your wallets',
+              url: '/?action=transfer',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
+          ],
         },
         workbox: {
           importScripts: ['/push-sw.js'],

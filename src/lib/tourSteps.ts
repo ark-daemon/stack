@@ -117,7 +117,7 @@ export const LIVE_TOUR_STEPS: LiveTourStep[] = [
     title: 'More (Plan & Tools)',
     buttonLabel: 'More Hub',
     body: 'Open Budget, Goals, Bills & Routines, Owed to You, Insights, and opt-in Track More modules like Portfolio, Credit Cards, Loans, and Insurance.',
-    tip: 'On mobile sheets, drag the top handle downward to dismiss smoothly.',
+    tip: 'Tap More on mobile for a full-screen hub of your planning tools, and tap Customize to pick extra modules.',
     actionLabel: 'Open Track More',
     actionType: 'track-more',
     pausesTourOnAction: true,

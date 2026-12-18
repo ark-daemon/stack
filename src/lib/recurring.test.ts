@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceDateByCadence} from './format';
 import {
+  buildAutoLogSummaryMessage,
   computeNextRecurringState,
   findMatchingRecurringItem,
+  getRecurringCycleKey,
   getRecurringMonthDays,
+  isAutoLogEnabled,
   isRecurringCompleted,
+  selectDueAutoLogItems,
 } from './recurring';
 import {RECURRING_CADENCE_META, type RecurringItem} from '../types/finance';
 
@@ -148,5 +152,87 @@ test('computeNextRecurringState and isRecurringCompleted enforce payments, total
       completedTotalAmount: 999999,
     }),
     false
+  );
+});
+
+test('selectDueAutoLogItems enforces opt-in default OFF and strict idempotency across reloads/tabs', () => {
+  const baseItem: RecurringItem = {
+    id: 'rec_spotify',
+    ownerId: 'u1',
+    title: 'Spotify Family',
+    type: 'expense',
+    amount: 239,
+    currency: 'PHP',
+    cadence: 'monthly',
+    nextDueDate: '2026-12-18',
+    categoryId: 'cat_bills',
+    categoryName: 'Bills',
+    status: 'active',
+    note: '',
+    scope: 'mine',
+  };
+
+  // Default OFF: neither autoLog nor paymentHandling='auto' -> never auto-logged
+  assert.equal(isAutoLogEnabled(baseItem), false);
+  assert.equal(
+    selectDueAutoLogItems({items: [baseItem], ownerId: 'u1', todayISO: '2026-12-18'}).length,
+    0
+  );
+
+  // Explicit autoLog: false overrides legacy paymentHandling
+  assert.equal(isAutoLogEnabled({...baseItem, autoLog: false, paymentHandling: 'auto'}), false);
+
+  // Opt-in autoLog: true logs due item once
+  const optInItem: RecurringItem = {...baseItem, autoLog: true, paymentHandling: 'auto'};
+  const firstPass = selectDueAutoLogItems({
+    items: [optInItem],
+    ownerId: 'u1',
+    todayISO: '2026-12-18',
+  });
+  assert.equal(firstPass.length, 1);
+  assert.equal(firstPass[0].id, 'rec_spotify');
+
+  // Re-running with processedCycleKeys guarantees zero duplicate logging
+  const processed = new Set<string>([getRecurringCycleKey(optInItem.id, optInItem.nextDueDate)]);
+  const secondPass = selectDueAutoLogItems({
+    items: [optInItem],
+    ownerId: 'u1',
+    todayISO: '2026-12-18',
+    processedCycleKeys: processed,
+  });
+  assert.equal(secondPass.length, 0);
+
+  // Re-running after lastAutoLoggedDueDate is stamped also guarantees zero duplicates
+  const stampedItem: RecurringItem = {...optInItem, lastAutoLoggedDueDate: '2026-12-18'};
+  assert.equal(
+    selectDueAutoLogItems({items: [stampedItem], ownerId: 'u1', todayISO: '2026-12-18'}).length,
+    0
+  );
+
+  // Future due date or paused or other owner is skipped
+  assert.equal(
+    selectDueAutoLogItems({
+      items: [
+        {...optInItem, id: 'future', nextDueDate: '2026-12-19'},
+        {...optInItem, id: 'paused', status: 'paused'},
+        {...optInItem, id: 'other', ownerId: 'u2'},
+      ],
+      ownerId: 'u1',
+      todayISO: '2026-12-18',
+    }).length,
+    0
+  );
+
+  assert.equal(
+    buildAutoLogSummaryMessage([{title: 'Spotify Family', formattedAmount: '₱239.00'}]),
+    'Auto-logged Spotify Family (₱239.00)'
+  );
+  assert.equal(
+    buildAutoLogSummaryMessage([
+      {title: 'Spotify Family', formattedAmount: '₱239.00'},
+      {title: 'Converge Fiber', formattedAmount: '₱1,625.00'},
+      {title: 'Condo Rent', formattedAmount: '₱18,500.00'},
+    ]),
+    'Auto-logged 3 recurring items (Spotify Family, Converge Fiber +1 more)'
   );
 });

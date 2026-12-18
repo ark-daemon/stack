@@ -4,42 +4,29 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
-  Banknote,
-  BarChart3,
   Bell,
   Check,
   CheckCircle2,
   ChevronDown,
   Compass,
-  CreditCard,
   Eye,
   EyeOff,
   Home,
   IconContext,
   Info,
-  Landmark,
   LayoutGrid,
-  Moon,
   Plus,
-  Repeat,
   Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sun,
-  Tag,
-  Target,
-  TrendingUp,
   User,
   Users,
   Wallet,
-  type AppIcon,
 } from './components/icons';
 import {StakdMark} from './components/StakdMark';
 import {DesktopSidebar} from './components/DesktopSidebar';
 import {NotificationsSheet} from './components/NotificationsSheet';
+import {ReceiptLightbox, type ReceiptLightboxTarget} from './components/ReceiptLightbox';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
-import {SelectDropdown} from './components/SelectDropdown';
 import {SheetModal} from './components/SheetModal';
 import {Tooltip} from './components/Tooltip';
 import {AnimatePresence, motion, MotionConfig, useReducedMotion} from 'motion/react';
@@ -55,7 +42,10 @@ import {Toaster, toast} from 'sonner';
 import {countDueRecurringItems} from './lib/recurring';
 import {FLUID_SPRINGS, MOTION_EASINGS, registerAppCanvas} from './lib/fluidPhysics';
 import {formatCurrency, getCurrentMonthKey, getFirstName} from './lib/format';
-import {triggerHaptic} from './lib/haptics';
+import {hapticSuccess, triggerHaptic} from './lib/haptics';
+import {buildAutoLogSummaryMessage} from './lib/recurring';
+import {readBreakUiModeFromUrl} from './lib/breakUiFixtures';
+import {isSupabaseConfigured} from './lib/supabase';
 import {useNotificationAlertCount} from './lib/notificationAlerts';
 import {sendLocalSystemNotification} from './lib/pushNotifications';
 import {
@@ -70,7 +60,6 @@ import {
   type CurrencyCode,
   type Holding,
   type NavTab,
-  type TrackModuleKey,
   type Transaction,
   type TransactionType,
 } from './types/finance';
@@ -135,6 +124,9 @@ const InvestmentsView = lazy(() =>
 const LoansView = lazy(() =>
   import('./views/LoansView').then((m) => ({default: m.LoansView}))
 );
+const MoreHubView = lazy(() =>
+  import('./views/MoreHubView').then((m) => ({default: m.MoreHubView}))
+);
 const OverviewView = lazy(() =>
   import('./views/OverviewView').then((m) => ({default: m.OverviewView}))
 );
@@ -160,16 +152,6 @@ const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({op
   return <Suspense fallback={null}>{children}</Suspense>;
 };
 
-const MODULE_NAV_META: Record<
-  TrackModuleKey,
-  {label: string; icon: AppIcon}
-> = {
-  investments: {label: 'Portfolio', icon: TrendingUp},
-  credit_cards: {label: 'Credit Cards', icon: CreditCard},
-  loans: {label: 'Loans & OLA', icon: Landmark},
-  insurance: {label: 'Insurance', icon: ShieldCheck},
-};
-
 const PAGE_TITLES: Record<NavTab, string> = {
   overview: 'Overview',
   portfolio: 'Wallets',
@@ -185,6 +167,7 @@ const PAGE_TITLES: Record<NavTab, string> = {
   credit_cards: 'Credit Cards',
   loans: 'Loans & OLA Payoff',
   insurance: 'Insurance',
+  more: 'More',
   settings: 'Settings',
 };
 
@@ -202,15 +185,6 @@ const SECONDARY_MOBILE_TABS = new Set<NavTab>([
   'settings',
 ]);
 
-const PLAN_AND_TOOLS_ITEMS: {key: NavTab; label: string; icon: AppIcon}[] = [
-  {key: 'budget', label: 'Budget', icon: SlidersHorizontal},
-  {key: 'goals', label: 'Goals', icon: Target},
-  {key: 'recurring', label: 'Bills & Routines', icon: Repeat},
-  {key: 'receivables', label: 'Owed to You', icon: Banknote},
-  {key: 'insights', label: 'Insights', icon: BarChart3},
-  {key: 'categories', label: 'Categories', icon: Tag},
-];
-
 const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'overview',
   'portfolio',
@@ -226,6 +200,7 @@ const VIEWS_WITH_SELF_HEADER = new Set<NavTab>([
   'credit_cards',
   'loans',
   'insurance',
+  'more',
   'settings',
 ]);
 
@@ -511,6 +486,7 @@ const TAB_PREFETCHERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
   credit_cards: () => import('./views/CreditCardsView'),
   loans: () => import('./views/LoansView'),
   insurance: () => import('./views/InsuranceView'),
+  more: () => import('./views/MoreHubView'),
   settings: () => import('./views/SettingsView'),
 };
 
@@ -667,33 +643,6 @@ const MobileMoreDueDot: React.FC = React.memo(() => {
   );
 });
 
-const MobileMoreToolBadge: React.FC<{tab: NavTab}> = React.memo(({tab}) => {
-  const {recurringItems, receivables} = useFinanceLedger();
-  const {profile} = useFinanceAuth();
-  const count = useMemo(() => {
-    if (tab === 'recurring') {
-      return countDueRecurringItems(recurringItems, profile?.paydaySchedule);
-    }
-    if (tab === 'receivables') {
-      return receivables.filter((r) => r.status === 'open').length;
-    }
-    return 0;
-  }, [tab, recurringItems, receivables, profile?.paydaySchedule]);
-  if (count <= 0) return null;
-  if (tab === 'recurring') {
-    return (
-      <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#FCEEEF] dark:bg-[#3A1E24] px-1.5 text-[10px] font-semibold tabular-nums text-[#C84050] dark:text-[#F87D8A]">
-        {count}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-cf-pos-soft px-1.5 text-[10px] font-semibold tabular-nums text-cf-pos">
-      {count}
-    </span>
-  );
-});
-
 const StakdShell: React.FC = () => {
   const {
     user,
@@ -703,6 +652,7 @@ const StakdShell: React.FC = () => {
     spaces,
     pendingInvite,
     autoDeductedNotices,
+    isPublicDemo,
   } = useFinanceAuth();
   const {
     theme,
@@ -720,6 +670,7 @@ const StakdShell: React.FC = () => {
     updatePreferences,
     deleteTransaction,
     dismissAutoDeductedNotice,
+    exitPublicDemo,
   } = useFinanceActions();
   const prefersReduced = useReducedMotion();
 
@@ -736,6 +687,7 @@ const StakdShell: React.FC = () => {
   const [defaultTxType, setDefaultTxType] = useState<TransactionType | undefined>(undefined);
   const [defaultTxAmount, setDefaultTxAmount] = useState<number | undefined>(undefined);
   const [defaultTxCurrency, setDefaultTxCurrency] = useState<CurrencyCode | undefined>(undefined);
+  const [quickEntryAutoVoice, setQuickEntryAutoVoice] = useState(false);
 
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<BudgetCategory | null>(null);
@@ -761,8 +713,8 @@ const StakdShell: React.FC = () => {
   const [setupWizardOpen, setSetupWizardOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const desktopBellRef = useRef<HTMLButtonElement | null>(null);
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [spaceSwitcherOpen, setSpaceSwitcherOpen] = useState(false);
+  const [receiptLightboxTarget, setReceiptLightboxTarget] = useState<ReceiptLightboxTarget | null>(null);
   const toastedAutoDeductIdsRef = useRef<Set<string>>(new Set());
 
   // Warm only QuickEntryModal during idle time; other tabs prefetch on pointer intent
@@ -783,18 +735,44 @@ const StakdShell: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [user]);
 
-  // Open Quick Entry automatically when launched from a Daily Log Reminder notification (`/?quick-log=1`)
+  // Open Quick Entry automatically when launched from Daily Log Reminder (`/?quick-log=1`) or Android PWA shortcuts (`/?action=expense|voice|income|transfer`)
   useEffect(() => {
     if (!user || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('quick-log') === '1') {
+    const quickLogParam = params.get('quick-log');
+    const actionParam = params.get('action')?.trim().toLowerCase() ?? '';
+    const isValidAction =
+      actionParam === 'expense' ||
+      actionParam === 'voice' ||
+      actionParam === 'income' ||
+      actionParam === 'transfer';
+
+    if (quickLogParam === '1' || isValidAction) {
       params.delete('quick-log');
+      params.delete('action');
       const nextSearch = params.toString();
       const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
       try {
         window.history.replaceState({}, '', cleanUrl);
       } catch {
         // ignore history errors in restricted environments
+      }
+      setEditingTx(null);
+      setDefaultTxAmount(undefined);
+      setDefaultTxCurrency(undefined);
+      setQuickEntryTransferPreset(null);
+      if (actionParam === 'income') {
+        setDefaultTxType('income');
+        setQuickEntryAutoVoice(false);
+      } else if (actionParam === 'transfer') {
+        setDefaultTxType('transfer');
+        setQuickEntryAutoVoice(false);
+      } else if (actionParam === 'voice') {
+        setDefaultTxType('expense');
+        setQuickEntryAutoVoice(true);
+      } else {
+        setDefaultTxType('expense');
+        setQuickEntryAutoVoice(false);
       }
       setQuickEntryInstant(false);
       setQuickEntryOpen(true);
@@ -815,28 +793,55 @@ const StakdShell: React.FC = () => {
   }, [user]);
 
   useEffect(() => {
-    for (const notice of autoDeductedNotices) {
-      if (toastedAutoDeductIdsRef.current.has(notice.id)) continue;
+    const fresh = autoDeductedNotices.filter((n) => !toastedAutoDeductIdsRef.current.has(n.id));
+    if (fresh.length === 0) return;
+    for (const notice of fresh) {
       toastedAutoDeductIdsRef.current.add(notice.id);
-      const amtLabel = formatCurrency(notice.amount, notice.currency);
-      toast.success(`Auto-deducted ${notice.title} (${amtLabel})`, {
-        id: `auto-deduct-${notice.id}`,
-        duration: 5000,
+    }
+
+    hapticSuccess();
+    const summaryText = buildAutoLogSummaryMessage(
+      fresh.map((n) => ({
+        title: n.title,
+        formattedAmount: formatCurrency(n.amount, n.currency),
+      }))
+    );
+
+    if (fresh.length === 1) {
+      const only = fresh[0];
+      const amtLabel = formatCurrency(only.amount, only.currency);
+      toast.success(summaryText, {
+        id: `auto-log-${only.id}`,
+        duration: 6000,
         action: {
           label: 'Undo',
           onClick: () => {
-            void deleteTransaction(notice.tx).then(() => {
-              dismissAutoDeductedNotice(notice.id);
-              toast(`Undid ${notice.title}`);
+            void deleteTransaction(only.tx).then(() => {
+              dismissAutoDeductedNotice(only.id);
+              toast(`Undid ${only.title}`);
             });
           },
         },
       });
       if (profile?.notificationPrefs?.autoDeduct !== false) {
         void sendLocalSystemNotification(
-          `stakd · Auto-deducted ${notice.title}`,
-          `${notice.type === 'income' ? '+' : '−'}${amtLabel} was logged automatically.`
+          `stakd · Auto-logged ${only.title}`,
+          `${only.type === 'income' ? '+' : '−'}${amtLabel} was logged automatically.`
         );
+      }
+    } else {
+      toast.success(summaryText, {
+        id: `auto-log-batch-${fresh.map((n) => n.id).join(',')}`,
+        duration: 6000,
+        action: {
+          label: 'Dismiss',
+          onClick: () => {
+            for (const n of fresh) dismissAutoDeductedNotice(n.id);
+          },
+        },
+      });
+      if (profile?.notificationPrefs?.autoDeduct !== false) {
+        void sendLocalSystemNotification('stakd · Recurring bills auto-logged', summaryText);
       }
     }
   }, [
@@ -1005,7 +1010,12 @@ const StakdShell: React.FC = () => {
       window.history.back();
       return;
     }
-    const fallback = SECONDARY_MOBILE_TABS.has(previousTab) ? 'overview' : previousTab;
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 1024;
+    const fallback = SECONDARY_MOBILE_TABS.has(previousTab)
+      ? isMobileViewport
+        ? 'more'
+        : 'overview'
+      : previousTab;
     applyTabNavigation(fallback, false);
   }, [previousTab, applyTabNavigation]);
 
@@ -1176,6 +1186,17 @@ const StakdShell: React.FC = () => {
     setQuickEntryOpen(true);
   }, []);
 
+  const handleViewReceipt = useCallback((tx: Transaction) => {
+    if (!tx.receiptPath) return;
+    setReceiptLightboxTarget({
+      title: tx.merchant || tx.categoryName || 'Receipt',
+      receiptPath: tx.receiptPath,
+      receiptBytes: tx.receiptBytes,
+      receiptMime: tx.receiptMime,
+      date: tx.date,
+    });
+  }, []);
+
   const openNewCategory = useCallback(() => {
     setEditingCat(null);
     setCatModalOpen(true);
@@ -1260,7 +1281,7 @@ const StakdShell: React.FC = () => {
   };
 
   const isWalletsTabActive = activeTab === 'accounts' || activeTab === 'portfolio';
-  const isMobileMoreTabActive = SECONDARY_MOBILE_TABS.has(activeTab);
+  const isMobileMoreTabActive = activeTab === 'more' || SECONDARY_MOBILE_TABS.has(activeTab);
   const showMobileBackHeader = SECONDARY_MOBILE_TABS.has(activeTab);
 
   const alreadyInPendingSpace = Boolean(
@@ -1299,11 +1320,63 @@ const StakdShell: React.FC = () => {
       />
 
       <div ref={registerAppCanvas} className="app-canvas min-h-[100svh] lg:pl-[240px]">
+      {/* Slim Public Demo Preview Banner (Zero-Signup Sandbox Mode) */}
+      {isPublicDemo && (
+        <div
+          data-public-demo-banner
+          role="region"
+          aria-label="Demo preview notice"
+          className="sticky top-0 z-40 border-b border-[#2B2166]/[0.10] dark:border-white/[0.08] bg-[#EFEBFD]/95 dark:bg-[#1B1B20]/95 backdrop-blur-md"
+        >
+          <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 min-h-[42px] py-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-brand-ink dark:bg-[#C5BAFC]"
+              />
+              <p className="truncate text-xs font-medium text-[#2B2166] dark:text-[#E5E4EC]">
+                Demo preview <span className="opacity-65">·</span>{' '}
+                <span className="text-[#4B4469] dark:text-[#A5A6AE]">
+                  Changes aren&apos;t saved
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-public-demo-signin
+                onClick={() => {
+                  triggerHaptic('selection');
+                  exitPublicDemo({openSignIn: true});
+                }}
+                className="btn-primary inline-flex min-h-[30px] items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                data-public-demo-exit
+                onClick={() => {
+                  triggerHaptic('selection');
+                  exitPublicDemo({openSignIn: false});
+                }}
+                aria-label="Exit demo preview"
+                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[#4B4469] dark:text-[#A5A6AE] hover:bg-[#2B2166]/[0.08] dark:hover:bg-white/[0.08] transition-colors"
+              >
+                <span aria-hidden="true" className="text-sm leading-none">
+                  ×
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Compact Sticky Top Bar (< 1024px): Mascot + Space Switcher (or Back) on Left; Plain Privacy Eye + Bell on Right */}
       <header
         ref={mobileHeaderRef}
         data-scrolled="false"
-        className="lg:hidden sticky top-0 z-30 pt-safe glass-chrome-top"
+        className={`lg:hidden sticky ${isPublicDemo ? 'top-[42px]' : 'top-0'} z-30 pt-safe glass-chrome-top`}
       >
         <div className="h-[54px] px-safe flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -1467,6 +1540,7 @@ const StakdShell: React.FC = () => {
                     onOpenManualWithType={openManualWithType}
                     onOpenTransfer={openTransferModal}
                     onEditTransaction={openEditTransaction}
+                    onViewReceipt={handleViewReceipt}
                     onOpenAddHolding={openNewHolding}
                     onOpenPaydaySplit={handleOpenPaydaySplit}
                     onOpenManageRoutines={handleOpenManageRoutines}
@@ -1505,6 +1579,7 @@ const StakdShell: React.FC = () => {
                   <TransactionsView
                     onOpenQuickEntry={openQuickEntry}
                     onOpenCsvImport={handleOpenCsvImport}
+                    onViewReceipt={handleViewReceipt}
                     initialSearchQuery={ledgerInitialSearch ?? undefined}
                     onConsumedInitialSearch={() => setLedgerInitialSearch(null)}
                   />
@@ -1519,6 +1594,15 @@ const StakdShell: React.FC = () => {
                 {activeTab === 'credit_cards' && <CreditCardsView />}
                 {activeTab === 'loans' && <LoansView />}
                 {activeTab === 'insurance' && <InsuranceView />}
+                {activeTab === 'more' && (
+                  <MoreHubView
+                    activeModules={sidebarModules}
+                    onNavigate={navigateTo}
+                    onPrefetchTab={prefetchTabChunk}
+                    onOpenTrackMore={handleOpenTrackMoreModal}
+                    onToggleTheme={handleToggleTheme}
+                  />
+                )}
                 {activeTab === 'settings' && (
                   <SettingsView
                     onOpenTrackMore={handleOpenTrackMoreModal}
@@ -1587,11 +1671,9 @@ const StakdShell: React.FC = () => {
             <button
               type="button"
               data-tour="mobile-nav-more"
-              onClick={() => {
-                triggerHaptic('selection');
-                setMobileMoreOpen(true);
-              }}
-              aria-expanded={mobileMoreOpen}
+              onPointerDown={() => prefetchTabChunk('more')}
+              onClick={() => navigateTo('more')}
+              aria-current={activeTab === 'more' ? 'page' : undefined}
               aria-label="More"
               className={`no-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 ${
                 isMobileMoreTabActive
@@ -1625,215 +1707,6 @@ const StakdShell: React.FC = () => {
           </button>
         </div>
       </nav>
-
-      {/* More Sheet (Mobile Bottom Sheet + Desktop More Hub) */}
-      <SheetModal
-        open={mobileMoreOpen}
-        onClose={() => setMobileMoreOpen(false)}
-        title="Plan & Tools"
-        subtitle={togetherSpace ? togetherSpace.name : 'Personal'}
-        maxWidthClass="sm:max-w-[540px] md:max-w-[540px] md:mx-auto"
-        footer={
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              className="min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[#F7F7FA] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                navigateTo('settings');
-                setMobileMoreOpen(false);
-              }}
-              className={`min-h-[46px] flex items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition ${
-                activeTab === 'settings'
-                  ? 'bg-accent text-brand-ink border border-brand-ink/22'
-                  : 'bg-[#F7F7FA] dark:bg-[var(--surface-elevated)] border border-[#15102A]/[0.07] dark:border-white/[0.08] text-[#111820] dark:text-[#F1F5F9]'
-              }`}
-            >
-              <Settings className="h-4 w-4" />
-              <span>Settings</span>
-            </button>
-          </div>
-        }
-      >
-        {mobileMoreOpen && (
-        <div className="space-y-4">
-          {/* Active Space Switcher (Always includes Personal (Just Me) first!) */}
-          {spaces.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-[#738291] dark:text-[#9A9AA3]">
-                Active Space
-              </p>
-              {spaces.length > 3 ? (
-                <SelectDropdown
-                  ariaLabel="Active shared space"
-                  value={togetherSpace ? activeSpaceId : 'mine'}
-                  onChange={(val) => {
-                    void setActiveSpace(val);
-                    toast(
-                      val === 'mine'
-                        ? 'Switched to Personal (Just Me)'
-                        : `Switched to ${spaces.find((s) => s.id === val)?.name ?? 'Shared space'}`
-                    );
-                  }}
-                  leadingIcon={
-                    togetherSpace ? (
-                      <Users className="h-3.5 w-3.5 text-brand-ink" />
-                    ) : (
-                      <User className="h-3.5 w-3.5 text-brand-ink" />
-                    )
-                  }
-                  searchable
-                  searchPlaceholder="Search spaces…"
-                  options={[
-                    {value: 'mine', label: 'Personal (Just Me)'},
-                    ...spaces.map((sp) => ({
-                      value: sp.id,
-                      label: sp.name,
-                    })),
-                  ]}
-                />
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void setActiveSpace('mine');
-                      toast('Switched to Personal (Just Me)');
-                    }}
-                    className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 ${
-                      !togetherSpace
-                        ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                    }`}
-                  >
-                    <User className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Personal (Just Me)</span>
-                  </button>
-                  {spaces.map((sp) => {
-                    const isSelected = Boolean(togetherSpace && sp.id === activeSpaceId);
-                    return (
-                      <button
-                        key={sp.id}
-                        type="button"
-                        title={sp.name}
-                        onClick={() => {
-                          void setActiveSpace(sp.id);
-                          toast(`Switched to ${sp.name}`);
-                        }}
-                        className={`min-h-[42px] flex items-center gap-2 rounded-2xl border px-3 text-xs font-medium transition min-w-0 last:odd:col-span-2 ${
-                          isSelected
-                            ? 'border-brand-ink bg-accent text-brand-ink'
-                            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
-                        }`}
-                      >
-                        <Users className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{sp.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Plan & Tools Grid (2-col on mobile & tablet, 3-col on desktop) */}
-          <div className="space-y-2">
-            <div data-plan-tools-grid className="grid grid-cols-2 lg:grid-cols-3 gap-2">
-              {PLAN_AND_TOOLS_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onPointerDown={() => prefetchTabChunk(item.key)}
-                    onClick={() => {
-                      navigateTo(item.key);
-                      setMobileMoreOpen(false);
-                    }}
-                    className={`min-h-[50px] flex items-center justify-between gap-1.5 rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium transition min-w-0 ${
-                      active
-                        ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                        : 'bg-[#F7F7FA] dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                      <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
-                      <span className="leading-tight whitespace-nowrap">{item.label}</span>
-                    </span>
-                    {(item.key === 'recurring' || item.key === 'receivables') && (
-                      <MobileMoreToolBadge tab={item.key} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Track More Modules */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Track More</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  setTrackMoreOpen(true);
-                }}
-                className="min-h-[36px] px-1 text-xs font-medium text-brand-ink hover:underline"
-              >
-                Manage
-              </button>
-            </div>
-            {sidebarModules.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2">
-                {sidebarModules.map((modKey) => {
-                  const meta = MODULE_NAV_META[modKey];
-                  const Icon = meta.icon;
-                  const active = activeTab === modKey;
-                  return (
-                    <button
-                      key={modKey}
-                      type="button"
-                      onClick={() => {
-                        navigateTo(modKey);
-                        setMobileMoreOpen(false);
-                      }}
-                      className={`min-h-[48px] flex items-center gap-2 rounded-2xl px-3 text-xs sm:text-sm font-medium transition last:odd:col-span-2 ${
-                        active
-                          ? 'bg-accent text-brand-ink border border-brand-ink/22 dark:bg-[#9B87F5]/[0.16] dark:text-[#D6CBFF] dark:border-[#C4B5FD]/30'
-                          : 'bg-[#F7F7FA] dark:bg-[var(--surface-card)] text-[#111820] dark:text-[#F1F5F9] border border-[#15102A]/[0.06] dark:border-white/[0.09]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-brand-ink" />
-                      <span className="truncate">{meta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  setTrackMoreOpen(true);
-                }}
-                className="w-full min-h-[46px] flex items-center gap-2.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] px-3.5 text-sm font-medium text-brand-ink transition"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add Portfolio, Cards, Loans or Insurance</span>
-              </button>
-            )}
-          </div>
-        </div>
-        )}
-      </SheetModal>
 
       {/* Quick Space Switcher Sheet (Always includes Personal (Just Me) first!) */}
       <SheetModal
@@ -1923,6 +1796,7 @@ const StakdShell: React.FC = () => {
             defaultAmount={defaultTxAmount}
             defaultTransferToAccountId={quickEntryTransferPreset?.toAccountId}
             defaultCurrency={quickEntryTransferPreset?.currency ?? defaultTxCurrency}
+            autoStartVoice={quickEntryAutoVoice}
             onClose={() => {
               setQuickEntryOpen(false);
               setEditingTx(null);
@@ -1930,6 +1804,7 @@ const StakdShell: React.FC = () => {
               setDefaultTxAmount(undefined);
               setDefaultTxCurrency(undefined);
               setQuickEntryTransferPreset(null);
+              setQuickEntryAutoVoice(false);
             }}
             onOpenManageRoutines={() => {
               setQuickEntryOpen(false);
@@ -2100,6 +1975,14 @@ const StakdShell: React.FC = () => {
           desktopAnchorRef={desktopBellRef}
           onClose={() => setNotificationsOpen(false)}
           onNavigate={navigateTo}
+        />
+
+        <ReceiptLightbox
+          target={receiptLightboxTarget}
+          useSupabase={Boolean(
+            isSupabaseConfigured && user && !isPublicDemo && !readBreakUiModeFromUrl()
+          )}
+          onClose={() => setReceiptLightboxTarget(null)}
         />
 
         <OfflineIndicator />

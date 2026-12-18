@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Calendar as CalendarIcon,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -11,13 +12,17 @@ import {
   Copy,
   FileText,
   Gift,
-  Hash,
+  Image as ImageIcon,
+  Loader2,
+  Mic,
   Play,
   Plus,
   Repeat,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Square,
+  Tag,
   Trash2,
   User,
   Users,
@@ -34,6 +39,21 @@ import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
 import {InlineFormError} from './InlineFormError';
 import {MerchantLogo, hasMerchantLogo} from './MerchantLogo';
+import {ReceiptLightbox, type ReceiptLightboxTarget} from './ReceiptLightbox';
+import {readBreakUiModeFromUrl} from '../lib/breakUiFixtures';
+import {
+  buildReceiptStoragePath,
+  compressReceiptImage,
+  formatReceiptBytes,
+  ReceiptCompressionError,
+  type ReceiptMimeType,
+} from '../lib/receiptImage';
+import {
+  deleteReceiptObjects,
+  resolveReceiptUrl,
+  uploadReceiptBlob,
+} from '../lib/receiptStorage';
+import {isSupabaseConfigured} from '../lib/supabase';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -66,7 +86,9 @@ import {
   formatHoursOfWork,
   resolveEffectiveHourlyRate,
 } from '../lib/financeMetrics';
-import {triggerHaptic} from '../lib/haptics';
+import {hapticDismiss, hapticError, hapticSuccess, hapticTap, triggerHaptic} from '../lib/haptics';
+import {rankFrequentHabits} from '../lib/frequentHabits';
+import {useVoiceLog} from '../lib/voiceLog';
 import {lockPageScroll} from '../lib/scrollLock';
 import {getRoutineTotal} from '../lib/routines';
 import {prioritizeExpenseCategories} from '../lib/seedData';
@@ -102,14 +124,21 @@ interface QuickEntryModalProps {
   defaultTransferToAccountId?: string;
   defaultAmount?: number;
   defaultCurrency?: CurrencyCode;
+  autoStartVoice?: boolean;
   onClose: () => void;
   onOpenManageRoutines?: () => void;
 }
 
 interface QuickChip {
+  id?: string;
   text: string;
   label: string;
   toLabel?: string;
+  categoryId?: string;
+  accountId?: string;
+  toAccountId?: string;
+  currency?: CurrencyCode;
+  isLearned?: boolean;
 }
 
 const STARTER_CHIPS: Record<TransactionType, QuickChip[]> = {
@@ -185,7 +214,10 @@ function writeQuickEntryDraft(draft: QuickEntryDraft | null) {
 export const QuickEntryModal: React.FC<QuickEntryModalProps> = (props) => {
   const sheet = useFluidSheet({
     open: props.open,
-    onClose: props.onClose,
+    onClose: () => {
+      hapticDismiss();
+      props.onClose();
+    },
     fallbackSelector: '[data-trigger="quick-entry"]',
     enableDrag: true,
     pushBackCanvas: false,
@@ -210,11 +242,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   defaultTransferToAccountId,
   defaultAmount,
   defaultCurrency,
+  autoStartVoice = false,
   onClose,
   onOpenManageRoutines,
   sheet,
 }) => {
-  const {user, profile, spaces} = useFinanceAuth();
+  const {user, profile, spaces, isPublicDemo} = useFinanceAuth();
   const {currency, fxRates, togetherSpace} = useFinanceUI();
   const {accounts, creditCards, categories, categoryGroups, transactions} = useFinanceLedger();
   const {privacyMode} = usePrivacyMode();
@@ -259,6 +292,82 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [newTagInput, setNewTagInput] = useState('');
   const [noteInput, setNoteInput] = useState(() => initialDraft?.noteInput ?? '');
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
+  const [stagedReceipt, setStagedReceipt] = useState<{
+    blob: Blob;
+    previewUrl: string;
+    bytes: number;
+    mime: ReceiptMimeType;
+    ext: 'webp' | 'jpg';
+  } | null>(null);
+  const [existingReceipt, setExistingReceipt] = useState<{
+    path: string;
+    bytes?: number;
+    mime?: string;
+  } | null>(() =>
+    editing?.receiptPath
+      ? {
+          path: editing.receiptPath,
+          bytes: editing.receiptBytes,
+          mime: editing.receiptMime,
+        }
+      : null
+  );
+  const [existingReceiptUrl, setExistingReceiptUrl] = useState<string | null>(null);
+  const [receiptRemoved, setReceiptRemoved] = useState(false);
+  const [receiptCompressing, setReceiptCompressing] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
+  const [receiptPreviewTarget, setReceiptPreviewTarget] = useState<ReceiptLightboxTarget | null>(
+    null
+  );
+  const galleryFileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraFileInputRef = useRef<HTMLInputElement | null>(null);
+  const stagedReceiptUrlRef = useRef<string | null>(null);
+  const useSupabaseReceipts = Boolean(
+    isSupabaseConfigured && user && !isPublicDemo && !readBreakUiModeFromUrl()
+  );
+
+  useEffect(() => {
+    const prevUrl = stagedReceiptUrlRef.current;
+    const nextUrl = stagedReceipt?.previewUrl ?? null;
+    if (prevUrl && prevUrl !== nextUrl) {
+      try {
+        URL.revokeObjectURL(prevUrl);
+      } catch {
+        // ignore revoke errors
+      }
+    }
+    stagedReceiptUrlRef.current = nextUrl;
+  }, [stagedReceipt]);
+
+  useEffect(() => {
+    return () => {
+      if (stagedReceiptUrlRef.current) {
+        try {
+          URL.revokeObjectURL(stagedReceiptUrlRef.current);
+        } catch {
+          // ignore
+        }
+        stagedReceiptUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Lazily resolve existing receipt thumbnail URL ONLY when More options is expanded
+  useEffect(() => {
+    if (!open || !moreOptionsOpen || stagedReceipt || receiptRemoved || !existingReceipt?.path) {
+      return;
+    }
+    let cancelled = false;
+    void resolveReceiptUrl({
+      path: existingReceipt.path,
+      useSupabase: useSupabaseReceipts,
+    }).then((url) => {
+      if (!cancelled) setExistingReceiptUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, moreOptionsOpen, stagedReceipt, receiptRemoved, existingReceipt?.path, useSupabaseReceipts]);
   const [showHoursSetup, setShowHoursSetup] = useState(false);
   const [incomeInput, setIncomeInput] = useState(() =>
     typeof profile?.monthlyNetIncome === 'number' && profile.monthlyNetIncome > 0
@@ -367,6 +476,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const spaceBtnRef = useRef<HTMLButtonElement>(null);
+  const tagsBtnRef = useRef<HTMLButtonElement>(null);
   const currencyBtnRef = useRef<HTMLButtonElement>(null);
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const accountBtnRef = useRef<HTMLButtonElement>(null);
@@ -378,6 +488,36 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const lastParsedCurrencyRef = useRef<CurrencyCode | null>(null);
 
   const {isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} = sheet;
+
+  const voice = useVoiceLog({
+    onTranscript: (transcript) => {
+      setRawInput(transcript);
+    },
+  });
+
+  // Stop voice capture cleanly when composer closes
+  useEffect(() => {
+    if (!open && voice.isListening) {
+      voice.stop();
+    }
+  }, [open, voice]);
+
+  // Android ?action=voice shortcut: attempt immediate speech capture or surface mic control cleanly
+  const autoVoiceAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      autoVoiceAttemptedRef.current = false;
+      return;
+    }
+    if (!autoStartVoice || autoVoiceAttemptedRef.current) return;
+    autoVoiceAttemptedRef.current = true;
+    if (voice.supported) {
+      const started = voice.start();
+      if (!started) {
+        inputRef.current?.focus();
+      }
+    }
+  }, [open, autoStartVoice, voice]);
 
   // Hydrate form cleanly whenever opening in Edit mode or with preset type/amount
   useEffect(() => {
@@ -409,17 +549,36 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setNoteInput(editing.note || '');
       setScope(editing.scope === 'together' && togetherSpace ? 'together' : 'mine');
       setIsRecurring(false);
+      setStagedReceipt(null);
+      setReceiptRemoved(false);
+      setReceiptError('');
+      setExistingReceiptUrl(null);
+      setExistingReceipt(
+        editing.receiptPath
+          ? {
+              path: editing.receiptPath,
+              bytes: editing.receiptBytes,
+              mime: editing.receiptMime,
+            }
+          : null
+      );
       setMoreOptionsOpen(
         Boolean(
           editing.note?.trim() ||
             (editing.fee && editing.fee > 0) ||
             (editing.cashback && editing.cashback > 0) ||
-            editing.paymentMethod
+            editing.paymentMethod ||
+            editing.receiptPath
         )
       );
       setError('');
       return;
     }
+    setStagedReceipt(null);
+    setExistingReceipt(null);
+    setExistingReceiptUrl(null);
+    setReceiptRemoved(false);
+    setReceiptError('');
     if (defaultType) {
       setTypeOverride(defaultType);
     }
@@ -786,61 +945,30 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   );
 
   const frequentChips = useMemo<QuickChip[]>(() => {
-    const stats = new Map<
-      string,
-      {count: number; latestDate: string; text: string; label: string; toLabel?: string}
-    >();
-    for (const tx of transactions) {
-      if (tx.type !== effectiveType || tx.isReconciliation) continue;
-      if (!tx.merchant?.trim() || tx.amount <= 0) continue;
-      if (effectiveType === 'transfer') {
-        if (!tx.accountName || !tx.toAccountName) continue;
-        const key = `${tx.accountId ?? tx.accountName}->${tx.toAccountId ?? tx.toAccountName}`;
-        const prev = stats.get(key);
-        const amtToken = Number.isInteger(tx.amount) ? String(tx.amount) : tx.amount.toFixed(2);
-        const text = `${amtToken} transfer from ${tx.accountName} to ${tx.toAccountName}`;
-        const label = `${formatCurrency(tx.amount, tx.currency ?? currency, {compact: true})} ${tx.accountName}`;
-        if (!prev || tx.date > prev.latestDate) {
-          stats.set(key, {
-            count: (prev?.count ?? 0) + 1,
-            latestDate: tx.date,
-            text,
-            label,
-            toLabel: tx.toAccountName,
-          });
-        } else {
-          prev.count += 1;
-        }
-        continue;
-      }
+    const learned = rankFrequentHabits({
+      transactions,
+      routines: savedRoutines,
+      type: effectiveType,
+      baseCurrency: currency,
+      limit: 5,
+    });
 
-      const key = tx.merchant.trim().toLowerCase();
-      const prev = stats.get(key);
-      const amtToken = Number.isInteger(tx.amount) ? String(tx.amount) : tx.amount.toFixed(2);
-      const prefix = effectiveType === 'income' ? '+' : '';
-      const txCurr = tx.currency && tx.currency !== currency ? ` ${tx.currency.toLowerCase()}` : '';
-      const accHint = tx.accountName ? ` ${tx.accountName.toLowerCase()}` : '';
-      const text = `${prefix}${amtToken}${txCurr} ${tx.merchant.toLowerCase()}${accHint}`;
-      const label = `${prefix}${formatCurrency(tx.amount, tx.currency ?? currency, {compact: true})} ${tx.merchant}`;
-      if (!prev || tx.date > prev.latestDate) {
-        stats.set(key, {
-          count: (prev?.count ?? 0) + 1,
-          latestDate: tx.date,
-          text,
-          label,
-        });
-      } else {
-        prev.count += 1;
-      }
+    if (learned.length > 0) {
+      return learned.map((item) => ({
+        id: item.id,
+        text: item.text,
+        label: item.label,
+        toLabel: item.toLabel,
+        categoryId: item.categoryId,
+        accountId: item.accountId,
+        toAccountId: item.toAccountId,
+        currency: item.currency,
+        isLearned: true,
+      }));
     }
 
-    const sorted = Array.from(stats.values())
-      .sort((a, b) => b.count - a.count || b.latestDate.localeCompare(a.latestDate))
-      .slice(0, 5)
-      .map((item) => ({text: item.text, label: item.label, toLabel: item.toLabel}));
-
-    return sorted.length > 0 ? sorted : STARTER_CHIPS[effectiveType];
-  }, [transactions, effectiveType, currency]);
+    return STARTER_CHIPS[effectiveType];
+  }, [transactions, savedRoutines, effectiveType, currency]);
 
   const computedCashback = useMemo(() => {
     if (effectiveType !== 'expense' || parsed.amount <= 0) return 0;
@@ -929,25 +1057,82 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     };
   }, [allAccountOptions, accountSearch, activePopover, effectiveFromAccount]);
 
+  const hasActiveReceipt = Boolean(stagedReceipt || (existingReceipt && !receiptRemoved));
+
   const moreOptionsCount = useMemo(() => {
     let count = 0;
-    if (dateOverride && dateOverride !== getTodayISO()) count += 1;
-    if (noteInput.trim()) count += 1;
     if (paymentMethod) count += 1;
     if (parsedExpenseFee > 0 || parsedTransferFee > 0) count += 1;
     if (computedCashback > 0) count += 1;
+    if (hasActiveReceipt) count += 1;
     if (isRecurring) count += 1;
+    if (keepOpenAfterSave) count += 1;
     return count;
-  }, [dateOverride, noteInput, paymentMethod, parsedExpenseFee, parsedTransferFee, computedCashback, isRecurring]);
+  }, [
+    paymentMethod,
+    parsedExpenseFee,
+    parsedTransferFee,
+    computedCashback,
+    hasActiveReceipt,
+    isRecurring,
+    keepOpenAfterSave,
+  ]);
 
-  const quickCategoryChips = useMemo(() => {
-    const basePool = effectiveType === 'income' ? incomeCategories : expenseCategories;
-    const top = basePool.slice(0, effectiveType === 'income' ? 6 : 7);
-    if (effectiveCategory && !top.some((c) => c.id === effectiveCategory.id)) {
-      return [effectiveCategory, ...top.slice(0, 6)];
+  const handleReceiptFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input value so picking the same file again triggers onChange
+    e.target.value = '';
+    if (!file) return;
+
+    setReceiptError('');
+    setReceiptCompressing(true);
+    try {
+      const compressed = await compressReceiptImage(file);
+      const previewUrl = URL.createObjectURL(compressed.blob);
+      setStagedReceipt({
+        blob: compressed.blob,
+        previewUrl,
+        bytes: compressed.bytes,
+        mime: compressed.mime,
+        ext: compressed.ext,
+      });
+      setReceiptRemoved(false);
+      hapticTap();
+    } catch (err) {
+      hapticError();
+      if (err instanceof ReceiptCompressionError) {
+        setReceiptError(err.message);
+      } else {
+        setReceiptError('Could not process that photo. Try a JPG or PNG image.');
+      }
+    } finally {
+      setReceiptCompressing(false);
     }
-    return top;
-  }, [effectiveType, incomeCategories, expenseCategories, effectiveCategory]);
+  };
+
+  const handleRemoveReceipt = () => {
+    hapticTap();
+    setReceiptError('');
+    if (stagedReceipt) {
+      setStagedReceipt(null);
+      if (existingReceipt) {
+        setReceiptRemoved(true);
+      }
+      return;
+    }
+    if (existingReceipt) {
+      setReceiptRemoved(true);
+    }
+  };
+
+  const applyFrequentChip = (chip: QuickChip) => {
+    hapticTap();
+    setRawInput(chip.text);
+    if (chip.currency) setCurrencyOverride(chip.currency);
+    if (chip.categoryId) setCategoryIdOverride(chip.categoryId);
+    if (chip.accountId) setAccountIdOverride(chip.accountId);
+    if (chip.toAccountId) setToAccountIdOverride(chip.toAccountId);
+  };
 
   const handleAddCustomTag = () => {
     const clean = newTagInput.replace(/^#/, '').trim().toLowerCase().replace(/\s+/g, '-');
@@ -1210,22 +1395,25 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!parsed.valid || saving) return;
+    if (!parsed.valid || saving || receiptCompressing) return;
 
     if (effectiveType === 'transfer') {
       if (!effectiveFromAccount || !effectiveToAccount) {
+        hapticError();
         setError('Add at least two accounts before logging a transfer.');
         return;
       }
       if (effectiveFromAccount.id === effectiveToAccount.id) {
+        hapticError();
         setError('Source and destination accounts must be different.');
         return;
       }
     }
 
     setError('');
+    setReceiptError('');
     const resolvedCategoryName =
       effectiveType === 'transfer'
         ? 'Transfer'
@@ -1245,6 +1433,54 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           ? resolvedCategoryName
           : parsed.merchant;
 
+    const effectiveScope: 'mine' | 'together' = togetherSpace ? scope : 'mine';
+    let finalReceiptPath: string | null | undefined = undefined;
+    let finalReceiptBytes: number | null | undefined = undefined;
+    let finalReceiptMime: string | null | undefined = undefined;
+    let replacedOldReceiptPath: string | null = null;
+
+    if (stagedReceipt) {
+      setSaving(true);
+      const receiptIdToken = editing?.id
+        ? `${editing.id}_${Date.now().toString(36)}`
+        : `rx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      const targetPath = buildReceiptStoragePath({
+        scope: effectiveScope,
+        userId: user?.uid || 'local',
+        spaceId: togetherSpace?.id,
+        txId: receiptIdToken,
+        ext: stagedReceipt.ext,
+      });
+      const uploadRes = await uploadReceiptBlob({
+        path: targetPath,
+        blob: stagedReceipt.blob,
+        mime: stagedReceipt.mime,
+        useSupabase: useSupabaseReceipts,
+      });
+      if (!uploadRes.ok) {
+        setSaving(false);
+        hapticError();
+        setReceiptError(uploadRes.error);
+        setMoreOptionsOpen(true);
+        return;
+      }
+      finalReceiptPath = targetPath;
+      finalReceiptBytes = stagedReceipt.bytes;
+      finalReceiptMime = stagedReceipt.mime;
+      if (editing?.receiptPath && editing.receiptPath !== targetPath) {
+        replacedOldReceiptPath = editing.receiptPath;
+      }
+    } else if (editing && receiptRemoved && editing.receiptPath) {
+      finalReceiptPath = null;
+      finalReceiptBytes = null;
+      finalReceiptMime = null;
+      replacedOldReceiptPath = editing.receiptPath;
+    } else if (editing && existingReceipt && !receiptRemoved) {
+      finalReceiptPath = existingReceipt.path;
+      finalReceiptBytes = existingReceipt.bytes;
+      finalReceiptMime = existingReceipt.mime;
+    }
+
     const amountSnapshot = parsed.amount;
     const currencySnapshot = effectiveCurrency;
     const cashbackSnapshot = computedCashback;
@@ -1253,7 +1489,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     const toAccSnapshot = effectiveToAccount;
 
     writeQuickEntryDraft(null);
-    triggerHaptic('success');
+    hapticSuccess();
 
     const savePromise = saveTransaction(
       {
@@ -1298,7 +1534,14 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             : undefined,
         paymentMethod: effectiveType === 'expense' && paymentMethod ? paymentMethod : undefined,
         tags: effectiveTags,
-        scope: togetherSpace ? scope : 'mine',
+        scope: effectiveScope,
+        ...(finalReceiptPath !== undefined
+          ? {
+              receiptPath: finalReceiptPath,
+              receiptBytes: finalReceiptBytes,
+              receiptMime: finalReceiptMime,
+            }
+          : {}),
         recurringCadence: !editing && effectiveType !== 'transfer' && isRecurring ? cadence : undefined,
         recurringPaymentHandling:
           !editing && effectiveType !== 'transfer' && isRecurring ? recurringHandling : undefined,
@@ -1350,6 +1593,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       }
     );
 
+    if (replacedOldReceiptPath) {
+      const pathToDelete = replacedOldReceiptPath;
+      void savePromise.then(() =>
+        deleteReceiptObjects({paths: [pathToDelete], useSupabase: useSupabaseReceipts})
+      );
+    }
+
     void savePromise.catch(() => {
       triggerHaptic('warning');
       toast.error('Could not save entry. Please try again.', {id: entryToastId});
@@ -1369,6 +1619,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setCashbackAccountId('');
       setReceivedAmountOverride('');
       setCategoryIdOverride(null);
+      setStagedReceipt(null);
+      setExistingReceipt(null);
+      setExistingReceiptUrl(null);
+      setReceiptRemoved(false);
+      setReceiptError('');
       setTimeInput(getCurrentTimeHHMM());
       setError('');
       setSaving(false);
@@ -1572,36 +1827,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </button>
               )}
 
-              {/* Dedicated Top-Right # Tags Icon Trigger with Active Count Badge */}
-              <button
-                type="button"
-                data-qe-tags-btn
-                onPointerDown={(e) => e.stopPropagation()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => togglePopover('tags')}
-                aria-expanded={activePopover === 'tags'}
-                aria-label={
-                  effectiveTags.length > 0
-                    ? `Tags (${effectiveTags.length} selected)`
-                    : 'Add tags'
-                }
-                className={`relative flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl border transition ${
-                  activePopover === 'tags' || effectiveTags.length > 0
-                    ? 'border-brand-ink/35 bg-accent text-brand-ink'
-                    : 'border-transparent text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#B3B3B8] dark:hover:bg-[#2A2B2E]'
-                }`}
-              >
-                <Hash className="h-4 w-4" />
-                {effectiveTags.length > 0 && (
-                  <span
-                    data-qe-tags-badge
-                    className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground"
-                  >
-                    {effectiveTags.length}
-                  </span>
-                )}
-              </button>
-
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1654,90 +1879,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          {/* Dedicated In-Sheet Select Tags Tray (zero portal lag, instant visibility above keyboard & math bar) */}
-          {activePopover === 'tags' && (
-            <div
-              data-qe-tags-popover
-              className="shrink-0 mx-4 sm:mx-5 mt-2.5 rounded-2xl border border-brand-ink/30 bg-[#F4F3FB] dark:bg-[#232426] p-3 space-y-2.5 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
-                  Select tags
-                </span>
-                <div className="flex items-center gap-2.5">
-                  {effectiveTags.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setExtraTagsRaw('')}
-                      className="text-[11px] font-medium text-[#738291] hover:text-brand-ink"
-                    >
-                      Clear
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setActivePopover(null)}
-                    className="text-[11px] font-semibold text-brand-ink hover:underline"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <input
-                  ref={tagInputRef}
-                  type="text"
-                  value={newTagInput}
-                  onChange={(e) => setNewTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddCustomTag();
-                    }
-                  }}
-                  placeholder="Create tag (e.g. coffee)"
-                  className="flex-1 min-w-0 min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.10] bg-white dark:bg-[var(--surface-input)] px-2.5 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={!newTagInput.trim()}
-                  onClick={handleAddCustomTag}
-                  className="btn-primary h-[34px] rounded-xl px-2.5 text-xs font-semibold shrink-0 disabled:opacity-45"
-                >
-                  + Add
-                </button>
-              </div>
-
-              {Array.from(new Set([...effectiveTags, ...recentTags])).length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto overscroll-contain">
-                  {Array.from(new Set([...effectiveTags, ...recentTags])).map((tag) => {
-                    const active = effectiveTags.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleTagChip(tag)}
-                        className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition ${
-                          active
-                            ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                            : 'border-[#E2E0EC] dark:border-white/[0.10] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#B3B3B8]'
-                        }`}
-                      >
-                        <span>#{tag}</span>
-                        {active && <Check className="h-3 w-3 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
-                  Type a tag name above to group related entries.
-                </p>
-              )}
-            </div>
-          )}
-
           {/* ZERO-SCROLL COMPOSER BODY */}
           <div
             ref={scrollBodyRef}
@@ -1804,6 +1945,42 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     </button>
                   )}
 
+                  {/* Browser-Native Voice-to-Log Mic Icon (hidden cleanly when Web Speech API is unsupported) */}
+                  {voice.supported && !isReadOnlyMemberTx && (
+                    <button
+                      type="button"
+                      data-qe-voice-btn
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        hapticTap();
+                        if (voice.isListening) {
+                          voice.stop();
+                        } else {
+                          voice.start();
+                        }
+                      }}
+                      aria-pressed={voice.isListening}
+                      aria-label={voice.isListening ? 'Stop voice capture' : 'Speak entry with Voice Log'}
+                      className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                        voice.isListening
+                          ? 'border-brand-ink bg-accent text-brand-ink'
+                          : 'border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#B3B3B8] hover:border-brand-ink/45 hover:text-brand-ink'
+                      }`}
+                    >
+                      {voice.isListening ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-lg bg-brand-track/25 animate-ping motion-reduce:animate-none pointer-events-none"
+                          />
+                          <Square className="relative h-3.5 w-3.5" weight="fill" />
+                        </>
+                      ) : (
+                        <Mic className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  )}
+
                   <button
                     ref={currencyBtnRef}
                     type="button"
@@ -1828,6 +2005,47 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     />
                   </button>
                 </div>
+
+                {/* Voice-to-Log Listening Banner or Calm Inline Error Hint (never auto-saves) */}
+                {voice.isListening && (
+                  <div
+                    data-qe-voice-listening
+                    className="flex items-center justify-between gap-2 rounded-xl bg-accent/70 dark:bg-[#9687E2]/15 border border-brand-ink/30 px-2.5 py-1.5 text-[11px] font-medium text-brand-ink"
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span className="h-2 w-2 rounded-full bg-brand-track animate-pulse shrink-0" />
+                      <span className="truncate">Listening… speak amount &amp; item, then review before saving</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        voice.stop();
+                      }}
+                      className="shrink-0 rounded-lg bg-white/85 dark:bg-[#232426] px-2 py-0.5 text-[10px] font-semibold text-[#1E1D26] dark:text-[#F2F2F3]"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )}
+
+                {!voice.isListening && voice.errorHint && (
+                  <div
+                    data-qe-voice-error
+                    role="status"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#F2F0FE] dark:bg-[var(--surface-elevated)] border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#514E66] dark:text-[#B3B3B8]"
+                  >
+                    <span className="leading-snug">{voice.errorHint}</span>
+                    <button
+                      type="button"
+                      onClick={voice.clearError}
+                      aria-label="Dismiss voice message"
+                      className="shrink-0 text-[#738291] hover:text-[#1E1D26] dark:hover:text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
 
                 {/* Live Parsed Preview Row (Amount, Math Result, FX Estimate, Work Hours) */}
                 {(parsed.valid || parsed.amountExpression || hoursOfWorkLabel) && (
@@ -1911,9 +2129,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 )}
               </div>
 
-              {/* Single Tight Horizontal Strip: 1-Tap Routines + Frequent/Starter Chips */}
+              {/* Single Tight Horizontal Strip: 1-Tap Routines + Auto-Learned Frequent Chips */}
               {!hasContent && !editing && (
-                <div className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-5 -mx-0.5 px-0.5">
+                <div
+                  data-qe-habits-strip
+                  className="mobile-h-scroll scroll-fade-x snap-x snap-proximity flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-5 -mx-0.5 px-0.5"
+                >
                   {effectiveType === 'expense' &&
                     savedRoutines.map((routine) => {
                       const total = getRoutineTotal(routine);
@@ -1937,14 +2158,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
                   {frequentChips.map((chip) => (
                     <button
-                      key={chip.text}
+                      key={chip.id ?? chip.text}
                       type="button"
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setRawInput(chip.text);
-                        inputRef.current?.focus();
-                      }}
-                      className="inline-flex h-7.5 max-w-[200px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-[11px] font-medium text-[#34364A] dark:text-[#D1D1D6] hover:border-brand-ink/45 transition whitespace-nowrap"
+                      data-qe-habit-chip={chip.isLearned ? 'learned' : 'starter'}
+                      onClick={() => applyFrequentChip(chip)}
+                      className="inline-flex h-7.5 max-w-[210px] shrink-0 items-center gap-1 rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-[11px] font-medium text-[#34364A] dark:text-[#D1D1D6] hover:border-brand-ink/45 transition whitespace-nowrap"
                     >
                       <span className="truncate tabular-nums">{chip.label}</span>
                       {chip.toLabel && (
@@ -2197,70 +2415,135 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </div>
               </div>
             ) : (
-              /* COMPACT 1-TAP CATEGORY WRAP-GRID (Account sits in pinned sticky bottom rail — zero scrolling!) */
-              <div className="space-y-1.5" data-qe-category-grid>
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
-                    <span>Category</span>
-                    {isCategoryAutoSuggested && (
-                      <span
-                        data-qe-auto-badge
-                        className="inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-brand-ink"
-                      >
-                        <Sparkles className="h-2.5 w-2.5" />
-                        Auto
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    ref={categoryBtnRef}
-                    type="button"
-                    data-qe-category-btn
-                    disabled={isReadOnlyMemberTx}
-                    onClick={() => togglePopover('category')}
-                    aria-expanded={activePopover === 'category'}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink hover:underline"
-                  >
-                    <span>All categories</span>
-                    <ChevronDown
-                      className={`h-3 w-3 transition-transform duration-150 ${
-                        activePopover === 'category' ? 'rotate-180' : ''
+              /* SINGLE SLEEK CATEGORY DROPDOWN ROW (zero-scroll, never truncates labels across 7 chips) */
+              <button
+                ref={categoryBtnRef}
+                type="button"
+                data-qe-category-row
+                data-qe-category-btn
+                disabled={isReadOnlyMemberTx}
+                onClick={() => togglePopover('category')}
+                aria-expanded={activePopover === 'category'}
+                aria-label="Select category"
+                className={`w-full min-h-[44px] flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 text-left transition ${
+                  activePopover === 'category'
+                    ? 'border-brand-ink bg-accent/50 ring-2 ring-brand-ink/15'
+                    : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0 flex-1">
+                  {effectiveCategory ? (
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+                        (CATEGORY_COLOR_META[effectiveCategory.color] ?? CATEGORY_COLOR_META.sage).bg
+                      } ${
+                        (CATEGORY_COLOR_META[effectiveCategory.color] ?? CATEGORY_COLOR_META.sage).text
                       }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {quickCategoryChips.map((cat) => {
-                    const active = effectiveCategory?.id === cat.id;
-                    const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        disabled={isReadOnlyMemberTx}
-                        onClick={() => {
-                          triggerHaptic('selection');
-                          setCategoryIdOverride(cat.id);
-                        }}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                            : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#1E1D26] dark:text-[#E5E5EA] hover:border-brand-ink/40'
-                        }`}
-                      >
+                    >
+                      <CategoryIcon icon={effectiveCategory.icon} className="h-3.5 w-3.5" />
+                    </span>
+                  ) : (
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-ink">
+                      <Tag className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-[10px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3] leading-none">
+                      <span>Category</span>
+                      {isCategoryAutoSuggested && (
                         <span
-                          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
+                          data-qe-auto-badge
+                          className="inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-brand-ink"
                         >
-                          <CategoryIcon icon={cat.icon} className="h-3 w-3" />
+                          <Sparkles className="h-2.5 w-2.5" />
+                          Auto
                         </span>
-                        <span className="truncate max-w-[116px]">{cat.name}</span>
-                      </button>
-                    );
-                  })}
+                      )}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                      {effectiveCategory?.name ?? parsed.inferredCategoryLabel}
+                    </span>
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
+                    activePopover === 'category' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
+
+            {/* PROMOTED ZERO-SCROLL EVERYDAY FIELDS: Date + Time Side-by-Side (for Expense & Income) */}
+            {effectiveType !== 'transfer' && (
+              <div className="grid grid-cols-2 gap-2" data-qe-datetime-row>
+                <div className="min-w-0">
+                  <DatePicker
+                    value={effectiveDate}
+                    onChange={(iso) => setDateOverride(iso)}
+                    disabled={isReadOnlyMemberTx}
+                    className="w-full"
+                  />
+                </div>
+                <div className="min-w-0 relative">
+                  <Clock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-brand-ink" />
+                  <input
+                    id="qe-native-time"
+                    type="time"
+                    aria-label="Time"
+                    disabled={isReadOnlyMemberTx}
+                    value={timeInput}
+                    onChange={(e) => setTimeInput(e.target.value)}
+                    className="w-full min-w-0 max-w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-8 pr-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  />
                 </div>
               </div>
             )}
+
+            {/* PROMOTED ZERO-SCROLL EVERYDAY ROW: Note + Labeled Tags Pill (opens Calendar-style floating popover) */}
+            <div className="flex items-center gap-2" data-qe-note-tags-row>
+              <div className="relative flex-1 min-w-0">
+                <FileText className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
+                <input
+                  id="qe-note-input"
+                  type="text"
+                  maxLength={LIMITS.NOTE_MAX}
+                  disabled={isReadOnlyMemberTx}
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="Add a note…"
+                  aria-label="Note"
+                  className="w-full min-h-[40px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-8 pr-3 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+
+              <button
+                ref={tagsBtnRef}
+                type="button"
+                data-qe-tags-btn
+                disabled={isReadOnlyMemberTx}
+                onClick={() => togglePopover('tags')}
+                aria-expanded={activePopover === 'tags'}
+                aria-label={
+                  effectiveTags.length > 0
+                    ? `Tags (${effectiveTags.length} selected)`
+                    : 'Select tags'
+                }
+                className={`inline-flex min-h-[40px] shrink-0 max-w-[148px] items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold transition whitespace-nowrap ${
+                  activePopover === 'tags' || effectiveTags.length > 0
+                    ? 'border-brand-ink bg-accent text-brand-ink'
+                    : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#B3B3B8] hover:border-brand-ink/40 hover:text-[#111820] dark:hover:text-[#F2F2F3]'
+                }`}
+              >
+                <Tag className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {effectiveTags.length === 0
+                    ? 'Tags'
+                    : effectiveTags.length === 1
+                      ? `#${effectiveTags[0]}`
+                      : `#${effectiveTags[0]} +${effectiveTags.length - 1}`}
+                </span>
+              </button>
+            </div>
 
             {/* Edit Mode Quick Actions (Duplicate & Delete cleanly accessible inside unified composer) */}
             {editing && (
@@ -2423,8 +2706,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-[#738291] dark:text-[#8E8F94]">
                   {!moreOptionsOpen && (
-                    <span className="tabular-nums">
-                      {effectiveDate === todayISO ? 'Today' : dateDisplayLabel}
+                    <span className="truncate max-w-[170px]">
+                      Receipt, fee &amp; repeat
                     </span>
                   )}
                   <ChevronDown
@@ -2445,56 +2728,142 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                   >
                     <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC]/75 dark:bg-[var(--surface-input)]/80 p-3 space-y-2.5 overflow-x-hidden">
-                      {/* Side-by-Side Date & Time (grid-cols-2, zero overflow at 360px) */}
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="min-w-0">
-                          <label className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1">
-                            <CalendarIcon className="h-3 w-3 text-brand-ink" />
-                            <span>Date</span>
-                          </label>
-                          <DatePicker
-                            value={effectiveDate}
-                            onChange={(iso) => setDateOverride(iso)}
-                            className="w-full"
-                          />
+                      {/* Compact Receipt / Photo attachment row (max 1 photo, compressed client-side) */}
+                      <div data-qe-receipt-section className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                            Receipt / Photo <span className="opacity-65">(optional · max 1)</span>
+                          </span>
+                          {!hasActiveReceipt && !receiptCompressing && (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                data-qe-receipt-choose-btn
+                                onClick={() => galleryFileInputRef.current?.click()}
+                                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
+                              >
+                                <ImageIcon className="h-3.5 w-3.5 text-brand-ink" />
+                                <span>Choose photo</span>
+                              </button>
+                              <button
+                                type="button"
+                                data-qe-receipt-camera-btn
+                                onClick={() => cameraFileInputRef.current?.click()}
+                                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
+                              >
+                                <Camera className="h-3.5 w-3.5 text-brand-ink" />
+                                <span>Camera</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
 
-                        <div className="min-w-0">
-                          <label
-                            htmlFor="qe-native-time"
-                            className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1"
-                          >
-                            <Clock className="h-3 w-3 text-brand-ink" />
-                            <span>Time</span>
-                          </label>
-                          <input
-                            id="qe-native-time"
-                            type="time"
-                            value={timeInput}
-                            onChange={(e) => setTimeInput(e.target.value)}
-                            className="w-full min-w-0 max-w-full min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Note */}
-                      <div>
-                        <label
-                          htmlFor="qe-note-input"
-                          className="flex items-center gap-1 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3] mb-1"
-                        >
-                          <FileText className="h-3 w-3 text-brand-ink" />
-                          <span>Note</span>
-                        </label>
                         <input
-                          id="qe-note-input"
-                          type="text"
-                          maxLength={LIMITS.NOTE_MAX}
-                          value={noteInput}
-                          onChange={(e) => setNoteInput(e.target.value)}
-                          placeholder="Optional receipt memo or detail"
-                          className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+                          ref={galleryFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          data-qe-receipt-file-input
+                          onChange={(ev) => void handleReceiptFileSelected(ev)}
+                          className="sr-only"
+                          aria-label="Choose receipt photo"
                         />
+                        <input
+                          ref={cameraFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          data-qe-receipt-camera-input
+                          onChange={(ev) => void handleReceiptFileSelected(ev)}
+                          className="sr-only"
+                          aria-label="Take receipt photo"
+                        />
+
+                        {receiptCompressing && (
+                          <div className="flex items-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 py-2 text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-ink" />
+                            <span>Compressing photo…</span>
+                          </div>
+                        )}
+
+                        {hasActiveReceipt && !receiptCompressing && (
+                          <div
+                            data-qe-receipt-preview
+                            className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-2"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <button
+                                type="button"
+                                data-qe-receipt-thumb
+                                onClick={() => {
+                                  const previewUrl =
+                                    stagedReceipt?.previewUrl ?? existingReceiptUrl ?? undefined;
+                                  setReceiptPreviewTarget({
+                                    title: parsed.merchant || editing?.merchant || 'Receipt preview',
+                                    previewUrl,
+                                    receiptPath: stagedReceipt ? undefined : existingReceipt?.path,
+                                    receiptBytes: stagedReceipt?.bytes ?? existingReceipt?.bytes,
+                                    receiptMime: stagedReceipt?.mime ?? existingReceipt?.mime,
+                                    date: effectiveDate,
+                                  });
+                                }}
+                                aria-label="Preview attached receipt photo"
+                                className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#E2E0EC] dark:border-white/[0.10] bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] flex items-center justify-center"
+                              >
+                                {stagedReceipt?.previewUrl || existingReceiptUrl ? (
+                                  <img
+                                    src={stagedReceipt?.previewUrl || existingReceiptUrl || ''}
+                                    alt="Receipt thumbnail"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <ImageIcon className="h-4 w-4 text-brand-ink" />
+                                )}
+                              </button>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] truncate">
+                                  Receipt attached
+                                </p>
+                                <span
+                                  data-qe-receipt-size
+                                  className="mt-0.5 inline-flex items-center rounded-md bg-accent dark:bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-brand-ink"
+                                >
+                                  {formatReceiptBytes(
+                                    stagedReceipt?.bytes ?? existingReceipt?.bytes ?? 0
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                data-qe-receipt-change-btn
+                                onClick={() => galleryFileInputRef.current?.click()}
+                                className="min-h-[30px] rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-[11px] font-semibold text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 transition-colors"
+                              >
+                                Change
+                              </button>
+                              <button
+                                type="button"
+                                data-qe-receipt-remove-btn
+                                onClick={handleRemoveReceipt}
+                                className="min-h-[30px] rounded-lg border border-[#C84050]/25 bg-[#FCEEEF] dark:bg-[#3A1E24]/70 px-2.5 text-[11px] font-semibold text-[#C84050] dark:text-[#F87D8A] transition-colors"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {receiptError && (
+                          <p
+                            role="alert"
+                            data-qe-receipt-error
+                            className="text-[11px] font-medium text-[#C84050] dark:text-[#F87D8A]"
+                          >
+                            {receiptError}
+                          </p>
+                        )}
                       </div>
 
                       {/* Optional Payment Method micro-chips (QR · Card · Transfer) tucked right above Cashback */}
@@ -2955,6 +3324,104 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         </form>
       </motion.div>
 
+      {/* Calendar-Style Floating Select Tags Popover (zero vertical shift on the form behind it) */}
+      <FloatingPopover
+        open={activePopover === 'tags'}
+        anchorRef={tagsBtnRef}
+        onClose={() => setActivePopover(null)}
+        align="right"
+        minWidth={276}
+        maxWidth={308}
+        className="p-3.5 space-y-2.5"
+      >
+        <div data-qe-tags-popover className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+              Select tags
+            </span>
+            <div className="flex items-center gap-2.5">
+              {effectiveTags.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setExtraTagsRaw('');
+                  }}
+                  className="text-[11px] font-medium text-[#738291] hover:text-brand-ink"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setActivePopover(null);
+                }}
+                className="text-[11px] font-semibold text-brand-ink hover:underline"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={tagInputRef}
+              type="text"
+              value={newTagInput}
+              onChange={(e) => setNewTagInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomTag();
+                }
+              }}
+              placeholder="Create tag (e.g. coffee)"
+              className="flex-1 min-w-0 min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.10] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!newTagInput.trim()}
+              onClick={handleAddCustomTag}
+              className="btn-primary h-[34px] rounded-xl px-2.5 text-xs font-semibold shrink-0 disabled:opacity-45"
+            >
+              + Add
+            </button>
+          </div>
+
+          {Array.from(new Set([...effectiveTags, ...recentTags])).length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto overscroll-contain">
+              {Array.from(new Set([...effectiveTags, ...recentTags])).map((tag) => {
+                const active = effectiveTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      toggleTagChip(tag);
+                    }}
+                    className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
+                        : 'border-[#E2E0EC] dark:border-white/[0.10] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#B3B3B8]'
+                    }`}
+                  >
+                    <span>#{tag}</span>
+                    {active && <Check className="h-3 w-3 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
+              Type a tag name above to group related entries.
+            </p>
+          )}
+        </div>
+      </FloatingPopover>
+
       {/* Scalable Private / Space Dropdown Popover */}
       <FloatingPopover
         open={activePopover === 'space'}
@@ -3246,6 +3713,12 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           </button>
         ))}
       </FloatingPopover>
+
+      <ReceiptLightbox
+        target={receiptPreviewTarget}
+        useSupabase={useSupabaseReceipts}
+        onClose={() => setReceiptPreviewTarget(null)}
+      />
     </motion.div>,
     document.body
   );

@@ -39,6 +39,7 @@ import {
 import {triggerHaptic} from '../lib/haptics';
 import {
   getRecurringMonthDays,
+  isAutoLogEnabled,
   isRecurringPaidForCycle,
   rewindDateByCadence,
 } from '../lib/recurring';
@@ -371,13 +372,23 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           )}
 
           <div className="min-w-0 flex-1">
-            <p
-              dir="auto"
-              title={item.title}
-              className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
-            >
-              {item.title}
-            </p>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p
+                dir="auto"
+                title={item.title}
+                className="line-clamp-2 break-words text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+              >
+                {item.title}
+              </p>
+              {isAutoLogEnabled(item) && (
+                <span
+                  data-recurring-auto-badge
+                  className="inline-flex shrink-0 items-center rounded-full bg-accent px-1.5 py-px text-[10px] font-semibold text-brand-ink"
+                >
+                  Auto
+                </span>
+              )}
+            </div>
             <p
               title={rowMeta}
               className="mt-0.5 truncate text-xs text-[#738291] dark:text-[#6E7E8F]"

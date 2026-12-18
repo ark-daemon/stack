@@ -2,6 +2,7 @@ import React, {useEffect, useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from './icons';
 import {motion} from 'motion/react';
+import {hapticDismiss} from '../lib/haptics';
 import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
@@ -34,7 +35,10 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
     useFluidSheet({
       open,
-      onClose,
+      onClose: () => {
+        if (!isCenteredDialog) hapticDismiss();
+        onClose();
+      },
       enableDrag: !isCenteredDialog,
       pushBackCanvas: !isDrawer && !isCenteredDialog,
       desktopSlideFromRight: isDrawer,

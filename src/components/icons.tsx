@@ -62,6 +62,7 @@ import {
   Heart as PhHeart,
   House,
   IconContext,
+  Image as PhImage,
   type IconProps as PhIconProps,
   type IconWeight,
   Info as PhInfo,
@@ -71,6 +72,8 @@ import {
   ListBullets,
   LockSimple,
   MagnifyingGlass,
+  Microphone,
+  MicrophoneSlash,
   Money,
   Monitor as PhMonitor,
   Moon as PhMoon,
@@ -102,6 +105,7 @@ import {
   SquaresFour,
   Stack,
   Stethoscope as PhStethoscope,
+  Stop,
   Sun as PhSun,
   Tag as PhTag,
   Target as PhTarget,
@@ -189,6 +193,7 @@ export const GripVertical = DotsSixVertical;
 export const Hash = PhHash;
 export const Heart = PhHeart;
 export const Home = House;
+export const Image = PhImage;
 export const Info = PhInfo;
 export const Keyboard = PhKeyboard;
 export const Landmark = Bank;
@@ -200,6 +205,8 @@ export const Lock = LockSimple;
 export const LogOut = SignOut;
 export const Mail = EnvelopeSimple;
 export const Menu = PhList;
+export const Mic = Microphone;
+export const MicOff = MicrophoneSlash;
 export const Monitor = PhMonitor;
 export const Moon = PhMoon;
 export const MoreVertical = DotsThreeVertical;
@@ -231,6 +238,7 @@ export const ShoppingBag = PhShoppingBag;
 export const ShoppingCart = PhShoppingCart;
 export const Smartphone = DeviceMobile;
 export const Sparkles = Sparkle;
+export const Square = Stop;
 export const Stethoscope = PhStethoscope;
 export const StickyNote = Note;
 export const Sun = PhSun;
