@@ -111,7 +111,7 @@
   [role="option"],
   [role="switch"],
   [data-sheet-handle],
-  [data-swipeable-row],
+  [data-swipe-row-wrapper],
   header a,
   nav a,
   .chip {
@@ -143,9 +143,9 @@
     transition-timing-function: var(--ease-out);
   }
 
-  /* Calm opacity/tint press feedback for controls & links without scale transform (since tap-highlight is off) */
+  /* Calm opacity/tint press feedback for controls & links without scale transform (exclude swipeable tx rows so sliding rows stay 100% opaque) */
   button.no-press:not(:disabled):active,
-  [role="button"].no-press:not([aria-disabled="true"]):active,
+  [role="button"].no-press:not([aria-disabled="true"]):not([data-tx-row]):active,
   a:active {
     opacity: 0.72;
     transition-duration: 80ms;

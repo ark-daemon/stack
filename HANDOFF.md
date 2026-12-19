@@ -1,44 +1,38 @@
 # Session Handoff Card
-**Generated:** 2026-12-19 12:26  
-**Last Checkpoint Message:** `Complete Pass 4H (Reconcile-as-Interest + PH yield estimator, native swipe-left Edit/Delete rows, iOS Time pill fix, Edit Entry header Duplicate/Delete, Home 5-row cap + Spending Pulse at bottom, long-press wallet reorder, decluttered Check Balance, zero-scroll More Hub)`
+**Generated:** 2026-12-19 12:48  
+**Last Checkpoint Message:** `Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)`
 
 ---
 
 ## 1. What Was Just Completed
-- Complete Pass 4H (Reconcile-as-Interest + PH yield estimator, native swipe-left Edit/Delete rows, iOS Time pill fix, Edit Entry header Duplicate/Delete, Home 5-row cap + Spending Pulse at bottom, long-press wallet reorder, decluttered Check Balance, zero-scroll More Hub)
+- Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)
 - Files modified in this session:
-  - `M package.json`
+  - `M src/App.tsx`
   - `M src/components/AccountModal.tsx`
+  - `M src/components/FloatingPopover.tsx`
   - `M src/components/QuickEntryModal.tsx`
-  - `M src/components/StakdJumpingPuppy.tsx`
+  - `M src/components/ReceiptLightbox.tsx`
+  - `M src/components/SheetModal.tsx`
   - `M src/components/TransactionRow.tsx`
-  - `M src/components/WalletStatisticsSheet.tsx`
-  - `M src/context/FinanceContext.tsx`
-  - `M src/lib/walletStats.ts`
-  - `M src/types/finance.ts`
-  - `M src/views/AccountsView.tsx`
-  - `M src/views/MoreHubView.tsx`
-  - `M src/views/OverviewView.tsx`
-  - `M src/views/SettingsView.tsx`
-  - `M src/views/SignInView.tsx`
-  - `M src/views/TransactionsView.tsx`
+  - `M src/index.css`
+  - `M src/views/WalletDetailView.tsx`
 
 ## 2. Immediate Next Task
-- Run Pass 4I mobile-native audit and apply approved platform-layer polish
+- Run Pass 4J diagnose-first /break-ui stress test on worst-case PH finance data
 
 ## 3. Anti-Regression Guardrails
-- **Avoid (Dead Ends):** Do not let swipe-tray render visible behind closed transparent rows; do not add permanent Reorder or Check Balance buttons to Wallets Hub toolbar/cards; never use maximum-scale=1 or user-scalable=no
-- **Locked (Do Not Touch):** DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4H features, SignInView.tsx
+- **Avoid (Dead Ends):** Do not change apple-mobile-web-app-status-bar-style away from default; do not ship stress-test mock fixtures in production builds
+- **Locked (Do Not Touch):** DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4I features, SignInView.tsx
 
 ## 4. How to Resume in a Fresh Chat
 Copy and paste this into your next chat session:
 
 ```markdown
 Resume from HANDOFF.md.
-Last checkpoint: Complete Pass 4H (Reconcile-as-Interest + PH yield estimator, native swipe-left Edit/Delete rows, iOS Time pill fix, Edit Entry header Duplicate/Delete, Home 5-row cap + Spending Pulse at bottom, long-press wallet reorder, decluttered Check Balance, zero-scroll More Hub)
-Next task: Run Pass 4I mobile-native audit and apply approved platform-layer polish
-Avoid: Do not let swipe-tray render visible behind closed transparent rows; do not add permanent Reorder or Check Balance buttons to Wallets Hub toolbar/cards; never use maximum-scale=1 or user-scalable=no
-Locked: DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4H features, SignInView.tsx
+Last checkpoint: Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)
+Next task: Run Pass 4J diagnose-first /break-ui stress test on worst-case PH finance data
+Avoid: Do not change apple-mobile-web-app-status-bar-style away from default; do not ship stress-test mock fixtures in production builds
+Locked: DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4I features, SignInView.tsx
 Please read HANDOFF.md, verify current status, and proceed with the next task.
 ```
 
@@ -46,5 +40,5 @@ Please read HANDOFF.md, verify current status, and proceed with the next task.
 Copy and paste this if you need to undo future changes back to this save point:
 
 ```markdown
-Roll back our working files to the last verified checkpoint (`Complete Pass 4H (Reconcile-as-Interest + PH yield estimator, native swipe-left Edit/Delete rows, iOS Time pill fix, Edit Entry header Duplicate/Delete, Home 5-row cap + Spending Pulse at bottom, long-press wallet reorder, decluttered Check Balance, zero-scroll More Hub)`) without losing our commit history, and confirm the app still builds.
+Roll back our working files to the last verified checkpoint (`Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)`) without losing our commit history, and confirm the app still builds.
 ```

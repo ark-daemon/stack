@@ -105,7 +105,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
             ? 'max-h-[88dvh] rounded-[28px] border'
             : isDrawer
               ? 'max-h-[85dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
-              : 'max-h-[85dvh] md:max-h-[85vh] rounded-t-[28px] sm:rounded-[28px] border-t sm:border'
+              : 'max-h-[85dvh] rounded-t-[28px] sm:rounded-[28px] border-t sm:border'
         } flex flex-col bg-white dark:bg-[var(--surface-card)] border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >

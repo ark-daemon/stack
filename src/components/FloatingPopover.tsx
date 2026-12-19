@@ -285,7 +285,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
       } as React.CSSProperties}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`flex flex-col overflow-hidden rounded-[22px] bg-white dark:bg-[#232426] border border-[#15102A]/[0.10] dark:border-white/[0.14] shadow-[var(--shadow-elevated)] ${className}`}
+      className={`flex flex-col overflow-hidden overscroll-contain rounded-[22px] bg-white dark:bg-[#232426] border border-[#15102A]/[0.10] dark:border-white/[0.14] shadow-[var(--shadow-elevated)] ${className}`}
     >
       {open ? children : lastChildrenRef.current}
     </div>,

@@ -1393,7 +1393,7 @@ const StakdShell: React.FC = () => {
           data-public-demo-banner
           role="region"
           aria-label="Demo preview notice"
-          className="sticky top-0 z-40 border-b border-[#2B2166]/[0.10] dark:border-white/[0.08] bg-[#EFEBFD]/95 dark:bg-[#1B1B20]/95 backdrop-blur-md"
+          className="sticky top-0 z-40 pt-safe border-b border-[#2B2166]/[0.10] dark:border-white/[0.08] bg-[#EFEBFD]/95 dark:bg-[#1B1B20]/95 backdrop-blur-md"
         >
           <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 min-h-[42px] py-1.5">
             <div className="flex items-center gap-2 min-w-0">
@@ -1443,7 +1443,9 @@ const StakdShell: React.FC = () => {
       <header
         ref={mobileHeaderRef}
         data-scrolled="false"
-        className={`lg:hidden sticky ${isPublicDemo ? 'top-[42px]' : 'top-0'} z-30 pt-safe glass-chrome-top`}
+        className={`lg:hidden sticky ${
+          isPublicDemo ? 'top-[calc(42px+env(safe-area-inset-top,0px))]' : 'top-0 pt-safe'
+        } z-30 glass-chrome-top`}
       >
         <div className="h-[54px] px-safe flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">

@@ -2560,6 +2560,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 <input
                   id="qe-note-input"
                   type="text"
+                  enterKeyHint="done"
                   maxLength={LIMITS.NOTE_MAX}
                   disabled={isReadOnlyMemberTx}
                   value={noteInput}
@@ -3397,6 +3398,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             <input
               ref={tagInputRef}
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="done"
               value={newTagInput}
               onChange={(e) => setNewTagInput(e.target.value)}
               onKeyDown={(e) => {

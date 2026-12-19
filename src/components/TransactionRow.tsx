@@ -795,9 +795,9 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
             data-no-swipe="true"
             data-note-preview={tx.id}
             onClick={(e) => e.stopPropagation()}
-            className="mt-2 ml-10 flex items-start justify-between gap-2 rounded-xl border border-brand-ink/15 bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2 text-xs text-[#4E5D6C] dark:text-[#CBD5E1]"
+            className="mt-2 ml-10 flex items-start justify-between gap-2 rounded-xl border border-brand-ink/15 bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2 text-xs text-[#4E5D6C] dark:text-[#CBD5E1] select-text [-webkit-user-select:text] [-webkit-touch-callout:default]"
           >
-            <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1">
+            <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1 select-text [-webkit-user-select:text]">
               <HighlightTokens text={tx.note} tokens={queryTokens} />
             </p>
             <button

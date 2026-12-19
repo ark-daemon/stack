@@ -289,7 +289,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
             else goPrevWallet();
           }
         }}
-        className="surface-hero-overview rounded-[26px] p-5 sm:p-6 relative overflow-hidden"
+        className="surface-hero-overview rounded-[26px] p-5 sm:p-6 relative overflow-hidden touch-pan-y select-none [-webkit-touch-callout:none]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">

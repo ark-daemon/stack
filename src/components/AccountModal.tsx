@@ -525,6 +525,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <input
               type="text"
               inputMode="decimal"
+              enterKeyHint="done"
               required
               autoFocus
               value={actualBalance}
@@ -632,6 +633,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </label>
             <input
               type="text"
+              enterKeyHint="done"
               maxLength={LIMITS.NOTE_MAX}
               value={reconcileNote}
               onChange={(e) => setReconcileNote(e.target.value)}
@@ -998,6 +1000,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 id="account-low-balance-threshold"
                 type="number"
                 inputMode="decimal"
+                enterKeyHint="done"
                 min="0"
                 step="any"
                 value={lowBalanceThreshold}
@@ -1024,6 +1027,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             data-account-interest-rate-input
             type="number"
             inputMode="decimal"
+            enterKeyHint="done"
             min="0"
             max="100"
             step="0.01"
@@ -1069,6 +1073,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </label>
           <input
             type="text"
+            enterKeyHint="done"
             maxLength={LIMITS.NOTE_MAX}
             value={note}
             onChange={(e) => setNote(e.target.value)}
