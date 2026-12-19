@@ -1,11 +1,13 @@
-import React from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
+  Edit3,
   Gift,
   Image as ImageIcon,
   MoreVertical,
   Scale,
   StickyNote,
+  Trash2,
   Wallet,
   X,
 } from './icons';
@@ -21,7 +23,19 @@ import {
   getAvatarColorClass,
   getInitials,
 } from '../lib/format';
-import {triggerHaptic} from '../lib/haptics';
+import {hapticTap, triggerHaptic} from '../lib/haptics';
+import {
+  SWIPE_ACTION_WIDTH,
+  clampSwipeOffset,
+  closeAnyOpenSwipeRow,
+  getOpenSwipeRowId,
+  isWithinScreenEdgeBuffer,
+  resolveSwipeAxis,
+  setOpenSwipeRowId,
+  shouldSnapOpenSwipe,
+  subscribeOpenSwipeRow,
+  type SwipeAxis,
+} from '../lib/swipeRowPhysics';
 import {
   CATEGORY_COLOR_META,
   type BudgetCategory,
@@ -53,6 +67,12 @@ export interface TransactionRowProps {
   onTagClick?: (tag: string) => void;
   onToggleNotePreview?: () => void;
   onViewReceipt?: (tx: Transaction) => void;
+  /** Optional swipe-left Edit handler (enables native-feel swipe tray on mobile/touch). */
+  onSwipeEdit?: (tx: Transaction) => void;
+  /** Optional swipe-left Delete handler (Pass 4C soft-delete + Undo toast). */
+  onSwipeDelete?: (tx: Transaction) => void;
+  /** Disables swipe-left reveal (e.g., read-only member rows or Recently Deleted). */
+  swipeDisabled?: boolean;
 }
 
 const HighlightTokens: React.FC<{text: string; tokens?: string[]}> = React.memo(
@@ -109,6 +129,9 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     onTagClick,
     onToggleNotePreview,
     onViewReceipt,
+    onSwipeEdit,
+    onSwipeDelete,
+    swipeDisabled = false,
   }) => {
     const tone = category ? CATEGORY_COLOR_META[category.color] : CATEGORY_COLOR_META.slate;
     const txCurr = tx.currency ?? currency;
@@ -116,6 +139,169 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const isReconciliation = isBalanceAdjustmentTransaction(tx);
     const isIncome = tx.type === 'income';
     const isCompact = density === 'compact';
+
+    const swipeEnabled = !swipeDisabled && Boolean(onSwipeEdit || onSwipeDelete);
+    const rowInstanceId = `${tx.scope ?? 'mine'}_${tx.id}`;
+    const [swipeOffset, setSwipeOffset] = useState(0);
+    const [isSwiping, setIsSwiping] = useState(false);
+    const isSwipeOpen = swipeOffset <= -(SWIPE_ACTION_WIDTH - 4);
+    const swipeRef = useRef<{
+      active: boolean;
+      pointerId: number | null;
+      startX: number;
+      startY: number;
+      startOffset: number;
+      lastX: number;
+      lastTime: number;
+      velocity: number;
+      axis: SwipeAxis;
+      movedHorizontally: boolean;
+    }>({
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      startOffset: 0,
+      lastX: 0,
+      lastTime: 0,
+      velocity: 0,
+      axis: 'pending',
+      movedHorizontally: false,
+    });
+    const suppressNextClickRef = useRef(false);
+
+    // Sync with singleton open-row coordinator so only one row stays open across the screen
+    useEffect(() => {
+      if (!swipeEnabled) return;
+      return subscribeOpenSwipeRow((openId) => {
+        if (openId !== rowInstanceId) {
+          setSwipeOffset(0);
+          setIsSwiping(false);
+        }
+      });
+    }, [swipeEnabled, rowInstanceId]);
+
+    // Close open row when scrolling vertically or unmounting
+    useEffect(() => {
+      if (!swipeEnabled || !isSwipeOpen) return;
+      const handleScroll = () => closeAnyOpenSwipeRow();
+      window.addEventListener('scroll', handleScroll, {passive: true, capture: true});
+      return () => {
+        window.removeEventListener('scroll', handleScroll, {capture: true});
+      };
+    }, [swipeEnabled, isSwipeOpen]);
+
+    const closeRow = useCallback(() => {
+      setSwipeOffset(0);
+      setIsSwiping(false);
+      if (getOpenSwipeRowId() === rowInstanceId) {
+        setOpenSwipeRowId(null);
+      }
+    }, [rowInstanceId]);
+
+    const handleSwipeStart = (clientX: number, clientY: number, pointerId: number | null, target: EventTarget | null) => {
+      if (!swipeEnabled) return;
+      if (target instanceof HTMLElement && target.closest('[data-no-swipe="true"]')) {
+        return;
+      }
+      const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+      if (isWithinScreenEdgeBuffer(clientX, viewportWidth)) {
+        return;
+      }
+      const currentOpen = getOpenSwipeRowId();
+      if (currentOpen && currentOpen !== rowInstanceId) {
+        closeAnyOpenSwipeRow();
+      }
+      const now = performance.now();
+      swipeRef.current = {
+        active: true,
+        pointerId,
+        startX: clientX,
+        startY: clientY,
+        startOffset: swipeOffset,
+        lastX: clientX,
+        lastTime: now,
+        velocity: 0,
+        axis: 'pending',
+        movedHorizontally: false,
+      };
+    };
+
+    const handleSwipeMove = (clientX: number, clientY: number) => {
+      const state = swipeRef.current;
+      if (!state.active) return;
+      const dx = clientX - state.startX;
+      const dy = clientY - state.startY;
+      if (state.axis === 'pending') {
+        const nextAxis = resolveSwipeAxis(dx, dy);
+        state.axis = nextAxis;
+        if (nextAxis === 'vertical') {
+          state.active = false;
+          setIsSwiping(false);
+          if (getOpenSwipeRowId() === rowInstanceId) {
+            closeAnyOpenSwipeRow();
+          }
+          return;
+        }
+        if (nextAxis === 'horizontal') {
+          setIsSwiping(true);
+          state.movedHorizontally = true;
+        } else {
+          return;
+        }
+      }
+      if (state.axis !== 'horizontal') return;
+      const now = performance.now();
+      const dt = Math.max(1, now - state.lastTime);
+      state.velocity = (clientX - state.lastX) / dt;
+      state.lastX = clientX;
+      state.lastTime = now;
+      const nextOffset = clampSwipeOffset(state.startOffset + dx, SWIPE_ACTION_WIDTH);
+      setSwipeOffset(nextOffset);
+    };
+
+    const handleSwipeEnd = () => {
+      const state = swipeRef.current;
+      if (!state.active) return;
+      state.active = false;
+      setIsSwiping(false);
+      if (!state.movedHorizontally) return;
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 220);
+
+      const openNow = shouldSnapOpenSwipe({
+        offset: swipeOffset,
+        velocityPxPerMs: state.velocity,
+        wasOpen: state.startOffset <= -(SWIPE_ACTION_WIDTH - 4),
+        revealWidth: SWIPE_ACTION_WIDTH,
+      });
+
+      if (openNow) {
+        hapticTap();
+        setSwipeOffset(-SWIPE_ACTION_WIDTH);
+        setOpenSwipeRowId(rowInstanceId);
+      } else {
+        closeRow();
+      }
+    };
+
+    const handleRowClick = () => {
+      if (suppressNextClickRef.current) {
+        suppressNextClickRef.current = false;
+        return;
+      }
+      if (isSwipeOpen) {
+        closeRow();
+        return;
+      }
+      if (getOpenSwipeRowId()) {
+        closeAnyOpenSwipeRow();
+        return;
+      }
+      onSelect(tx);
+    };
 
     const txFee =
       tx.type === 'expense'
@@ -142,21 +328,85 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const resolvedToWallet = displayToAccountName ?? tx.toAccountName ?? '';
     const resolvedCategory = displayCategoryName ?? tx.categoryName ?? '';
 
-    return (
+    const rowContent = (
       <div
         role="button"
         tabIndex={0}
         data-tx-row={tx.id}
         data-unified-tx-row={tx.id}
         data-tx-density={density}
-        onClick={() => onSelect(tx)}
+        data-swipe-open={isSwipeOpen ? 'true' : undefined}
+        onClick={handleRowClick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            onSelect(tx);
+            handleRowClick();
+          } else if (e.key === 'Escape' && isSwipeOpen) {
+            e.preventDefault();
+            closeRow();
           }
         }}
-        className={`no-press group w-full rounded-2xl bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07] transition-colors cursor-pointer ${
+        onPointerDown={
+          swipeEnabled
+            ? (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                handleSwipeStart(e.clientX, e.clientY, e.pointerId, e.target);
+              }
+            : undefined
+        }
+        onPointerMove={
+          swipeEnabled
+            ? (e) => {
+                if (swipeRef.current.pointerId !== e.pointerId) return;
+                const prevAxis = swipeRef.current.axis;
+                handleSwipeMove(e.clientX, e.clientY);
+                if (prevAxis === 'pending' && swipeRef.current.axis === 'horizontal') {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore if capture is unsupported
+                  }
+                }
+              }
+            : undefined
+        }
+        onPointerUp={
+          swipeEnabled
+            ? (e) => {
+                if (swipeRef.current.pointerId !== e.pointerId) return;
+                try {
+                  if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // ignore
+                }
+                handleSwipeEnd();
+              }
+            : undefined
+        }
+        onPointerCancel={
+          swipeEnabled
+            ? () => {
+                handleSwipeEnd();
+              }
+            : undefined
+        }
+        style={
+          swipeEnabled
+            ? {
+                transform: `translate3d(${swipeOffset}px, 0, 0)`,
+                transition: isSwiping ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }
+            : undefined
+        }
+        className={`no-press group relative z-10 w-full rounded-2xl ${
+          swipeEnabled ? 'touch-pan-y select-none' : ''
+        } ${
+          swipeOffset < -0.5 || isSwiping
+            ? 'bg-[var(--surface-card)]'
+            : 'bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07]'
+        } transition-colors cursor-pointer ${
           isCompact ? 'px-2.5 py-2' : 'px-2.5 sm:px-3 py-2.5'
         }`}
       >
@@ -560,6 +810,62 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
             </button>
           </div>
         )}
+      </div>
+    );
+
+    if (!swipeEnabled) {
+      return rowContent;
+    }
+
+    const showSwipeTray = swipeOffset < -0.5 || isSwiping;
+
+    return (
+      <div
+        data-swipe-row-wrapper={tx.id}
+        className={`relative rounded-2xl ${notePreviewOpen ? 'overflow-visible' : 'overflow-hidden'}`}
+      >
+        {/* Revealed Swipe-Left Action Tray (Edit 64px + Delete 64px = 128px) — hidden while row is closed so zero bleed-through */}
+        <div
+          aria-hidden={!isSwipeOpen}
+          data-swipe-tray={tx.id}
+          className={`absolute inset-y-0 right-0 flex w-[128px] items-stretch overflow-hidden rounded-r-2xl ${
+            showSwipeTray ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            tabIndex={isSwipeOpen ? 0 : -1}
+            data-swipe-action-edit={tx.id}
+            aria-label={`Edit ${tx.merchant}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              hapticTap();
+              closeRow();
+              onSwipeEdit?.(tx);
+            }}
+            className="no-press flex w-[64px] flex-col items-center justify-center gap-0.5 bg-[#EAE6FF] dark:bg-[#2A2640] text-brand-ink hover:bg-[#DDD5FF] dark:hover:bg-[#352F50] transition-colors"
+          >
+            <Edit3 className="h-4 w-4" />
+            <span className="text-[10px] font-semibold">Edit</span>
+          </button>
+          <button
+            type="button"
+            tabIndex={isSwipeOpen ? 0 : -1}
+            data-swipe-action-delete={tx.id}
+            aria-label={`Delete ${tx.merchant}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              closeRow();
+              onSwipeDelete?.(tx);
+            }}
+            className="no-press flex w-[64px] flex-col items-center justify-center gap-0.5 bg-[#DC4C4C] dark:bg-[#C84050] text-white hover:bg-[#C83D3D] dark:hover:bg-[#B53444] transition-colors"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span className="text-[10px] font-semibold">Delete</span>
+          </button>
+        </div>
+
+        {rowContent}
       </div>
     );
   }

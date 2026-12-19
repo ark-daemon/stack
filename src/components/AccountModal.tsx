@@ -23,6 +23,7 @@ import {
   type CurrencyCode,
   type InstitutionDirectoryItem,
   type LiquidityTier,
+  type ReconcileBalanceMode,
 } from '../types/finance';
 import {AccountLogo, getBrandLabel, resolveAccountBrand} from './AccountLogo';
 import {FloatingPopover} from './FloatingPopover';
@@ -80,6 +81,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [liquidityTierOverride, setLiquidityTierOverride] = useState<LiquidityTier | null>(null);
   const [accCurrency, setAccCurrency] = useState<CurrencyCode>(currency);
   const [balance, setBalance] = useState('');
+  const [interestRatePa, setInterestRatePa] = useState('');
   const [lowBalanceThreshold, setLowBalanceThreshold] = useState('');
   const [excludeFromSafeToSpend, setExcludeFromSafeToSpend] = useState(false);
   const [deleteGuardOpen, setDeleteGuardOpen] = useState(false);
@@ -88,6 +90,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [scope, setScope] = useState<'mine' | 'together'>('mine');
   const [actualBalance, setActualBalance] = useState('');
   const [reconcileNote, setReconcileNote] = useState('');
+  const [reconcileMode, setReconcileMode] = useState<ReconcileBalanceMode>('adjustment');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [directoryOpen, setDirectoryOpen] = useState(false);
@@ -156,6 +159,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setLiquidityTierOverride(editing.liquidityTier ?? null);
       setAccCurrency(editing.currency);
       setBalance(String(editing.balance));
+      setInterestRatePa(
+        typeof editing.interestRatePa === 'number' && editing.interestRatePa > 0
+          ? String(editing.interestRatePa)
+          : ''
+      );
       setLowBalanceThreshold(
         typeof editing.lowBalanceThreshold === 'number' && editing.lowBalanceThreshold > 0
           ? String(editing.lowBalanceThreshold)
@@ -171,6 +179,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setScope(editing.scope ?? 'mine');
       setActualBalance('');
       setReconcileNote('');
+      setReconcileMode('adjustment');
     } else {
       setMode('details');
       setPreset('gotyme');
@@ -180,6 +189,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setLiquidityTierOverride(null);
       setAccCurrency(currency);
       setBalance('');
+      setInterestRatePa('');
       setLowBalanceThreshold('');
       setExcludeFromSafeToSpend(false);
       setColor('teal');
@@ -187,6 +197,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setScope(defaultScope === 'together' && togetherSpace ? 'together' : 'mine');
       setActualBalance('');
       setReconcileNote('');
+      setReconcileMode('adjustment');
     }
   }, [open, editing, initialMode, currency, defaultScope, togetherSpace]);
 
@@ -247,6 +258,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setError('Enter a positive low-balance alert amount, or leave it blank.');
       return;
     }
+    const rawRate = interestRatePa.trim();
+    const parsedRate = rawRate ? parseFloat(rawRate) : null;
+    if (rawRate && (!Number.isFinite(parsedRate) || (parsedRate ?? 0) < 0 || (parsedRate ?? 0) > 100)) {
+      setSaving(false);
+      setError('Interest rate (% p.a.) must be between 0 and 100, or leave it blank.');
+      return;
+    }
     try {
       await saveAccount(
         {
@@ -256,6 +274,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           liquidityTier: liquidityTierOverride,
           currency: accCurrency,
           balance: numBal,
+          interestRatePa: parsedRate !== null && parsedRate > 0 ? parsedRate : null,
           lowBalanceThreshold: parsedThreshold,
           excludeFromSafeToSpend,
           institution: institution.trim(),
@@ -314,15 +333,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setSaving(true);
     setError('');
     try {
-      const {delta} = await reconcileAccountBalance(
+      const effectiveMode: ReconcileBalanceMode =
+        reconcileDelta > 0.005 ? reconcileMode : 'adjustment';
+      const {delta, mode: savedMode} = await reconcileAccountBalance(
         editing,
         parsedActualBalance,
-        reconcileNote
+        reconcileNote,
+        {mode: effectiveMode}
       );
       if (Math.abs(delta) >= 0.005) {
         triggerHaptic('success');
         toast.success(
-          `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`
+          savedMode === 'interest'
+            ? `Logged Interest Earned (+${formatCurrency(delta, editing.currency)}) on ${editing.name}`
+            : `Updated ${editing.name} (${formatCurrency(delta, editing.currency, {signed: true})})`
         );
       }
       onClose();
@@ -510,18 +534,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-3.5 space-y-2">
+          <div className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#111820] dark:text-[#F1F5F9]">
                 <Scale className="h-3.5 w-3.5 text-brand-ink" />
-                Quiet adjustment
+                {reconcileDelta !== null && reconcileDelta > 0.005 && reconcileMode === 'interest'
+                  ? 'Interest Earned'
+                  : 'Quiet adjustment'}
               </span>
               {reconcileDelta !== null && Math.abs(reconcileDelta) >= 0.005 ? (
                 <span
                   className={`font-semibold tabular-nums ${
-                    reconcileDelta >= 0
-                      ? 'text-[#1F7A5A] dark:text-[#4ADEA8]'
-                      : 'text-[#C84050] dark:text-[#F87D8A]'
+                    reconcileDelta >= 0 ? 'text-cf-pos' : 'text-cf-neg'
                   }`}
                 >
                   {formatCurrency(reconcileDelta, editing.currency, {signed: true})}
@@ -532,6 +556,51 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </span>
               )}
             </div>
+
+            {reconcileDelta !== null && reconcileDelta > 0.005 && (
+              <div
+                role="tablist"
+                aria-label="Positive balance difference handling"
+                data-reconcile-mode-switch
+                className="grid grid-cols-2 gap-1 rounded-xl bg-[#EAE7F5] dark:bg-[#131314] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  data-reconcile-mode="adjustment"
+                  aria-selected={reconcileMode === 'adjustment'}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setReconcileMode('adjustment');
+                  }}
+                  className={`no-press min-h-[34px] rounded-lg px-2 text-xs font-semibold transition-colors ${
+                    reconcileMode === 'adjustment'
+                      ? 'bg-white dark:bg-[var(--surface-elevated)] text-[#111820] dark:text-[#F2F2F3] shadow-xs'
+                      : 'text-[#5B586B] dark:text-[#8E8F94]'
+                  }`}
+                >
+                  Balance Adjustment
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-reconcile-mode="interest"
+                  aria-selected={reconcileMode === 'interest'}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setReconcileMode('interest');
+                  }}
+                  className={`no-press min-h-[34px] rounded-lg px-2 text-xs font-semibold transition-colors ${
+                    reconcileMode === 'interest'
+                      ? 'bg-white dark:bg-[var(--surface-elevated)] text-cf-pos shadow-xs'
+                      : 'text-[#5B586B] dark:text-[#8E8F94]'
+                  }`}
+                >
+                  Log as Interest Earned
+                </button>
+              </div>
+            )}
+
             {hasPockets && reconcilePreview && Math.abs(reconcilePreview.delta) >= 0.005 && (
               <div className="space-y-1 text-[11px] tabular-nums">
                 <p className="text-[#111820] dark:text-[#F1F5F9]">
@@ -551,7 +620,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </div>
             )}
             <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
-              Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.
+              {reconcileDelta !== null && reconcileDelta > 0.005 && reconcileMode === 'interest'
+                ? 'Logs this increase as an Interest Earned income entry that counts toward monthly Income, Cashflow, and Insights.'
+                : 'Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.'}
             </p>
           </div>
 
@@ -940,6 +1011,31 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
           </div>
         )}
+
+        <div>
+          <label
+            htmlFor="account-interest-rate-pa"
+            className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+          >
+            Interest rate (% p.a.) <span className="text-[#738291] font-normal">(optional)</span>
+          </label>
+          <input
+            id="account-interest-rate-pa"
+            data-account-interest-rate-input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max="100"
+            step="0.01"
+            value={interestRatePa}
+            onChange={(e) => setInterestRatePa(e.target.value)}
+            placeholder="e.g., 3.25 for MariBank / GoTyme"
+            className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+          />
+          <p className="mt-1 text-[11px] text-[#738291] dark:text-[#8E8F94]">
+            Display-only estimate after 20% PH tax. Never auto-posts entries.
+          </p>
+        </div>
 
         <div>
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">

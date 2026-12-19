@@ -205,6 +205,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const {
     markRecurringPaid,
     deleteTransaction,
+    restoreTransaction,
     logRoutinePreset,
     seedSampleData,
     updatePreferences,
@@ -436,7 +437,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   }, [transactions, todayISO, fxRates, currency, dateFormat]);
 
   const groupedRecentActivity = useMemo(() => {
-    // Transactions are already date-descending in FinanceContext; pick top 8 in O(N) without copying/sorting 1,000+ rows
+    // Transactions are already date-descending in FinanceContext; pick top 5 in O(N) without copying/sorting 1,000+ rows
+    const HOME_RECENT_CAP = 5;
     let totalCount = 0;
     const top: Transaction[] = [];
     const cmp = (a: Transaction, b: Transaction) => {
@@ -450,11 +452,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     };
     for (const tx of transactions) {
       totalCount += 1;
-      if (top.length < 8) {
+      if (top.length < HOME_RECENT_CAP) {
         top.push(tx);
-        if (top.length === 8) top.sort(cmp);
-      } else if (cmp(tx, top[7]) < 0) {
-        top[7] = tx;
+        if (top.length === HOME_RECENT_CAP) top.sort(cmp);
+      } else if (cmp(tx, top[HOME_RECENT_CAP - 1]) < 0) {
+        top[HOME_RECENT_CAP - 1] = tx;
         top.sort(cmp);
       }
     }
@@ -1274,6 +1276,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     {group.items.map((tx) => {
                       const cat = categoryMap.get(tx.categoryId);
                       const actorName = tx.loggedByName || 'You';
+                      const isOwnedTx = !user || tx.ownerId === user.uid;
                       return (
                         <TransactionRow
                           key={tx.id}
@@ -1288,6 +1291,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           togetherSpaceName={togetherSpace?.name}
                           showMemberAvatar={showMemberAvatar}
                           actorName={actorName}
+                          swipeDisabled={!isOwnedTx}
+                          onSwipeEdit={onEditTransaction}
+                          onSwipeDelete={(rowTx) => {
+                            if (user && rowTx.ownerId !== user.uid) return;
+                            const deleted = {...rowTx};
+                            void deleteTransaction(rowTx).then(() => {
+                              triggerHaptic('warning');
+                              toast(`Deleted "${deleted.merchant}"`, {
+                                duration: 7000,
+                                action: {
+                                  label: 'Undo',
+                                  onClick: () => {
+                                    void restoreTransaction(deleted).then(() => {
+                                      triggerHaptic('success');
+                                      toast.success('Transaction restored');
+                                    });
+                                  },
+                                },
+                              });
+                            });
+                          }}
                           onSelect={onEditTransaction}
                           onActionClick={(_e, rowTx) => onEditTransaction(rowTx)}
                           actionAriaLabel={`Edit ${tx.merchant}`}
@@ -1306,13 +1330,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
         </div>
 
-        {/* RIGHT COLUMN (40% Desktop/Tablet — independent stack: Spending Pulse -> 1-Tap Routines -> Upcoming Bills) */}
+        {/* RIGHT COLUMN (40% Desktop/Tablet — independent stack: 1-Tap Routines -> Upcoming Bills -> Spending Pulse at bottom) */}
         <div
           data-overview-right-col
           className="hidden md:flex md:col-span-5 flex-col gap-4 min-w-0"
         >
-          {renderSpendingPulseCard(false)}
-
           {/* 1-Tap Routines */}
           <section data-tour="overview-routines-desktop" className="surface-card rounded-[28px] p-5 space-y-3">
             <div className="flex items-center justify-between">
@@ -1475,6 +1497,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             )}
           </section>
+
+          {renderSpendingPulseCard(false)}
         </div>
       </section>
     </div>

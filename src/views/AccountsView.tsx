@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Archive,
   ArrowDown,
@@ -136,6 +136,48 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [actionAccount, setActionAccount] = useState<Account | null>(null);
   const [deleteTargetAccount, setDeleteTargetAccount] = useState<Account | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  // iOS-safe ~350ms long-press-to-reorder (cancels immediately on >8px movement so vertical scroll never stalls)
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{x: number; y: number} | null>(null);
+  const suppressLongPressClickRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  };
+
+  useEffect(() => () => clearLongPress(), []);
+
+  const handleWalletLongPressStart = (e: React.PointerEvent) => {
+    if (reorderMode || filteredAccounts.length <= 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('[data-wallet-actions-btn]')) return;
+    clearLongPress();
+    longPressOriginRef.current = {x: e.clientX, y: e.clientY};
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressOriginRef.current = null;
+      suppressLongPressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressLongPressClickRef.current = false;
+      }, 320);
+      triggerHaptic('selection');
+      setReorderMode(true);
+    }, 350);
+  };
+
+  const handleWalletLongPressMove = (e: React.PointerEvent) => {
+    const origin = longPressOriginRef.current;
+    if (!origin) return;
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+      clearLongPress();
+    }
+  };
   const [layoutMode, setLayoutMode] = useState<'list' | 'cards'>(() => {
     try {
       const saved = window.localStorage.getItem('stakd_accounts_layout_v1');
@@ -432,6 +474,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     const typeAndCurrency = `${ACCOUNT_TYPE_SHORT_LABEL[acc.accountType ?? 'bank'] ?? 'Debit'} · ${acc.currency}`;
     const barAccentHex = CATEGORY_COLOR_META[acc.color]?.bar ?? '#9489D8';
     const handlePrimaryCardTap = () => {
+      if (suppressLongPressClickRef.current) {
+        suppressLongPressClickRef.current = false;
+        return;
+      }
       if (reorderMode) return;
       triggerHaptic('selection');
       if (onOpenWalletDetail) {
@@ -449,7 +495,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           key={`${acc.scope ?? 'mine'}_${acc.id}`}
           data-account-card={acc.id}
           data-account-layout={layoutMode}
-          className={`surface-card rounded-2xl overflow-hidden transition ${
+          onPointerDown={handleWalletLongPressStart}
+          onPointerMove={handleWalletLongPressMove}
+          onPointerUp={clearLongPress}
+          onPointerCancel={clearLongPress}
+          onPointerLeave={clearLongPress}
+          className={`surface-card rounded-2xl overflow-hidden transition select-none [-webkit-touch-callout:none] ${
             isCardTile && isExpanded ? 'col-span-2 md:col-span-1' : ''
           } ${acc.excludeFromTotal ? 'opacity-80' : ''}`}
           style={!isCardTile ? {borderLeft: `3px solid ${barAccentHex}`} : undefined}
@@ -999,26 +1050,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
             <div className="flex items-center gap-1 shrink-0 ml-auto">
               {isOwner ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => openReconcileAccount(acc)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition whitespace-nowrap"
-                    aria-label={`Set actual balance for ${acc.name}`}
-                  >
-                    <Scale className="h-3.5 w-3.5" />
-                    <span className="sm:hidden">Balance</span>
-                    <span className="hidden sm:inline">Set actual balance</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditAccount(acc)}
-                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
-                    aria-label={`Edit ${acc.name}`}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  data-wallet-actions-btn={acc.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerHaptic('selection');
+                    setActionAccount(acc);
+                  }}
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                  aria-label={`Wallet options for ${acc.name}`}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
               ) : (
                 <span
                   className="inline-flex items-center gap-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]"
@@ -1785,23 +1829,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
 
-            {filteredAccounts.length > 1 && (
+            {reorderMode && (
               <button
                 type="button"
-                data-wallets-reorder-btn
+                data-wallets-reorder-done-btn
                 onClick={() => {
                   triggerHaptic('selection');
-                  setReorderMode((v) => !v);
+                  setReorderMode(false);
                 }}
-                aria-pressed={reorderMode}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-2xl px-3 text-xs font-semibold transition whitespace-nowrap ${
-                  reorderMode
-                    ? 'bg-accent text-brand-ink ring-1 ring-brand-ink/25'
-                    : 'surface-card text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
-                }`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-accent px-3.5 text-xs font-semibold text-brand-ink ring-1 ring-brand-ink/25 transition whitespace-nowrap"
               >
                 <GripVertical className="h-3.5 w-3.5" />
-                <span>{reorderMode ? 'Done' : 'Reorder'}</span>
+                <span>Done</span>
               </button>
             )}
 
@@ -1835,17 +1874,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {ownedAccounts.length > 0 && (
-              <button
-                type="button"
-                data-wallets-check-balance-btn
-                onClick={() => openCheckBalanceDialog()}
-                className="surface-card inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] whitespace-nowrap"
-              >
-                <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-ink" />
-                <span>Check balance</span>
-              </button>
-            )}
             {onOpenTransfer && (
               <button
                 type="button"
@@ -2403,6 +2431,36 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       >
         {actionAccount && (
           <div data-wallet-actions-sheet className="space-y-1.5">
+            <button
+              type="button"
+              data-wallet-action-reconcile
+              onClick={() => {
+                const target = actionAccount;
+                setActionAccount(null);
+                openReconcileAccount(target);
+              }}
+              className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+            >
+              <Scale className="h-4 w-4 text-brand-ink shrink-0" />
+              <span>Check / Reconcile Balance</span>
+            </button>
+
+            {filteredAccounts.length > 1 && (
+              <button
+                type="button"
+                data-wallet-action-reorder
+                onClick={() => {
+                  setActionAccount(null);
+                  triggerHaptic('selection');
+                  setReorderMode(true);
+                }}
+                className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+              >
+                <GripVertical className="h-4 w-4 text-[#738291] shrink-0" />
+                <span>Reorder wallets</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-wallet-action-toggle-total

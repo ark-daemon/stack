@@ -115,7 +115,7 @@ import {
   stripReceiptMetadata,
 } from '../lib/receiptImage';
 import {deleteReceiptObjects} from '../lib/receiptStorage';
-import {sortAccountsByOrder} from '../lib/walletStats';
+import {buildReconcileClassification, sortAccountsByOrder} from '../lib/walletStats';
 import {MAX_ROUTINES, MAX_ROUTINE_LEGS, buildRoutineTransactions} from '../lib/routines';
 import {
   MAX_PAYDAY_SPLIT_ITEMS,
@@ -163,6 +163,7 @@ import {
   type InsurancePolicyType,
   type InviteExpiryPreset,
   type LiquidityTier,
+  type ReconcileBalanceMode,
   type Loan,
   type LoanPaymentFrequency,
   type NetWorthSnapshot,
@@ -321,6 +322,7 @@ export interface AccountInput {
   liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
+  interestRatePa?: number | null;
   lowBalanceThreshold?: number | null;
   excludeFromSafeToSpend?: boolean;
   archived?: boolean;
@@ -435,6 +437,7 @@ export interface OnboardingStarterAccountInput {
   preset: string;
   accountType: AccountType;
   balance: number;
+  interestRatePa?: number | null;
   lowBalanceThreshold?: number | null;
   excludeFromSafeToSpend?: boolean;
   archived?: boolean;
@@ -617,8 +620,9 @@ interface FinanceContextValue {
   reconcileAccountBalance: (
     account: Account,
     actualBalance: number,
-    note?: string
-  ) => Promise<{delta: number}>;
+    note?: string,
+    options?: {mode?: ReconcileBalanceMode}
+  ) => Promise<{delta: number; mode?: ReconcileBalanceMode}>;
   archiveAccount: (account: Account, archived: boolean) => Promise<void>;
   deleteAccount: (account: Account) => Promise<void>;
   reorderAccounts: (orderedIds: string[]) => Promise<void>;
@@ -3135,6 +3139,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                   : clampNumber(input.lowBalanceThreshold, 0, LIMITS.AMOUNT_MAX),
             }
           : {};
+      const interestRateField =
+        input.interestRatePa !== undefined
+          ? {
+              interestRatePa:
+                input.interestRatePa === null
+                  ? null
+                  : Math.round(clampNumber(input.interestRatePa, 0, 100) * 100) / 100,
+            }
+          : {};
       const resolvedExcludeFromSafeToSpend =
         input.excludeFromSafeToSpend !== undefined
           ? input.excludeFromSafeToSpend
@@ -3162,6 +3175,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               accountType: input.accountType,
               ...tierField,
               ...thresholdField,
+              ...interestRateField,
               ...safeToSpendField,
               ...archivedField,
               currency: input.currency,
@@ -3182,6 +3196,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               accountType: input.accountType,
               ...tierField,
               ...thresholdField,
+              ...interestRateField,
               ...safeToSpendField,
               ...archivedField,
               currency: input.currency,
@@ -3213,6 +3228,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             accountType: input.accountType,
             ...tierField,
             ...thresholdField,
+            ...interestRateField,
             ...safeToSpendField,
             ...archivedField,
             currency: input.currency,
@@ -3230,6 +3246,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             accountType: input.accountType,
             ...tierField,
             ...thresholdField,
+            ...interestRateField,
             ...safeToSpendField,
             ...archivedField,
             currency: input.currency,
@@ -3253,7 +3270,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   );
 
   const reconcileAccountBalance = useCallback(
-    async (account: Account, actualTotalBalance: number, note?: string): Promise<{delta: number}> => {
+    async (
+      account: Account,
+      actualTotalBalance: number,
+      note?: string,
+      options?: {mode?: ReconcileBalanceMode}
+    ): Promise<{delta: number; mode?: ReconcileBalanceMode}> => {
       const cleanActualTotal = validateActualBalance(actualTotalBalance);
       if (cleanActualTotal === null) {
         return {delta: 0};
@@ -3278,17 +3300,31 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         LIMITS.QUANTITY_MAX
       );
 
+      const existingInterestCat = categories.find((c) => {
+        const norm = c.name.trim().toLowerCase();
+        return norm === 'interest' || norm === 'interest earned';
+      });
+      const classification = buildReconcileClassification({
+        delta,
+        requestedMode: options?.mode,
+        accountName: account.name,
+        existingInterestCategory: existingInterestCat
+          ? {id: existingInterestCat.id, name: existingInterestCat.name}
+          : null,
+      });
+
       const isShared = account.scope === 'together' && Boolean(togetherSpace);
-      const txId = makeSafeDocId('recadj');
+      const txId = makeSafeDocId(classification.effectiveMode === 'interest' ? 'int' : 'recadj');
       const today = getTodayISO();
       const monthKey = today.slice(0, 7);
       const loggedByName =
         clampString(profile?.displayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
         'You';
-      const safeNote = clampString(
-        note?.trim() || 'Reconciled balance to match reality',
-        LIMITS.NOTE_MAX
-      );
+      const defaultNote =
+        classification.effectiveMode === 'interest'
+          ? `Interest earned on ${account.name}`
+          : 'Reconciled balance to match reality';
+      const safeNote = clampString(note?.trim() || defaultNote, LIMITS.NOTE_MAX);
 
       const accRef =
         isShared && togetherSpace
@@ -3305,6 +3341,20 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         updatedAt: serverTimestamp(),
       });
 
+      if (classification.effectiveMode === 'interest' && !existingInterestCat) {
+        const interestCatRef = doc(db, 'users', user.uid, 'categories', classification.categoryId);
+        batch.set(interestCatRef, {
+          ownerId: user.uid,
+          name: classification.categoryName,
+          monthlyLimit: 0,
+          color: 'sky',
+          icon: 'sparkles',
+          categoryType: 'income',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
       const fxSnap = buildHistoricalFxSnapshot({
         amount: Math.abs(delta),
         txCurrency: account.currency,
@@ -3314,13 +3364,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
       const txPayload: Record<string, unknown> = {
         ownerId: user.uid,
-        type: delta > 0 ? 'income' : 'expense',
-        isReconciliation: true,
-        isBalanceAdjustment: true,
+        type: classification.type,
+        isReconciliation: classification.isReconciliation,
+        isBalanceAdjustment: classification.isBalanceAdjustment,
         amount: roundMoney(Math.abs(delta)),
-        categoryId: 'reconciliation',
-        categoryName: 'Balance Adjustment',
-        merchant: clampString(`Balance adjustment · ${account.name}`, LIMITS.MERCHANT_MAX),
+        categoryId: classification.categoryId,
+        categoryName: classification.categoryName,
+        merchant: clampString(classification.merchant, LIMITS.MERCHANT_MAX),
         note: safeNote,
         date: today,
         time: getCurrentTimeHHMM(),
@@ -3329,7 +3379,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         accountName: clampString(account.name, LIMITS.ACCOUNT_NAME_MAX),
         currency: account.currency,
         ...fxSnap,
-        tags: ['reconciliation'],
+        tags: classification.tags,
         loggedByName,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -3344,9 +3394,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       } catch (error) {
         handleCloudError(error, OperationType.WRITE, `accounts/${account.id}/reconcile`);
       }
-      return {delta};
+      return {delta, mode: classification.effectiveMode};
     },
-    [user, togetherSpace, pockets, profile?.displayName, currency, fxRates]
+    [user, togetherSpace, pockets, categories, profile?.displayName, currency, fxRates]
   );
 
   const archiveAccount = useCallback(
@@ -8074,6 +8124,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
                     ...(input.lowBalanceThreshold !== undefined
                       ? {lowBalanceThreshold: input.lowBalanceThreshold}
                       : {}),
+                    ...(input.interestRatePa !== undefined
+                      ? {
+                          interestRatePa:
+                            input.interestRatePa === null
+                              ? null
+                              : Math.round(clampNumber(input.interestRatePa, 0, 100) * 100) / 100,
+                        }
+                      : {}),
                     ...(resolvedExclude !== undefined
                       ? {excludeFromSafeToSpend: resolvedExclude}
                       : {}),
@@ -8099,6 +8157,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               ...(input.liquidityTier !== undefined ? {liquidityTier: input.liquidityTier} : {}),
               ...(input.lowBalanceThreshold !== undefined
                 ? {lowBalanceThreshold: input.lowBalanceThreshold}
+                : {}),
+              ...(input.interestRatePa !== undefined
+                ? {
+                    interestRatePa:
+                      input.interestRatePa === null
+                        ? null
+                        : Math.round(clampNumber(input.interestRatePa, 0, 100) * 100) / 100,
+                  }
                 : {}),
               ...(resolvedExclude !== undefined
                 ? {excludeFromSafeToSpend: resolvedExclude}
@@ -8179,7 +8245,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           void deleteReceiptObjects({paths: [prevQrPath], useSupabase: false});
         }
       },
-      reconcileAccountBalance: async (account, actualTotalBalance, note) => {
+      reconcileAccountBalance: async (account, actualTotalBalance, note, options) => {
         const cleanActual = validateActualBalance(actualTotalBalance);
         if (cleanActual === null) return {delta: 0};
         const accountPocketsTotal =
@@ -8194,6 +8260,18 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           actualTotal: cleanActual,
         });
         if (Math.abs(delta) < 0.005) return {delta: 0};
+        const existingInterestCat = effectiveCategories.find((c) => {
+          const norm = c.name.trim().toLowerCase();
+          return norm === 'interest' || norm === 'interest earned';
+        });
+        const classification = buildReconcileClassification({
+          delta,
+          requestedMode: options?.mode,
+          accountName: account.name,
+          existingInterestCategory: existingInterestCat
+            ? {id: existingInterestCat.id, name: existingInterestCat.name}
+            : null,
+        });
         const today = getTodayISO();
         const nowTime = getCurrentTimeHHMM();
         const nowIso = new Date().toISOString();
@@ -8208,19 +8286,41 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             a.id === account.id ? {...a, balance: nextSpendableBalance} : a
           )
         );
+        if (classification.effectiveMode === 'interest' && !existingInterestCat) {
+          setDevCategoriesOverride((prev) => {
+            const list = prev ?? devFixture.categories;
+            if (list.some((c) => c.id === classification.categoryId)) return list;
+            return [
+              ...list,
+              {
+                id: classification.categoryId,
+                ownerId: devFixture.user.uid,
+                name: classification.categoryName,
+                monthlyLimit: 0,
+                color: 'sky',
+                icon: 'sparkles',
+                categoryType: 'income',
+              },
+            ];
+          });
+        }
+        const defaultNote =
+          classification.effectiveMode === 'interest'
+            ? `Interest earned on ${account.name}`
+            : 'Reconciled balance to match reality';
         setDevTransactionsOverride((prev) =>
           [
             {
-              id: makeSafeDocId('recadj'),
+              id: makeSafeDocId(classification.effectiveMode === 'interest' ? 'int' : 'recadj'),
               ownerId: devFixture.user.uid,
-              type: (delta > 0 ? 'income' : 'expense') as TransactionType,
-              isReconciliation: true,
-              isBalanceAdjustment: true,
+              type: classification.type as TransactionType,
+              isReconciliation: classification.isReconciliation,
+              isBalanceAdjustment: classification.isBalanceAdjustment,
               amount: roundMoney(Math.abs(delta)),
-              categoryId: 'reconciliation',
-              categoryName: 'Balance Adjustment',
-              merchant: `Balance adjustment · ${account.name}`,
-              note: note?.trim() || 'Reconciled balance to match reality',
+              categoryId: classification.categoryId,
+              categoryName: classification.categoryName,
+              merchant: classification.merchant,
+              note: note?.trim() || defaultNote,
               date: today,
               time: nowTime,
               monthKey: today.slice(0, 7),
@@ -8228,7 +8328,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
               accountName: account.name,
               currency: account.currency,
               ...fxSnap,
-              tags: ['reconciliation'],
+              tags: classification.tags,
               scope: account.scope ?? 'mine',
               createdAt: nowIso,
               updatedAt: nowIso,
@@ -8236,7 +8336,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             ...(prev ?? devFixture.transactions),
           ].sort(compareTransactionsDesc)
         );
-        return {delta};
+        return {delta, mode: classification.effectiveMode};
       },
       saveTransaction: async (input, existingId) => {
         const applyDemoLedgerDeltas = (deltas: LedgerBalanceDeltas) => {

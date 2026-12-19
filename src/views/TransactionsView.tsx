@@ -204,318 +204,6 @@ const HighlightText: React.FC<{text: string; tokens: string[]}> = ({text, tokens
   );
 };
 
-const SwipeableTxRow: React.FC<{
-  disabled?: boolean;
-  allowOverflow?: boolean;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  children: React.ReactNode;
-}> = ({disabled = false, allowOverflow = false, onDuplicate, onDelete, children}) => {
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const dupBgRef = useRef<HTMLDivElement | null>(null);
-  const dupLabelRef = useRef<HTMLSpanElement | null>(null);
-  const delBgRef = useRef<HTMLDivElement | null>(null);
-  const delLabelRef = useRef<HTMLSpanElement | null>(null);
-  const startRef = useRef<{x: number; y: number; pointerId: number} | null>(null);
-  const axisRef = useRef<'none' | 'x' | 'y'>('none');
-  const didSwipeRef = useRef(false);
-  const crossedThresholdRef = useRef<'none' | 'left' | 'right'>('none');
-  const offsetRef = useRef(0);
-  const onDuplicateRef = useRef(onDuplicate);
-  const onDeleteRef = useRef(onDelete);
-  onDuplicateRef.current = onDuplicate;
-  onDeleteRef.current = onDelete;
-
-  const THRESHOLD = 72;
-  const MAX_DRAG = 112;
-
-  const applyVisualOffset = (next: number, isDragging: boolean) => {
-    const contentEl = contentRef.current;
-    if (contentEl) {
-      contentEl.style.willChange = isDragging ? 'transform' : '';
-      contentEl.style.transition = isDragging ? 'none' : 'transform 150ms cubic-bezier(0.23, 1, 0.32, 1)';
-      contentEl.style.transform = Math.abs(next) > 0.5 ? `translate3d(${next}px, 0, 0)` : '';
-    }
-    const rowEl = rowRef.current;
-    if (rowEl) {
-      rowEl.style.overflow = Math.abs(next) > 1 ? 'hidden' : '';
-    }
-    const dupEl = dupBgRef.current;
-    if (dupEl) {
-      const showDup = next > 1;
-      dupEl.style.display = showDup ? 'flex' : 'none';
-      if (showDup) {
-        const armed = next >= THRESHOLD;
-        dupEl.dataset.armed = armed ? 'true' : 'false';
-        if (dupLabelRef.current) {
-          dupLabelRef.current.textContent = armed ? 'Release to duplicate' : 'Duplicate';
-        }
-      }
-    }
-    const delEl = delBgRef.current;
-    if (delEl) {
-      const showDel = next < -1;
-      delEl.style.display = showDel ? 'flex' : 'none';
-      if (showDel) {
-        const armed = next <= -THRESHOLD;
-        delEl.dataset.armed = armed ? 'true' : 'false';
-        if (delLabelRef.current) {
-          delLabelRef.current.textContent = armed ? 'Release to delete' : 'Delete';
-        }
-      }
-    }
-  };
-
-  const resetSwipe = () => {
-    startRef.current = null;
-    axisRef.current = 'none';
-    crossedThresholdRef.current = 'none';
-    offsetRef.current = 0;
-    applyVisualOffset(0, false);
-  };
-
-  // Native non-passive touch listeners so iOS Safari never steals horizontal swipes
-  // for vertical scroll or fires premature pointercancel mid-swipe.
-  useEffect(() => {
-    const el = rowRef.current;
-    if (!el || disabled) return;
-
-    let touchId: number | null = null;
-    let startX = 0;
-    let startY = 0;
-    let axis: 'none' | 'x' | 'y' = 'none';
-
-    const findTouch = (list: TouchList, id: number): Touch | null => {
-      for (let i = 0; i < list.length; i += 1) {
-        if (list[i].identifier === id) return list[i];
-      }
-      return null;
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const targetEl = e.target as HTMLElement | null;
-      if (targetEl?.closest('[data-no-swipe="true"]')) return;
-      const t = e.touches[0];
-      touchId = t.identifier;
-      startX = t.clientX;
-      startY = t.clientY;
-      axis = 'none';
-      didSwipeRef.current = false;
-      crossedThresholdRef.current = 'none';
-      offsetRef.current = 0;
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (touchId === null) return;
-      const t = findTouch(e.touches, touchId);
-      if (!t) return;
-
-      const dx = t.clientX - startX;
-      const dy = t.clientY - startY;
-
-      if (axis === 'none') {
-        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) {
-          axis = 'y';
-          return;
-        }
-        if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-          axis = 'x';
-          didSwipeRef.current = true;
-        } else {
-          return;
-        }
-      }
-
-      if (axis !== 'x') return;
-
-      if (e.cancelable) {
-        e.preventDefault();
-      }
-
-      let next = dx;
-      if (Math.abs(next) > THRESHOLD) {
-        const extra = Math.abs(next) - THRESHOLD;
-        next = Math.sign(next) * Math.min(MAX_DRAG, THRESHOLD + extra * 0.35);
-      }
-      offsetRef.current = next;
-      applyVisualOffset(next, true);
-
-      if (next <= -THRESHOLD && crossedThresholdRef.current !== 'left') {
-        crossedThresholdRef.current = 'left';
-        triggerHaptic('selection');
-      } else if (next >= THRESHOLD && crossedThresholdRef.current !== 'right') {
-        crossedThresholdRef.current = 'right';
-        triggerHaptic('selection');
-      } else if (Math.abs(next) < THRESHOLD && crossedThresholdRef.current !== 'none') {
-        crossedThresholdRef.current = 'none';
-      }
-    };
-
-    const finishTouch = (cancelled: boolean) => {
-      if (touchId === null) return;
-      const wasHorizontal = axis === 'x';
-      const finalOffset = offsetRef.current;
-      touchId = null;
-      axis = 'none';
-      resetSwipe();
-
-      if (wasHorizontal) {
-        window.setTimeout(() => {
-          didSwipeRef.current = false;
-        }, 120);
-        if (!cancelled) {
-          if (finalOffset <= -THRESHOLD) onDeleteRef.current();
-          else if (finalOffset >= THRESHOLD) onDuplicateRef.current();
-        }
-      }
-    };
-
-    const onTouchEnd = () => finishTouch(false);
-    const onTouchCancel = () => finishTouch(true);
-
-    el.addEventListener('touchstart', onTouchStart, {passive: true});
-    el.addEventListener('touchmove', onTouchMove, {passive: false});
-    el.addEventListener('touchend', onTouchEnd, {passive: true});
-    el.addEventListener('touchcancel', onTouchCancel, {passive: true});
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchCancel);
-    };
-  }, [disabled]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.pointerType === 'touch') return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const targetEl = e.target as HTMLElement | null;
-    if (targetEl?.closest('[data-no-swipe="true"]')) return;
-    startRef.current = {x: e.clientX, y: e.clientY, pointerId: e.pointerId};
-    axisRef.current = 'none';
-    didSwipeRef.current = false;
-    crossedThresholdRef.current = 'none';
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch') return;
-    const start = startRef.current;
-    if (!start || disabled) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-
-    if (axisRef.current === 'none') {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
-        axisRef.current = 'y';
-        return;
-      }
-      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        axisRef.current = 'x';
-        didSwipeRef.current = true;
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // ignore if capture is unsupported
-        }
-      } else {
-        return;
-      }
-    }
-
-    if (axisRef.current !== 'x') return;
-
-    let next = dx;
-    if (Math.abs(next) > THRESHOLD) {
-      const extra = Math.abs(next) - THRESHOLD;
-      next = Math.sign(next) * Math.min(MAX_DRAG, THRESHOLD + extra * 0.35);
-    }
-    offsetRef.current = next;
-    applyVisualOffset(next, true);
-
-    if (next <= -THRESHOLD && crossedThresholdRef.current !== 'left') {
-      crossedThresholdRef.current = 'left';
-      triggerHaptic('selection');
-    } else if (next >= THRESHOLD && crossedThresholdRef.current !== 'right') {
-      crossedThresholdRef.current = 'right';
-      triggerHaptic('selection');
-    } else if (Math.abs(next) < THRESHOLD && crossedThresholdRef.current !== 'none') {
-      crossedThresholdRef.current = 'none';
-    }
-  };
-
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
-    if (e.pointerType === 'touch' || !startRef.current) return;
-    const wasHorizontal = axisRef.current === 'x';
-    const finalOffset = offsetRef.current;
-    try {
-      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // ignore
-    }
-    resetSwipe();
-
-    if (wasHorizontal) {
-      window.setTimeout(() => {
-        didSwipeRef.current = false;
-      }, 90);
-      if (!cancelled) {
-        if (finalOffset <= -THRESHOLD) onDeleteRef.current();
-        else if (finalOffset >= THRESHOLD) onDuplicateRef.current();
-      }
-    }
-  };
-
-  return (
-    <div
-      ref={rowRef}
-      data-swipeable-row="true"
-      className={`relative rounded-xl touch-pan-y select-none ${
-        allowOverflow ? 'overflow-visible' : 'overflow-hidden'
-      }`}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={(e) => finishDrag(e, false)}
-      onPointerCancel={(e) => finishDrag(e, true)}
-      onClickCapture={(e) => {
-        if (didSwipeRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }}
-    >
-      <div
-        ref={dupBgRef}
-        aria-hidden="true"
-        style={{display: 'none'}}
-        className="absolute inset-y-0 left-0 right-0 items-center justify-start px-4 transition-colors duration-150 bg-[#EBE5FF] dark:bg-[#2B2058] text-brand-ink dark:text-[#DDD5FE] data-[armed=true]:bg-[#5F5296] data-[armed=true]:text-white"
-      >
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-          <Copy className="h-4 w-4" />
-          <span ref={dupLabelRef}>Duplicate</span>
-        </span>
-      </div>
-      <div
-        ref={delBgRef}
-        aria-hidden="true"
-        style={{display: 'none'}}
-        className="absolute inset-y-0 left-0 right-0 items-center justify-end px-4 transition-colors duration-150 bg-[#FCEEEF] dark:bg-[#3E1A22] text-[#C84050] dark:text-[#F87D8A] data-[armed=true]:bg-[#C84050] data-[armed=true]:text-white"
-      >
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-          <span ref={delLabelRef}>Delete</span>
-          <Trash2 className="h-4 w-4" />
-        </span>
-      </div>
-
-      <div ref={contentRef} className="relative z-[1]">
-        {children}
-      </div>
-    </div>
-  );
-};
-
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onOpenQuickEntry,
   onOpenCsvImport,
@@ -1521,49 +1209,50 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     const menuOpen = openRowMenu?.rowKey === rowKey;
 
     return (
-      <SwipeableTxRow
+      <TransactionRow
         key={rowKey}
-        disabled={!isOwned}
-        allowOverflow={notePreviewOpen}
-        onDuplicate={() => void handleQuickDuplicate(tx)}
-        onDelete={() => void handleQuickDelete(tx)}
-      >
-        <TransactionRow
-          tx={tx}
-          category={cat}
-          displayAccountName={displayAccountName}
-          displayToAccountName={displayToAccountName}
-          displayCategoryName={displayCategoryName}
-          currency={currency}
-          fxRates={fxRates}
-          privacyMode={privacyMode}
-          density={density}
-          togetherSpaceName={togetherSpace?.name}
-          showMemberAvatar={spaceMembers.length > 1}
-          actorName={actorName}
-          queryTokens={queryTokens}
-          selectedTags={selectedTags}
-          notePreviewOpen={notePreviewOpen}
-          menuOpen={menuOpen}
-          onSelect={(rowTx) => {
-            setOpenRowMenu(null);
-            setEditingTx(rowTx);
-            setTxModalMounted(true);
-            setTxModalOpen(true);
-          }}
-          onActionClick={(e, rowTx) => {
-            rowMenuAnchorRef.current = e.currentTarget;
-            setOpenRowMenu((prev) => (prev?.rowKey === rowKey ? null : {rowKey, tx: rowTx}));
-          }}
-          actionAriaLabel={`More actions for ${tx.merchant}`}
-          actionHasMenu
-          onTagClick={toggleTagFilter}
-          onToggleNotePreview={() =>
-            setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey))
-          }
-          onViewReceipt={onViewReceipt}
-        />
-      </SwipeableTxRow>
+        tx={tx}
+        category={cat}
+        displayAccountName={displayAccountName}
+        displayToAccountName={displayToAccountName}
+        displayCategoryName={displayCategoryName}
+        currency={currency}
+        fxRates={fxRates}
+        privacyMode={privacyMode}
+        density={density}
+        togetherSpaceName={togetherSpace?.name}
+        showMemberAvatar={spaceMembers.length > 1}
+        actorName={actorName}
+        queryTokens={queryTokens}
+        selectedTags={selectedTags}
+        notePreviewOpen={notePreviewOpen}
+        menuOpen={menuOpen}
+        swipeDisabled={!isOwned}
+        onSwipeEdit={(rowTx) => {
+          setOpenRowMenu(null);
+          setEditingTx(rowTx);
+          setTxModalMounted(true);
+          setTxModalOpen(true);
+        }}
+        onSwipeDelete={(rowTx) => void handleQuickDelete(rowTx)}
+        onSelect={(rowTx) => {
+          setOpenRowMenu(null);
+          setEditingTx(rowTx);
+          setTxModalMounted(true);
+          setTxModalOpen(true);
+        }}
+        onActionClick={(e, rowTx) => {
+          rowMenuAnchorRef.current = e.currentTarget;
+          setOpenRowMenu((prev) => (prev?.rowKey === rowKey ? null : {rowKey, tx: rowTx}));
+        }}
+        actionAriaLabel={`More actions for ${tx.merchant}`}
+        actionHasMenu
+        onTagClick={toggleTagFilter}
+        onToggleNotePreview={() =>
+          setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey))
+        }
+        onViewReceipt={onViewReceipt}
+      />
     );
   };
 

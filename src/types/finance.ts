@@ -89,6 +89,7 @@ export type RecurringEndCondition = 'forever' | 'until_date' | 'payments' | 'tot
 export type LoanPaymentFrequency = 'monthly' | 'twice_monthly';
 export type GoalStatus = 'active' | 'completed' | 'archived';
 export type ReceivableStatus = 'open' | 'settled';
+export type ReconcileBalanceMode = 'adjustment' | 'interest';
 
 export interface NotificationPrefs {
   billsDue?: boolean;
@@ -220,6 +221,8 @@ export interface Account {
   liquidityTier?: LiquidityTier | null;
   currency: CurrencyCode;
   balance: number;
+  /** Optional annual interest rate (% p.a., 0–100). Display-only estimate after 20% PH tax; never auto-posts entries. */
+  interestRatePa?: number | null;
   lowBalanceThreshold?: number | null;
   excludeFromSafeToSpend?: boolean;
   /** Excludes this wallet from Wallets Hub total and Ready Cash / Safe-to-Spend without altering history. */

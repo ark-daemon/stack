@@ -73,6 +73,7 @@ import {
   formatCurrency,
   formatLongDate,
   formatShortDate,
+  formatTimeLabel,
   getCurrentTimeHHMM,
   getTodayISO,
   shiftIsoDate,
@@ -1831,12 +1832,41 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 </button>
               )}
 
+              {editing && !isReadOnlyMemberTx && (
+                <>
+                  <button
+                    type="button"
+                    data-qe-duplicate-btn
+                    disabled={saving}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => void handleDuplicateEditing()}
+                    aria-label="Duplicate entry"
+                    title="Duplicate entry"
+                    className="flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#B3B3B8] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition disabled:opacity-45"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    data-qe-delete-btn
+                    disabled={saving}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => void handleDeleteEditing()}
+                    aria-label="Delete entry"
+                    title="Delete entry"
+                    className="flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#B3B3B8] hover:bg-cf-neg-soft hover:text-cf-neg focus-visible:bg-cf-neg-soft focus-visible:text-cf-neg transition disabled:opacity-45"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </>
+              )}
+
               <button
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={onClose}
-                aria-label="Close New Entry"
-                className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#B3B3B8] dark:hover:bg-[#2A2B2E] transition"
+                aria-label={editing ? 'Close Edit Entry' : 'Close New Entry'}
+                className="flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-[#4E5D6C] hover:bg-[#F1F0F6] dark:text-[#B3B3B8] dark:hover:bg-[#2A2B2E] transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2481,7 +2511,10 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
             {/* PROMOTED ZERO-SCROLL EVERYDAY FIELDS: Date + Time Side-by-Side (for Expense & Income) */}
             {effectiveType !== 'transfer' && (
-              <div className="grid grid-cols-2 gap-2" data-qe-datetime-row>
+              <div
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 items-stretch"
+                data-qe-datetime-row
+              >
                 <div className="min-w-0">
                   <DatePicker
                     value={effectiveDate}
@@ -2490,8 +2523,23 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className="w-full"
                   />
                 </div>
-                <div className="min-w-0 relative">
-                  <Clock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-brand-ink" />
+                <div
+                  data-qe-time-pill
+                  className={`relative min-w-0 w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-left text-sm overflow-hidden transition focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 ${
+                    isReadOnlyMemberTx
+                      ? 'opacity-60'
+                      : 'hover:border-[#C5C0DA] dark:hover:border-[#383354]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0 truncate">
+                    <Clock className="h-4 w-4 shrink-0 text-brand-ink" />
+                    <span
+                      data-qe-time-display
+                      className="truncate font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]"
+                    >
+                      {formatTimeLabel(timeInput) || timeInput || '12:00 PM'}
+                    </span>
+                  </span>
                   <input
                     id="qe-native-time"
                     type="time"
@@ -2499,7 +2547,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     disabled={isReadOnlyMemberTx}
                     value={timeInput}
                     onChange={(e) => setTimeInput(e.target.value)}
-                    className="w-full min-w-0 max-w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-8 pr-2.5 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -2551,37 +2599,11 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
               </button>
             </div>
 
-            {/* Edit Mode Quick Actions (Duplicate & Delete cleanly accessible inside unified composer) */}
-            {editing && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl surface-recessed px-3 py-2">
-                {isReadOnlyMemberTx ? (
-                  <span className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
-                    Logged by {editing.loggedByName || 'Member'} · View only
-                  </span>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      data-qe-duplicate-btn
-                      disabled={saving}
-                      onClick={() => void handleDuplicateEditing()}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-white dark:bg-[var(--surface-elevated)] border border-[#E2E0EC] dark:border-white/[0.08] px-3 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition"
-                    >
-                      <Copy className="h-3.5 w-3.5 text-brand-ink" />
-                      <span>Duplicate</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-qe-delete-btn
-                      disabled={saving}
-                      onClick={() => void handleDeleteEditing()}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#F0D3D7] dark:border-[#4D242C] px-3 text-xs font-semibold text-cf-neg hover:bg-cf-neg-soft transition"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Delete</span>
-                    </button>
-                  </>
-                )}
+            {editing && isReadOnlyMemberTx && (
+              <div className="rounded-2xl surface-recessed px-3 py-2">
+                <span className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  Logged by {editing.loggedByName || 'Member'} · View only
+                </span>
               </div>
             )}
 

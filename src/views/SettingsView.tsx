@@ -280,8 +280,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [cashflowPalette, setCashflowPalette] = useCashflowPalette();
   const prefersReduced = useReducedMotion();
 
-  const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>('spaces');
-  const [openPersonalSection, setOpenPersonalSection] = useState<PersonalSectionKey | null>(null);
+  const [settingsTab, setSettingsTab] = useState<'spaces' | 'personal' | 'tutorial'>(() => {
+    try {
+      if (window.sessionStorage.getItem('stakd_open_settings_section') === 'data') {
+        return 'personal';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'spaces';
+  });
+  const [openPersonalSection, setOpenPersonalSection] = useState<PersonalSectionKey | null>(() => {
+    try {
+      if (window.sessionStorage.getItem('stakd_open_settings_section') === 'data') {
+        window.sessionStorage.removeItem('stakd_open_settings_section');
+        return 'data';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
   const [emptyTrashOpen, setEmptyTrashOpen] = useState(false);
   const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
   const [clearOldReceiptsOpen, setClearOldReceiptsOpen] = useState(false);

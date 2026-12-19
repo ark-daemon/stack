@@ -2,6 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {SheetModal} from './SheetModal';
 import {MoneyText} from './MoneyText';
 import {
+  computeEstimatedNetInterest,
   computeWalletCategoryDistribution,
   computeWalletMonthlyNetFlow,
   computeWalletRestOfMonthCashflow,
@@ -114,6 +115,11 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
   const maxBarActivity = useMemo(
     () => Math.max(1, ...sevenDayBars.map((b) => b.totalActivity)),
     [sevenDayBars]
+  );
+
+  const estimatedInterest = useMemo(
+    () => (account ? computeEstimatedNetInterest(account.balance, account.interestRatePa) : null),
+    [account]
   );
 
   if (!account) return null;
@@ -237,6 +243,46 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
             </div>
           )}
         </section>
+
+        {/* Optional Card 4: Display-Only Estimated Interest (when interestRatePa > 0) */}
+        {estimatedInterest && (
+          <section
+            data-wallet-stats-interest
+            className="rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] p-3.5 sm:p-4 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                Estimated Interest
+              </p>
+              <span className="text-[11px] font-medium tabular-nums text-brand-ink">
+                {estimatedInterest.ratePa}% p.a.
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/[0.06] dark:border-white/[0.06] px-3 py-2.5">
+                <p className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  Est. monthly
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-cf-pos">
+                  +<MoneyText value={formatCurrency(estimatedInterest.netMonthly, cur, {masked: privacyMode})} />
+                </p>
+              </div>
+              <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-[#15102A]/[0.06] dark:border-white/[0.06] px-3 py-2.5">
+                <p className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A9AA3]">
+                  Est. yearly
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-cf-pos">
+                  +<MoneyText value={formatCurrency(estimatedInterest.netYearly, cur, {masked: privacyMode})} />
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[10.5px] text-[#6E6C7A] dark:text-[#8E8F94]">
+              {estimatedInterest.ratePa}% p.a. · Net after 20% tax · Display only
+            </p>
+          </section>
+        )}
 
         {/* Card 2: Rest of Month Expected Cashflow */}
         <section

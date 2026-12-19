@@ -416,3 +416,92 @@ export function computeWalletMonthlyNetFlow(params: {
     inflowRatio,
   };
 }
+
+export interface EstimatedNetInterest {
+  ratePa: number;
+  netMonthly: number;
+  netYearly: number;
+}
+
+/**
+ * Pure display-only PH digital bank yield estimator (net after 20% withholding tax).
+ * Never auto-posts transactions. Clamps negative balances to 0 and rounds to centavos.
+ */
+export function computeEstimatedNetInterest(
+  balance: number,
+  interestRatePa?: number | null
+): EstimatedNetInterest | null {
+  if (typeof interestRatePa !== 'number' || !Number.isFinite(interestRatePa)) {
+    return null;
+  }
+  const rate = Math.min(100, Math.max(0, interestRatePa));
+  if (rate <= 0) return null;
+  const principal = Number.isFinite(balance) ? Math.max(0, balance) : 0;
+  const netYearly = roundMoney(principal * (rate / 100) * 0.8);
+  const netMonthly = roundMoney(netYearly / 12);
+  return {
+    ratePa: Math.round(rate * 100) / 100,
+    netMonthly,
+    netYearly,
+  };
+}
+
+/**
+ * Resolves the effective reconciliation mode: only strictly positive deltas (> 0.005)
+ * can be recorded as real Interest Earned income; zero/negative deltas always fall back
+ * to Balance Adjustment.
+ */
+export function resolveReconcileMode(
+  delta: number,
+  requestedMode: 'adjustment' | 'interest' = 'adjustment'
+): 'adjustment' | 'interest' {
+  if (requestedMode === 'interest' && Number.isFinite(delta) && delta > 0.005) {
+    return 'interest';
+  }
+  return 'adjustment';
+}
+
+export interface ReconcileClassification {
+  effectiveMode: 'adjustment' | 'interest';
+  type: 'income' | 'expense';
+  isReconciliation: boolean;
+  isBalanceAdjustment: boolean;
+  categoryId: string;
+  categoryName: string;
+  merchant: string;
+  tags: string[];
+}
+
+/**
+ * Deterministic classification for a balance reconciliation entry.
+ */
+export function buildReconcileClassification(params: {
+  delta: number;
+  requestedMode?: 'adjustment' | 'interest';
+  accountName: string;
+  existingInterestCategory?: {id: string; name: string} | null;
+}): ReconcileClassification {
+  const effectiveMode = resolveReconcileMode(params.delta, params.requestedMode);
+  if (effectiveMode === 'interest') {
+    return {
+      effectiveMode: 'interest',
+      type: 'income',
+      isReconciliation: false,
+      isBalanceAdjustment: false,
+      categoryId: params.existingInterestCategory?.id || 'cat_interest_earned',
+      categoryName: params.existingInterestCategory?.name || 'Interest',
+      merchant: 'Interest Earned',
+      tags: ['interest'],
+    };
+  }
+  return {
+    effectiveMode: 'adjustment',
+    type: params.delta > 0 ? 'income' : 'expense',
+    isReconciliation: true,
+    isBalanceAdjustment: true,
+    categoryId: 'reconciliation',
+    categoryName: 'Balance Adjustment',
+    merchant: `Balance adjustment · ${params.accountName}`,
+    tags: ['reconciliation'],
+  };
+}

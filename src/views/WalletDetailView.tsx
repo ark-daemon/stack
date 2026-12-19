@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Plus,
   QrCode,
+  Scale,
   Trash2,
 } from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
@@ -65,11 +66,14 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
     spaceMembers,
     archiveAccount,
     deleteAccount,
+    deleteTransaction,
+    restoreTransaction,
   } = useFinance();
 
   const [statsOpen, setStatsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [accountModalMode, setAccountModalMode] = useState<'details' | 'reconcile'>('details');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [spendableHelpOpen, setSpendableHelpOpen] = useState(false);
@@ -255,6 +259,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
               data-wallet-detail-edit
               onClick={() => {
                 hapticTap();
+                setAccountModalMode('details');
                 setEditOpen(true);
               }}
               aria-label={`Edit ${account.name}`}
@@ -403,34 +408,51 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
           </p>
         )}
 
-        {/* Action Pills: Statistics + QR code (QR code spans full width when 0 transactions) */}
-        <div className={`grid gap-2 ${hasTransactions ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {hasTransactions && (
+        {/* Action Pills: Statistics + QR code + optional Check balance */}
+        <div className="space-y-2">
+          <div className={`grid gap-2 ${hasTransactions ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {hasTransactions && (
+              <button
+                type="button"
+                data-wallet-stats-btn
+                onClick={() => {
+                  hapticTap();
+                  setStatsOpen(true);
+                }}
+                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
+              >
+                <BarChart3 className="h-4 w-4 text-brand-ink" />
+                <span>Statistics</span>
+              </button>
+            )}
             <button
               type="button"
-              data-wallet-stats-btn
+              data-wallet-qr-btn
               onClick={() => {
                 hapticTap();
-                setStatsOpen(true);
+                setQrOpen(true);
               }}
               className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
             >
-              <BarChart3 className="h-4 w-4 text-brand-ink" />
-              <span>Statistics</span>
+              <QrCode className="h-4 w-4 text-brand-ink" />
+              <span>{account.qrPath ? 'QR code' : 'Add QR code'}</span>
+            </button>
+          </div>
+          {isOwner && (
+            <button
+              type="button"
+              data-wallet-check-balance-btn
+              onClick={() => {
+                hapticTap();
+                setAccountModalMode('reconcile');
+                setEditOpen(true);
+              }}
+              className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-transparent px-3 text-xs font-semibold text-[#5B586B] dark:text-[#C5C5CE] hover:border-brand-ink/40 hover:text-brand-ink transition-colors"
+            >
+              <Scale className="h-3.5 w-3.5 text-brand-ink" />
+              <span>Check / Reconcile Balance</span>
             </button>
           )}
-          <button
-            type="button"
-            data-wallet-qr-btn
-            onClick={() => {
-              hapticTap();
-              setQrOpen(true);
-            }}
-            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
-          >
-            <QrCode className="h-4 w-4 text-brand-ink" />
-            <span>{account.qrPath ? 'QR code' : 'Add QR code'}</span>
-          </button>
         </div>
       </section>
 
@@ -485,6 +507,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                 </div>
                 {group.items.map((tx) => {
                   const cat = categoryMap.get(tx.categoryId);
+                  const isOwnedTx = !user || tx.ownerId === user.uid;
                   return (
                     <TransactionRow
                       key={tx.id}
@@ -499,6 +522,27 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                       togetherSpaceName={togetherSpace?.name}
                       showMemberAvatar={spaceMembers.length > 1}
                       actorName={tx.loggedByName || 'You'}
+                      swipeDisabled={!isOwnedTx}
+                      onSwipeEdit={onEditTransaction}
+                      onSwipeDelete={(rowTx) => {
+                        if (user && rowTx.ownerId !== user.uid) return;
+                        const deleted = {...rowTx};
+                        void deleteTransaction(rowTx).then(() => {
+                          triggerHaptic('warning');
+                          toast(`Deleted "${deleted.merchant}"`, {
+                            duration: 7000,
+                            action: {
+                              label: 'Undo',
+                              onClick: () => {
+                                void restoreTransaction(deleted).then(() => {
+                                  hapticSuccess();
+                                  toast.success('Transaction restored');
+                                });
+                              },
+                            },
+                          });
+                        });
+                      }}
                       onSelect={onEditTransaction}
                       onActionClick={(_e, rowTx) => onEditTransaction(rowTx)}
                       actionAriaLabel={`Edit ${tx.merchant}`}
@@ -530,10 +574,11 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
         onClose={() => setQrOpen(false)}
       />
 
-      {/* Edit Wallet Modal */}
+      {/* Edit / Check Balance Wallet Modal */}
       <AccountModal
         open={editOpen}
         editing={account}
+        initialMode={accountModalMode}
         onClose={() => setEditOpen(false)}
       />
 

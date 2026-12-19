@@ -50,7 +50,7 @@ import {triggerHaptic} from '../lib/haptics';
 
 type PageRoute = 'hero' | 'signin';
 type StageTab = 'spend' | 'bills' | 'shared';
-type StoryBeat = 0 | 1 | 2;
+type ShowcaseTab = 0 | 1 | 2 | 3;
 
 interface SampleTx {
   id: string;
@@ -98,30 +98,38 @@ const UPCOMING_BILLS = [
   {id: 'fiber', name: 'Home Fiber', due: 'Dec 20', amount: 1699},
 ] as const;
 
-const STORY_BEATS = [
+const SHOWCASE_CHAPTERS = [
   {
-    id: 0 as StoryBeat,
-    title: 'Ready Cash, Net Worth, and Safe to Spend',
-    body: 'Switch between your liquid wallets and total net worth anytime, with upcoming bills set aside automatically before you spend.',
+    id: 0 as ShowcaseTab,
+    shortLabel: 'Overview',
+    title: 'Ready Cash, Net Worth & Safe to Spend',
+    body: 'Flip between liquid wallets and total net worth with upcoming bills automatically protected.',
     puppyLine: 'Full picture!',
-    metricLabel: 'Ready cash across 4 wallets',
-    metricValue: 44944,
+    mood: 'curious' as const,
   },
   {
-    id: 1 as StoryBeat,
-    title: 'Log anything in three seconds',
-    body: 'Type in plain words, speak with voice entry, or tap a 1-tap routine. Optional cashback and receipt photos attach right inside the same entry.',
+    id: 1 as ShowcaseTab,
+    shortLabel: '3-Sec Log',
+    title: 'Type, speak, or fire a 1-tap routine',
+    body: 'Log in plain words, voice entry, or 1-tap routines with optional cashback and receipt photos.',
     puppyLine: 'Logged in 3s!',
-    metricLabel: 'Today logged',
-    metricValue: 180,
+    mood: 'playful' as const,
   },
   {
-    id: 2 as StoryBeat,
-    title: 'Shared spaces, budgets, goals, and IOUs',
-    body: 'Pool rent and groceries with a partner, track category budgets and savings goals, and keep a clear list of who owes you.',
+    id: 2 as ShowcaseTab,
+    shortLabel: 'Budgets & IOUs',
+    title: 'Daily pace, budgets, goals & IOUs',
+    body: 'Spot high-spend days at a glance, watch category budgets and savings goals, and track who owes you.',
+    puppyLine: 'On track!',
+    mood: 'proud' as const,
+  },
+  {
+    id: 3 as ShowcaseTab,
+    shortLabel: 'Shared & More',
+    title: 'Shared spaces & optional add-ons',
+    body: 'Pool household bills while keeping personal wallets private. Turn on stocks, crypto, or cards later.',
     puppyLine: 'All tucked in',
-    metricLabel: 'Shared household pool',
-    metricValue: 28400,
+    mood: 'sleepy' as const,
   },
 ] as const;
 
@@ -171,124 +179,22 @@ const STORY_LOG_MODES = [
 ] as const;
 
 const KINETIC_LANE_TOP = [
-  'Ready Cash and Net Worth',
-  'Safe to spend',
-  'Budgets and savings goals',
-  '1-Tap routines',
-  'Owed to you',
-  'Shared spaces',
+  'Philippine banks',
+  'E-wallets',
+  'Digital banks',
+  'Credit cards',
+  'Multi-currency wallets',
+  'Cash and shared spaces',
 ];
 
 const KINETIC_LANE_BOTTOM = [
-  'Voice and plain-text entry',
-  'Receipts and cashback',
   'No bank logins needed',
   'Automatic cloud sync',
-  'CSV and JSON export',
-  'Private wallets stay private',
+  'Voice and plain-text entry',
+  'Receipts and cashback',
+  '1-Tap routines',
+  'Export CSV/JSON anytime',
 ];
-
-const ACCOUNT_TYPES = [
-  {
-    id: 'local-banks',
-    label: 'Philippine banks',
-    icon: Landmark,
-    headline: 'Payroll, checking, and savings in one view',
-    detail:
-      'Keep your primary bank accounts, ATM withdrawals, and transfers lined up without handing over bank passwords.',
-  },
-  {
-    id: 'e-wallets',
-    label: 'E-wallets',
-    icon: Smartphone,
-    headline: 'QR payments and top-ups logged fast',
-    detail:
-      'Record rides, bills, and small QR scans in seconds so your balance matches what is actually on your phone.',
-  },
-  {
-    id: 'digital-banks',
-    label: 'Digital banks',
-    icon: Coins,
-    headline: 'Savings pockets and cashback in one place',
-    detail:
-      'Keep emergency savings separate from spending cash and log card or debit rebates right beside each purchase.',
-  },
-  {
-    id: 'credit-cards',
-    label: 'Credit cards',
-    icon: CreditCard,
-    headline: 'Card balances tracked before statement day',
-    detail:
-      'Watch credit card spending and recurring charges add up next to your cash wallets so the bill never catches you off guard.',
-  },
-  {
-    id: 'multi-currency',
-    label: 'Foreign currency',
-    icon: Globe2,
-    headline: 'USD, JPY, and other balances converted automatically',
-    detail:
-      'Track remote pay or travel money in its original currency and see the converted total inside your net worth.',
-  },
-  {
-    id: 'cash-shared',
-    label: 'Cash and shared',
-    icon: Users,
-    headline: 'Cash on hand plus shared household pools',
-    detail:
-      'Track physical cash and split rent or groceries with a partner while keeping personal accounts to yourself.',
-  },
-] as const;
-
-const PARSER_DEMOS = [
-  {
-    id: 'coffee',
-    prompt: '180 coffee digital bank',
-    merchant: 'Morning Coffee',
-    category: 'Coffee',
-    account: 'Digital Bank',
-    icon: Coffee,
-    tint: 'bg-[#FEF3C7] text-[#9A5B06]',
-    amount: 180,
-    isIncome: false,
-    note: '+₱5.40 cashback',
-  },
-  {
-    id: 'ride',
-    prompt: '450 ride e-wallet',
-    merchant: 'City Ride',
-    category: 'Transport',
-    account: 'E-Wallet',
-    icon: Car,
-    tint: 'bg-[#EFF6FF] text-[#2563EB]',
-    amount: 450,
-    isIncome: false,
-    note: 'Instant wallet deduct',
-  },
-  {
-    id: 'groceries',
-    prompt: '1250 groceries local bank',
-    merchant: 'Weekly Groceries',
-    category: 'Groceries',
-    account: 'Local Bank',
-    icon: ShoppingBag,
-    tint: 'bg-[#EAE6FF] text-[#5343C0]',
-    amount: 1250,
-    isIncome: false,
-    note: '+₱25.00 card rebate',
-  },
-  {
-    id: 'payday',
-    prompt: '25000 payday local bank',
-    merchant: 'Payday Deposit',
-    category: 'Income',
-    account: 'Local Bank',
-    icon: Landmark,
-    tint: 'bg-[#EFF6FF] text-[#2563EB]',
-    amount: 25000,
-    isIncome: true,
-    note: 'Ready for Payday Split',
-  },
-] as const;
 
 const PACE_DAYS = [
   {day: 'Mon', date: '9', amount: 420, pace: 'under' as const, note: 'Coffee and commute'},
@@ -478,13 +384,6 @@ const HeroPage: React.FC<{
   const leftDeskRef = useRef<HTMLDivElement | null>(null);
   const centerDeskRef = useRef<HTMLDivElement | null>(null);
   const rightDeskRef = useRef<HTMLDivElement | null>(null);
-  const storyContainerRef = useRef<HTMLDivElement | null>(null);
-  const storyRailRef = useRef<HTMLDivElement | null>(null);
-  const storyStageRef = useRef<HTMLDivElement | null>(null);
-  const stepCardRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null]);
-  const stepBarRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null]);
-  const bentoSectionRef = useRef<HTMLElement | null>(null);
-  const bentoDarkRef = useRef<HTMLDivElement | null>(null);
   const heroSheenRef = useRef<HTMLDivElement | null>(null);
   const scrolledRef = useRef(false);
 
@@ -496,23 +395,17 @@ const HeroPage: React.FC<{
   const [paidBills, setPaidBills] = useState<Record<string, boolean>>({});
   const [sharedWalletOn, setSharedWalletOn] = useState(false);
 
-  const [storyBeat, setStoryBeat] = useState<StoryBeat>(0);
+  const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>(0);
   const [storyOverviewMode, setStoryOverviewMode] = useState<'cash' | 'networth'>('cash');
   const [storyLogMode, setStoryLogMode] = useState<'type' | 'voice' | 'routine'>('type');
-  const [storyPlanTab, setStoryPlanTab] = useState<'shared' | 'plan' | 'owed'>('shared');
+  const [selectedDayIndex, setSelectedDayIndex] = useState(3);
+  const [spacePreview, setSpacePreview] = useState<'personal' | 'shared'>('shared');
+  const [modules, setModules] = useState({stocks: true, crypto: false, cards: false});
   const [storyPuppyExcite, setStoryPuppyExcite] = useState(0);
   const [storyPuppyBubble, setStoryPuppyBubble] = useState<{text: string; key: number}>({
     text: '',
     key: 0,
   });
-  const lastStoryBeatRef = useRef<StoryBeat>(0);
-  const manualBeatLockUntilRef = useRef(0);
-
-  const [activeAccountIdx, setActiveAccountIdx] = useState(0);
-  const [parserIndex, setParserIndex] = useState(0);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(3);
-  const [spacePreview, setSpacePreview] = useState<'personal' | 'shared' | 'owed'>('personal');
-  const [modules, setModules] = useState({stocks: true, crypto: false, cards: false});
 
   const [puppyExcite, setPuppyExcite] = useState(0);
   const [puppyReaction, setPuppyReaction] = useState<{text: string; key: number}>({
@@ -530,30 +423,21 @@ const HeroPage: React.FC<{
     setPuppyReaction((prev) => ({text, key: prev.key + 1}));
   }, []);
 
-  const triggerStoryBeat = useCallback((nextBeat: StoryBeat) => {
-    if (nextBeat === lastStoryBeatRef.current) return;
-    lastStoryBeatRef.current = nextBeat;
-    setStoryBeat(nextBeat);
+  const exciteStoryPuppy = useCallback((text: string) => {
     setStoryPuppyExcite((n) => n + 1);
-    setStoryPuppyBubble((prev) => ({
-      text: STORY_BEATS[nextBeat].puppyLine,
-      key: prev.key + 1,
-    }));
+    setStoryPuppyBubble((prev) => ({text, key: prev.key + 1}));
   }, []);
 
-  const handleStepSelect = useCallback(
-    (beatId: StoryBeat) => {
+  const selectShowcaseTab = useCallback(
+    (nextTab: ShowcaseTab) => {
       triggerHaptic('selection');
-      manualBeatLockUntilRef.current = performance.now() + 700;
-      triggerStoryBeat(beatId);
-      if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-        stepCardRefs.current[beatId]?.scrollIntoView({behavior: 'smooth', block: 'center'});
-      }
+      setShowcaseTab(nextTab);
+      exciteStoryPuppy(SHOWCASE_CHAPTERS[nextTab].puppyLine);
     },
-    [triggerStoryBeat]
+    [exciteStoryPuppy]
   );
 
-  // Unified 60fps scroll-scrubbing engine (progress bar, 3D Hero Desk fan-out, sticky 3-beat story, kinetic strip, bento depth)
+  // Unified 60fps scroll-scrubbing engine (progress bar, ambient hero wash, 3D Hero Desk fan-out)
   useEffect(() => {
     let rafId = 0;
 
@@ -582,7 +466,6 @@ const HeroPage: React.FC<{
       // 2. Hero 3-Column Desk Fan-Out Parallax (unmistakable 3D depth on scroll!)
       if (heroStageRef.current && window.innerWidth >= 1024) {
         const rect = heroStageRef.current.getBoundingClientRect();
-        // p goes from 0 (resting near top) -> 1 (as Hero scrolls away upward)
         const p = clamp01((260 - rect.top) / 560);
 
         if (leftDeskRef.current) {
@@ -607,79 +490,6 @@ const HeroPage: React.FC<{
         if (rightDeskRef.current) rightDeskRef.current.style.transform = '';
         if (centerDeskRef.current) centerDeskRef.current.style.transform = '';
       }
-
-      // 3. Sticky 3-Beat Story Scrubbing (measures real step card positions against reading focal line!)
-      if (storyContainerRef.current) {
-        const firstCard = stepCardRefs.current[0];
-        const lastCard = stepCardRefs.current[2];
-        const focalY = vh * 0.46;
-
-        if (firstCard && lastCard) {
-          const firstRect = firstCard.getBoundingClientRect();
-          const lastRect = lastCard.getBoundingClientRect();
-          const spanTop = firstRect.top + firstRect.height * 0.35;
-          const spanBottom = lastRect.top + lastRect.height * 0.65;
-          const totalSpan = Math.max(1, spanBottom - spanTop);
-          const storyProgress = clamp01((focalY - spanTop) / totalSpan);
-
-          if (storyRailRef.current) {
-            storyRailRef.current.style.transform = `scaleY(${Math.max(0.08, storyProgress).toFixed(4)})`;
-          }
-
-          // Subtle 60fps floating breath on the pinned right stage as you glide through steps
-          if (storyStageRef.current) {
-            if (window.innerWidth >= 768 && firstRect.top < vh && lastRect.bottom > 0) {
-              const wave = Math.sin(storyProgress * Math.PI * 2) * 5;
-              storyStageRef.current.style.transform = `translate3d(0, ${wave.toFixed(2)}px, 0)`;
-            } else {
-              storyStageRef.current.style.transform = '';
-            }
-          }
-
-          // Automatically advance Step 1 -> Step 2 -> Step 3 on scroll at ALL viewport widths
-          if (firstRect.top < vh * 0.9 && lastRect.bottom > vh * 0.1) {
-            let closestBeat: StoryBeat = 0;
-            let closestDist = Infinity;
-
-            for (let i = 0; i < 3; i++) {
-              const el = stepCardRefs.current[i];
-              if (!el) continue;
-              const r = el.getBoundingClientRect();
-              const center = r.top + r.height * 0.5;
-              const dist = Math.abs(center - focalY);
-              if (dist < closestDist) {
-                closestDist = dist;
-                closestBeat = i as StoryBeat;
-              }
-              // Scrub each step's own mini progress bar smoothly 0 -> 1 as you read through it
-              const barEl = stepBarRefs.current[i];
-              if (barEl) {
-                const localP = clamp01((focalY - (r.top - r.height * 0.15)) / Math.max(1, r.height * 0.9));
-                barEl.style.transform = `scaleX(${Math.max(0.06, localP).toFixed(4)})`;
-              }
-            }
-
-            if (
-              performance.now() >= manualBeatLockUntilRef.current &&
-              closestBeat !== lastStoryBeatRef.current
-            ) {
-              triggerStoryBeat(closestBeat);
-            }
-          }
-        }
-      }
-
-      // 4. Subtle Bento Dual-Column Depth Parallax (pure GPU translate3d, settles cleanly at center)
-      if (bentoSectionRef.current && bentoDarkRef.current) {
-        if (window.innerWidth >= 1024) {
-          const rect = bentoSectionRef.current.getBoundingClientRect();
-          const bp = clamp01((vh - rect.top) / Math.max(1, vh + rect.height));
-          const drift = (0.5 - bp) * 24;
-          bentoDarkRef.current.style.transform = `translate3d(0, ${drift.toFixed(2)}px, 0)`;
-        } else {
-          bentoDarkRef.current.style.transform = '';
-        }
-      }
     };
 
     const schedule = () => {
@@ -696,7 +506,7 @@ const HeroPage: React.FC<{
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [triggerStoryBeat]);
+  }, []);
 
   const spentTotal = useMemo(
     () => loggedTxs.reduce((sum, tx) => sum + tx.amount, 0),
@@ -726,42 +536,34 @@ const HeroPage: React.FC<{
     (modules.crypto ? 28400 : 0) -
     (modules.cards ? 18600 : 0);
 
-  const activeAccountType = ACCOUNT_TYPES[activeAccountIdx] ?? ACCOUNT_TYPES[0];
-  const activeParserDemo = PARSER_DEMOS[parserIndex] ?? PARSER_DEMOS[0];
   const activePaceDay = PACE_DAYS[selectedDayIndex] ?? PACE_DAYS[0];
   const activeStoryLog =
     STORY_LOG_MODES.find((m) => m.id === storyLogMode) ?? STORY_LOG_MODES[0];
-
-  const exciteStoryPuppy = useCallback((text: string) => {
-    setStoryPuppyExcite((n) => n + 1);
-    setStoryPuppyBubble((prev) => ({text, key: prev.key + 1}));
-  }, []);
+  const activeChapter = SHOWCASE_CHAPTERS[showcaseTab];
 
   const displayStoryLabel =
-    storyBeat === 0
+    showcaseTab === 0
       ? storyOverviewMode === 'cash'
         ? 'Ready cash across 4 wallets'
         : 'Total net worth'
-      : storyBeat === 1
+      : showcaseTab === 1
         ? `${activeStoryLog.label} entry`
-        : storyPlanTab === 'shared'
-          ? 'Shared household pool'
-          : storyPlanTab === 'plan'
-            ? 'Saved across goals'
-            : 'Open IOUs owed to you';
+        : showcaseTab === 2
+          ? `${activePaceDay.day} Dec ${activePaceDay.date} · ${activePaceDay.note}`
+          : spacePreview === 'shared'
+            ? 'Shared pool + optional modules'
+            : 'Personal total + modules';
 
   const displayStoryMetric =
-    storyBeat === 0
+    showcaseTab === 0
       ? storyOverviewMode === 'cash'
         ? 44944
         : 192400
-      : storyBeat === 1
+      : showcaseTab === 1
         ? activeStoryLog.amount
-        : storyPlanTab === 'shared'
-          ? 28400
-          : storyPlanTab === 'plan'
-            ? 148200
-            : 3450;
+        : showcaseTab === 2
+          ? activePaceDay.amount
+          : savingsTotal + (spacePreview === 'shared' ? 28400 : 0);
 
   const handleHeroCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' || !heroSheenRef.current) return;
@@ -852,16 +654,31 @@ const HeroPage: React.FC<{
         />
       </div>
 
-      {/* Soft top-edge Soft Lilac studio wash (subtle scroll drift, composite-only) */}
+      {/* Luminous Soft Lilac Studio Backdrop + Subtle Architectural Dot Grid */}
       <div
         ref={heroWashRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[500px] will-change-transform"
-        style={{
-          background:
-            'radial-gradient(66% 58% at 50% 0%, rgba(213, 207, 255, 0.56) 0%, rgba(234, 230, 255, 0.22) 48%, rgba(248, 247, 252, 0) 100%)',
-        }}
-      />
+        className="pointer-events-none fixed inset-x-0 top-0 h-[560px] will-change-transform overflow-hidden"
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(68% 60% at 50% 0%, rgba(213, 207, 255, 0.72) 0%, rgba(234, 230, 255, 0.34) 44%, rgba(248, 247, 252, 0) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0 opacity-65"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(99, 85, 216, 0.16) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+            maskImage:
+              'radial-gradient(72% 70% at 50% 18%, black 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+            WebkitMaskImage:
+              'radial-gradient(72% 70% at 50% 18%, black 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+          }}
+        />
+      </div>
 
       {/* Sticky Header that morphs cleanly into frosted glass on scroll (zero backdrop-filter repaint transition) */}
       <header
@@ -871,7 +688,7 @@ const HeroPage: React.FC<{
             : 'bg-transparent border-b border-transparent'
         }`}
       >
-        <div className="mx-auto max-w-[1120px] px-5 sm:px-8 h-16 sm:h-18 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1120px] px-5 sm:px-8 h-14 sm:h-17 flex items-center justify-between gap-4">
           <a
             href="#main-content"
             onClick={(e) => {
@@ -880,8 +697,8 @@ const HeroPage: React.FC<{
             }}
             className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none"
           >
-            <StakdMark className="h-8 w-8 shrink-0" />
-            <span className="font-display text-[20px] font-semibold tracking-[-0.035em] text-[#1E1D26]">
+            <StakdMark className="h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0" />
+            <span className="font-display text-[19px] sm:text-[20px] font-semibold tracking-[-0.035em] text-[#1E1D26]">
               stakd
             </span>
           </a>
@@ -898,7 +715,7 @@ const HeroPage: React.FC<{
               type="button"
               data-landing-signin-btn
               onClick={onGoSignIn}
-              className="inline-flex h-[36px] pointer-coarse:min-h-[44px] items-center rounded-full border border-[#2B2166]/[0.12] bg-white px-4 text-[13.5px] font-semibold text-[#1E1D26] shadow-[0_1px_2px_rgba(23,21,46,0.06)] hover:border-[#5343C0]/40 hover:text-[#5343C0] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
+              className="inline-flex h-[36px] pointer-coarse:min-h-[40px] items-center rounded-full border border-[#2B2166]/[0.12] bg-white px-4 text-[13.5px] font-semibold text-[#1E1D26] shadow-[0_1px_2px_rgba(23,21,46,0.06)] hover:border-[#5343C0]/40 hover:text-[#5343C0] transition-[border-color,color,transform] duration-150 whitespace-nowrap"
             >
               Sign in
             </button>
@@ -909,21 +726,21 @@ const HeroPage: React.FC<{
       {/* Main Content */}
       <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 focus:outline-none">
         {/* ================================================================
-         * SECTION 1: HERO WAVE + 3D SCROLL-FANNING INTERACTIVE DESK
+         * CHAPTER 1: SHOWSTOPPING HERO STAGE + 3D SCROLL-FANNING DESK
          * ================================================================ */}
-        <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 pt-4 sm:pt-7 pb-14 sm:pb-24">
-          <div className="mx-auto max-w-[900px] text-center">
+        <section className="mx-auto w-full max-w-[1120px] px-4 sm:px-8 pt-2 sm:pt-6 pb-10 sm:pb-16">
+          <div className="mx-auto max-w-[880px] text-center">
             <h1
-              className="font-display font-medium tracking-[-0.036em] leading-[1.04] text-[#1E1D26]"
+              className="font-display font-medium tracking-[-0.036em] leading-[1.05] text-[#1E1D26]"
               style={{
-                fontSize: 'clamp(2.2rem, 5.2vw, 4.45rem)',
+                fontSize: 'clamp(2.05rem, 5.1vw, 4.35rem)',
                 opacity: mounted ? 1 : 0,
                 transform: mounted ? 'none' : 'translate3d(0, 22px, 0)',
                 transition:
                   'transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              <span className="inline-flex flex-wrap items-center justify-center gap-x-[0.22em] gap-y-2">
+              <span className="inline-flex flex-wrap items-center justify-center gap-x-[0.2em] gap-y-1.5">
                 <span>Know you have</span>
                 <Tooltip label={masked ? 'Show live balance' : 'Hide balance'}>
                   <button
@@ -937,7 +754,7 @@ const HeroPage: React.FC<{
                       });
                     }}
                     aria-label={masked ? 'Show balance' : 'Hide balance'}
-                    className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#D5CFFF] px-[0.3em] py-[0.04em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2B2166] align-middle hover:bg-[#C2B8FF] transition-[background-color,transform] duration-150"
+                    className="inline-flex items-center gap-2 rounded-[0.32em] bg-[#D5CFFF] px-[0.3em] py-[0.04em] text-[0.78em] leading-[1.12] font-semibold tracking-[-0.03em] text-[#2B2166] align-middle border border-[#6355D8]/20 shadow-[0_10px_28px_-12px_rgba(99,85,216,0.52),inset_0_1px_0_rgba(255,255,255,0.65)] hover:bg-[#C2B8FF] transition-[background-color,transform] duration-150"
                   >
                     <span className="inline-grid items-center justify-items-center">
                       <span
@@ -1047,18 +864,28 @@ const HeroPage: React.FC<{
             </div>
           </div>
 
-          {/* 3-Column Desk Stage — fans outward in 3D depth as you scroll! */}
+          {/* 3-Column Desk Stage — tactile stacked passbook deck with 3D scroll fan-out */}
           <div
             ref={heroStageRef}
             aria-label="Interactive Stakd workspace preview"
-            className="relative mx-auto mt-9 sm:mt-12 max-w-[1120px]"
+            className="relative mx-auto mt-5 sm:mt-10 max-w-[1120px]"
             style={{
               opacity: mounted ? 1 : 0,
-              transform: mounted ? 'none' : 'translate3d(0, 28px, 0) scale(0.975)',
+              transform: mounted ? 'none' : 'translate3d(0, 26px, 0) scale(0.975)',
               transition:
-                'transform 620ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms',
+                'transform 600ms cubic-bezier(0.22, 1, 0.36, 1) 160ms, opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 160ms',
             }}
           >
+            {/* Soft breathing Soft Lilac studio aura behind the center passbook */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 h-[260px] w-[min(680px,92%)] rounded-full blur-3xl opacity-65"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(155, 135, 245, 0.32) 0%, rgba(213, 207, 255, 0.24) 48%, rgba(248, 247, 252, 0) 76%)',
+                animation: 'stakdHeroHalo 9s ease-in-out infinite',
+              }}
+            />
             <div className="grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_224px] lg:items-center gap-5">
               {/* LEFT DESK COLUMN (Fans left + upward on scroll) */}
               <div
@@ -1117,12 +944,12 @@ const HeroPage: React.FC<{
                 </div>
               </div>
 
-              {/* CENTER DESK COLUMN: Jumping Puppy + Primary Interactive Workspace Card */}
+              {/* CENTER DESK COLUMN: Plush Animated Puppy + Stacked Passbook Console */}
               <div
                 ref={centerDeskRef}
-                className="min-w-0 w-full max-w-[650px] mx-auto lg:max-w-none will-change-transform"
+                className="relative min-w-0 w-full max-w-[650px] mx-auto lg:max-w-none will-change-transform"
               >
-                <div className="relative z-40 -mb-1 px-4">
+                <div className="relative z-40 -mb-1.5 px-4">
                   <StakdJumpingPuppy
                     behavior="roam"
                     exciteSignal={puppyExcite}
@@ -1132,10 +959,16 @@ const HeroPage: React.FC<{
                   />
                 </div>
 
+                {/* Subtle stacked passbook card rim peeking underneath ("stakd" physical deck!) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-2.5 inset-x-4 h-7 rounded-b-[24px] bg-[#EAE6FF]/85 border border-[#2B2166]/[0.08] z-10"
+                />
+
                 <div
                   onPointerMove={handleHeroCardPointerMove}
                   onPointerLeave={handleHeroCardPointerLeave}
-                  className="relative z-20 overflow-hidden rounded-[26px] border border-[#2B2166]/[0.1] bg-white shadow-[0_24px_60px_-28px_rgba(43,33,102,0.24)]"
+                  className="relative z-20 overflow-hidden rounded-[26px] border border-[#2B2166]/[0.12] bg-white shadow-[0_28px_68px_-28px_rgba(43,33,102,0.3)]"
                 >
                   {/* Soft Lilac Specular Cursor Aura (single GPU layer, zero child recalc) */}
                   <div
@@ -1541,155 +1374,107 @@ const HeroPage: React.FC<{
               </div>
             </div>
 
-            {/* Compact Mobile/Tablet Summary Row */}
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 lg:hidden max-w-[650px] mx-auto">
-              <div className="rounded-2xl border border-[#2B2166]/[0.08] bg-white px-4 py-3 flex items-center justify-between">
-                <div>
-                  <div className="text-[13px] text-[#5B586B]">Bills protected</div>
-                  <div className="text-[15.5px] font-semibold tabular-nums text-[#1E1D26]">
-                    <AnimatedCurrency value={billsProtectedTotal} currency="PHP" masked={masked} />
-                  </div>
-                </div>
-                <span className="text-[13px] font-semibold text-[#5343C0]">
-                  {remainingBills.length} due
-                </span>
-              </div>
-              <div className="rounded-2xl border border-[#2B2166]/[0.08] bg-white px-4 py-3 flex items-center justify-between">
-                <div>
-                  <div className="text-[13px] text-[#5B586B]">Cashback</div>
-                  <div className="text-[15.5px] font-semibold tabular-nums text-[#2563EB]">
-                    {masked ? '••••' : `+₱${cashbackTotal.toFixed(2)}`}
-                  </div>
-                </div>
-                <Gift className="h-4 w-4 text-[#2563EB]" weight="duotone" />
-              </div>
-              <div className="rounded-2xl border border-[#2B2166]/[0.08] bg-white px-4 py-3 flex items-center justify-between">
-                <div>
-                  <div className="text-[13px] text-[#5B586B]">Alex &amp; Sam</div>
-                  <div className="text-[15.5px] font-semibold tabular-nums text-[#1E1D26]">
-                    <AnimatedCurrency value={sharedTotal} currency="PHP" masked={masked} />
-                  </div>
-                </div>
-                <Users className="h-4 w-4 text-[#5343C0]" weight="duotone" />
-              </div>
-            </div>
           </div>
         </section>
 
         {/* ================================================================
-         * SECTION 2: APPLE-STYLE STICKY PINNED 3-BEAT SCROLL WALKTHROUGH
+         * CHAPTER 2: COMPACT 4-TAB INTERACTIVE FEATURE SHOWCASE DECK
          * ================================================================ */}
         <section
-          aria-label="How your money works inside Stakd"
-          className="border-y border-[#2B2166]/[0.08] bg-gradient-to-b from-white via-[#F5F3FF] to-white"
+          aria-label="Explore Stakd features"
+          className="border-t border-[#2B2166]/[0.08] bg-gradient-to-b from-white via-[#F5F3FF]/80 to-[#F8F7FC]"
         >
-          <div
-            ref={storyContainerRef}
-            className="mx-auto max-w-[1120px] px-5 sm:px-8 py-16 sm:py-24"
-          >
-            <ScrollReveal className="max-w-[580px]">
-              <h2 className="font-display text-[26px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#1E1D26]">
-                See your whole money picture in one place
-              </h2>
-              <p className="mt-2.5 text-[15px] leading-[1.58] text-[#5B586B]">
-                Scroll through the three steps below and interact with each preview card as you go.
-              </p>
+          <div className="mx-auto max-w-[1120px] px-4 sm:px-8 py-10 sm:py-16">
+            <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="max-w-[560px]">
+                <h2 className="font-display text-[24px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#1E1D26]">
+                  Everything your money needs in one place
+                </h2>
+                <p className="mt-1.5 text-[14.5px] sm:text-[15px] leading-[1.52] text-[#5B586B]">
+                  Pick a tab to test each part of Stakd live.
+                </p>
+              </div>
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#2B2166]/[0.09] px-3 py-1.5 text-[12.5px] font-medium text-[#5B586B]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
+                <span>No bank logins required</span>
+              </span>
             </ScrollReveal>
 
-            {/* Mobile Step Switcher */}
-            <div className="mt-6 flex md:hidden items-center gap-2">
-              {STORY_BEATS.map((beat) => {
-                const active = storyBeat === beat.id;
+            {/* Mobile/Tablet Compact 4-Pill Switcher (All 4 pillars in 1 thumb-friendly screen!) */}
+            <div
+              role="tablist"
+              aria-label="Stakd feature chapters"
+              className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 md:hidden"
+            >
+              {SHOWCASE_CHAPTERS.map((chap) => {
+                const active = showcaseTab === chap.id;
                 return (
                   <button
-                    key={beat.id}
+                    key={chap.id}
                     type="button"
-                    onClick={() => handleStepSelect(beat.id)}
-                    className={`flex-1 h-[36px] rounded-full text-[13px] font-semibold transition-[background-color,color] duration-150 ${
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => selectShowcaseTab(chap.id)}
+                    className={`no-press h-[38px] rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,border-color] duration-150 ${
                       active
-                        ? 'bg-[#2B2166] text-white'
+                        ? 'bg-[#2B2166] text-white shadow-xs'
                         : 'bg-white border border-[#2B2166]/[0.1] text-[#5B586B]'
                     }`}
                   >
-                    Step {beat.id + 1}
+                    {chap.shortLabel}
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-8 md:mt-12 lg:mt-14 grid grid-cols-1 md:grid-cols-[0.92fr_1.08fr] gap-8 md:gap-10 lg:gap-14 items-start">
-              {/* Left Scroll Narrative Beats + Continuous Scroll Progress Rail */}
-              <div className="relative flex gap-4 lg:gap-5">
-                <div
-                  aria-hidden="true"
-                  className="hidden md:block relative w-1 shrink-0 rounded-full bg-[#EAE6FF] overflow-hidden my-6"
-                >
-                  <div
-                    ref={storyRailRef}
-                    className="h-full w-full origin-top rounded-full bg-gradient-to-b from-[#6355D8] to-[#2B2166]"
-                    style={{transform: 'scaleY(0.08)'}}
-                  />
-                </div>
-
-                <div className="flex-1 space-y-4 md:space-y-6">
-                {STORY_BEATS.map((beat) => {
-                  const active = storyBeat === beat.id;
+            <div className="mt-5 md:mt-9 grid grid-cols-1 md:grid-cols-[0.84fr_1.16fr] gap-6 lg:gap-10 items-center">
+              {/* Desktop Left Interactive Chapter Rail (Compact: all 4 visible together, zero endless scroll!) */}
+              <div
+                role="tablist"
+                aria-label="Stakd feature chapters"
+                className="hidden md:flex flex-col gap-2.5"
+              >
+                {SHOWCASE_CHAPTERS.map((chap) => {
+                  const active = showcaseTab === chap.id;
                   return (
                     <button
-                      key={beat.id}
-                      ref={(el) => {
-                        stepCardRefs.current[beat.id] = el;
-                      }}
+                      key={chap.id}
                       type="button"
-                      onClick={() => handleStepSelect(beat.id)}
-                      className={`no-press w-full text-left rounded-3xl p-6 sm:p-7 md:min-h-[340px] lg:min-h-[380px] flex flex-col justify-center transition-[background-color,border-color,opacity,transform] duration-300 border ${
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => selectShowcaseTab(chap.id)}
+                      className={`no-press w-full text-left rounded-2xl px-5 py-4 border transition-[background-color,border-color,opacity,transform] duration-200 ${
                         active
-                          ? 'bg-white border-[#6355D8]/35 shadow-[0_20px_48px_-24px_rgba(43,33,102,0.2)] opacity-100 md:scale-[1.01]'
-                          : 'bg-white/45 border-transparent opacity-55 hover:opacity-85 md:scale-[0.985]'
+                          ? 'bg-white border-[#6355D8]/40 shadow-[0_14px_34px_-20px_rgba(43,33,102,0.28)] opacity-100'
+                          : 'bg-white/55 border-transparent opacity-70 hover:opacity-100 hover:bg-white/85'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <span
-                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums transition-colors duration-200 ${
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums transition-colors duration-150 ${
                             active ? 'bg-[#2B2166] text-white' : 'bg-[#EAE6FF] text-[#4032A6]'
                           }`}
                         >
-                          {beat.id + 1}
+                          {chap.id + 1}
                         </span>
-                        <span
-                          className="h-1 flex-1 max-w-[96px] rounded-full bg-[#EAE6FF] overflow-hidden"
-                          aria-hidden="true"
-                        >
-                          <span
-                            ref={(el) => {
-                              stepBarRefs.current[beat.id] = el;
-                            }}
-                            className="block h-full w-full origin-left rounded-full bg-[#6355D8]"
-                            style={{
-                              transform: active ? 'scaleX(1)' : 'scaleX(0.06)',
-                            }}
-                          />
-                        </span>
+                        <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] leading-snug text-[#1E1D26]">
+                          {chap.title}
+                        </h3>
                       </div>
-                      <h3 className="mt-4 font-display text-[21px] sm:text-[24px] font-semibold tracking-[-0.025em] leading-[1.2] text-[#1E1D26]">
-                        {beat.title}
-                      </h3>
-                      <p className="mt-2.5 text-[15px] leading-[1.58] text-[#5B586B]">
-                        {beat.body}
+                      <p className="mt-1.5 pl-8.5 text-[13.5px] leading-[1.48] text-[#5B586B]">
+                        {chap.body}
                       </p>
                     </button>
                   );
                 })}
-                </div>
               </div>
 
-              {/* Right STICKY Pinned Live Stage — stays pinned smoothly while Steps 1-3 glide past! */}
-              <div className="md:sticky md:top-24 lg:top-28">
-                <div ref={storyStageRef} className="will-change-transform">
-                <div className="relative z-30 -mb-1 px-6">
+              {/* Right Morphing Live Interactive Stage + Plush Mood-Shifting Puppy */}
+              <div className="relative">
+                <div className="relative z-30 -mb-1.5 px-5">
                   <StakdJumpingPuppy
                     behavior="companion"
-                    mood={storyBeat === 0 ? 'curious' : storyBeat === 1 ? 'playful' : 'sleepy'}
+                    mood={activeChapter.mood}
                     exciteSignal={storyPuppyExcite}
                     reactionText={storyPuppyBubble.text}
                     reactionKey={storyPuppyBubble.key}
@@ -1697,31 +1482,39 @@ const HeroPage: React.FC<{
                   />
                 </div>
 
+                {/* Stacked deck base accent */}
                 <div
-                  className="relative overflow-hidden rounded-[28px] border border-[#2B2166]/[0.12] p-6 sm:p-8 shadow-[0_28px_72px_-26px_rgba(43,33,102,0.28)] transition-colors duration-300"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-2 inset-x-4 h-6 rounded-b-[24px] bg-[#D5CFFF]/55 border border-[#2B2166]/[0.08] z-0"
+                />
+
+                <div
+                  className="relative z-10 overflow-hidden rounded-[26px] border border-[#2B2166]/[0.12] p-5 sm:p-7 shadow-[0_26px_64px_-28px_rgba(43,33,102,0.3)] transition-colors duration-300"
                   style={{
                     background:
-                      storyBeat === 2
+                      showcaseTab === 1
                         ? '#2B2166'
-                        : storyBeat === 1
-                          ? '#FFFFFF'
-                          : 'linear-gradient(180deg, #EAE6FF 0%, #FFFFFF 58%)',
-                    color: storyBeat === 2 ? '#F8F7FC' : '#1E1D26',
+                        : showcaseTab === 3
+                          ? 'linear-gradient(180deg, #F2F0FE 0%, #FFFFFF 68%)'
+                          : showcaseTab === 2
+                            ? '#FFFFFF'
+                            : 'linear-gradient(180deg, #EAE6FF 0%, #FFFFFF 56%)',
+                    color: showcaseTab === 1 ? '#F8F7FC' : '#1E1D26',
                   }}
                 >
-                  {/* Top Metric Morph */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
+                  {/* Top Live Metric Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <div
-                        className={`text-[13.5px] font-medium transition-colors duration-200 ${
-                          storyBeat === 2 ? 'text-[#D5CFFF]' : 'text-[#4032A6]'
+                        className={`text-[13px] font-medium truncate transition-colors duration-200 ${
+                          showcaseTab === 1 ? 'text-[#D5CFFF]' : 'text-[#4032A6]'
                         }`}
                       >
                         {displayStoryLabel}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
-                        <span className="text-[34px] sm:text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
-                          {storyBeat === 1 ? '−' : ''}
+                      <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                        <span className="text-[30px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
+                          {showcaseTab === 1 || showcaseTab === 2 ? '−' : ''}
                           <NumberFlow
                             value={displayStoryMetric}
                             locales="en-US"
@@ -1736,7 +1529,7 @@ const HeroPage: React.FC<{
                             className="tabular-nums"
                           />
                         </span>
-                        {storyBeat === 0 && storyOverviewMode === 'networth' && (
+                        {showcaseTab === 0 && storyOverviewMode === 'networth' && (
                           <span className="inline-flex items-center rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[#2563EB]">
                             ↗ +8.4% vs last mo
                           </span>
@@ -1744,31 +1537,33 @@ const HeroPage: React.FC<{
                       </div>
                     </div>
                     <span
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl transition-colors duration-200 shrink-0 ${
-                        storyBeat === 2
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200 ${
+                        showcaseTab === 1
                           ? 'bg-white/15 text-[#D5CFFF]'
                           : 'bg-[#F2F0FE] text-[#5343C0]'
                       }`}
                     >
-                      {storyBeat === 0 ? (
-                        <Wallet className="h-5 w-5" weight="duotone" />
-                      ) : storyBeat === 1 ? (
-                        <Zap className="h-5 w-5" weight="duotone" />
+                      {showcaseTab === 0 ? (
+                        <Wallet className="h-4.5 w-4.5" weight="duotone" />
+                      ) : showcaseTab === 1 ? (
+                        <Zap className="h-4.5 w-4.5" weight="duotone" />
+                      ) : showcaseTab === 2 ? (
+                        <Calendar className="h-4.5 w-4.5" weight="duotone" />
                       ) : (
-                        <Users className="h-5 w-5" weight="duotone" />
+                        <Users className="h-4.5 w-4.5" weight="duotone" />
                       )}
                     </span>
                   </div>
 
-                  {/* Dynamic Visual Scene Inside the Pinned Card */}
-                  <div className="mt-5 min-h-[214px]">
-                    {storyBeat === 0 && (
+                  {/* Dynamic Interactive Scene (Reserved min-height prevents layout jump) */}
+                  <div className="mt-5 min-h-[246px]">
+                    {/* TAB 0: READY CASH, NET WORTH & SAFE TO SPEND */}
+                    {showcaseTab === 0 && (
                       <div
-                        key="story-0"
-                        className="space-y-3.5"
-                        style={{animation: 'stakdFadeSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
+                        key="showcase-0"
+                        className="space-y-3"
+                        style={{animation: 'stakdFadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
                       >
-                        {/* Live Ready Cash / Net Worth Segmented Toggle (mirrors real Stakd Overview) */}
                         <div
                           role="tablist"
                           aria-label="Preview Ready Cash or Net Worth"
@@ -1807,7 +1602,7 @@ const HeroPage: React.FC<{
                         </div>
 
                         {storyOverviewMode === 'cash' ? (
-                          <div className="space-y-3">
+                          <div className="space-y-2.5">
                             <div className="rounded-2xl bg-white border border-[#2B2166]/[0.09] p-4 space-y-2.5">
                               <div className="flex items-center justify-between gap-2 text-[13.5px]">
                                 <span className="font-semibold text-[#2B2166]">
@@ -1818,29 +1613,23 @@ const HeroPage: React.FC<{
                                 </span>
                               </div>
                               <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#EAE6FF] gap-0.5">
-                                <div
-                                  className="h-full rounded-l-full bg-[#6355D8]"
-                                  style={{flexGrow: 20364}}
-                                />
-                                <div
-                                  className="h-full rounded-r-full bg-[#C2B8FF]"
-                                  style={{flexGrow: 24580}}
-                                />
+                                <div className="h-full rounded-l-full bg-[#6355D8]" style={{flexGrow: 20364}} />
+                                <div className="h-full rounded-r-full bg-[#C2B8FF]" style={{flexGrow: 24580}} />
                               </div>
                               <div className="flex items-center justify-between text-[12.5px] text-[#5B586B] tabular-nums">
-                                <span>₱20,364 upcoming bills reserved</span>
+                                <span>₱20,364 upcoming bills set aside</span>
                                 <span className="font-semibold text-[#4032A6]">4 wallets</span>
                               </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2.5">
-                              <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 flex items-center justify-between">
+                              <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-2">
                                 <span className="text-[13px] font-medium text-[#5B586B]">Local Bank</span>
                                 <span className="text-[13.5px] font-semibold tabular-nums text-[#1E1D26]">
                                   ₱28,400
                                 </span>
                               </div>
-                              <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 flex items-center justify-between">
+                              <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-2">
                                 <span className="text-[13px] font-medium text-[#5B586B]">Digital Bank</span>
                                 <span className="text-[13.5px] font-semibold tabular-nums text-[#1E1D26]">
                                   ₱16,544
@@ -1881,11 +1670,12 @@ const HeroPage: React.FC<{
                       </div>
                     )}
 
-                    {storyBeat === 1 && (
+                    {/* TAB 1: 3-SECOND LOGGING (Deep Violet Studio Card!) */}
+                    {showcaseTab === 1 && (
                       <div
-                        key="story-1"
+                        key="showcase-1"
                         className="space-y-3"
-                        style={{animation: 'stakdFadeSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
+                        style={{animation: 'stakdFadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
                       >
                         <div
                           role="tablist"
@@ -1911,10 +1701,10 @@ const HeroPage: React.FC<{
                                         : 'Parsed!'
                                   );
                                 }}
-                                className={`no-press h-[32px] pointer-coarse:min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,border-color] duration-150 ${
+                                className={`no-press h-[32px] pointer-coarse:min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-[background-color,color] duration-150 ${
                                   active
-                                    ? 'bg-[#2B2166] text-white'
-                                    : 'bg-[#F8F7FC] border border-[#2B2166]/[0.1] text-[#4032A6] hover:bg-[#F2F0FE]'
+                                    ? 'bg-[#D5CFFF] text-[#2B2166]'
+                                    : 'bg-white/[0.1] text-[#EAE6FF] hover:bg-white/[0.18]'
                                 }`}
                               >
                                 {m.id === 'type' ? (
@@ -1930,18 +1720,18 @@ const HeroPage: React.FC<{
                           })}
                         </div>
 
-                        <div className="rounded-2xl border border-[#6355D8]/30 bg-[#F8F7FC] px-4 py-3 flex items-center justify-between gap-3">
-                          <span className="inline-flex items-center gap-2 text-[14.5px] font-medium text-[#1E1D26] min-w-0">
+                        <div className="rounded-2xl bg-white/[0.1] border border-white/[0.14] px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="inline-flex items-center gap-2 text-[14px] font-medium text-white min-w-0">
                             {storyLogMode === 'voice' ? (
-                              <Mic className="h-4 w-4 shrink-0 text-[#5343C0]" weight="duotone" />
+                              <Mic className="h-4 w-4 shrink-0 text-[#D5CFFF]" weight="duotone" />
                             ) : storyLogMode === 'routine' ? (
-                              <Play className="h-3.5 w-3.5 shrink-0 text-[#5343C0]" weight="fill" />
+                              <Play className="h-3.5 w-3.5 shrink-0 text-[#D5CFFF]" weight="fill" />
                             ) : (
-                              <Zap className="h-4 w-4 shrink-0 text-[#5343C0]" weight="duotone" />
+                              <Zap className="h-4 w-4 shrink-0 text-[#D5CFFF]" weight="duotone" />
                             )}
                             <span className="truncate">{activeStoryLog.prompt}</span>
                           </span>
-                          <span className="rounded-full bg-[#2B2166] px-3 py-1 text-[12px] font-semibold text-white shrink-0">
+                          <span className="rounded-full bg-[#D5CFFF] px-2.5 py-0.5 text-[12px] font-semibold text-[#2B2166] shrink-0">
                             Saved ✓
                           </span>
                         </div>
@@ -1949,7 +1739,7 @@ const HeroPage: React.FC<{
                         <div
                           key={activeStoryLog.id}
                           style={{animation: 'stakdFadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
-                          className="rounded-2xl border border-[#2B2166]/[0.09] bg-white p-4 flex items-center justify-between gap-3 shadow-xs"
+                          className="rounded-2xl bg-white text-[#1E1D26] p-4 flex items-center justify-between gap-3 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.38)]"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <TxGlyph kind={activeStoryLog.icon} />
@@ -1972,170 +1762,236 @@ const HeroPage: React.FC<{
                             </div>
                           </div>
                         </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#D5CFFF] pt-0.5">
+                          <span>Try a 1-tap preset:</span>
+                          <div className="flex items-center gap-1.5">
+                            {[
+                              {label: 'Coffee · ₱180', mode: 'type' as const},
+                              {label: 'Voice · ₱450', mode: 'voice' as const},
+                              {label: 'Routine · ₱300', mode: 'routine' as const},
+                            ].map((p) => (
+                              <button
+                                key={p.label}
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic('selection');
+                                  setStoryLogMode(p.mode);
+                                  exciteStoryPuppy('Logged!');
+                                }}
+                                className="rounded-full bg-white/[0.1] hover:bg-white/[0.2] px-2.5 py-1 text-[12px] font-semibold text-white transition-colors duration-150"
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
 
-                    {storyBeat === 2 && (
+                    {/* TAB 2: BUDGETS, DAILY PACE, GOALS & IOUS */}
+                    {showcaseTab === 2 && (
                       <div
-                        key="story-2"
+                        key="showcase-2"
                         className="space-y-3"
-                        style={{animation: 'stakdFadeSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
+                        style={{animation: 'stakdFadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
                       >
                         <div
+                          className="grid grid-cols-7 gap-1.5"
                           role="tablist"
-                          aria-label="Preview shared spaces, budgets, and receivables"
-                          className="inline-flex flex-wrap items-center gap-1.5"
+                          aria-label="Weekly spending pace"
                         >
-                          {(
-                            [
-                              {id: 'shared', label: 'Shared'},
-                              {id: 'plan', label: 'Budgets & Goals'},
-                              {id: 'owed', label: 'Owed to you'},
-                            ] as const
-                          ).map((tab) => {
-                            const active = storyPlanTab === tab.id;
+                          {PACE_DAYS.map((item, idx) => {
+                            const selected = idx === selectedDayIndex;
                             return (
                               <button
-                                key={tab.id}
+                                key={item.day}
                                 type="button"
                                 role="tab"
-                                aria-selected={active}
+                                aria-selected={selected}
                                 onClick={() => {
                                   triggerHaptic('selection');
-                                  setStoryPlanTab(tab.id);
-                                  exciteStoryPuppy(
-                                    tab.id === 'owed'
-                                      ? '2 open IOUs'
-                                      : tab.id === 'plan'
-                                        ? 'On track!'
-                                        : 'Household synced'
-                                  );
+                                  setSelectedDayIndex(idx);
                                 }}
-                                className={`no-press h-[32px] pointer-coarse:min-h-[38px] rounded-full px-3 text-[13px] font-semibold transition-[background-color,color] duration-150 ${
-                                  active
-                                    ? 'bg-[#D5CFFF] text-[#2B2166]'
-                                    : 'bg-white/[0.1] text-[#EAE6FF] hover:bg-white/[0.16]'
+                                className={`no-press rounded-xl py-2 px-1 flex flex-col items-center gap-1 border transition-[background-color,border-color,transform] duration-150 ${
+                                  selected
+                                    ? 'border-[#6355D8] bg-[#F2F0FE] -translate-y-0.5'
+                                    : 'border-[#1E1D26]/[0.07] bg-[#F8F7FC] hover:bg-[#F2F0FE]/60'
                                 }`}
                               >
-                                {tab.label}
+                                <span className="text-[11.5px] font-medium text-[#5B586B]">
+                                  {item.day}
+                                </span>
+                                <span className="text-[13.5px] font-semibold tabular-nums text-[#1E1D26]">
+                                  {item.date}
+                                </span>
+                                <span aria-hidden="true" className="h-2.5 flex items-center justify-center">
+                                  {item.pace === 'under' && (
+                                    <span className="h-2 w-2 rounded-full border-[1.75px] border-[#2563EB]" />
+                                  )}
+                                  {item.pace === 'near' && (
+                                    <span className="h-2 w-2 rounded-full bg-[#6355D8]" />
+                                  )}
+                                  {item.pace === 'over' && (
+                                    <span className="h-2 w-2 rotate-45 bg-[#DC4C4C]" />
+                                  )}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
 
-                        {storyPlanTab === 'shared' && (
-                          <div className="space-y-2.5">
-                            <div className="rounded-2xl bg-white/[0.1] border border-white/[0.14] p-3.5 flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D5CFFF] text-[#2B2166]">
-                                  <Users className="h-4.5 w-4.5" weight="duotone" />
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="text-[14px] font-semibold text-white truncate">
-                                    Household Pool · Alex &amp; Sam
-                                  </div>
-                                  <div className="text-[12.5px] text-[#D5CFFF]">
-                                    Shared rent &amp; groceries
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="text-[14.5px] font-semibold tabular-nums text-white shrink-0">
-                                ₱28,400
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.08] px-3.5 py-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between text-[12.5px]">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E1D26]">
+                                <Target className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
+                                <span>Food budget</span>
                               </span>
+                              <span className="tabular-nums text-[#5B586B]">₱4,200 / ₱8,000</span>
                             </div>
-
-                            <div className="rounded-2xl bg-white/[0.06] border border-white/[0.1] p-3.5 flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#D5CFFF]">
-                                  <Lock className="h-4.5 w-4.5" weight="duotone" />
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="text-[14px] font-semibold text-white truncate">
-                                    Personal Savings
-                                  </div>
-                                  <div className="text-[12.5px] text-[#C2B8FF]">
-                                    Visible only to you
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="rounded-full bg-white/12 px-3 py-1 text-[12px] font-semibold text-[#EAE6FF] shrink-0">
-                                Private
-                              </span>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE6FF]">
+                              <div
+                                className="h-full w-full origin-left rounded-full bg-[#6355D8]"
+                                style={{transform: 'scaleX(0.525)'}}
+                              />
                             </div>
                           </div>
-                        )}
-
-                        {storyPlanTab === 'plan' && (
-                          <div className="space-y-2.5">
-                            <div className="rounded-2xl bg-white/[0.1] border border-white/[0.14] p-3.5 space-y-2">
-                              <div className="flex items-center justify-between text-[13.5px]">
-                                <span className="inline-flex items-center gap-2 font-semibold text-white">
-                                  <Target className="h-4 w-4 text-[#D5CFFF]" weight="duotone" />
-                                  <span>Food &amp; Dining budget</span>
-                                </span>
-                                <span className="tabular-nums text-[#D5CFFF]">₱4,200 / ₱8,000</span>
-                              </div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
-                                <div
-                                  className="h-full w-full origin-left rounded-full bg-[#D5CFFF]"
-                                  style={{transform: 'scaleX(0.525)'}}
-                                />
-                              </div>
+                          <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.08] px-3.5 py-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between text-[12.5px]">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E1D26]">
+                                <PiggyBank className="h-3.5 w-3.5 text-[#2563EB]" weight="duotone" />
+                                <span>Emergency goal</span>
+                              </span>
+                              <span className="tabular-nums font-semibold text-[#2563EB]">68%</span>
                             </div>
-
-                            <div className="rounded-2xl bg-white/[0.07] border border-white/[0.12] p-3.5 space-y-2">
-                              <div className="flex items-center justify-between text-[13.5px]">
-                                <span className="inline-flex items-center gap-2 font-semibold text-white">
-                                  <PiggyBank className="h-4 w-4 text-[#D5CFFF]" weight="duotone" />
-                                  <span>Emergency Fund goal</span>
-                                </span>
-                                <span className="tabular-nums text-[#D5CFFF]">68% funded</span>
-                              </div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
-                                <div
-                                  className="h-full w-full origin-left rounded-full bg-[#9B87F5]"
-                                  style={{transform: 'scaleX(0.68)'}}
-                                />
-                              </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE6FF]">
+                              <div
+                                className="h-full w-full origin-left rounded-full bg-[#2563EB]"
+                                style={{transform: 'scaleX(0.68)'}}
+                              />
                             </div>
                           </div>
-                        )}
+                        </div>
 
-                        {storyPlanTab === 'owed' && (
-                          <div className="space-y-2.5">
-                            <div className="rounded-2xl bg-white/[0.1] border border-white/[0.14] p-3.5 flex items-center justify-between gap-3">
-                              <div>
-                                <div className="text-[14px] font-semibold text-white">
-                                  Sam · Weekend dinner split
-                                </div>
-                                <div className="text-[12.5px] text-[#D5CFFF]">
-                                  Open IOU · Due Fri
-                                </div>
-                              </div>
-                              <span className="text-[14.5px] font-semibold tabular-nums text-[#D5CFFF]">
-                                +₱1,950
-                              </span>
-                            </div>
+                        <div className="rounded-2xl bg-[#F2F0FE] border border-[#2B2166]/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[13px]">
+                          <span className="font-medium text-[#2B2166]">
+                            Owed to you · 2 open IOUs (Sam, Mika)
+                          </span>
+                          <span className="font-semibold tabular-nums text-[#2563EB] shrink-0">
+                            +₱3,450
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
-                            <div className="rounded-2xl bg-white/[0.07] border border-white/[0.12] p-3.5 flex items-center justify-between gap-3">
-                              <div>
-                                <div className="text-[14px] font-semibold text-white">
-                                  Mika · Concert tickets
-                                </div>
-                                <div className="text-[12.5px] text-[#C2B8FF]">
-                                  Open IOU · 1 tap to settle
-                                </div>
-                              </div>
-                              <span className="text-[14.5px] font-semibold tabular-nums text-[#D5CFFF]">
-                                +₱1,500
-                              </span>
-                            </div>
+                    {/* TAB 3: SHARED SPACES & OPTIONAL TRACK MORE MODULES (Stocks, Crypto, Cards & Loans) */}
+                    {showcaseTab === 3 && (
+                      <div
+                        key="showcase-3"
+                        className="space-y-3"
+                        style={{animation: 'stakdFadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div
+                            role="tablist"
+                            aria-label="Preview personal or household space"
+                            className="inline-flex rounded-full bg-white p-1 border border-[#2B2166]/[0.09]"
+                          >
+                            {(
+                              [
+                                {id: 'shared', label: 'Household'},
+                                {id: 'personal', label: 'Personal only'},
+                              ] as const
+                            ).map((item) => {
+                              const active = spacePreview === item.id;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={active}
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setSpacePreview(item.id);
+                                    exciteStoryPuppy(
+                                      item.id === 'shared' ? 'Household on!' : 'Just you!'
+                                    );
+                                  }}
+                                  className={`no-press h-[30px] pointer-coarse:min-h-[38px] rounded-full px-3 text-[12.5px] font-semibold transition-[background-color,color] duration-150 ${
+                                    active
+                                      ? 'bg-[#2B2166] text-white'
+                                      : 'text-[#5B586B] hover:text-[#1E1D26]'
+                                  }`}
+                                >
+                                  {item.label}
+                                </button>
+                              );
+                            })}
                           </div>
-                        )}
+                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#5B586B]">
+                            <Lock className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
+                            <span>Private stays private</span>
+                          </span>
+                        </div>
+
+                        <div className="rounded-2xl bg-white border border-[#2B2166]/[0.08] p-3.5 space-y-2">
+                          <div className="flex items-center justify-between text-[12.5px] text-[#5B586B]">
+                            <span className="font-semibold text-[#1E1D26]">
+                              Optional Track More add-ons
+                            </span>
+                            <span>Toggle to preview</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {(
+                              [
+                                {key: 'stocks', label: 'Stocks', delta: '+₱64.5k', icon: TrendingUp},
+                                {key: 'crypto', label: 'Crypto', delta: '+₱28.4k', icon: Bitcoin},
+                                {key: 'cards', label: 'Cards & Loans', delta: '−₱18.6k', icon: CreditCard},
+                              ] as const
+                            ).map((mod) => {
+                              const Icon = mod.icon;
+                              const on = modules[mod.key];
+                              return (
+                                <button
+                                  key={mod.key}
+                                  type="button"
+                                  aria-pressed={on}
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setModules((prev) => ({...prev, [mod.key]: !prev[mod.key]}));
+                                    exciteStoryPuppy(on ? `${mod.label} tucked` : `${mod.label} on!`);
+                                  }}
+                                  className={`h-[38px] rounded-xl px-3 flex items-center justify-between gap-1.5 text-[12.5px] font-medium transition-[background-color,color] duration-150 ${
+                                    on
+                                      ? 'bg-[#EAE6FF] text-[#2B2166] font-semibold'
+                                      : 'bg-[#F8F7FC] text-[#5B586B] hover:bg-[#F2F0FE]'
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    <Icon className="h-3.5 w-3.5 shrink-0" weight={on ? 'duotone' : 'regular'} />
+                                    <span className="truncate">{mod.label}</span>
+                                  </span>
+                                  <span className="tabular-nums shrink-0">{mod.delta}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl bg-white/80 border border-[#2B2166]/[0.07] px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+                          <span className="text-[#5B586B]">
+                            {spacePreview === 'shared'
+                              ? 'Alex & Sam household pool included'
+                              : 'Personal wallets & savings only'}
+                          </span>
+                          <span className="font-semibold text-[#5343C0]">
+                            {spacePreview === 'shared' ? 'Shared' : 'Private'}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
-                </div>
                 </div>
               </div>
             </div>
@@ -2143,14 +1999,14 @@ const HeroPage: React.FC<{
         </section>
 
         {/* ================================================================
-         * SECTION 2.5: CONTINUOUS OPPOSING TWO-LANE MARQUEE (Pauses on Hover + Faded Edges)
+         * CONTINUOUS OPPOSING TWO-LANE MARQUEE (Account Types + Core Promises)
          * ================================================================ */}
         <section
           aria-hidden="true"
-          className="stakd-marquee-wrap overflow-hidden border-b border-[#2B2166]/[0.07] bg-[#F2F0FE]/70 py-6 select-none"
+          className="stakd-marquee-wrap overflow-hidden border-y border-[#2B2166]/[0.07] bg-[#F2F0FE]/75 py-5 select-none"
         >
           <div
-            className="space-y-3"
+            className="space-y-2.5"
             style={{
               maskImage:
                 'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
@@ -2164,7 +2020,7 @@ const HeroPage: React.FC<{
                   {KINETIC_LANE_TOP.map((label, i) => (
                     <span
                       key={`${dup}-${i}`}
-                      className="inline-flex shrink-0 items-center gap-4 whitespace-nowrap font-display text-[17px] sm:text-[19px] font-medium tracking-[-0.025em] text-[#2B2166]/80"
+                      className="inline-flex shrink-0 items-center gap-4 whitespace-nowrap font-display text-[16px] sm:text-[18px] font-medium tracking-[-0.025em] text-[#2B2166]/85"
                     >
                       <span>{label}</span>
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9B87F5]" />
@@ -2180,9 +2036,9 @@ const HeroPage: React.FC<{
                   {KINETIC_LANE_BOTTOM.map((label, i) => (
                     <span
                       key={`${dup}-${i}`}
-                      className="inline-flex shrink-0 items-center whitespace-nowrap text-[14px] font-medium text-[#5B586B]"
+                      className="inline-flex shrink-0 items-center whitespace-nowrap text-[13.5px] font-medium text-[#5B586B]"
                     >
-                      <span className="rounded-full bg-white/85 border border-[#2B2166]/[0.08] px-3.5 py-1">
+                      <span className="rounded-full bg-white/90 border border-[#2B2166]/[0.08] px-3.5 py-1">
                         {label}
                       </span>
                     </span>
@@ -2194,525 +2050,30 @@ const HeroPage: React.FC<{
         </section>
 
         {/* ================================================================
-         * SECTION 3: TRADEMARK-SAFE INTERACTIVE ACCOUNT COVERAGE RIBBON
+         * CHAPTER 3: BOLD DEEP-VIOLET CLOSING CTA BAND (Aligned with Pass 4E)
          * ================================================================ */}
-        <section aria-label="Account types supported" className="bg-white/80 border-b border-[#2B2166]/[0.07]">
-          <ScrollReveal className="mx-auto max-w-[1120px] px-5 sm:px-8 py-12 sm:py-16">
-            <div className="text-center max-w-[540px] mx-auto">
-              <h2 className="font-display text-[22px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.2] text-[#1E1D26]">
-                Works with the accounts you already use
-              </h2>
-              <p className="mt-2 text-[14.5px] text-[#5B586B]">
-                You never have to connect a bank login. Select an account type to see how Stakd organizes it.
-              </p>
-            </div>
-
+        <section className="mx-auto w-full max-w-[1120px] px-4 sm:px-8 py-10 sm:py-14">
+          <ScrollReveal offsetY={22} scaleFrom={0.985}>
             <div
-              role="tablist"
-              aria-label="Supported account types"
-              className="mt-6 flex flex-wrap items-center justify-center gap-2"
-            >
-              {ACCOUNT_TYPES.map((acct, idx) => {
-                const Icon = acct.icon;
-                const active = idx === activeAccountIdx;
-                return (
-                  <button
-                    key={acct.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setActiveAccountIdx(idx);
-                    }}
-                    className={`no-press h-[36px] pointer-coarse:min-h-[42px] inline-flex items-center gap-2 rounded-full px-3.5 text-[13.5px] font-semibold transition-[background-color,color,border-color,transform] duration-150 ${
-                      active
-                        ? 'bg-[#2B2166] text-white shadow-xs'
-                        : 'border border-[#2B2166]/[0.09] bg-[#F8F7FC] text-[#4032A6] hover:bg-[#F2F0FE]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" weight={active ? 'fill' : 'duotone'} />
-                    <span className="whitespace-nowrap">{acct.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mx-auto mt-5 max-w-[680px] min-h-[84px] flex items-center justify-center">
-              <div
-                key={activeAccountType.id}
-                style={{animation: 'stakdFadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
-                className="w-full rounded-2xl border border-[#2B2166]/[0.08] bg-[#F8F7FC] px-5 py-4 text-center"
-              >
-                <div className="text-[15px] font-semibold text-[#1E1D26]">
-                  {activeAccountType.headline}
-                </div>
-                <p className="mt-1 text-[14px] leading-[1.52] text-[#5B586B]">
-                  {activeAccountType.detail}
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-        </section>
-
-        {/* ================================================================
-         * SECTION 4: SCROLL-REVEALED ASYMMETRIC 4-BEAT INTERACTIVE BENTO
-         * ================================================================ */}
-        <section
-          ref={bentoSectionRef}
-          className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 py-16 sm:py-22"
-        >
-          <ScrollReveal className="max-w-[560px]">
-            <h2 className="font-display text-[26px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#1E1D26]">
-              Everything you need for daily money check-ins
-            </h2>
-            <p className="mt-2.5 text-[15px] leading-[1.58] text-[#5B586B]">
-              Log fast, watch your spending pace and budgets, split costs with family, and turn on extra modules only when you want them.
-            </p>
-          </ScrollReveal>
-
-          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* BENTO 1: Tightened & enriched 3-second logging card (zero empty dark gap) */}
-            <ScrollReveal
-              delayMs={0}
-              offsetY={44}
-              className="lg:col-span-5 lg:row-span-2 flex"
+              className="relative overflow-hidden rounded-[28px] bg-[#2B2166] px-6 sm:px-10 py-8 sm:py-10 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_28px_68px_-28px_rgba(43,33,102,0.5)]"
             >
               <div
-                ref={bentoDarkRef}
-                className="w-full rounded-[26px] bg-[#2B2166] text-[#F8F7FC] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_24px_56px_-26px_rgba(43,33,102,0.45)] will-change-transform"
-              >
-                <div className="space-y-3.5">
-                  <div>
-                    <h3 className="font-display text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em] leading-[1.2] text-white">
-                      Type how you actually talk
-                    </h3>
-                    <p className="mt-2 text-[14.5px] leading-[1.56] text-[#D5CFFF]">
-                      Enter an amount, store, and wallet in one line, speak with voice entry, or fire a 1-tap routine. Attach receipts and cashback in the same step.
-                    </p>
-                  </div>
-
-                  {/* Capability pills */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      {label: 'Plain text', icon: Zap},
-                      {label: 'Voice entry', icon: Mic},
-                      {label: 'Receipts', icon: Receipt},
-                      {label: '1-Tap routines', icon: Play},
-                    ].map((cap) => {
-                      const CapIcon = cap.icon;
-                      return (
-                        <span
-                          key={cap.label}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.09] border border-white/[0.12] px-2.5 py-1 text-[12px] font-medium text-[#EAE6FF]"
-                        >
-                          <CapIcon className="h-3 w-3 text-[#D5CFFF]" weight="duotone" />
-                          <span>{cap.label}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="rounded-2xl bg-white/[0.09] border border-white/[0.12] px-4 py-3">
-                    <div className="flex items-center justify-between gap-2.5 text-[14.5px] font-medium text-white">
-                      <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <Zap className="h-4 w-4 shrink-0 text-[#D5CFFF]" weight="duotone" />
-                        <span className="truncate">{activeParserDemo.prompt}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.12] px-2 py-0.5 text-[11.5px] font-medium text-[#D5CFFF] shrink-0">
-                        <Mic className="h-3 w-3" weight="duotone" />
-                        <span>or speak</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div
-                    key={activeParserDemo.id}
-                    style={{animation: 'stakdFadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
-                    className="rounded-2xl bg-white text-[#1E1D26] p-4 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.35)]"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${activeParserDemo.tint}`}
-                        >
-                          <activeParserDemo.icon className="h-4.5 w-4.5" weight="duotone" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[14.5px] font-semibold text-[#1E1D26] truncate">
-                            {activeParserDemo.merchant}
-                          </div>
-                          <div className="text-[13px] text-[#5B586B]">
-                            {activeParserDemo.category} · {activeParserDemo.account}
-                          </div>
-                        </div>
-                      </div>
-                      <div
-                        className={`text-[15.5px] font-semibold tabular-nums shrink-0 ${
-                          activeParserDemo.isIncome ? 'text-[#2563EB]' : 'text-[#1E1D26]'
-                        }`}
-                      >
-                        {activeParserDemo.isIncome ? '+' : '−'}
-                        <NumberFlow
-                          value={activeParserDemo.amount}
-                          locales="en-US"
-                          format={{
-                            style: 'currency',
-                            currency: 'PHP',
-                            currencyDisplay: 'narrowSymbol',
-                            maximumFractionDigits: 0,
-                          }}
-                          transformTiming={HERO_NUMBER_TIMING}
-                          spinTiming={HERO_NUMBER_TIMING}
-                          className="tabular-nums"
-                        />
-                      </div>
-                    </div>
-                    <div className="mt-3 pt-2.5 border-t border-[#1E1D26]/[0.07] flex items-center justify-between text-[13px]">
-                      <span className="inline-flex items-center gap-1.5 text-[#5B586B]">
-                        <Receipt className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
-                        <span>Receipt &amp; undo ready</span>
-                      </span>
-                      <span className="font-semibold text-[#2563EB]">{activeParserDemo.note}</span>
-                    </div>
-                  </div>
-
-                  <div
-                    role="tablist"
-                    aria-label="Sample quick-entry phrases"
-                    className="grid grid-cols-2 gap-2"
-                  >
-                    {PARSER_DEMOS.map((demo, idx) => {
-                      const active = idx === parserIndex;
-                      return (
-                        <button
-                          key={demo.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setParserIndex(idx);
-                          }}
-                          className={`h-[36px] pointer-coarse:min-h-[42px] rounded-xl px-3 text-left text-[13px] font-medium transition-[background-color,color,transform] duration-150 ${
-                            active
-                              ? 'bg-[#D5CFFF] text-[#2B2166] font-semibold'
-                              : 'bg-white/[0.08] text-[#EAE6FF] hover:bg-white/[0.14]'
-                          }`}
-                        >
-                          {demo.merchant}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Compact 1-Tap Routines Bar — anchors bottom cleanly */}
-                <div className="rounded-2xl bg-white/[0.07] border border-white/[0.1] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-[12.5px] text-[#D5CFFF]">
-                    <span className="font-semibold text-white">1-Tap routines</span>
-                    <span>Save repeat entries in one tap</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      {label: 'Coffee · ₱180', idx: 0},
-                      {label: 'Commute · ₱450', idx: 1},
-                    ].map((rt) => (
-                      <button
-                        key={rt.label}
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('selection');
-                          setParserIndex(rt.idx);
-                        }}
-                        className="h-[34px] pointer-coarse:min-h-[40px] rounded-xl bg-white/[0.1] hover:bg-white/[0.18] px-3 flex items-center justify-between gap-2 text-[12.5px] font-semibold text-white transition-colors duration-150"
-                      >
-                        <span className="truncate">{rt.label}</span>
-                        <Play className="h-3 w-3 shrink-0 text-[#D5CFFF]" weight="fill" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            {/* BENTO 2: Spending Pace + Budgets & Goals */}
-            <ScrollReveal delayMs={90} offsetY={40} className="lg:col-span-7 flex">
-              <div className="w-full rounded-[26px] border border-[#2B2166]/[0.09] bg-white p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_2px_10px_-4px_rgba(43,33,102,0.08)]">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="max-w-[44ch]">
-                    <h3 className="font-display text-[21px] sm:text-[23px] font-semibold tracking-[-0.025em] leading-[1.2] text-[#1E1D26]">
-                      Track daily pace, budgets, and goals
-                    </h3>
-                    <p className="mt-1.5 text-[14.5px] leading-[1.56] text-[#5B586B]">
-                      Select any day to inspect what you spent. Simple shapes flag days under, near, or over pace beside your active budgets and savings goals.
-                    </p>
-                  </div>
-                  <Calendar className="h-5.5 w-5.5 text-[#5343C0] shrink-0" weight="duotone" />
-                </div>
-
-                <div className="space-y-3.5">
-                  <div className="grid grid-cols-7 gap-2" role="tablist" aria-label="Weekly spending pace">
-                    {PACE_DAYS.map((item, idx) => {
-                      const selected = idx === selectedDayIndex;
-                      return (
-                        <button
-                          key={item.day}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setSelectedDayIndex(idx);
-                          }}
-                          className={`no-press rounded-2xl py-2.5 px-1 flex flex-col items-center gap-1.5 border transition-[background-color,border-color,transform] duration-150 ${
-                            selected
-                              ? 'border-[#6355D8] bg-[#F2F0FE] -translate-y-0.5'
-                              : 'border-[#1E1D26]/[0.07] bg-[#F8F7FC] hover:bg-[#F2F0FE]/60'
-                          }`}
-                        >
-                          <span className="text-[12.5px] font-medium text-[#5B586B]">{item.day}</span>
-                          <span className="text-[14.5px] font-semibold tabular-nums text-[#1E1D26]">
-                            {item.date}
-                          </span>
-                          <span aria-hidden="true" className="h-3 flex items-center justify-center">
-                            {item.pace === 'under' && (
-                              <span className="h-2.5 w-2.5 rounded-full border-[1.75px] border-[#2563EB]" />
-                            )}
-                            {item.pace === 'near' && (
-                              <span className="h-2.5 w-2.5 rounded-full bg-[#6355D8]" />
-                            )}
-                            {item.pace === 'over' && (
-                              <span className="h-2.5 w-2.5 rotate-45 bg-[#DC4C4C]" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-[#1E1D26]/[0.07] min-h-[28px]">
-                    <div
-                      key={activePaceDay.day}
-                      style={{animation: 'stakdFadeSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1) both'}}
-                      className="flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="text-[14px] text-[#5B586B]">
-                        <span className="font-semibold text-[#1E1D26]">
-                          {activePaceDay.day} Dec {activePaceDay.date}:
-                        </span>{' '}
-                        {activePaceDay.note}
-                      </div>
-                      <div className="text-[15.5px] font-semibold tabular-nums text-[#1E1D26]">
-                        −₱{activePaceDay.amount.toLocaleString('en-US')}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Compact Budgets & Goals Strip */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-[12.5px]">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E1D26]">
-                          <Target className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
-                          <span>Food budget</span>
-                        </span>
-                        <span className="tabular-nums text-[#5B586B]">₱4,200 / ₱8,000</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE6FF]">
-                        <div
-                          className="h-full w-full origin-left rounded-full bg-[#6355D8]"
-                          style={{transform: 'scaleX(0.525)'}}
-                        />
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-[#F8F7FC] border border-[#2B2166]/[0.07] px-3.5 py-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-[12.5px]">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E1D26]">
-                          <PiggyBank className="h-3.5 w-3.5 text-[#2563EB]" weight="duotone" />
-                          <span>Emergency goal</span>
-                        </span>
-                        <span className="tabular-nums font-semibold text-[#2563EB]">68%</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE6FF]">
-                        <div
-                          className="h-full w-full origin-left rounded-full bg-[#2563EB]"
-                          style={{transform: 'scaleX(0.68)'}}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            {/* BENTO 3: Shared Spaces + Owed to You */}
-            <ScrollReveal delayMs={150} offsetY={36} className="lg:col-span-4 flex">
-              <div className="w-full rounded-[26px] border border-[#2B2166]/[0.09] bg-[#F2F0FE] p-6 flex flex-col justify-between gap-5">
-                <div>
-                  <h3 className="font-display text-[20px] font-semibold tracking-[-0.025em] leading-[1.2] text-[#1E1D26]">
-                    Share spaces and track who owes you
-                  </h3>
-                  <p className="mt-1.5 text-[14.5px] leading-[1.56] text-[#5B586B]">
-                    Flip between personal wallets, a shared household space, and open IOUs from friends without mixing totals.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div
-                    role="tablist"
-                    aria-label="Space and receivables preview switcher"
-                    className="inline-flex w-full rounded-full bg-white p-1 border border-[#2B2166]/[0.08]"
-                  >
-                    {(
-                      [
-                        {id: 'personal', label: 'Personal'},
-                        {id: 'shared', label: 'Household'},
-                        {id: 'owed', label: 'Owed'},
-                      ] as const
-                    ).map((item) => {
-                      const active = spacePreview === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setSpacePreview(item.id);
-                          }}
-                          className={`no-press flex-1 h-[32px] pointer-coarse:min-h-[38px] rounded-full text-[13px] font-semibold transition-[background-color,color] duration-150 ${
-                            active ? 'bg-[#2B2166] text-white' : 'text-[#5B586B] hover:text-[#1E1D26]'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="rounded-2xl bg-white px-4 py-3 flex items-center justify-between border border-[#2B2166]/[0.07]">
-                    <div>
-                      <div className="text-[14px] font-semibold text-[#1E1D26]">
-                        {spacePreview === 'personal'
-                          ? 'My Wallets'
-                          : spacePreview === 'shared'
-                            ? 'Alex & Sam Pool'
-                            : 'Owed to you'}
-                      </div>
-                      <div className="text-[13px] text-[#5B586B]">
-                        {spacePreview === 'personal'
-                          ? 'Private to you'
-                          : spacePreview === 'shared'
-                            ? '2 shared accounts'
-                            : '2 open IOUs'}
-                      </div>
-                    </div>
-                    <div
-                      className={`text-[15.5px] font-semibold tabular-nums ${
-                        spacePreview === 'owed' ? 'text-[#2563EB]' : 'text-[#1E1D26]'
-                      }`}
-                    >
-                      {spacePreview === 'owed' ? '+' : ''}
-                      <NumberFlow
-                        value={
-                          spacePreview === 'personal'
-                            ? 73080
-                            : spacePreview === 'shared'
-                              ? 28400
-                              : 3450
-                        }
-                        locales="en-US"
-                        format={{
-                          style: 'currency',
-                          currency: 'PHP',
-                          currencyDisplay: 'narrowSymbol',
-                          maximumFractionDigits: 0,
-                        }}
-                        transformTiming={HERO_NUMBER_TIMING}
-                        spinTiming={HERO_NUMBER_TIMING}
-                        className="tabular-nums"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            {/* BENTO 4: Optional Track More Modules (Stocks, Crypto, Cards & Loans — no stale USD Forex) */}
-            <ScrollReveal delayMs={200} offsetY={36} className="lg:col-span-3 flex">
-              <div className="w-full rounded-[26px] border border-[#2B2166]/[0.09] bg-white p-6 flex flex-col justify-between gap-5 shadow-[0_2px_10px_-4px_rgba(43,33,102,0.08)]">
-                <div>
-                  <h3 className="font-display text-[20px] font-semibold tracking-[-0.025em] leading-[1.2] text-[#1E1D26]">
-                    Add more only when you need it
-                  </h3>
-                  <p className="mt-1.5 text-[14.5px] leading-[1.56] text-[#5B586B]">
-                    Turn on stocks, crypto, credit cards, loans, or insurance later. Keep everything else tucked away.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="text-[21px] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26]">
-                    <AnimatedCurrency value={savingsTotal} currency="PHP" masked={masked} />
-                  </div>
-                  <div className="space-y-1.5">
-                    {(
-                      [
-                        {key: 'stocks', label: 'Stocks', delta: '+₱64.5k', icon: TrendingUp},
-                        {key: 'crypto', label: 'Crypto', delta: '+₱28.4k', icon: Bitcoin},
-                        {key: 'cards', label: 'Cards & Loans', delta: '−₱18.6k', icon: CreditCard},
-                      ] as const
-                    ).map((mod) => {
-                      const Icon = mod.icon;
-                      const on = modules[mod.key];
-                      return (
-                        <button
-                          key={mod.key}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => {
-                            triggerHaptic('selection');
-                            setModules((prev) => ({...prev, [mod.key]: !prev[mod.key]}));
-                          }}
-                          className={`w-full h-[34px] pointer-coarse:min-h-[40px] rounded-xl px-3 flex items-center justify-between gap-2 text-[13px] font-medium transition-[background-color,color] duration-150 ${
-                            on
-                              ? 'bg-[#EAE6FF] text-[#2B2166] font-semibold'
-                              : 'bg-[#F8F7FC] text-[#5B586B] hover:bg-[#F2F0FE]'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-2 min-w-0">
-                            <Icon className="h-3.5 w-3.5 shrink-0" weight={on ? 'duotone' : 'regular'} />
-                            <span className="truncate">{mod.label}</span>
-                          </span>
-                          <span className="tabular-nums shrink-0">{mod.delta}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-          </div>
-        </section>
-
-        {/* ================================================================
-         * SECTION 5: RAZOR-SHARP CLOSING CTA BAND (Aligned with Pass 4E)
-         * ================================================================ */}
-        <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 pb-16 sm:pb-20">
-          <ScrollReveal offsetY={26} scaleFrom={0.98}>
-            <div className="rounded-[26px] bg-[#EAE6FF] border border-[#2B2166]/[0.08] px-6 sm:px-10 py-9 sm:py-11 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="max-w-[50ch]">
-                <h2 className="font-display text-[24px] sm:text-[30px] font-semibold tracking-[-0.03em] leading-[1.15] text-[#1E1D26]">
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-16 -top-20 h-[260px] w-[260px] rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(155, 135, 245, 0.36) 0%, rgba(155, 135, 245, 0) 70%)',
+                }}
+              />
+              <div className="relative z-10 max-w-[50ch]">
+                <h2 className="font-display text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-white">
                   Ready to try Stakd?
                 </h2>
-                <p className="mt-1.5 text-[14.5px] leading-[1.55] text-[#4032A6]">
+                <p className="mt-2 text-[14.5px] leading-[1.55] text-[#D5CFFF]">
                   Sign in with Google for automatic cloud sync across devices, or explore the live demo first. Delete your account anytime to permanently erase all data and receipts.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={onGoSignIn}
@@ -2723,7 +2084,7 @@ const HeroPage: React.FC<{
                 <button
                   type="button"
                   onClick={onExploreDemo}
-                  className="h-[44px] inline-flex items-center justify-center rounded-full border border-[#2B2166]/[0.16] bg-white px-5 text-[14px] font-semibold text-[#2B2166] hover:border-[#5343C0]/45 hover:bg-[#F8F7FC] transition-[border-color,background-color,transform] duration-150"
+                  className="h-[44px] inline-flex items-center justify-center rounded-full border border-white/25 bg-white/10 px-5 text-[14px] font-semibold text-white hover:bg-white/18 transition-[background-color,border-color,transform] duration-150"
                 >
                   Explore live demo
                 </button>
@@ -3601,6 +2962,16 @@ export const SignInView: React.FC = () => {
           100% {
             opacity: 0;
             transform: translate3d(-110%, -94px, 0) scale(0.72);
+          }
+        }
+        @keyframes stakdHeroHalo {
+          0%, 100% {
+            transform: translate3d(-50%, 0, 0) scale(1);
+            opacity: 0.58;
+          }
+          50% {
+            transform: translate3d(-50%, -8px, 0) scale(1.06);
+            opacity: 0.8;
           }
         }
         @keyframes stakdMarqueeLeft {
