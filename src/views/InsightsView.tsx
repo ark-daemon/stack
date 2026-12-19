@@ -570,7 +570,7 @@ export const InsightsView: React.FC = () => {
   const spendingChartOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 22, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
         tickFormatter: (v) =>
@@ -627,7 +627,7 @@ export const InsightsView: React.FC = () => {
   const incomeExpenseOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 22, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
         tickFormatter: (v) =>
@@ -669,7 +669,7 @@ export const InsightsView: React.FC = () => {
   const netCashflowOptions = useMemo(
     () => ({
       textStyle: {fontFamily: CHART_FONT_FAMILY},
-      grid: {left: 4, right: 8, top: 8, bottom: 4, containLabel: true},
+      grid: {left: 4, right: 22, top: 8, bottom: 4, containLabel: true},
       yAxis: buildYAxisOption({
         isDark,
         tickFormatter: (v) =>
@@ -1121,14 +1121,15 @@ export const InsightsView: React.FC = () => {
                               : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                           }`}
                         >
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                             <span
                               className="h-2 w-2 shrink-0 rounded-full"
                               style={{backgroundColor: row.color}}
                             />
                             <span
                               dir="auto"
-                              className={`leading-tight line-clamp-2 ${
+                              title={row.name}
+                              className={`block min-w-0 flex-1 truncate leading-tight ${
                                 isSelected
                                   ? 'text-brand-ink'
                                   : 'text-[#4E5D6C] dark:text-[#CBD5E1]'
@@ -1617,10 +1618,15 @@ export const InsightsView: React.FC = () => {
                       active ? 'bg-accent/70' : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="truncate font-semibold text-brand-ink">#{row.tag}</span>
-                        <span className="shrink-0 text-[11px] text-[#738291] dark:text-[#8A99A8]">
+                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                        <span
+                          title={`#${row.tag}`}
+                          className="block min-w-0 truncate font-semibold text-brand-ink"
+                        >
+                          #{row.tag}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap text-[11px] text-[#738291] dark:text-[#8A99A8]">
                           · {row.count} {row.count === 1 ? 'entry' : 'entries'}
                         </span>
                       </div>

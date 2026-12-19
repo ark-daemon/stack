@@ -322,8 +322,10 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const hasNote = Boolean(tx.note && tx.note.trim().length > 0);
     const hasReceipt = Boolean(tx.receiptPath && tx.receiptPath.trim().length > 0);
     const txTags = (tx.tags ?? []).filter(Boolean);
-    const visibleTags = txTags.slice(0, 2);
-    const overflowTags = Math.max(0, txTags.length - 2);
+    const mobileTags = txTags.slice(0, 1);
+    const mobileOverflowTags = Math.max(0, txTags.length - 1);
+    const desktopTags = txTags.slice(0, 2);
+    const desktopOverflowTags = Math.max(0, txTags.length - 2);
     const resolvedWallet = displayAccountName ?? tx.accountName ?? '';
     const resolvedToWallet = displayToAccountName ?? tx.toAccountName ?? '';
     const resolvedCategory = displayCategoryName ?? tx.categoryName ?? '';
@@ -593,9 +595,10 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                   )}
                 </div>
 
-                {/* Meta Line: Wallet Name + Compact #Tag Pills */}
+                {/* Meta Line: Wallet Name (natural width for short names, protected priority for long names) + Compact #Tag Pills */}
                 <div className="mt-0.5 flex items-center gap-1.5 min-w-0 overflow-hidden text-[11px] text-[#6E6C7A] dark:text-[#9A9AA3]">
                   <span
+                    data-tx-wallet-label
                     title={
                       isTransfer
                         ? tx.merchant.includes('→')
@@ -603,12 +606,12 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                           : `${resolvedWallet || 'Account'} → ${resolvedToWallet || 'Account'}`
                         : resolvedWallet || resolvedCategory || 'Uncategorized'
                     }
-                    className="inline-flex items-center gap-1 min-w-0 truncate"
+                    className="inline-flex flex-initial items-center gap-1 min-w-0 overflow-hidden"
                   >
                     {!isTransfer && resolvedWallet && (
                       <Wallet className="h-2.5 w-2.5 shrink-0 opacity-65" />
                     )}
-                    <span className="truncate">
+                    <span className="truncate min-w-0">
                       {isTransfer ? (
                         tx.merchant.includes('→') ? (
                           <>
@@ -644,40 +647,87 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                     </span>
                   </span>
 
-                  {visibleTags.map((tag) =>
-                    onTagClick ? (
-                      <button
-                        key={tag}
-                        type="button"
-                        data-no-swipe="true"
-                        data-tx-tag={tag}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onTagClick(tag);
-                        }}
-                        title={`#${tag}`}
-                        className={`shrink-0 max-w-[92px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                          selectedTags?.includes(tag.toLowerCase())
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-brand-ink hover:bg-accent'
-                        }`}
-                      >
-                        #<HighlightTokens text={tag} tokens={queryTokens} />
-                      </button>
-                    ) : (
-                      <span
-                        key={tag}
-                        data-tx-tag={tag}
-                        title={`#${tag}`}
-                        className="shrink-0 max-w-[92px] truncate rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink"
-                      >
-                        #{tag}
-                      </span>
-                    )
+                  {/* Mobile (< sm): max 1 capped tag + +N so short wallets hug tags snugly and long wallets never crush to 0px */}
+                  {mobileTags.length > 0 && (
+                    <span className="sm:hidden inline-flex items-center gap-1 min-w-0 shrink-0 max-w-[48%] overflow-hidden">
+                      {mobileTags.map((tag) =>
+                        onTagClick ? (
+                          <button
+                            key={tag}
+                            type="button"
+                            data-no-swipe="true"
+                            data-tx-tag={tag}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTagClick(tag);
+                            }}
+                            title={`#${tag}`}
+                            className={`min-w-0 max-w-[84px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                              selectedTags?.includes(tag.toLowerCase())
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-brand-ink hover:bg-accent'
+                            }`}
+                          >
+                            #<HighlightTokens text={tag} tokens={queryTokens} />
+                          </button>
+                        ) : (
+                          <span
+                            key={tag}
+                            data-tx-tag={tag}
+                            title={`#${tag}`}
+                            className="min-w-0 max-w-[84px] truncate rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink"
+                          >
+                            #{tag}
+                          </span>
+                        )
+                      )}
+                      {mobileOverflowTags > 0 && (
+                        <span className="shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#9A9AA3]">
+                          +{mobileOverflowTags}
+                        </span>
+                      )}
+                    </span>
                   )}
-                  {overflowTags > 0 && (
-                    <span className="shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#9A9AA3]">
-                      +{overflowTags}
+
+                  {/* Tablet/Desktop (>= sm): up to 2 capped tags + +N */}
+                  {desktopTags.length > 0 && (
+                    <span className="hidden sm:inline-flex items-center gap-1 min-w-0 shrink-0 max-w-[54%] overflow-hidden">
+                      {desktopTags.map((tag) =>
+                        onTagClick ? (
+                          <button
+                            key={tag}
+                            type="button"
+                            data-no-swipe="true"
+                            data-tx-tag={tag}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTagClick(tag);
+                            }}
+                            title={`#${tag}`}
+                            className={`min-w-0 max-w-[96px] truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                              selectedTags?.includes(tag.toLowerCase())
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] text-brand-ink hover:bg-accent'
+                            }`}
+                          >
+                            #<HighlightTokens text={tag} tokens={queryTokens} />
+                          </button>
+                        ) : (
+                          <span
+                            key={tag}
+                            data-tx-tag={tag}
+                            title={`#${tag}`}
+                            className="min-w-0 max-w-[96px] truncate rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-brand-ink"
+                          >
+                            #{tag}
+                          </span>
+                        )
+                      )}
+                      {desktopOverflowTags > 0 && (
+                        <span className="shrink-0 rounded-md bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#738291] dark:text-[#9A9AA3]">
+                          +{desktopOverflowTags}
+                        </span>
+                      )}
                     </span>
                   )}
                 </div>

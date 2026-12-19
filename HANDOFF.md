@@ -1,38 +1,37 @@
 # Session Handoff Card
-**Generated:** 2026-12-19 12:48  
-**Last Checkpoint Message:** `Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)`
+**Generated:** 2026-12-19 13:44  
+**Last Checkpoint Message:** `Compact Hero & Sign-In redesign, plush multi-animation mascot, and Wallet Card 1-tap hotfix`
 
 ---
 
 ## 1. What Was Just Completed
-- Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)
+- Compact Hero & Sign-In redesign, plush multi-animation mascot, and Wallet Card 1-tap hotfix
 - Files modified in this session:
   - `M src/App.tsx`
-  - `M src/components/AccountModal.tsx`
-  - `M src/components/FloatingPopover.tsx`
-  - `M src/components/QuickEntryModal.tsx`
-  - `M src/components/ReceiptLightbox.tsx`
-  - `M src/components/SheetModal.tsx`
   - `M src/components/TransactionRow.tsx`
-  - `M src/index.css`
-  - `M src/views/WalletDetailView.tsx`
+  - `M src/components/WalletsHubView.tsx`
+  - `M src/views/AccountsView.tsx`
+  - `M src/views/BudgetView.tsx`
+  - `M src/views/InsightsView.tsx`
+  - `M src/views/MoreHubView.tsx`
+  - `M src/views/RecurringView.tsx`
 
 ## 2. Immediate Next Task
-- Run Pass 4J diagnose-first /break-ui stress test on worst-case PH finance data
+- Push master to production and continue next product polish pass
 
 ## 3. Anti-Regression Guardrails
-- **Avoid (Dead Ends):** Do not change apple-mobile-web-app-status-bar-style away from default; do not ship stress-test mock fixtures in production builds
-- **Locked (Do Not Touch):** DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4I features, SignInView.tsx
+- **Avoid (Dead Ends):** Do not put CSS transform: scale(1) on outer page wrappers (breaks position: sticky); do not leave unguarded hover:bg-* on touch wallet cards (iOS Safari first-tap hover trap); do not call window.history.pushState inside React setState updaters
+- **Locked (Do Not Touch):** src/views/SignInView.tsx, src/components/StakdJumpingPuppy.tsx, src/components/WalletsHubView.tsx, src/views/AccountsView.tsx (1-tap wallet card & long-press reorder)
 
 ## 4. How to Resume in a Fresh Chat
 Copy and paste this into your next chat session:
 
 ```markdown
 Resume from HANDOFF.md.
-Last checkpoint: Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)
-Next task: Run Pass 4J diagnose-first /break-ui stress test on worst-case PH finance data
-Avoid: Do not change apple-mobile-web-app-status-bar-style away from default; do not ship stress-test mock fixtures in production builds
-Locked: DESIGN.md Matte Charcoal Dark Mode, Soft Lilac tokens, Blue & Coral cashflow, Pass B ledgerEngine.ts, Pass 4C-4I features, SignInView.tsx
+Last checkpoint: Compact Hero & Sign-In redesign, plush multi-animation mascot, and Wallet Card 1-tap hotfix
+Next task: Push master to production and continue next product polish pass
+Avoid: Do not put CSS transform: scale(1) on outer page wrappers (breaks position: sticky); do not leave unguarded hover:bg-* on touch wallet cards (iOS Safari first-tap hover trap); do not call window.history.pushState inside React setState updaters
+Locked: src/views/SignInView.tsx, src/components/StakdJumpingPuppy.tsx, src/components/WalletsHubView.tsx, src/views/AccountsView.tsx (1-tap wallet card & long-press reorder)
 Please read HANDOFF.md, verify current status, and proceed with the next task.
 ```
 
@@ -40,5 +39,5 @@ Please read HANDOFF.md, verify current status, and proceed with the next task.
 Copy and paste this if you need to undo future changes back to this save point:
 
 ```markdown
-Roll back our working files to the last verified checkpoint (`Complete Pass 4I mobile-native audit fixes (approved rows 1, 3, 4, 5, 6, 7, 8: opaque swipe-left rows, Dynamic Island safe-area on demo banner, WalletDetail carousel touch-pan-y, copyable note preview, max-h-[85dvh] sheets, mobile keyboard hints, popover/lightbox overscroll lock; kept apple-mobile-web-app-status-bar-style default)`) without losing our commit history, and confirm the app still builds.
+Roll back our working files to the last verified checkpoint (`Compact Hero & Sign-In redesign, plush multi-animation mascot, and Wallet Card 1-tap hotfix`) without losing our commit history, and confirm the app still builds.
 ```

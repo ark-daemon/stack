@@ -137,10 +137,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [deleteTargetAccount, setDeleteTargetAccount] = useState<Account | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
-  // iOS-safe ~350ms long-press-to-reorder (cancels immediately on >8px movement so vertical scroll never stalls)
+  // iOS-safe ~350ms long-press-to-reorder (cancels only the timer on >10px movement; never swallows normal taps)
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{x: number; y: number} | null>(null);
   const suppressLongPressClickRef = useRef(false);
+  const suppressResetTimerRef = useRef<number | null>(null);
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -150,22 +151,43 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     longPressOriginRef.current = null;
   };
 
-  useEffect(() => () => clearLongPress(), []);
+  useEffect(
+    () => () => {
+      clearLongPress();
+      if (suppressResetTimerRef.current !== null) {
+        window.clearTimeout(suppressResetTimerRef.current);
+        suppressResetTimerRef.current = null;
+      }
+    },
+    []
+  );
 
   const handleWalletLongPressStart = (e: React.PointerEvent) => {
+    if (suppressResetTimerRef.current !== null) {
+      window.clearTimeout(suppressResetTimerRef.current);
+      suppressResetTimerRef.current = null;
+    }
+    suppressLongPressClickRef.current = false;
     if (reorderMode || filteredAccounts.length <= 1) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const targetEl = e.target as HTMLElement | null;
-    if (targetEl?.closest('[data-wallet-actions-btn]')) return;
+    if (
+      targetEl?.closest(
+        '[data-wallet-actions-btn], [data-wallet-move-up], [data-wallet-move-down], [data-wallet-reload-btn], [data-wallet-expanded-drawer]'
+      )
+    ) {
+      return;
+    }
     clearLongPress();
     longPressOriginRef.current = {x: e.clientX, y: e.clientY};
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTimerRef.current = null;
       longPressOriginRef.current = null;
       suppressLongPressClickRef.current = true;
-      window.setTimeout(() => {
+      suppressResetTimerRef.current = window.setTimeout(() => {
         suppressLongPressClickRef.current = false;
-      }, 320);
+        suppressResetTimerRef.current = null;
+      }, 450);
       triggerHaptic('selection');
       setReorderMode(true);
     }, 350);
@@ -174,7 +196,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const handleWalletLongPressMove = (e: React.PointerEvent) => {
     const origin = longPressOriginRef.current;
     if (!origin) return;
-    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 10) {
       clearLongPress();
     }
   };
@@ -474,6 +496,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     const typeAndCurrency = `${ACCOUNT_TYPE_SHORT_LABEL[acc.accountType ?? 'bank'] ?? 'Debit'} · ${acc.currency}`;
     const barAccentHex = CATEGORY_COLOR_META[acc.color]?.bar ?? '#9489D8';
     const handlePrimaryCardTap = () => {
+      clearLongPress();
       if (suppressLongPressClickRef.current) {
         suppressLongPressClickRef.current = false;
         return;
@@ -485,6 +508,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       } else {
         setExpandedAccountId(isExpanded ? null : acc.id);
       }
+    };
+
+    const handleCardSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl?.closest(
+          '[data-wallet-actions-btn], [data-wallet-move-up], [data-wallet-move-down], [data-wallet-reload-btn], [data-wallet-expanded-drawer]'
+        )
+      ) {
+        return;
+      }
+      handlePrimaryCardTap();
     };
 
     if (layoutMode === 'list' || density === 'compact') {
@@ -500,20 +535,27 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           onPointerUp={clearLongPress}
           onPointerCancel={clearLongPress}
           onPointerLeave={clearLongPress}
+          onClick={handleCardSurfaceClick}
           className={`surface-card rounded-2xl overflow-hidden transition select-none [-webkit-touch-callout:none] ${
+            reorderMode ? '' : 'cursor-pointer'
+          } ${
             isCardTile && isExpanded ? 'col-span-2 md:col-span-1' : ''
           } ${acc.excludeFromTotal ? 'opacity-80' : ''}`}
           style={!isCardTile ? {borderLeft: `3px solid ${barAccentHex}`} : undefined}
         >
           {isCardTile ? (
-            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition">
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E]/70 transition">
               {/* Top Row: On <sm, logo + icons on top line and full-width name below; on >=sm, logo + name + icons side-by-side */}
               <div className="space-y-2 sm:space-y-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
                 <div className="flex items-start justify-between gap-2 sm:flex-1 sm:min-w-0">
                   <button
                     type="button"
-                    onClick={handlePrimaryCardTap}
-                    className="flex items-start gap-2.5 sm:flex-1 min-w-0 text-left"
+                    aria-label={`Open ${acc.name} wallet`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrimaryCardTap();
+                    }}
+                    className="no-press flex items-start gap-2.5 sm:flex-1 min-w-0 text-left"
                   >
                     <AccountLogo
                       name={acc.name}
@@ -602,11 +644,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </div>
 
                 {/* Full-width name + subtitle on <sm so 2-column mobile cards never chop names */}
-                <button
-                  type="button"
-                  onClick={handlePrimaryCardTap}
-                  className="sm:hidden block w-full text-left min-w-0"
-                >
+                <div className="sm:hidden block w-full text-left min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <h3
                       dir="auto"
@@ -630,15 +668,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                </button>
+                </div>
               </div>
 
               {/* Bottom Row: Bold tabular-nums balance + pockets/excluded pill */}
-              <button
-                type="button"
-                onClick={handlePrimaryCardTap}
-                className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-end justify-between gap-x-2 gap-y-1.5 text-left min-w-0 w-full"
-              >
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-end justify-between gap-x-2 gap-y-1.5 text-left min-w-0 w-full">
                 <div className="min-w-0 max-w-full">
                   <p
                     title={formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
@@ -688,37 +722,33 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       </span>
                     )}
                     {isOwner && onOpenTransfer && acc.accountType === 'stored_value' && (
-                      <span
-                        role="button"
-                        tabIndex={0}
+                      <button
+                        type="button"
+                        data-wallet-reload-btn={acc.id}
                         aria-label={`Reload ${acc.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
                         }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
-                          }
-                        }}
                         className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand-ink hover:opacity-90 transition whitespace-nowrap"
                       >
                         <ArrowLeftRight className="h-2.5 w-2.5" />
                         Reload
-                      </span>
+                      </button>
                     )}
                   </div>
                 )}
-              </button>
+              </div>
             </div>
           ) : (
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E] transition">
             <button
               type="button"
-              onClick={handlePrimaryCardTap}
-              className="flex flex-1 items-center gap-3 min-w-0 text-left"
+              onClick={(e) => {
+                e.stopPropagation();
+                handlePrimaryCardTap();
+              }}
+              className="no-press flex flex-1 items-center gap-3 min-w-0 text-left"
             >
               <AccountLogo
                 name={acc.name}
@@ -757,21 +787,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     />
                   )}
                 </div>
-                <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
-                  {[
-                    typeAndCurrency,
-                    distinctInstitution,
-                    acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                  <span className="truncate min-w-0">
+                    {[
+                      typeAndCurrency,
+                      distinctInstitution,
+                      acc.scope === 'together' && togetherSpace ? togetherSpace.name : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                   {accPockets.length > 0 && (
-                    <span className="sm:hidden text-brand-ink font-medium">
-                      {' · '}
+                    <span className="sm:hidden shrink-0 whitespace-nowrap rounded-md bg-accent px-1.5 py-px text-[10px] font-semibold tabular-nums text-brand-ink">
                       {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
                     </span>
                   )}
-                </p>
+                </div>
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]">
@@ -845,7 +876,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
           {/* Expandable Pockets + Recent Activity Drawer inside Compact Card */}
           {isExpanded && (
-            <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[var(--surface-input)]/85 px-3.5 py-3 space-y-3">
+            <div
+              data-wallet-expanded-drawer={acc.id}
+              onClick={(e) => e.stopPropagation()}
+              className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC]/85 dark:bg-[var(--surface-input)]/85 px-3.5 py-3 space-y-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
                   Spendable:{' '}
@@ -987,7 +1022,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     return (
       <div
         key={`${acc.scope ?? 'mine'}_${acc.id}`}
-        className="surface-card rounded-[28px] p-5 flex flex-col justify-between"
+        data-account-card={acc.id}
+        data-account-layout={layoutMode}
+        onClick={(e) => {
+          const targetEl = e.target as HTMLElement | null;
+          if (targetEl?.closest('button, a, input, [role="button"]')) return;
+          handlePrimaryCardTap();
+        }}
+        className="surface-card rounded-[28px] p-5 flex flex-col justify-between cursor-pointer"
       >
         <div>
           <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5 sm:gap-3">

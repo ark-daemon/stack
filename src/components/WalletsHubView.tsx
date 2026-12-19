@@ -1,18 +1,16 @@
 import React, {Suspense, lazy, useEffect} from 'react';
 import {PieChart, Wallet} from './icons';
 import {triggerHaptic} from '../lib/haptics';
+import {WalletDetailView} from '../views/WalletDetailView';
 import type {AssetClass, CurrencyCode, Holding, NavTab, Transaction} from '../types/finance';
 
 const loadAccountsView = () =>
   import('../views/AccountsView').then((m) => ({default: m.AccountsView}));
 const loadPortfolioView = () =>
   import('../views/PortfolioView').then((m) => ({default: m.PortfolioView}));
-const loadWalletDetailView = () =>
-  import('../views/WalletDetailView').then((m) => ({default: m.WalletDetailView}));
 
 const AccountsView = lazy(loadAccountsView);
 const PortfolioView = lazy(loadPortfolioView);
-const WalletDetailView = lazy(loadWalletDetailView);
 
 interface WalletsHubViewProps {
   subTab: 'accounts' | 'portfolio';
@@ -72,7 +70,6 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
     const prefetch = () => {
       if (subTab === 'accounts') {
         void loadPortfolioView();
-        void loadWalletDetailView();
       } else {
         void loadAccountsView();
       }
@@ -91,16 +88,14 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
 
   if (subTab === 'accounts' && selectedWalletId && onOpenWalletDetail && onCloseWalletDetail) {
     return (
-      <Suspense fallback={<SubTabFallback />}>
-        <WalletDetailView
-          accountId={selectedWalletId}
-          onSelectAccountId={onOpenWalletDetail}
-          onBack={onCloseWalletDetail}
-          onAddTransactionForAccount={(accId) => onAddTransactionForAccount?.(accId)}
-          onEditTransaction={(tx) => onEditTransaction?.(tx)}
-          onViewReceipt={onViewReceipt}
-        />
-      </Suspense>
+      <WalletDetailView
+        accountId={selectedWalletId}
+        onSelectAccountId={onOpenWalletDetail}
+        onBack={onCloseWalletDetail}
+        onAddTransactionForAccount={(accId) => onAddTransactionForAccount?.(accId)}
+        onEditTransaction={(tx) => onEditTransaction?.(tx)}
+        onViewReceipt={onViewReceipt}
+      />
     );
   }
 

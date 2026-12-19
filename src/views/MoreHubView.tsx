@@ -36,6 +36,7 @@ interface HubTileItem {
   key: string;
   tab?: NavTab;
   label: string;
+  compactLabel?: string;
   icon: AppIcon;
   badgeCount?: number;
   badgeTone?: 'alert' | 'neutral';
@@ -121,6 +122,7 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
       {
         key: 'recently_deleted',
         label: 'Recently Deleted',
+        compactLabel: 'Deleted',
         icon: Trash2,
         badgeCount: deletedTransactions.length > 0 ? deletedTransactions.length : undefined,
         badgeTone: 'neutral',
@@ -150,6 +152,7 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
       <button
         key={item.key}
         type="button"
+        aria-label={item.label}
         data-more-card={testAttr === 'card' ? item.key : undefined}
         data-more-tool={testAttr === 'tool' ? item.key : undefined}
         onPointerDown={() => {
@@ -179,7 +182,14 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
           <Icon className="h-[17px] w-[17px]" />
         </span>
         <span className="w-full truncate text-[12px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
-          {item.label}
+          {item.compactLabel ? (
+            <>
+              <span className="min-[390px]:hidden">{item.compactLabel}</span>
+              <span className="hidden min-[390px]:inline">{item.label}</span>
+            </>
+          ) : (
+            item.label
+          )}
         </span>
       </button>
     );

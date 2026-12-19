@@ -682,6 +682,8 @@ const StakdShell: React.FC = () => {
 
   // Modals & sheets
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
+  const selectedWalletIdRef = useRef<string | null>(null);
+  selectedWalletIdRef.current = selectedWalletId;
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [quickEntryInstant, setQuickEntryInstant] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -1020,30 +1022,30 @@ const StakdShell: React.FC = () => {
   );
 
   const openWalletDetail = useCallback((accountId: string) => {
-    setSelectedWalletId((prev) => {
-      if (typeof window !== 'undefined') {
-        try {
-          if (!prev) {
-            const nextDepth = historyDepthRef.current + 1;
-            historyDepthRef.current = nextDepth;
-            window.history.pushState(
-              {stakdTab: 'accounts', stakdDepth: nextDepth, stakdWalletId: accountId},
-              '',
-              window.location.href
-            );
-          } else {
-            window.history.replaceState(
-              {stakdTab: 'accounts', stakdDepth: historyDepthRef.current, stakdWalletId: accountId},
-              '',
-              window.location.href
-            );
-          }
-        } catch {
-          // ignore history errors
+    const prev = selectedWalletIdRef.current;
+    selectedWalletIdRef.current = accountId;
+    if (typeof window !== 'undefined') {
+      try {
+        if (!prev) {
+          const nextDepth = historyDepthRef.current + 1;
+          historyDepthRef.current = nextDepth;
+          window.history.pushState(
+            {stakdTab: 'accounts', stakdDepth: nextDepth, stakdWalletId: accountId},
+            '',
+            window.location.href
+          );
+        } else {
+          window.history.replaceState(
+            {stakdTab: 'accounts', stakdDepth: historyDepthRef.current, stakdWalletId: accountId},
+            '',
+            window.location.href
+          );
         }
+      } catch {
+        // ignore history errors
       }
-      return accountId;
-    });
+    }
+    setSelectedWalletId(accountId);
     window.requestAnimationFrame(() => {
       window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
     });
@@ -1476,7 +1478,7 @@ const StakdShell: React.FC = () => {
                   <span className="font-display text-[17px] font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F2F2F3] leading-none">
                     Stakd
                   </span>
-                  <span className="rounded-full bg-[#EFEBFD] dark:bg-white/[0.08] px-1.5 py-[2px] text-[9px] font-semibold lowercase tracking-[0.03em] text-brand-ink dark:text-[#C5BAFC] leading-none">
+                  <span className="hidden min-[390px]:inline-flex rounded-full bg-[#EFEBFD] dark:bg-white/[0.08] px-1.5 py-[2px] text-[9px] font-semibold lowercase tracking-[0.03em] text-brand-ink dark:text-[#C5BAFC] leading-none">
                     beta
                   </span>
                 </button>
@@ -1489,7 +1491,7 @@ const StakdShell: React.FC = () => {
                     setSpaceSwitcherOpen(true);
                   }}
                   aria-label="Switch space"
-                  className="glass-pill-chip inline-flex min-h-[36px] min-w-0 max-w-[132px] sm:max-w-[196px] overflow-hidden items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E5EA]"
+                  className="glass-pill-chip inline-flex min-h-[36px] min-w-0 max-w-[148px] sm:max-w-[196px] overflow-hidden items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[#34364A] dark:text-[#E5E5EA]"
                 >
                   {togetherSpace ? (
                     <Users className="h-3.5 w-3.5 shrink-0 text-brand-ink" />

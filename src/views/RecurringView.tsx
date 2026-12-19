@@ -656,10 +656,17 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                           >
                             {routine.name}
                           </p>
-                          <p className="text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
-                            {routine.legs.length} {routine.legs.length === 1 ? 'leg' : 'legs'} ·{' '}
-                            <MoneyText value={formatCurrency(total, currency, {masked: privacyMode})} />
-                          </p>
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#738291] dark:text-[#8A99A8] tabular-nums">
+                            <span className="whitespace-nowrap">
+                              {routine.legs.length} {routine.legs.length === 1 ? 'leg' : 'legs'}
+                            </span>
+                            <span aria-hidden="true" className="hidden min-[390px]:inline opacity-50">
+                              ·
+                            </span>
+                            <span className="whitespace-nowrap font-medium text-[#4E5D6C] dark:text-[#B3B3B8]">
+                              <MoneyText value={formatCurrency(total, currency, {masked: privacyMode})} />
+                            </span>
+                          </div>
                         </div>
                       </div>
 
