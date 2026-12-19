@@ -214,7 +214,24 @@ const SIGNIN_ACCOUNT_BADGES = [
   {label: 'Multi-Currency', icon: Globe2},
 ] as const;
 
-const BASE_SAFE_TO_SPEND = 24580;
+const INITIAL_LOGGED_TX: SampleTx = {
+  id: 'seed-coffee',
+  label: 'Morning Coffee',
+  category: 'Coffee',
+  account: 'Digital Bank',
+  amount: 180,
+  cashback: 5.4,
+  icon: 'coffee',
+};
+
+const QUICK_PLACEHOLDERS = [
+  '220 matcha digital bank',
+  '450 ride e-wallet',
+  '1250 groceries local bank',
+  '850 dinner credit card',
+] as const;
+
+const BASE_SAFE_TO_SPEND = 24760;
 const BASE_SAVINGS = 148200;
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -390,12 +407,15 @@ const HeroPage: React.FC<{
   const [stageTab, setStageTab] = useState<StageTab>('spend');
   const [masked, setMasked] = useState(false);
   const [input, setInput] = useState('');
-  const [loggedTxs, setLoggedTxs] = useState<SampleTx[]>([]);
+  const [inputFocused, setInputFocused] = useState(false);
+  const [typedPlaceholder, setTypedPlaceholder] = useState<string>(QUICK_PLACEHOLDERS[0]);
+  const [loggedTxs, setLoggedTxs] = useState<SampleTx[]>([INITIAL_LOGGED_TX]);
   const [flyingCoin, setFlyingCoin] = useState<{amount: number; key: number} | null>(null);
   const [paidBills, setPaidBills] = useState<Record<string, boolean>>({});
   const [sharedWalletOn, setSharedWalletOn] = useState(false);
 
   const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>(0);
+  const swipeStartRef = useRef<{x: number; y: number} | null>(null);
   const [storyOverviewMode, setStoryOverviewMode] = useState<'cash' | 'networth'>('cash');
   const [storyLogMode, setStoryLogMode] = useState<'type' | 'voice' | 'routine'>('type');
   const [selectedDayIndex, setSelectedDayIndex] = useState(3);
@@ -417,6 +437,40 @@ const HeroPage: React.FC<{
     const raf = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(raf);
   }, []);
+
+  // Gentle cycling typewriter placeholder for Quick Log when input is empty & unfocused
+  useEffect(() => {
+    if (inputFocused || input.length > 0) return;
+    let phraseIdx = 0;
+    let charIdx = QUICK_PLACEHOLDERS[0].length;
+    let deleting = false;
+    let timerId = 0;
+
+    const tick = () => {
+      const target = QUICK_PLACEHOLDERS[phraseIdx];
+      if (!deleting) {
+        if (charIdx < target.length) {
+          charIdx += 1;
+          setTypedPlaceholder(target.slice(0, charIdx));
+          timerId = window.setTimeout(tick, 52);
+        } else {
+          deleting = true;
+          timerId = window.setTimeout(tick, 2000);
+        }
+      } else if (charIdx > 0) {
+        charIdx -= 1;
+        setTypedPlaceholder(target.slice(0, charIdx));
+        timerId = window.setTimeout(tick, 26);
+      } else {
+        deleting = false;
+        phraseIdx = (phraseIdx + 1) % QUICK_PLACEHOLDERS.length;
+        timerId = window.setTimeout(tick, 260);
+      }
+    };
+
+    timerId = window.setTimeout(tick, 1800);
+    return () => window.clearTimeout(timerId);
+  }, [inputFocused, input]);
 
   const excitePuppy = useCallback((text: string) => {
     setPuppyExcite((n) => n + 1);
@@ -513,7 +567,7 @@ const HeroPage: React.FC<{
     [loggedTxs]
   );
   const cashbackTotal = useMemo(
-    () => 5.4 + loggedTxs.reduce((sum, tx) => sum + tx.cashback, 0),
+    () => loggedTxs.reduce((sum, tx) => sum + tx.cashback, 0),
     [loggedTxs]
   );
   const remainingBills = useMemo(
@@ -1055,8 +1109,10 @@ const HeroPage: React.FC<{
                               autoCapitalize="none"
                               autoCorrect="off"
                               value={input}
+                              onFocus={() => setInputFocused(true)}
+                              onBlur={() => setInputFocused(false)}
                               onChange={(e) => setInput(e.target.value)}
-                              placeholder="220 coffee digital bank"
+                              placeholder={typedPlaceholder || '220 coffee digital bank'}
                               aria-label="Log a sample expense"
                               className="focus-ring-none min-w-0 flex-1 bg-transparent py-1 text-base sm:text-[14.5px] text-[#1E1D26] placeholder:text-[#686578] caret-[#5343C0] focus:outline-none"
                             />
@@ -1091,11 +1147,13 @@ const HeroPage: React.FC<{
                               ))}
                             </div>
 
-                            {loggedTxs.length > 0 && (
+                            {(loggedTxs.length > 1 ||
+                              loggedTxs.length === 0 ||
+                              loggedTxs[0]?.id !== INITIAL_LOGGED_TX.id) && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setLoggedTxs([]);
+                                  setLoggedTxs([INITIAL_LOGGED_TX]);
                                   excitePuppy('Fresh slate!');
                                 }}
                                 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5343C0] hover:text-[#2B2166] transition-colors duration-150"
@@ -1482,14 +1540,36 @@ const HeroPage: React.FC<{
                   />
                 </div>
 
-                {/* Stacked deck base accent */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-2 inset-x-4 h-6 rounded-b-[24px] bg-[#D5CFFF]/55 border border-[#2B2166]/[0.08] z-0"
-                />
+                {/* Card + Stacked Deck Rim (rim stays anchored to card bottom, separate from mobile swipe dots) */}
+                <div className="relative">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-2 inset-x-4 h-6 rounded-b-[24px] bg-[#D5CFFF]/55 border border-[#2B2166]/[0.08] z-0"
+                  />
 
-                <div
-                  className="relative z-10 overflow-hidden rounded-[26px] border border-[#2B2166]/[0.12] p-5 sm:p-7 shadow-[0_26px_64px_-28px_rgba(43,33,102,0.3)] transition-colors duration-300"
+                  <div
+                    onTouchStart={(e) => {
+                    const touch = e.touches[0];
+                    if (touch) {
+                      swipeStartRef.current = {x: touch.clientX, y: touch.clientY};
+                    }
+                  }}
+                  onTouchEnd={(e) => {
+                    const start = swipeStartRef.current;
+                    swipeStartRef.current = null;
+                    const touch = e.changedTouches[0];
+                    if (!start || !touch) return;
+                    const dx = touch.clientX - start.x;
+                    const dy = touch.clientY - start.y;
+                    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                      if (dx < 0 && showcaseTab < 3) {
+                        selectShowcaseTab((showcaseTab + 1) as ShowcaseTab);
+                      } else if (dx > 0 && showcaseTab > 0) {
+                        selectShowcaseTab((showcaseTab - 1) as ShowcaseTab);
+                      }
+                    }
+                  }}
+                  className="relative z-10 overflow-hidden rounded-[26px] border border-[#2B2166]/[0.12] p-5 sm:p-7 shadow-[0_26px_64px_-28px_rgba(43,33,102,0.3)] transition-colors duration-300 touch-pan-y"
                   style={{
                     background:
                       showcaseTab === 1
@@ -1992,6 +2072,29 @@ const HeroPage: React.FC<{
                       </div>
                     )}
                   </div>
+                </div>
+                </div>
+
+                {/* Mobile Swipe Dot Indicators */}
+                <div className="mt-5 flex md:hidden items-center justify-center gap-2">
+                  {SHOWCASE_CHAPTERS.map((chap) => {
+                    const active = showcaseTab === chap.id;
+                    return (
+                      <button
+                        key={chap.id}
+                        type="button"
+                        aria-label={`Show ${chap.shortLabel}`}
+                        aria-current={active ? 'step' : undefined}
+                        onClick={() => selectShowcaseTab(chap.id)}
+                        className={`no-press h-2 rounded-full transition-[background-color,transform] duration-180 ${
+                          active ? 'w-6 bg-[#5343C0]' : 'w-2 bg-[#D5CFFF]'
+                        }`}
+                      />
+                    );
+                  })}
+                  <span className="ml-1.5 text-[11.5px] font-medium text-[#686578]">
+                    Swipe card
+                  </span>
                 </div>
               </div>
             </div>
@@ -2661,7 +2764,7 @@ const SignInPage: React.FC<{
                           <div className="text-[13px] font-medium text-[#5B586B]">Safe to spend</div>
                           <div className="mt-0.5 text-[26px] font-semibold tracking-[-0.03em] leading-tight tabular-nums text-[#1E1D26]">
                             <AnimatedCurrency
-                              value={BASE_SAFE_TO_SPEND}
+                              value={BASE_SAFE_TO_SPEND - INITIAL_LOGGED_TX.amount}
                               currency="PHP"
                               masked={previewMasked}
                             />
