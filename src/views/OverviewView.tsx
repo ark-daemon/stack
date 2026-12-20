@@ -452,11 +452,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const last7DaysSpend = useMemo(() => {
     const weekdayInitials = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const weekdayShorts = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const days = dailySpend14d.days.slice(-7).map((day) => {
       const weekdayIdx = new Date(`${day.iso}T12:00:00`).getDay();
       return {
         ...day,
         weekdayInitial: weekdayInitials[weekdayIdx] ?? '',
+        weekdayShort: weekdayShorts[weekdayIdx] ?? '',
       };
     });
     const total7d = Math.round(days.reduce((sum, d) => sum + d.amount, 0) * 100) / 100;
@@ -769,69 +771,182 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const renderMobileSpendStrip = () => {
-    const isMonthMode = spendPeriod === 'month';
-    const bars = isMonthMode
-      ? monthWeeklySpend.weeks.map((w) => ({
-          key: w.label,
-          axisLabel: w.label,
-          detailLabel: w.rangeLabel,
-          amount: w.amount,
-          count: w.count,
-          isCurrent: w.isCurrent,
-        }))
-      : last7DaysSpend.days.map((d) => ({
-          key: d.iso,
-          axisLabel: d.weekdayInitial,
-          detailLabel: d.isToday ? `Today · ${d.shortLabel}` : d.shortLabel,
-          amount: d.amount,
-          count: d.count,
-          isCurrent: d.isToday,
-        }));
-
+    const bars = last7DaysSpend.days;
     const activeBar =
       selectedSpendBarIdx !== null && selectedSpendBarIdx >= 0 && selectedSpendBarIdx < bars.length
         ? bars[selectedSpendBarIdx]
         : null;
 
-    const maxVal = isMonthMode ? monthWeeklySpend.maxWeek : last7DaysSpend.max7d;
-    const avgVal = isMonthMode ? monthWeeklySpend.avgWeek : last7DaysSpend.avg7d;
-    const avgLinePct = avgVal > 0 ? Math.min(92, Math.max(12, Math.round((avgVal / maxVal) * 100))) : 0;
+    const maxVal = last7DaysSpend.max7d;
+    const avgVal = last7DaysSpend.avg7d;
+    const avgLinePct =
+      avgVal > 0 ? Math.min(90, Math.max(12, Math.round((avgVal / maxVal) * 100))) : 0;
 
-    const periodLabel = activeBar
-      ? activeBar.detailLabel
-      : spendPeriod === 'day'
-        ? 'Spent today'
+    const pulseTitle = activeBar
+      ? `${activeBar.weekdayShort}, ${activeBar.shortLabel}`
+      : '7-Day Pulse';
+
+    const pulseMetric = activeBar
+      ? formatCurrency(activeBar.amount, currency, {
+          whole: activeBar.amount >= 100,
+          compact: activeBar.amount >= 100_000,
+          masked: privacyMode,
+        })
+      : `Avg ${formatCurrency(avgVal, currency, {
+          whole: true,
+          compact: avgVal >= 100_000,
+          masked: privacyMode,
+        })}/d`;
+
+    const periodLabel =
+      spendPeriod === 'day'
+        ? 'Today'
         : spendPeriod === 'week'
-          ? 'Spent this week'
-          : 'Spent this month';
+          ? 'This week'
+          : 'This month';
 
-    const periodAmount = activeBar
-      ? activeBar.amount
-      : spendPeriod === 'day'
+    const periodAmount =
+      spendPeriod === 'day'
         ? last7DaysSpend.todayAmount
         : spendPeriod === 'week'
           ? last7DaysSpend.total7d
           : monthSummary.expenses;
 
-    const insightText = activeBar
-      ? `${activeBar.count} ${activeBar.count === 1 ? 'entry' : 'entries'} · Tap bar again to reset`
-      : spendPeriod === 'day'
-        ? `${last7DaysSpend.todayCount} ${last7DaysSpend.todayCount === 1 ? 'entry' : 'entries'} today · Avg ${formatCurrency(last7DaysSpend.avg7d, currency, {whole: true, masked: privacyMode})}/day`
+    const periodCount =
+      spendPeriod === 'day'
+        ? last7DaysSpend.todayCount
         : spendPeriod === 'week'
-          ? `Avg ${formatCurrency(last7DaysSpend.avg7d, currency, {whole: true, masked: privacyMode})}/day · ${last7DaysSpend.count7d} ${last7DaysSpend.count7d === 1 ? 'entry' : 'entries'}`
-          : `Avg ${formatCurrency(monthWeeklySpend.avgWeek, currency, {whole: true, masked: privacyMode})}/wk · ${monthWeeklySpend.totalCount} ${monthWeeklySpend.totalCount === 1 ? 'entry' : 'entries'}`;
+          ? last7DaysSpend.count7d
+          : monthWeeklySpend.totalCount;
+
+    const dayDeltaPct =
+      spendPeriod === 'day' && avgVal > 0 && last7DaysSpend.todayAmount > 0
+        ? Math.round(((last7DaysSpend.todayAmount - avgVal) / avgVal) * 100)
+        : null;
+
+    const periodMeta =
+      dayDeltaPct !== null
+        ? `${periodCount} ${periodCount === 1 ? 'entry' : 'entries'} · ${dayDeltaPct >= 0 ? '+' : ''}${dayDeltaPct}% vs avg`
+        : `${periodCount} ${periodCount === 1 ? 'entry' : 'entries'}`;
 
     return (
       <section
         data-mobile-spend-strip
-        className="surface-card rounded-2xl p-4 space-y-3 min-w-0"
+        className="grid grid-cols-2 gap-2.5 min-w-0"
       >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
+        {/* Left Card: 7-Day Pulse */}
+        <div className="surface-card rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div className="flex items-baseline justify-between gap-1.5 min-w-0">
             <p className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+              {pulseTitle}
+            </p>
+            <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] whitespace-nowrap">
+              {pulseMetric}
+            </span>
+          </div>
+
+          <div
+            className="relative h-14 flex items-end justify-between gap-1"
+            aria-label="Daily spending over the last 7 days"
+          >
+            {avgLinePct > 0 && (
+              <div
+                aria-hidden="true"
+                style={{bottom: `${avgLinePct}%`}}
+                className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#8F83E8]/40 dark:border-[#C6B8FF]/30"
+              />
+            )}
+            {bars.map((bar, idx) => {
+              const pct =
+                bar.amount <= 0
+                  ? 12
+                  : Math.max(20, Math.round((bar.amount / maxVal) * 100));
+              const isSelected = selectedSpendBarIdx === idx;
+              const isDimmed = selectedSpendBarIdx !== null && !isSelected;
+              return (
+                <button
+                  key={bar.iso}
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${bar.weekdayShort}, ${bar.shortLabel}: ${formatCurrency(bar.amount, currency, {masked: privacyMode})}`}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setSelectedSpendBarIdx((prev) => (prev === idx ? null : idx));
+                  }}
+                  className="no-press group relative z-10 flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/30 rounded-md"
+                >
+                  <div className="w-full flex-1 flex items-end">
+                    <span
+                      className={`w-full h-full origin-bottom rounded-t-md rounded-b-[3px] transition-[transform,opacity,background-color] duration-150 ${
+                        isSelected
+                          ? 'bg-[#6D5DD3] dark:bg-[#C6B8FF]'
+                          : bar.isToday
+                            ? 'bg-[#8F83E8] dark:bg-[#B4A4FF]'
+                            : bar.amount > 0
+                              ? 'bg-[#D5CFFF] dark:bg-[#3A3458]'
+                              : 'bg-[#ECEBF5] dark:bg-[#232426]'
+                      } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
+                      style={{transform: `scaleY(${Math.max(0.12, pct / 100)})`}}
+                    />
+                  </div>
+                  <span
+                    className={`text-[10px] leading-none font-semibold transition-colors ${
+                      isSelected || bar.isToday
+                        ? 'text-[#6D5DD3] dark:text-[#C6B8FF]'
+                        : 'text-[#8E96A4] dark:text-[#787882]'
+                    }`}
+                  >
+                    {bar.weekdayInitial}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Card: Today / This week / This month */}
+        <div className="surface-card rounded-2xl p-3.5 flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-end">
+            <div
+              role="tablist"
+              aria-label="Spending period"
+              className="inline-flex items-center h-7 rounded-lg bg-[#F3F2F8] dark:bg-[#232426] filter-track-compact p-0.5 gap-0.5"
+            >
+              {([
+                {id: 'day', label: 'D', title: 'Today'},
+                {id: 'week', label: 'W', title: 'This week'},
+                {id: 'month', label: 'M', title: 'This month'},
+              ] as const).map((opt) => {
+                const active = spendPeriod === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-label={opt.title}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setSpendPeriod(opt.id);
+                    }}
+                    className={`no-press h-6 min-h-0 px-2 rounded-md text-[11px] font-medium leading-none transition-colors ${
+                      active
+                        ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs font-semibold'
+                        : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
               {periodLabel}
             </p>
-            <p className="mt-0.5 font-display text-xl sm:text-2xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
+            <p className="mt-0.5 font-display text-lg sm:text-xl font-bold tabular-nums tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
               <LiveMoney
                 amount={periodAmount}
                 currency={currency}
@@ -839,104 +954,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 asMoneyText
               />
             </p>
-            <p className="mt-0.5 text-[11px] tabular-nums text-[#76728C] dark:text-[#8E8F94] truncate">
-              {insightText}
-            </p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Spending period"
-            className="shrink-0 inline-flex items-center h-8 rounded-xl bg-[#F3F2F8] dark:bg-[#232426] p-0.5 gap-0.5"
-          >
-            {([
-              {id: 'day', label: 'Day'},
-              {id: 'week', label: 'Week'},
-              {id: 'month', label: 'Month'},
-            ] as const).map((opt) => {
-              const active = spendPeriod === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setSpendPeriod(opt.id);
-                    setSelectedSpendBarIdx(null);
-                  }}
-                  className={`no-press h-7 min-h-0 px-2.5 rounded-[10px] text-xs font-medium leading-none transition-colors ${
-                    active
-                      ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs font-semibold'
-                      : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div
-          className="relative pt-1"
-          aria-label={isMonthMode ? 'Weekly spending this month' : 'Daily spending over the last 7 days'}
-        >
-          <div className="relative h-20 flex items-end justify-between gap-2">
-            {avgLinePct > 0 && (
-              <div
-                aria-hidden="true"
-                style={{bottom: `${avgLinePct}%`}}
-                className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#8F83E8]/45 dark:border-[#C6B8FF]/35"
-              />
-            )}
-            {bars.map((bar, idx) => {
-              const pct =
-                bar.amount <= 0
-                  ? 10
-                  : Math.max(18, Math.round((bar.amount / maxVal) * 100));
-              const isSelected = selectedSpendBarIdx === idx;
-              const isDimmed = selectedSpendBarIdx !== null && !isSelected;
-              return (
-                <button
-                  key={bar.key}
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={`${bar.detailLabel}: ${formatCurrency(bar.amount, currency, {masked: privacyMode})}`}
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setSelectedSpendBarIdx((prev) => (prev === idx ? null : idx));
-                  }}
-                  className="no-press group relative z-10 flex-1 h-full flex flex-col items-center justify-end gap-1.5 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/30 rounded-lg"
-                >
-                  <div className="w-full flex-1 flex items-end">
-                    <span
-                      className={`w-full h-full origin-bottom rounded-t-lg rounded-b-[4px] transition-[transform,opacity,background-color] duration-150 ${
-                        isSelected
-                          ? 'bg-[#6D5DD3] dark:bg-[#C6B8FF]'
-                          : bar.isCurrent
-                            ? 'bg-[#8F83E8] dark:bg-[#B4A4FF]'
-                            : bar.amount > 0
-                              ? 'bg-[#D5CFFF] dark:bg-[#3A3458]'
-                              : 'bg-[#ECEBF5] dark:bg-[#232426]'
-                      } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
-                      style={{transform: `scaleY(${Math.max(0.1, pct / 100)})`}}
-                    />
-                  </div>
-                  <span
-                    className={`text-[10px] leading-none font-semibold transition-colors ${
-                      isSelected || bar.isCurrent
-                        ? 'text-[#6D5DD3] dark:text-[#C6B8FF]'
-                        : 'text-[#8E96A4] dark:text-[#787882]'
-                    }`}
-                  >
-                    {bar.axisLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <p className="text-[11px] tabular-nums text-[#76728C] dark:text-[#8E8F94] truncate">
+            {periodMeta}
+          </p>
         </div>
       </section>
     );
