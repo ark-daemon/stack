@@ -1003,7 +1003,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  Already owned — don&apos;t deduct from cash wallet
+                  Already owned (don&apos;t deduct from cash wallet)
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#738291] dark:text-[#8A99A8]">
                   Keep ON when migrating existing holdings. Turn OFF for a fresh purchase.
@@ -1013,7 +1013,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                 type="button"
                 role="switch"
                 aria-checked={alreadyOwned}
-                aria-label="Already owned — do not deduct from cash wallet"
+                aria-label="Already owned (do not deduct from cash wallet)"
                 onClick={() => {
                   triggerHaptic('selection');
                   setAlreadyOwned((prev) => !prev);

@@ -285,12 +285,26 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
 
   const handleToggleArchive = async () => {
     if (!isOwner) return;
-    const nextArchived = !account.archived;
-    await archiveAccount(account, nextArchived);
+    const target = account;
+    const nextArchived = !target.archived;
+    await archiveAccount(target, nextArchived);
     hapticSuccess();
-    toast(nextArchived ? `Archived ${account.name}` : `Restored ${account.name}`);
     if (nextArchived) {
+      toast(`Archived ${target.name}`, {
+        duration: 6000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void archiveAccount({...target, archived: true}, false).then(() => {
+              hapticSuccess();
+              toast.success(`Restored ${target.name}`);
+            });
+          },
+        },
+      });
       onBack();
+    } else {
+      toast.success(`Restored ${target.name}`);
     }
   };
 
@@ -474,12 +488,12 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
           <div className="pl-3.5 relative">
             <div className="flex items-center gap-1">
               <p className="text-[11px] font-medium text-[#6E6C7A] dark:text-[#8E8F94]">
-                Spendable
+                Available
               </p>
               <button
                 type="button"
                 onClick={() => setSpendableHelpOpen((v) => !v)}
-                aria-label="Explain spendable balance"
+                aria-label="Explain available balance"
                 aria-expanded={spendableHelpOpen}
                 className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#738291] dark:text-[#8E8F94] hover:text-brand-ink transition-colors"
               >
@@ -497,12 +511,12 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
         {spendableHelpOpen && (
           <p className="rounded-xl bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2 text-[11px] text-[#5B586B] dark:text-[#B3B3B8] leading-relaxed">
             {pocketsSum > 0
-              ? `${formatCurrency(pocketsSum, account.currency, {masked: privacyMode})} is set aside inside ${accPockets.length} Savings ${accPockets.length === 1 ? 'Pocket' : 'Pockets'}. Spendable shows what's free to use right now.`
-              : 'All funds in this wallet are currently spendable with no Savings Pockets reserved.'}
+              ? `${formatCurrency(pocketsSum, account.currency, {masked: privacyMode})} is set aside inside ${accPockets.length} Savings ${accPockets.length === 1 ? 'Pocket' : 'Pockets'}. Available shows what's free to use right now.`
+              : 'All funds in this wallet are currently available with no Savings Pockets reserved.'}
           </p>
         )}
 
-        {/* Action Pills: Statistics + QR code + optional Check balance */}
+        {/* Action Pills: Summary + QR code + optional Update Balance */}
         <div className="space-y-2">
           <div className={`grid gap-2 ${hasTransactions ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {hasTransactions && (
@@ -513,10 +527,10 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                   hapticTap();
                   setStatsOpen(true);
                 }}
-                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
+                className="h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs font-medium text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
               >
                 <BarChart3 className="h-4 w-4 text-brand-ink" />
-                <span>Statistics</span>
+                <span>Summary</span>
               </button>
             )}
             <button
@@ -526,7 +540,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                 hapticTap();
                 setQrOpen(true);
               }}
-              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
+              className="h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs font-medium text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
             >
               <QrCode className="h-4 w-4 text-brand-ink" />
               <span>{account.qrPath ? 'QR code' : 'Add QR code'}</span>
@@ -541,7 +555,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                 setAccountModalMode('reconcile');
                 setEditOpen(true);
               }}
-              className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-transparent px-3 text-xs font-semibold text-[#5B586B] dark:text-[#C5C5CE] hover:border-brand-ink/40 hover:text-brand-ink transition-colors"
+              className="w-full h-9 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.09] bg-transparent px-3 text-xs font-medium text-[#5B586B] dark:text-[#C5C5CE] hover:border-brand-ink/40 hover:text-brand-ink transition-colors"
             >
               <Scale className="h-3.5 w-3.5 text-brand-ink" />
               <span>Update Balance</span>
@@ -550,8 +564,8 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
         </div>
       </section>
 
-      {/* Wallet-Scoped Transactions Feed */}
-      <section className="surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      {/* Wallet-Scoped Transactions Feed directly on canvas */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-1">
           <h2 className="font-display text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
             Activity ({walletTransactions.length})
@@ -585,10 +599,10 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {groupedTransactions.map((group) => (
               <div key={group.date} className="space-y-1.5">
-                <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#738291] dark:text-[#8E8F94]">
+                <div className="flex items-center justify-between px-1 py-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#738291] dark:text-[#8E8F94]">
                   <span>{group.label}</span>
                   <span className="tabular-nums">
                     {group.net >= 0 ? '+' : '−'}

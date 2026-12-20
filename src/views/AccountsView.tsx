@@ -1099,7 +1099,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   </h3>
                   {togetherSpace && acc.scope !== 'together' && (
                     <span
-                      title={`Private — hidden from ${togetherSpace.name}`}
+                      title={`Private · hidden from ${togetherSpace.name}`}
                       className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
@@ -1633,7 +1633,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   </h3>
                   {togetherSpace && (
                     <span
-                      title={`Private — hidden from ${togetherSpace.name}`}
+                      title={`Private · hidden from ${togetherSpace.name}`}
                       className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.1] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#514E66] dark:text-[#B8B3D2]"
                     >
                       <Lock className="h-2.5 w-2.5" />
@@ -2648,11 +2648,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               data-wallet-action-archive
               onClick={async () => {
                 const target = actionAccount;
+                const nextArchived = !target.archived;
                 setActionAccount(null);
-                await archiveAccount(target, !target.archived);
-                toast.success(
-                  target.archived ? `Restored ${target.name}` : `Archived ${target.name}`
-                );
+                await archiveAccount(target, nextArchived);
+                if (nextArchived) {
+                  toast(`Archived ${target.name}`, {
+                    duration: 6000,
+                    action: {
+                      label: 'Undo',
+                      onClick: () => {
+                        void archiveAccount({...target, archived: true}, false).then(() => {
+                          toast.success(`Restored ${target.name}`);
+                        });
+                      },
+                    },
+                  });
+                } else {
+                  toast.success(`Restored ${target.name}`);
+                }
               }}
               className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
             >

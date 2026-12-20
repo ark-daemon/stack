@@ -178,12 +178,6 @@ const REPEAT_CADENCE_CHIPS: {id: RecurringCadence; label: string}[] = [
 
 type ActivePopover = 'space' | 'tags' | 'currency' | 'category' | 'account' | 'toAccount' | null;
 
-const PAYMENT_METHOD_CHIPS: {id: 'qr' | 'card' | 'transfer'; label: string}[] = [
-  {id: 'qr', label: 'QR'},
-  {id: 'card', label: 'Card'},
-  {id: 'transfer', label: 'Transfer'},
-];
-
 const QUICK_ENTRY_DRAFT_KEY = 'stakd_quick_entry_draft_v1';
 
 interface QuickEntryDraft {
@@ -290,7 +284,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [fxBaseBilledInput, setFxBaseBilledInput] = useState<string>('');
   const [fxOverrideSource, setFxOverrideSource] = useState<FxRateSource>('live');
   const [expenseFeeRaw, setExpenseFeeRaw] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'qr' | 'card' | 'transfer' | null>(null);
   const [cashbackMode, setCashbackMode] = useState<'percent' | 'fixed'>('percent');
   const [cashbackRaw, setCashbackRaw] = useState<string>('');
   const [cashbackAccountId, setCashbackAccountId] = useState<string>('');
@@ -540,7 +533,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setReceivedAmountOverride(editing.toAmount ? String(editing.toAmount) : '');
       setTransferFeeRaw(editing.transferFee && editing.transferFee > 0 ? String(editing.transferFee) : '');
       setExpenseFeeRaw(editing.fee && editing.fee > 0 ? String(editing.fee) : '');
-      setPaymentMethod(editing.paymentMethod ?? null);
       setCashbackMode('fixed');
       setCashbackRaw(editing.cashback && editing.cashback > 0 ? String(editing.cashback) : '');
       setCashbackAccountId(editing.cashbackAccountId ?? '');
@@ -566,7 +558,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           editing.note?.trim() ||
             (editing.fee && editing.fee > 0) ||
             (editing.cashback && editing.cashback > 0) ||
-            editing.paymentMethod ||
             editing.receiptPath
         )
       );
@@ -999,7 +990,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const moreOptionsCount = useMemo(() => {
     let count = 0;
-    if (paymentMethod) count += 1;
     if (parsedExpenseFee > 0 || parsedTransferFee > 0) count += 1;
     if (computedCashback > 0) count += 1;
     if (hasActiveReceipt) count += 1;
@@ -1007,7 +997,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     if (keepOpenAfterSave) count += 1;
     return count;
   }, [
-    paymentMethod,
     parsedExpenseFee,
     parsedTransferFee,
     computedCashback,
@@ -1470,7 +1459,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
           effectiveType === 'expense' && computedCashback > 0
             ? effectiveCashbackAccount?.name
             : undefined,
-        paymentMethod: effectiveType === 'expense' && paymentMethod ? paymentMethod : undefined,
+        paymentMethod: effectiveType === 'expense' ? editing?.paymentMethod : undefined,
         tags: effectiveTags,
         scope: effectiveScope,
         ...(finalReceiptPath !== undefined
@@ -1552,7 +1541,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       setFxBaseBilledInput('');
       setFxOverrideSource('live');
       setExpenseFeeRaw('');
-      setPaymentMethod(null);
       setCashbackRaw('');
       setCashbackAccountId('');
       setReceivedAmountOverride('');
@@ -2762,42 +2750,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                         )}
                       </div>
 
-                      {/* Optional Payment Method micro-chips (QR · Card · Transfer) tucked right above Cashback */}
-                      {effectiveType === 'expense' && (
-                        <div className="space-y-1" data-qe-payment-method>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
-                              Payment Method <span className="opacity-65">(optional)</span>
-                            </span>
-                            <div className="inline-flex items-center gap-1">
-                              {PAYMENT_METHOD_CHIPS.map((pm) => {
-                                const active = paymentMethod === pm.id;
-                                return (
-                                  <button
-                                    key={pm.id}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => {
-                                      triggerHaptic('selection');
-                                      setPaymentMethod((prev) => (prev === pm.id ? null : pm.id));
-                                    }}
-                                    className={`h-6.5 rounded-lg border px-2 text-[11px] font-semibold transition ${
-                                      active
-                                        ? 'border-brand-ink bg-accent text-brand-ink'
-                                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#514E66] dark:text-[#B3B3B8]'
-                                    }`}
-                                  >
-                                    {pm.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <p className="text-[10px] text-[#738291] dark:text-[#8E8F94] leading-snug">
-                            Optional label for how you paid—doesn&apos;t affect balances.
-                          </p>
-                        </div>
-                      )}
+
 
                       {/* Fee & Cashback numeric inputs */}
                       {effectiveType !== 'income' && (
@@ -2921,7 +2874,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               role="switch"
                               aria-checked={keepOpenAfterSave}
                               title="Save and stay open to log the next entry"
-                              aria-label="Add another — save and stay open to log the next entry"
+                              aria-label="Add another: save and stay open to log the next entry"
                               onClick={() => {
                                 triggerHaptic('selection');
                                 setKeepOpenAfterSave((v) => !v);
@@ -2948,7 +2901,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                             <button
                               type="button"
                               title="See amounts as hours of work based on your income"
-                              aria-label="Work hrs — see amounts as hours of work based on your income"
+                              aria-label="Work hrs: see amounts as hours of work based on your income"
                               onClick={() => setShowHoursSetup((v) => !v)}
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-ink hover:underline"
                             >

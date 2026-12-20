@@ -272,7 +272,7 @@ export const WalletQrModal: React.FC<WalletQrModalProps> = ({
                 Add {account.name} QR code
               </p>
               <p className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3] leading-relaxed">
-                Keep your QR Ph or bank transfer QR ready to scan anytime—even offline in malls or stores.
+                Keep your QR Ph or bank transfer QR ready to scan anytime, even offline in malls or stores.
               </p>
             </div>
             {isOwner && (

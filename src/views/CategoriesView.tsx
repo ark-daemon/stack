@@ -499,7 +499,7 @@ export const CategoriesView: React.FC = () => {
             </div>
           </div>
           <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Drag to put favorites first — reflected in Quick Entry, Budget, and Bills
+            Drag to put favorites first, reflected in Quick Entry, Budget, and Bills
           </p>
         </div>
 

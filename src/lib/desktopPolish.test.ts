@@ -286,4 +286,26 @@ describe('DESIGN.md craft, single Sonner Toaster & unified button press guardrai
     }
     assert.deepEqual(offending, []);
   });
+
+  it('bans em dashes (\\u2014) in user-facing UI strings across views, components, and tourSteps', () => {
+    const targets = [
+      ...walkSourceFiles(path.join(srcRoot, 'views')),
+      ...walkSourceFiles(path.join(srcRoot, 'components')).filter(
+        (f) => !f.replace(/\\/g, '/').includes('/evilcharts/')
+      ),
+      path.join(srcRoot, 'lib', 'tourSteps.ts'),
+    ];
+    const offending: string[] = [];
+    for (const file of targets) {
+      const raw = fs.readFileSync(file, 'utf8');
+      const withoutComments = raw
+        .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+      if (withoutComments.includes('\u2014')) {
+        offending.push(path.relative(srcRoot, file).replace(/\\/g, '/'));
+      }
+    }
+    assert.deepEqual(offending, []);
+  });
 });

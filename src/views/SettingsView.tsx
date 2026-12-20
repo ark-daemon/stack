@@ -3507,7 +3507,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             }
           >
             <p className="text-xs text-[#5B586B] dark:text-[#B3B3B8] leading-relaxed">
-              Your saved data stays safely synced in the cloud—you will just need to sign back in on each device.
+              Your saved data stays safely synced in the cloud. You will just need to sign back in on each device.
             </p>
           </SheetModal>
 
@@ -3672,7 +3672,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   subtitle: 'Smart typing, live currency parser, mobile math strip & 1-Tap Routines',
                   icon: Sparkles,
                   bullets: [
-                    'Type naturally in Log Entry: Try "245 pickup coffee gotyme", "145+85 lunch", or "baht 105 snacks" — Stakd parses the amount, wallet, currency, and suggests a category automatically.',
+                    'Type naturally in Log Entry: Try "245 pickup coffee gotyme", "145+85 lunch", or "baht 105 snacks". Stakd parses the amount, wallet, currency, and suggests a category automatically.',
                     'Mobile bottom math strip: On phones, use the compact +, −, ×, ÷ keypad right above the keyboard without switching apps.',
                     '1-Tap Routines: Save multi-leg habits like your daily commute or work lunch under Bills & Routines → 1-Tap Routines, then log every leg in a single tap (with Undo).',
                   ],
@@ -3705,8 +3705,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   subtitle: 'Ongoing Portfolio positions with "Already owned" & date-range exports',
                   icon: TrendingUp,
                   bullets: [
-                    'Migrate existing holdings safely: Enable Portfolio in Track More, add stocks, ETFs, crypto, Pag-IBIG MP2, bonds, or real estate, and leave "Already owned — don’t deduct from cash wallet" ON so your bank balances stay accurate.',
-                    'Update prices in seconds: Select any holding in Portfolio to update its current price or add/trim shares — unrealized P&L and Net Worth recalculate live.',
+                    'Migrate existing holdings safely: Enable Portfolio in Track More, add stocks, ETFs, crypto, Pag-IBIG MP2, bonds, or real estate, and leave "Already owned (don’t deduct from cash wallet)" ON so your bank balances stay accurate.',
+                    'Update prices in seconds: Select any holding in Portfolio to update its current price or add/trim shares, and unrealized P&L and Net Worth recalculate live.',
                     'Date-range CSV & JSON backups: Open Settings → Personal → Import, Export & Backup to filter by date range and space, then download clean CSV sheets or a full JSON backup.',
                   ],
                 },

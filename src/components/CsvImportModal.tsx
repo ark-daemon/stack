@@ -993,7 +993,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 <p className="mt-1 text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9] truncate">
                   {preview.dateRange
                     ? `${formatShortDate(preview.dateRange.min)} – ${formatShortDate(preview.dateRange.max)}`
-                    : '—'}
+                    : '-'}
                 </p>
               </div>
             </div>
@@ -1222,7 +1222,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                 <span className="truncate">{inp.categoryName}</span>
                               </span>
                             ) : (
-                              '—'
+                              '-'
                             )}
                           </td>
                           <td className="py-2 px-2.5 max-w-[120px] truncate text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1245,7 +1245,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                   (inp.currency ?? currency) as CurrencyCode,
                                   {signed: inp.type !== 'transfer'}
                                 )
-                              : '—'}
+                              : '-'}
                           </td>
                           <td className="py-2 px-3 text-right whitespace-nowrap">
                             {row.status === 'ready' ? (
