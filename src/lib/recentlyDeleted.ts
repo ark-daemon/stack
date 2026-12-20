@@ -1,4 +1,5 @@
 import type {Transaction} from '../types/finance';
+import {sharedDebouncedStorageWriter} from './debouncedStorage';
 
 export const RECENTLY_DELETED_TTL_DAYS = 30;
 export const RECENTLY_DELETED_TTL_MS = RECENTLY_DELETED_TTL_DAYS * 86_400_000;
@@ -102,9 +103,10 @@ export function persistRecentlyDeleted(userId: string, items: Transaction[]): vo
     const key = getRecentlyDeletedStorageKey(userId);
     const pruned = pruneExpiredTombstones(items);
     if (pruned.length === 0) {
-      window.localStorage.removeItem(key);
+      sharedDebouncedStorageWriter.remove(key);
     } else {
-      window.localStorage.setItem(key, JSON.stringify(pruned.slice(0, 200)));
+      const snapshot = pruned.slice(0, 200);
+      sharedDebouncedStorageWriter.schedule(key, () => JSON.stringify(snapshot));
     }
   } catch {
     // Ignore storage quota / private-browsing errors

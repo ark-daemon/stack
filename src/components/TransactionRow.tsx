@@ -65,7 +65,7 @@ export interface TransactionRowProps {
   actionAriaLabel?: string;
   actionHasMenu?: boolean;
   onTagClick?: (tag: string) => void;
-  onToggleNotePreview?: () => void;
+  onToggleNotePreview?: (rowKey: string) => void;
   onViewReceipt?: (tx: Transaction) => void;
   /** Optional swipe-left Edit handler (enables native-feel swipe tray on mobile/touch). */
   onSwipeEdit?: (tx: Transaction) => void;
@@ -395,7 +395,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
             : undefined
         }
         style={
-          swipeEnabled
+          swipeEnabled && (swipeOffset !== 0 || isSwiping)
             ? {
                 transform: `translate3d(${swipeOffset}px, 0, 0)`,
                 transition: isSwiping ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -552,7 +552,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   triggerHaptic('selection');
-                                  onToggleNotePreview();
+                                  onToggleNotePreview(rowInstanceId);
                                 }}
                                 className={`flex h-5 w-5 items-center justify-center rounded-md ${
                                   notePreviewOpen
@@ -853,7 +853,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
             <button
               type="button"
               aria-label="Close note preview"
-              onClick={onToggleNotePreview}
+              onClick={() => onToggleNotePreview?.(rowInstanceId)}
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-black/5 dark:hover:bg-white/10"
             >
               <X className="h-3.5 w-3.5" />

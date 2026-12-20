@@ -536,7 +536,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           onPointerCancel={clearLongPress}
           onPointerLeave={clearLongPress}
           onClick={handleCardSurfaceClick}
-          className={`surface-card rounded-2xl overflow-hidden transition select-none [-webkit-touch-callout:none] ${
+          className={`surface-card rounded-2xl overflow-hidden transition-colors select-none [-webkit-touch-callout:none] ${
             reorderMode ? '' : 'cursor-pointer'
           } ${
             isCardTile && isExpanded ? 'col-span-2 md:col-span-1' : ''
@@ -544,7 +544,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           style={!isCardTile ? {borderLeft: `3px solid ${barAccentHex}`} : undefined}
         >
           {isCardTile ? (
-            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E]/70 transition">
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E]/70 transition-colors">
               {/* Top Row: On <sm, logo + icons on top line and full-width name below; on >=sm, logo + name + icons side-by-side */}
               <div className="space-y-2 sm:space-y-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
                 <div className="flex items-start justify-between gap-2 sm:flex-1 sm:min-w-0">
@@ -730,7 +730,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                           e.stopPropagation();
                           onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
                         }}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand-ink hover:opacity-90 transition whitespace-nowrap"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand-ink hover:opacity-90 transition-opacity whitespace-nowrap"
                       >
                         <ArrowLeftRight className="h-2.5 w-2.5" />
                         Reload
@@ -741,7 +741,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </div>
             </div>
           ) : (
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#FAF9FE] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#2A2B2E] transition-colors">
             <button
               type="button"
               onClick={(e) => {
@@ -1369,10 +1369,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       return (
         <div
           key={card.id}
-          className="surface-card rounded-2xl overflow-hidden transition"
+          className="surface-card rounded-2xl overflow-hidden transition-colors"
         >
           {isCardTile ? (
-            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition">
+            <div className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 min-h-[126px] hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E]/70 transition-colors">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
@@ -1454,7 +1454,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
           ) : (
-          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition">
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#FAF9FE] dark:hover:bg-[#2A2B2E] transition-colors">
             <button
               type="button"
               onClick={() => {

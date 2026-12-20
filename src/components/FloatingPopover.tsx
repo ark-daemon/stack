@@ -215,7 +215,7 @@ export const FloatingPopover: React.FC<FloatingPopoverProps> = ({
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, {capture: true, passive: true});
     vv?.addEventListener('resize', handleReposition);
-    vv?.addEventListener('scroll', handleReposition);
+    vv?.addEventListener('scroll', handleReposition, {passive: true});
 
     return () => {
       if (rafId !== 0) window.cancelAnimationFrame(rafId);

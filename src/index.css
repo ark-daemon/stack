@@ -946,71 +946,92 @@ html.dark[data-cashflow-palette="teal-coral"] {
   transition-duration: 0ms !important;
 }
 
-/* Unified frosted glass chart tooltip */
+/* Chart tooltip: matte solid surface on mobile/touch; subtle frosted depth on desktop fine pointer */
 .chart-tooltip {
-  background: rgba(255, 255, 255, 0.94);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
-  border: 1px solid rgba(21, 16, 42, 0.085);
-  box-shadow:
-    0 10px 28px -8px rgba(21, 16, 42, 0.16),
-    0 2px 6px rgba(21, 16, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: #FFFFFF;
+  border: 1px solid rgba(21, 16, 42, 0.09);
+  box-shadow: 0 8px 20px -8px rgba(21, 16, 42, 0.16);
 }
 
 .dark .chart-tooltip {
-  background: rgba(20, 20, 23, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.095);
-  box-shadow:
-    0 14px 32px -8px rgba(0, 0, 0, 0.62),
-    0 2px 8px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.085);
+  background: #18181A;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.62);
 }
 
-/* Frosted-glass top chrome for desktop pill bar and mobile sticky header */
+/* Top chrome for mobile sticky header: crisp matte surface on mobile/touch (zero live GPU backdrop-blur) */
 .glass-chrome-top {
-  background: rgba(255, 255, 255, 0.82);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
-  backdrop-filter: blur(10px) saturate(150%);
-  border-bottom: 1px solid rgba(21, 16, 42, 0.075);
+  background: #F8F7FC;
+  border-bottom: 1px solid rgba(21, 16, 42, 0.08);
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(255, 255, 255, 0.9);
-  border-bottom-color: rgba(21, 16, 42, 0.11);
-  box-shadow: 0 6px 20px -14px rgba(21, 16, 42, 0.16);
+  background: #FFFFFF;
+  border-bottom-color: rgba(21, 16, 42, 0.12);
 }
 
 .dark .glass-chrome-top {
-  background: rgba(14, 14, 15, 0.88);
+  background: #0E0E0F;
   border-bottom-color: var(--border-subtle);
 }
 
 .dark .glass-chrome-top[data-scrolled="true"] {
-  background: rgba(14, 14, 15, 0.95);
+  background: #141416;
   border-bottom-color: var(--border-strong);
-  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
 }
 
-/* Subtle frosted-glass floating mobile dock capsule */
+/* Floating mobile dock capsule: crisp matte surface with 1px hairline border (zero live GPU blur on Android/iOS scroll) */
 .glass-dock-pill {
-  background: rgba(255, 255, 255, 0.82);
-  -webkit-backdrop-filter: blur(10px) saturate(155%);
-  backdrop-filter: blur(10px) saturate(155%);
-  border: 1px solid rgba(23, 21, 46, 0.10);
-  box-shadow:
-    0 12px 30px -10px rgba(27, 21, 58, 0.18),
-    0 2px 8px -2px rgba(27, 21, 58, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: #FFFFFF;
+  border: 1px solid rgba(23, 21, 46, 0.11);
+  box-shadow: 0 8px 20px -8px rgba(27, 21, 58, 0.16);
 }
 
 .dark .glass-dock-pill {
-  background: rgba(24, 24, 26, 0.94);
-  -webkit-backdrop-filter: blur(10px) saturate(120%);
-  backdrop-filter: blur(10px) saturate(120%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.78);
+  background: #18181A;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.68);
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .chart-tooltip {
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(12px) saturate(145%);
+    backdrop-filter: blur(12px) saturate(145%);
+    box-shadow:
+      0 10px 28px -8px rgba(21, 16, 42, 0.16),
+      0 2px 6px rgba(21, 16, 42, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .dark .chart-tooltip {
+    background: rgba(24, 24, 26, 0.94);
+    box-shadow:
+      0 14px 32px -8px rgba(0, 0, 0, 0.62),
+      0 2px 8px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.085);
+  }
+
+  .glass-chrome-top {
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+
+  .glass-chrome-top[data-scrolled="true"] {
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 6px 20px -14px rgba(21, 16, 42, 0.16);
+  }
+
+  .dark .glass-chrome-top {
+    background: rgba(14, 14, 15, 0.90);
+  }
+
+  .dark .glass-chrome-top[data-scrolled="true"] {
+    background: rgba(14, 14, 15, 0.95);
+    box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.72);
+  }
 }
 
 /* Matte Soft Lilac circular '+' trigger matching primary brand CTAs in both themes */
@@ -1105,23 +1126,30 @@ html.dark[data-cashflow-palette="teal-coral"] {
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-/* Materialized modal backdrop (avoid per-frame backdrop-filter re-blur during 1:1 touch drags on coarse pointers) */
+/* Materialized modal backdrop (zero backdrop-filter on mobile/touch; subtle desktop fine-pointer blur only) */
 .glass-backdrop {
-  background: rgba(16, 13, 30, 0.42);
-  -webkit-backdrop-filter: blur(6px) saturate(115%);
-  backdrop-filter: blur(6px) saturate(115%);
+  background: rgba(16, 13, 30, 0.48);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
-@media (pointer: coarse) {
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .glass-backdrop {
-    background: rgba(16, 13, 30, 0.48);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: rgba(16, 13, 30, 0.42);
+    -webkit-backdrop-filter: blur(6px) saturate(115%);
+    backdrop-filter: blur(6px) saturate(115%);
   }
 }
 
 .dark .glass-backdrop {
   background: rgba(0, 0, 0, 0.68);
+}
+
+/* Lighten scrolling card shadows on mobile/touch where crisp 1px borders already define surface depth */
+@media (max-width: 1023px), (pointer: coarse) {
+  :root {
+    --shadow-card: 0 1px 2px rgba(23, 21, 46, 0.04);
+  }
 }
 
 /* Preserve snappy asymmetric 100ms press-in timing even when buttons also use Tailwind utility transitions */

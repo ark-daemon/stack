@@ -108,7 +108,7 @@ export const ReceiptLightbox: React.FC<ReceiptLightboxProps> = ({
       aria-label={`Receipt photo for ${target.title}`}
       data-receipt-lightbox
       onClick={onClose}
-      className="fixed inset-0 z-[80] flex flex-col overscroll-none bg-[#0A0A0B]/95 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-[80] flex flex-col overscroll-none bg-[#0E0E0F]/96 animate-in fade-in duration-150"
     >
       {/* Compact Top Bar */}
       <div

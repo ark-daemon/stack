@@ -110,6 +110,8 @@ import {
   stampSoftDelete,
   stripDeletedTombstone,
 } from '../lib/recentlyDeleted';
+import {sharedDebouncedStorageWriter} from '../lib/debouncedStorage';
+import {runStorageJanitor, scheduleIdleStorageJanitor} from '../lib/storageJanitor';
 import {
   findReceiptsOlderThanOneYear,
   stripReceiptMetadata,
@@ -898,7 +900,8 @@ function readOrderMap(storageKey: string): Record<string, number> {
 function writeOrderMap(storageKey: string, map: Record<string, number>): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(map));
+    const snapshot = {...map};
+    sharedDebouncedStorageWriter.schedule(storageKey, () => JSON.stringify(snapshot));
   } catch {
     // ignore storage errors
   }
@@ -971,7 +974,7 @@ function writeLocalInviteMeta(spaceId: string, meta: LocalInviteMeta): void {
   try {
     const map = readLocalInviteMetaMap();
     map[spaceId] = meta;
-    window.localStorage.setItem(LOCAL_SPACE_INVITE_META_KEY, JSON.stringify(map));
+    sharedDebouncedStorageWriter.schedule(LOCAL_SPACE_INVITE_META_KEY, () => JSON.stringify(map));
   } catch {
     // ignore storage errors
   }
@@ -1793,6 +1796,42 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       void requestPersistentStorage();
     }
   }, [user]);
+
+  // Once-per-session idle storage janitor: safely purges >30d expired trash, sweeps
+  // orphaned IndexedDB blobs, enforces 30 MB LRU on synced caches, and cleans stale keys
+  // without delaying startup or touching unsynced local receipts / active offline QR Ph files.
+  const storageJanitorRanRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (authLoading || dataLoading || isPublicDemo) return;
+    const sessionOwnerKey =
+      user?.uid || (ALLOW_DEMO_FIXTURE && breakUiMode ? `dev_${breakUiMode}` : null);
+    if (!sessionOwnerKey) return;
+    if (storageJanitorRanRef.current === sessionOwnerKey) return;
+    storageJanitorRanRef.current = sessionOwnerKey;
+
+    const activeDeletedList =
+      ALLOW_DEMO_FIXTURE && breakUiMode
+        ? devDeletedTransactionsRef.current
+        : deletedTransactionsRef.current;
+
+    return scheduleIdleStorageJanitor(async () => {
+      await runStorageJanitor({
+        userId: sessionOwnerKey,
+        activeTransactions: transactions,
+        deletedTransactions: activeDeletedList,
+        accounts,
+        onPurgeExpiredDeleted: (kept) => {
+          if (ALLOW_DEMO_FIXTURE && breakUiMode) {
+            setDevDeletedTransactions(kept);
+          } else {
+            setDeletedTransactions(kept);
+          }
+          persistRecentlyDeleted(sessionOwnerKey, kept);
+        },
+      });
+    });
+  }, [authLoading, dataLoading, isPublicDemo, user?.uid, breakUiMode, transactions, accounts]);
 
   useEffect(() => {
     setActiveDateFormat(effectiveDateFormat);

@@ -1007,7 +1007,7 @@ export function useFluidSheet({
     };
     syncViewport();
     vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport);
+    vv.addEventListener('scroll', syncViewport, {passive: true});
     return () => {
       vv.removeEventListener('resize', syncViewport);
       vv.removeEventListener('scroll', syncViewport);

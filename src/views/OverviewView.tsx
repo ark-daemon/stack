@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useMemo, useState} from 'react';
+import React, {Suspense, lazy, useCallback, useMemo, useState} from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -618,6 +618,36 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const activePulseDay =
     selectedPulseIdx !== null ? dailySpend14d.days[selectedPulseIdx] ?? null : null;
+
+  const handleOverviewSwipeDelete = useCallback(
+    (rowTx: Transaction) => {
+      if (user && rowTx.ownerId !== user.uid) return;
+      const deleted = {...rowTx};
+      void deleteTransaction(rowTx).then(() => {
+        triggerHaptic('warning');
+        toast(`Deleted "${deleted.merchant}"`, {
+          duration: 7000,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              void restoreTransaction(deleted).then(() => {
+                triggerHaptic('success');
+                toast.success('Transaction restored');
+              });
+            },
+          },
+        });
+      });
+    },
+    [user, deleteTransaction, restoreTransaction]
+  );
+
+  const handleOverviewRowAction = useCallback(
+    (_e: React.MouseEvent<HTMLButtonElement>, rowTx: Transaction) => {
+      onEditTransaction(rowTx);
+    },
+    [onEditTransaction]
+  );
 
   const renderSpendingPulseCard = (compactMobile = false) => (
     <section
@@ -1293,27 +1323,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           actorName={actorName}
                           swipeDisabled={!isOwnedTx}
                           onSwipeEdit={onEditTransaction}
-                          onSwipeDelete={(rowTx) => {
-                            if (user && rowTx.ownerId !== user.uid) return;
-                            const deleted = {...rowTx};
-                            void deleteTransaction(rowTx).then(() => {
-                              triggerHaptic('warning');
-                              toast(`Deleted "${deleted.merchant}"`, {
-                                duration: 7000,
-                                action: {
-                                  label: 'Undo',
-                                  onClick: () => {
-                                    void restoreTransaction(deleted).then(() => {
-                                      triggerHaptic('success');
-                                      toast.success('Transaction restored');
-                                    });
-                                  },
-                                },
-                              });
-                            });
-                          }}
+                          onSwipeDelete={handleOverviewSwipeDelete}
                           onSelect={onEditTransaction}
-                          onActionClick={(_e, rowTx) => onEditTransaction(rowTx)}
+                          onActionClick={handleOverviewRowAction}
                           actionAriaLabel={`Edit ${tx.merchant}`}
                           onViewReceipt={onViewReceipt}
                         />

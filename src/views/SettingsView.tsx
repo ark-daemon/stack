@@ -66,6 +66,12 @@ import {SpaceDropdown} from '../components/SpaceDropdown';
 import {isSpaceInviteExpired, useFinance} from '../context/FinanceContext';
 import {getDaysRemainingInTrash} from '../lib/recentlyDeleted';
 import {computeReceiptStorageSummary, formatReceiptBytes} from '../lib/receiptImage';
+import {
+  formatStorageBytes,
+  getDeviceStorageSnapshot,
+  runStorageJanitor,
+  type DeviceStorageSnapshot,
+} from '../lib/storageJanitor';
 import {hapticSuccess, hapticTap} from '../lib/haptics';
 import {toast} from 'sonner';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
@@ -305,12 +311,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
   const [clearOldReceiptsOpen, setClearOldReceiptsOpen] = useState(false);
   const [clearingOldReceipts, setClearingOldReceipts] = useState(false);
+  const [deviceStorage, setDeviceStorage] = useState<DeviceStorageSnapshot | null>(null);
+  const [clearingDeviceCache, setClearingDeviceCache] = useState(false);
   const [signOutAllOpen, setSignOutAllOpen] = useState(false);
   const [signingOutAll, setSigningOutAll] = useState(false);
   const receiptStorage = useMemo(
     () => computeReceiptStorageSummary(transactions, deletedTransactions),
     [transactions, deletedTransactions]
   );
+
+  useEffect(() => {
+    if (settingsTab !== 'personal' || openPersonalSection !== 'data') return;
+    let active = true;
+    void getDeviceStorageSnapshot({
+      activeTransactions: transactions,
+      deletedTransactions,
+      accounts,
+    }).then((snap) => {
+      if (active) setDeviceStorage(snap);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settingsTab, openPersonalSection, transactions, deletedTransactions, accounts]);
+
+  const handleClearCachedImages = async () => {
+    if (clearingDeviceCache) return;
+    hapticTap();
+    setClearingDeviceCache(true);
+    try {
+      const result = await runStorageJanitor({
+        userId: user?.uid ?? null,
+        activeTransactions: transactions,
+        deletedTransactions,
+        accounts,
+        aggressiveClearCached: true,
+      });
+      const refreshed = await getDeviceStorageSnapshot({
+        activeTransactions: transactions,
+        deletedTransactions,
+        accounts,
+      });
+      setDeviceStorage(refreshed);
+      if (result.freedBytes > 0) {
+        hapticSuccess();
+        toast.success(`Freed ${formatStorageBytes(result.freedBytes)} of cached images.`);
+      } else if (
+        result.removedBlobCount > 0 ||
+        result.expiredDeletedCount > 0 ||
+        result.removedLocalStorageKeys.length > 0
+      ) {
+        hapticSuccess();
+        toast.success('Cleaned temporary cached files on this device.');
+      } else {
+        toast('Device cache is already tidy.');
+      }
+    } finally {
+      setClearingDeviceCache(false);
+    }
+  };
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -2975,9 +3034,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     hapticTap();
                     setClearOldReceiptsOpen(true);
                   }}
-                  className="min-h-[34px] shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 disabled:opacity-50 disabled:cursor-not-allowed transition whitespace-nowrap"
+                  className="min-h-[34px] shrink-0 inline-flex items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
                 >
                   <span>Clear photos older than 1 year</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Device Storage Readout & Safe Cached Image Cleanup */}
+            <div
+              data-settings-device-storage
+              className="surface-recessed rounded-2xl p-3.5 sm:p-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="h-3.5 w-3.5 text-brand-ink shrink-0" />
+                    <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                      Device storage
+                    </p>
+                  </div>
+                  <p
+                    data-settings-device-storage-summary
+                    className="mt-0.5 text-xs font-medium tabular-nums text-[#4E5D6C] dark:text-[#C4C4CC]"
+                  >
+                    {deviceStorage === null
+                      ? 'Checking device storage…'
+                      : deviceStorage.estimateSupported && deviceStorage.usageBytes !== null
+                        ? `Used on this device: ${formatStorageBytes(deviceStorage.usageBytes)}${
+                            deviceStorage.localBlobCount > 0
+                              ? ` · ${deviceStorage.localBlobCount} ${
+                                  deviceStorage.localBlobCount === 1 ? 'cached item' : 'cached items'
+                                }`
+                              : ''
+                          }`
+                        : deviceStorage.localBlobCount > 0
+                          ? `Cached on this device: ${formatStorageBytes(deviceStorage.localBlobBytes)} · ${
+                              deviceStorage.localBlobCount
+                            } ${deviceStorage.localBlobCount === 1 ? 'item' : 'items'}`
+                          : 'Managed automatically on this device'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5B586B] dark:text-[#9A9AA3]">
+                    Clears only re-fetchable image caches and orphaned files. Your ledger and offline QR codes stay untouched.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-clear-cached-images-btn
+                  disabled={clearingDeviceCache}
+                  onClick={() => void handleClearCachedImages()}
+                  className="min-h-[36px] self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-[11px] font-semibold text-[#4E5D6C] dark:text-[#D1D1D6] hover:border-brand-ink/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                >
+                  {clearingDeviceCache && <Loader2 className="h-3 w-3 animate-spin" />}
+                  <span>{clearingDeviceCache ? 'Clearing…' : 'Clear cached images'}</span>
                 </button>
               </div>
             </div>

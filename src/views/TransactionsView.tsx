@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -404,14 +404,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }, [transactions]);
 
-  const toggleTagFilter = (rawTag: string) => {
+  const toggleTagFilter = useCallback((rawTag: string) => {
     const clean = rawTag.replace(/^#/, '').trim().toLowerCase();
     if (!clean) return;
     triggerHaptic('selection');
     setSelectedTags((prev) =>
       prev.includes(clean) ? prev.filter((t) => t !== clean) : [...prev, clean]
     );
-  };
+  }, []);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
@@ -931,25 +931,57 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     });
   };
 
-  const handleQuickDelete = async (tx: Transaction, e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    if (user && tx.ownerId !== user.uid) return;
-    const deleted = {...tx};
-    await deleteTransaction(tx);
-    triggerHaptic('warning');
-    toast(`Deleted "${deleted.merchant}"`, {
-      duration: 7000,
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          void restoreTransaction(deleted).then(() => {
-            triggerHaptic('success');
-            toast.success('Transaction restored');
-          });
+  const handleQuickDelete = useCallback(
+    async (tx: Transaction, e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      if (user && tx.ownerId !== user.uid) return;
+      const deleted = {...tx};
+      await deleteTransaction(tx);
+      triggerHaptic('warning');
+      toast(`Deleted "${deleted.merchant}"`, {
+        duration: 7000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void restoreTransaction(deleted).then(() => {
+              triggerHaptic('success');
+              toast.success('Transaction restored');
+            });
+          },
         },
-      },
-    });
-  };
+      });
+    },
+    [user, deleteTransaction, restoreTransaction]
+  );
+
+  const handleRowSelectOrEdit = useCallback((rowTx: Transaction) => {
+    setOpenRowMenu(null);
+    setEditingTx(rowTx);
+    setTxModalMounted(true);
+    setTxModalOpen(true);
+  }, []);
+
+  const handleRowSwipeDelete = useCallback(
+    (rowTx: Transaction) => {
+      void handleQuickDelete(rowTx);
+    },
+    [handleQuickDelete]
+  );
+
+  const handleRowActionClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>, rowTx: Transaction) => {
+      const targetRowKey = `${rowTx.scope ?? 'mine'}_${rowTx.id}`;
+      rowMenuAnchorRef.current = e.currentTarget;
+      setOpenRowMenu((prev) =>
+        prev?.rowKey === targetRowKey ? null : {rowKey: targetRowKey, tx: rowTx}
+      );
+    },
+    []
+  );
+
+  const handleRowToggleNotePreview = useCallback((targetRowKey: string) => {
+    setOpenNoteRowKey((prev) => (prev === targetRowKey ? null : targetRowKey));
+  }, []);
 
   const renderCalendarCard = (variant: 'desktop' | 'mobile' = 'desktop') => {
     const currentMonthKey = getCurrentMonthKey();
@@ -1228,29 +1260,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         notePreviewOpen={notePreviewOpen}
         menuOpen={menuOpen}
         swipeDisabled={!isOwned}
-        onSwipeEdit={(rowTx) => {
-          setOpenRowMenu(null);
-          setEditingTx(rowTx);
-          setTxModalMounted(true);
-          setTxModalOpen(true);
-        }}
-        onSwipeDelete={(rowTx) => void handleQuickDelete(rowTx)}
-        onSelect={(rowTx) => {
-          setOpenRowMenu(null);
-          setEditingTx(rowTx);
-          setTxModalMounted(true);
-          setTxModalOpen(true);
-        }}
-        onActionClick={(e, rowTx) => {
-          rowMenuAnchorRef.current = e.currentTarget;
-          setOpenRowMenu((prev) => (prev?.rowKey === rowKey ? null : {rowKey, tx: rowTx}));
-        }}
+        onSwipeEdit={handleRowSelectOrEdit}
+        onSwipeDelete={handleRowSwipeDelete}
+        onSelect={handleRowSelectOrEdit}
+        onActionClick={handleRowActionClick}
         actionAriaLabel={`More actions for ${tx.merchant}`}
         actionHasMenu
         onTagClick={toggleTagFilter}
-        onToggleNotePreview={() =>
-          setOpenNoteRowKey((prev) => (prev === rowKey ? null : rowKey))
-        }
+        onToggleNotePreview={handleRowToggleNotePreview}
         onViewReceipt={onViewReceipt}
       />
     );

@@ -56,7 +56,7 @@ export async function uploadReceiptBlob(params: {
       };
     }
     if (mirrorLocal) {
-      await putLocalReceiptBlob(path, blob);
+      await putLocalReceiptBlob(path, blob, {synced: true});
     }
     // Cache an object URL locally for the current session so immediately viewing
     // the just-uploaded photo costs zero egress!
@@ -70,8 +70,8 @@ export async function uploadReceiptBlob(params: {
     return {ok: true, previewUrl: localObjUrl};
   }
 
-  // Local / Demo IndexedDB fallback
-  await putLocalReceiptBlob(path, blob);
+  // Local / Demo IndexedDB fallback (unsynced local-only — never evicted by LRU)
+  await putLocalReceiptBlob(path, blob, {synced: false});
   evictCachedReceiptUrl(path);
   const objectUrl = URL.createObjectURL(blob);
   receiptUrlCache.set(path, {

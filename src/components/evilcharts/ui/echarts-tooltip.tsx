@@ -24,7 +24,7 @@ export const roundnessClass: Record<TooltipRoundness, string> = {
 
 export const tooltipVariantClass: Record<TooltipVariant, string> = {
   default: "bg-background",
-  "frosted-glass": "bg-background/50 backdrop-blur-md",
+  "frosted-glass": "bg-background/95 lg:bg-background/80 lg:backdrop-blur-md",
 };
 
 // ECharts inserts formatter strings as HTML. Encode plain text and quoted

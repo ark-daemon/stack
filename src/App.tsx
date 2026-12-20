@@ -1395,7 +1395,7 @@ const StakdShell: React.FC = () => {
           data-public-demo-banner
           role="region"
           aria-label="Demo preview notice"
-          className="sticky top-0 z-40 pt-safe border-b border-[#2B2166]/[0.10] dark:border-white/[0.08] bg-[#EFEBFD]/95 dark:bg-[#1B1B20]/95 backdrop-blur-md"
+          className="sticky top-0 z-40 pt-safe border-b border-[#2B2166]/[0.10] dark:border-white/[0.08] bg-[#EFEBFD] dark:bg-[#18181A]"
         >
           <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 min-h-[42px] py-1.5">
             <div className="flex items-center gap-2 min-w-0">
@@ -1986,7 +1986,7 @@ const StakdShell: React.FC = () => {
                   : FLUID_SPRINGS.disclosure
               }
               style={{transformOrigin: 'top center'}}
-              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white/95 dark:bg-[var(--surface-card)]/95 backdrop-blur-md px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.32)]"
+              className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2.5 rounded-full border border-brand-ink/25 bg-white dark:bg-[var(--surface-elevated)] px-3.5 py-2 shadow-[0_14px_34px_-8px_rgba(20,14,48,0.28)]"
             >
               <Compass className="h-4 w-4 text-brand-ink shrink-0" />
               <span className="text-xs font-medium text-[#141224] dark:text-[#F3F2FA] whitespace-nowrap">

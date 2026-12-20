@@ -78,7 +78,7 @@ function resolveShellClasses(forceLight?: boolean): {
     return {
       shellClass: 'rounded-2xl px-3 py-2',
       shellInlineStyle:
-        'background:rgba(255,255,255,0.95);backdrop-filter:blur(16px) saturate(165%);-webkit-backdrop-filter:blur(16px) saturate(165%);border:1px solid rgba(21,16,42,0.09);box-shadow:0 10px 28px -8px rgba(21,16,42,0.16),0 2px 6px rgba(21,16,42,0.05);',
+        'background:rgba(255,255,255,0.98);border:1px solid rgba(21,16,42,0.09);box-shadow:0 8px 20px -8px rgba(21,16,42,0.16),0 2px 6px rgba(21,16,42,0.05);',
       titleColorClass: 'text-[#57536E]',
       labelColorClass: 'text-[#57536E]',
       valueColorClass: 'text-[#14121F]',

@@ -452,7 +452,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
     syncViewport();
     vv.addEventListener('resize', scheduleSync);
-    vv.addEventListener('scroll', scheduleSync);
+    vv.addEventListener('scroll', scheduleSync, {passive: true});
     window.addEventListener('resize', scheduleSync);
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);

@@ -1,4 +1,5 @@
 import type {RealtimeChannel} from '@supabase/supabase-js';
+import {createDebouncedStorageWriter} from './debouncedStorage';
 import {supabase} from './supabase';
 
 export const db = {kind: 'supabase-store'} as const;
@@ -411,7 +412,7 @@ const ALL_USER_COLLECTIONS = [
   'forexPositions',
 ] as const;
 const ALL_SPACE_COLLECTIONS = ['accounts', 'transactions', 'recurringItems', 'goals'] as const;
-let cacheSaveTimer: number | null = null;
+const localCacheWriter = createDebouncedStorageWriter({delayMs: 750});
 
 interface ActiveListener {
   id: number;
@@ -566,10 +567,7 @@ export function resetStoreCache(options?: {clearLocalStorage?: boolean}): void {
   storeCache.collections.clear();
   localWriteUntil.clear();
   hydratedWorkspaceUids.clear();
-  if (cacheSaveTimer !== null && typeof window !== 'undefined') {
-    window.clearTimeout(cacheSaveTimer);
-    cacheSaveTimer = null;
-  }
+  localCacheWriter.cancel();
   if (options?.clearLocalStorage) {
     clearLocalWorkspaceCache();
   }
@@ -582,32 +580,26 @@ export function resetStoreCache(options?: {clearLocalStorage?: boolean}): void {
 
 function scheduleLocalCacheSave(uid: string): void {
   if (typeof window === 'undefined' || !uid) return;
-  if (cacheSaveTimer !== null) window.clearTimeout(cacheSaveTimer);
-  cacheSaveTimer = window.setTimeout(() => {
-    cacheSaveTimer = null;
-    try {
-      const profileDoc = storeCache.docs.get(`users/${uid}`) ?? null;
-      const collections: Record<string, Record<string, Record<string, unknown>>> = {};
-      for (const col of ALL_USER_COLLECTIONS) {
-        const colPath = `users/${uid}/${col}`;
-        const map = storeCache.collections.get(colPath);
-        if (map) {
-          collections[col] = Object.fromEntries(map.entries());
-        }
+  localCacheWriter.schedule(`${WS_CACHE_PREFIX}${uid}`, () => {
+    const profileDoc = storeCache.docs.get(`users/${uid}`) ?? null;
+    const collections: Record<string, Record<string, Record<string, unknown>>> = {};
+    for (const col of ALL_USER_COLLECTIONS) {
+      const colPath = `users/${uid}/${col}`;
+      const map = storeCache.collections.get(colPath);
+      if (map) {
+        collections[col] = Object.fromEntries(map.entries());
       }
-      const spacesMap = storeCache.collections.get('spaces');
-      const payload = {
-        v: 1,
-        savedAt: Date.now(),
-        profile: profileDoc,
-        collections,
-        spaces: spacesMap ? Object.fromEntries(spacesMap.entries()) : undefined,
-      };
-      window.localStorage.setItem(`${WS_CACHE_PREFIX}${uid}`, JSON.stringify(payload));
-    } catch {
-      // Ignore quota exceeded / private browsing errors
     }
-  }, 500);
+    const spacesMap = storeCache.collections.get('spaces');
+    const payload = {
+      v: 1,
+      savedAt: Date.now(),
+      profile: profileDoc,
+      collections,
+      spaces: spacesMap ? Object.fromEntries(spacesMap.entries()) : undefined,
+    };
+    return JSON.stringify(payload);
+  });
 }
 
 /**
