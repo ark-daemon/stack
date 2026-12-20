@@ -431,8 +431,8 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
               ? 'px-3 py-2'
               : 'px-3 py-2.5'
             : isCompact
-              ? 'px-2.5 py-2'
-              : 'px-2.5 sm:px-3 py-2.5'
+              ? 'px-2.5 py-1.5'
+              : 'px-2.5 sm:px-3 py-2'
         }`}
       >
         <div className="flex items-center justify-between gap-2.5 min-w-0">

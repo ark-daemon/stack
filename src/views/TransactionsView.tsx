@@ -29,7 +29,9 @@ import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {Tooltip} from '../components/Tooltip';
+import {TransactionDetailSheet} from '../components/TransactionDetailSheet';
 import {TransactionRow} from '../components/TransactionRow';
+import {isSupabaseConfigured} from '../lib/supabase';
 import {
   useFinanceActions,
   useFinanceAuth,
@@ -211,7 +213,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   initialSearchQuery,
   onConsumedInitialSearch,
 }) => {
-  const {user} = useFinanceAuth();
+  const {user, isPublicDemo} = useFinanceAuth();
   const {currency, dateFormat, togetherSpace, spaceMembers, fxRates} = useFinanceUI();
   const {transactions, accounts, creditCards, categories, categoryGroups} = useFinanceLedger();
   const {privacyMode} = usePrivacyMode();
@@ -287,6 +289,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const rowMenuAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TX_PAGE_SIZE);
   const [txModalMounted, setTxModalMounted] = useState(false);
+  const [viewingTx, setViewingTx] = useState<Transaction | null>(null);
 
   // Persist active filter choices across tab switches within the session
   useEffect(() => {
@@ -462,6 +465,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         if (toAcc.institution) parts.push(toAcc.institution);
       }
       if (t.note) parts.push(t.note);
+      if (t.paymentMethod) parts.push(t.paymentMethod);
       if (t.tags && t.tags.length > 0) {
         for (const tag of t.tags) parts.push(`#${tag}`, tag);
       }
@@ -1268,7 +1272,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         swipeDisabled={!isOwned}
         onSwipeEdit={handleRowSelectOrEdit}
         onSwipeDelete={handleRowSwipeDelete}
-        onSelect={handleRowSelectOrEdit}
+        onSelect={setViewingTx}
         onActionClick={handleRowActionClick}
         actionAriaLabel={`More actions for ${tx.merchant}`}
         actionHasMenu
@@ -2484,6 +2488,37 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         )}
       </FloatingPopover>
+
+      {/* Read-Only Transaction Overview Sheet */}
+      <TransactionDetailSheet
+        open={Boolean(viewingTx)}
+        tx={viewingTx}
+        category={viewingTx ? categoryMap.get(viewingTx.categoryId) : undefined}
+        account={viewingTx?.accountId ? fullAccountMap.get(viewingTx.accountId) : undefined}
+        toAccount={viewingTx?.toAccountId ? fullAccountMap.get(viewingTx.toAccountId) : undefined}
+        cashbackAccount={
+          viewingTx?.cashbackAccountId ? fullAccountMap.get(viewingTx.cashbackAccountId) : undefined
+        }
+        currency={currency}
+        privacyMode={privacyMode}
+        useSupabaseReceipts={Boolean(user && !isPublicDemo && isSupabaseConfigured)}
+        togetherSpaceName={togetherSpace?.name}
+        isReadOnly={Boolean(viewingTx && user && viewingTx.ownerId !== user.uid)}
+        onClose={() => setViewingTx(null)}
+        onEdit={(target) => {
+          setViewingTx(null);
+          handleRowSelectOrEdit(target);
+        }}
+        onDuplicate={(target) => {
+          setViewingTx(null);
+          void handleQuickDuplicate(target);
+        }}
+        onDelete={(target) => {
+          setViewingTx(null);
+          void handleQuickDelete(target);
+        }}
+        onViewReceipt={onViewReceipt}
+      />
 
       {/* Unified Entry Composer in Edit Mode */}
       {(txModalMounted || txModalOpen) && (

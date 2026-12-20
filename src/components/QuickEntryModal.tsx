@@ -18,7 +18,6 @@ import {
   Play,
   Plus,
   Repeat,
-  Search,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -31,12 +30,15 @@ import {
 } from './icons';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {AccountLogo} from './AccountLogo';
+import {AccountPickerSheet} from './AccountPickerSheet';
 import {CategoryIcon} from './CategoryIcon';
+import {CategoryPickerSheet} from './CategoryPickerSheet';
 import {StakdMark} from './StakdMark';
 import {CurrencyFlag} from './CurrencyFlag';
 import {CurrencyPickerPopover} from './CurrencyPicker';
 import {DatePicker} from './DatePicker';
 import {FloatingPopover} from './FloatingPopover';
+import {TimePicker} from './TimePicker';
 import {InlineFormError} from './InlineFormError';
 import {ReceiptLightbox, type ReceiptLightboxTarget} from './ReceiptLightbox';
 import {readBreakUiModeFromUrl} from '../lib/breakUiFixtures';
@@ -69,21 +71,19 @@ import {
 import {resolveCategoryForBucket} from '../lib/autoCategorize';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {
-  advanceDateByCadence,
   formatCurrency,
-  formatLongDate,
-  formatShortDate,
-  formatTimeLabel,
   getCurrentTimeHHMM,
   getTodayISO,
   shiftIsoDate,
 } from '../lib/format';
+import {buildRecurringSchedulePreview} from '../lib/recurring';
 import {convertAmount, getPairRate} from '../lib/fx';
 import {buildHistoricalFxSnapshot, type FxRateSource} from '../lib/ledgerEngine';
 import {addMoney, roundMoney} from '../lib/moneyMath';
 import {
   DEFAULT_WORK_HOURS_PER_MONTH,
   formatHoursOfWork,
+  isExcludedFromCashflow,
   resolveEffectiveHourlyRate,
 } from '../lib/financeMetrics';
 import {hapticDismiss, hapticError, hapticSuccess, hapticTap, triggerHaptic} from '../lib/haptics';
@@ -96,7 +96,6 @@ import {
   buildAccountOptions,
   evaluateAmountExpression,
   parseQuickEntry,
-  type QuickEntryAccountOption,
 } from '../lib/quickEntry';
 import {useFluidSheet} from '../lib/triggerOrigin';
 import {
@@ -104,8 +103,6 @@ import {
   CATEGORY_COLOR_META,
   CURRENCIES,
   LIMITS,
-  RECURRING_CADENCE_META,
-  type BudgetCategory,
   type CurrencyCode,
   type RecurringCadence,
   type RecurringEndCondition,
@@ -170,9 +167,16 @@ const MATH_STRIP_TOKENS: {label: string; token: string; ariaLabel: string}[] = [
   {label: '00', token: '00', ariaLabel: 'Double zero'},
 ];
 
-const CADENCE_KEYS = Object.keys(RECURRING_CADENCE_META) as RecurringCadence[];
+const REPEAT_CADENCE_CHIPS: {id: RecurringCadence; label: string}[] = [
+  {id: 'daily', label: 'Daily'},
+  {id: 'weekly', label: 'Weekly'},
+  {id: 'biweekly', label: 'Bi-weekly'},
+  {id: 'monthly', label: 'Monthly'},
+  {id: 'quarterly', label: 'Quarterly'},
+  {id: 'yearly', label: 'Yearly'},
+];
 
-type ActivePopover = 'space' | 'tags' | 'currency' | 'category' | 'account' | 'toAccount' | 'cadence' | null;
+type ActivePopover = 'space' | 'tags' | 'currency' | 'category' | 'account' | 'toAccount' | null;
 
 const PAYMENT_METHOD_CHIPS: {id: 'qr' | 'card' | 'transfer'; label: string}[] = [
   {id: 'qr', label: 'QR'},
@@ -389,10 +393,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const [recurringEndDate, setRecurringEndDate] = useState('');
   const [recurringMaxPayments, setRecurringMaxPayments] = useState('12');
   const [recurringMaxTotal, setRecurringMaxTotal] = useState('');
-  const [showInlineNewCat, setShowInlineNewCat] = useState(false);
-  const [inlineCatName, setInlineCatName] = useState('');
-  const [inlineCatGroupId, setInlineCatGroupId] = useState('');
-  const [creatingInlineCat, setCreatingInlineCat] = useState(false);
+
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
   const [scope, setScope] = useState<'mine' | 'together'>(() =>
     defaultScope === 'together' && togetherSpace ? 'together' : 'mine'
@@ -461,8 +462,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
       window.removeEventListener('resize', scheduleSync);
     };
   }, [open]);
-  const [categorySearch, setCategorySearch] = useState('');
-  const [accountSearch, setAccountSearch] = useState('');
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [justSaved, setJustSaved] = useState(false);
@@ -483,9 +483,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const accountBtnRef = useRef<HTMLButtonElement>(null);
   const toAccountBtnRef = useRef<HTMLButtonElement>(null);
-  const cadenceBtnRef = useRef<HTMLButtonElement>(null);
-  const categorySearchRef = useRef<HTMLInputElement>(null);
-  const accountSearchRef = useRef<HTMLInputElement>(null);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const lastParsedCurrencyRef = useRef<CurrencyCode | null>(null);
 
@@ -639,16 +636,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   }, [open, onClose, activePopover]);
 
   useEffect(() => {
-    if (activePopover === 'category') {
-      setCategorySearch('');
-      const t = window.setTimeout(() => categorySearchRef.current?.focus(), 35);
-      return () => window.clearTimeout(t);
-    }
-    if (activePopover === 'account' || activePopover === 'toAccount') {
-      setAccountSearch('');
-      const t = window.setTimeout(() => accountSearchRef.current?.focus(), 35);
-      return () => window.clearTimeout(t);
-    }
     if (activePopover === 'tags') {
       setNewTagInput('');
       const t = window.setTimeout(() => tagInputRef.current?.focus(), 35);
@@ -995,72 +982,18 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     return accounts[0] ?? null;
   }, [computedCashback, cashbackAccountId, effectiveFromAccount, accounts]);
 
-  const groupedCategories = useMemo(() => {
-    const q = categorySearch.trim().toLowerCase();
-    const sortCats = (cats: BudgetCategory[]) =>
-      [...cats].sort(
-        (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || a.name.localeCompare(b.name)
-      );
-    const orderedGroups = [...categoryGroups].sort(
-      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
-    );
-    const prioritizedGroups =
-      effectiveType === 'income'
-        ? [
-            ...orderedGroups.filter((g) => g.groupType === 'income'),
-            ...orderedGroups.filter((g) => g.groupType !== 'income'),
-          ]
-        : [
-            ...orderedGroups.filter((g) => g.groupType !== 'income'),
-            ...orderedGroups.filter((g) => g.groupType === 'income'),
-          ];
-
-    const pool = (
-      effectiveType === 'income'
-        ? [...incomeCategories, ...expenseCategories]
-        : [...expenseCategories, ...incomeCategories]
-    ).filter((c) => !q || c.name.toLowerCase().includes(q));
-
-    const result: {label: string; items: BudgetCategory[]}[] = [];
-    const placedIds = new Set<string>();
-
-    for (const grp of prioritizedGroups) {
-      const items = sortCats(pool.filter((c) => c.groupId === grp.id));
-      if (items.length === 0) continue;
-      items.forEach((c) => placedIds.add(c.id));
-      result.push({label: grp.name, items});
+  const monthlySpendByCategory = useMemo(() => {
+    const monthPrefix = getTodayISO().slice(0, 7);
+    const totals = new Map<string, number>();
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || !tx.categoryId) continue;
+      if (isExcludedFromCashflow(tx)) continue;
+      if (!tx.date.startsWith(monthPrefix)) continue;
+      const inBase = convertAmount(tx.amount, tx.currency ?? currency, currency, fxRates);
+      totals.set(tx.categoryId, addMoney(totals.get(tx.categoryId) ?? 0, inBase));
     }
-
-    const ungrouped = sortCats(pool.filter((c) => !placedIds.has(c.id)));
-    if (ungrouped.length > 0) {
-      result.push({
-        label: effectiveType === 'income' ? 'Income' : 'Other Categories',
-        items: ungrouped,
-      });
-    }
-    return result;
-  }, [categorySearch, effectiveType, expenseCategories, incomeCategories, categoryGroups]);
-
-  const groupedAccounts = useMemo(() => {
-    const q = accountSearch.trim().toLowerCase();
-    const base =
-      activePopover === 'toAccount'
-        ? allAccountOptions.filter((a) => a.id !== effectiveFromAccount?.id)
-        : allAccountOptions;
-    const filtered = base.filter(
-      (a) =>
-        !q ||
-        a.name.toLowerCase().includes(q) ||
-        a.institution.toLowerCase().includes(q) ||
-        a.currency.toLowerCase().includes(q) ||
-        (a.isCreditCard && 'credit card'.includes(q))
-    );
-    return {
-      personal: filtered.filter((a) => !a.isCreditCard && a.scope !== 'together'),
-      shared: filtered.filter((a) => !a.isCreditCard && a.scope === 'together'),
-      cards: filtered.filter((a) => a.isCreditCard),
-    };
-  }, [allAccountOptions, accountSearch, activePopover, effectiveFromAccount]);
+    return totals;
+  }, [transactions, currency, fxRates]);
 
   const hasActiveReceipt = Boolean(stagedReceipt || (existingReceipt && !receiptRemoved));
 
@@ -1229,10 +1162,18 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const toCurrencyMeta = effectiveToAccount
     ? CURRENCIES.find((c) => c.code === effectiveToAccount.currency)
     : undefined;
-  const nextRecurringDate = useMemo(
-    () => advanceDateByCadence(effectiveDate, cadence),
-    [effectiveDate, cadence]
+  const recurringPreview = useMemo(
+    () =>
+      buildRecurringSchedulePreview({
+        startDate: effectiveDate,
+        cadence,
+        endCondition: recurringEndCond,
+        endDate: recurringEndDate || undefined,
+        maxPayments: parseInt(recurringMaxPayments, 10) || undefined,
+      }),
+    [effectiveDate, cadence, recurringEndCond, recurringEndDate, recurringMaxPayments]
   );
+  const nextRecurringDate = recurringPreview.nextDateISO;
 
   const togglePopover = (target: Exclude<ActivePopover, null>) => {
     triggerHaptic('selection');
@@ -1374,30 +1315,22 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     setToAccountIdOverride(effectiveFromAccount.id);
   };
 
-  const handleCreateInlineCategory = async () => {
-    const clean = inlineCatName.trim();
-    if (!clean || creatingInlineCat) return;
-    setCreatingInlineCat(true);
-    try {
-      const targetType = effectiveType === 'income' ? 'income' : 'expense';
-      const created = await saveCategory({
-        name: clean,
-        monthlyLimit: 0,
-        icon: targetType === 'income' ? 'briefcase' : 'sparkles',
-        color: targetType === 'income' ? 'sage' : 'indigo',
-        categoryType: targetType,
-        groupId: inlineCatGroupId || undefined,
-      });
-      if (created?.id) {
-        setCategoryIdOverride(created.id);
-      }
-      setInlineCatName('');
-      setShowInlineNewCat(false);
-      setActivePopover(null);
-      toast.success(`Added category "${clean}"`);
-    } finally {
-      setCreatingInlineCat(false);
+  const handleCreateCategoryFromSheet = async (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const targetType = effectiveType === 'income' ? 'income' : 'expense';
+    const created = await saveCategory({
+      name: clean,
+      monthlyLimit: 0,
+      icon: targetType === 'income' ? 'briefcase' : 'sparkles',
+      color: targetType === 'income' ? 'sage' : 'indigo',
+      categoryType: targetType,
+    });
+    if (created?.id) {
+      setCategoryIdOverride(created.id);
     }
+    setActivePopover(null);
+    toast.success(`Added category "${clean}"`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1655,7 +1588,6 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
   const todayISO = getTodayISO();
   const yesterdayISO = shiftIsoDate(todayISO, -1);
-  const dateDisplayLabel = formatShortDate(effectiveDate);
 
   const placeholderText =
     effectiveType === 'income'
@@ -1688,53 +1620,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
   const activeSpaceLabel =
     scope === 'together' && togetherSpace ? togetherSpace.name : 'Private';
 
-  const renderAccountRow = (
-    opt: QuickEntryAccountOption,
-    selected: boolean,
-    onPick: () => void
-  ) => {
-    const info = accountBalanceById.get(opt.id);
-    return (
-      <button
-        key={opt.id}
-        type="button"
-        onClick={onPick}
-        className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
-          selected
-            ? 'bg-accent text-brand-ink'
-            : 'hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E] text-[#111820] dark:text-[#F1F5F9]'
-        }`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <AccountLogo
-            name={opt.name}
-            institution={opt.institution}
-            preset={opt.preset}
-            accountType={opt.accountType}
-            isCreditCard={opt.isCreditCard}
-            color={opt.color}
-            size="sm"
-            className="h-8 w-8 rounded-xl"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold truncate">{opt.name}</p>
-            <p className="text-[10px] text-[#738291] dark:text-[#8A99A8] truncate">
-              {opt.institution || opt.currency}
-              {opt.isCreditCard ? ' · Credit Card' : ''}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {info && (
-            <span className="text-xs font-semibold tabular-nums text-[#4E5D6C] dark:text-[#B8B3D2]">
-              {formatCurrency(info.balance, info.currency, {masked: privacyMode})}
-            </span>
-          )}
-          {selected && <Check className="h-3.5 w-3.5 text-brand-ink shrink-0" />}
-        </div>
-      </button>
-    );
-  };
+
 
   const mobileBackdropViewportStyle =
     mobileViewport && mobileViewport.height > 0
@@ -1779,7 +1665,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         <div
           {...dragHandlers}
           data-sheet-handle
-          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-3.5 pb-2.5 border-b border-[#111820]/[0.06] dark:border-[var(--border-subtle)] space-y-2 bg-white dark:bg-[var(--surface-card)] ${
+          className={`shrink-0 select-none touch-none sm:touch-auto px-4 sm:px-5 pt-2 sm:pt-3.5 pb-2 space-y-2 bg-white dark:bg-[var(--surface-card)] ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab sm:cursor-default'
           }`}
         >
@@ -2523,31 +2409,13 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     className="w-full"
                   />
                 </div>
-                <div
-                  data-qe-time-pill
-                  className={`relative min-w-0 w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-left text-sm overflow-hidden transition focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 ${
-                    isReadOnlyMemberTx
-                      ? 'opacity-60'
-                      : 'hover:border-[#C5C0DA] dark:hover:border-[#383354]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0 truncate">
-                    <Clock className="h-4 w-4 shrink-0 text-brand-ink" />
-                    <span
-                      data-qe-time-display
-                      className="truncate font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9]"
-                    >
-                      {formatTimeLabel(timeInput) || timeInput || '12:00 PM'}
-                    </span>
-                  </span>
-                  <input
-                    id="qe-native-time"
-                    type="time"
-                    aria-label="Time"
-                    disabled={isReadOnlyMemberTx}
+                <div className="min-w-0">
+                  <TimePicker
                     value={timeInput}
-                    onChange={(e) => setTimeInput(e.target.value)}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                    onChange={setTimeInput}
+                    disabled={isReadOnlyMemberTx}
+                    align="right"
+                    className="w-full"
                   />
                 </div>
               </div>
@@ -2757,35 +2625,34 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                     transition={{duration: 0.14, ease: MOTION_EASINGS.easeOut}}
                   >
                     <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC]/75 dark:bg-[var(--surface-input)]/80 p-3 space-y-2.5 overflow-x-hidden">
-                      {/* Compact Receipt / Photo attachment row (max 1 photo, compressed client-side) */}
+                      {/* Receipt / Photo attachment row (max 1 photo, compressed client-side) */}
                       <div data-qe-receipt-section className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
-                            Receipt / Photo <span className="opacity-65">(optional · max 1)</span>
-                          </span>
-                          {!hasActiveReceipt && !receiptCompressing && (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                data-qe-receipt-choose-btn
-                                onClick={() => galleryFileInputRef.current?.click()}
-                                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
-                              >
-                                <ImageIcon className="h-3.5 w-3.5 text-brand-ink" />
-                                <span>Choose photo</span>
-                              </button>
-                              <button
-                                type="button"
-                                data-qe-receipt-camera-btn
-                                onClick={() => cameraFileInputRef.current?.click()}
-                                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors"
-                              >
-                                <Camera className="h-3.5 w-3.5 text-brand-ink" />
-                                <span>Camera</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                        <span className="block text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                          Receipt / Photo
+                        </span>
+                        {!hasActiveReceipt && !receiptCompressing && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              data-qe-receipt-camera-btn
+                              aria-label="Take photo"
+                              title="Take photo"
+                              onClick={() => cameraFileInputRef.current?.click()}
+                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-brand-ink hover:border-brand-ink/40 transition-colors"
+                            >
+                              <Camera className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              data-qe-receipt-choose-btn
+                              onClick={() => galleryFileInputRef.current?.click()}
+                              className="inline-flex flex-1 h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] hover:border-brand-ink/40 transition-colors whitespace-nowrap"
+                            >
+                              <ImageIcon className="h-4 w-4 shrink-0 text-brand-ink" />
+                              <span>Choose photo</span>
+                            </button>
+                          </div>
+                        )}
 
                         <input
                           ref={galleryFileInputRef}
@@ -2897,33 +2764,38 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
 
                       {/* Optional Payment Method micro-chips (QR · Card · Transfer) tucked right above Cashback */}
                       {effectiveType === 'expense' && (
-                        <div className="flex items-center justify-between gap-2" data-qe-payment-method>
-                          <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
-                            Payment Method <span className="opacity-65">(optional)</span>
-                          </span>
-                          <div className="inline-flex items-center gap-1">
-                            {PAYMENT_METHOD_CHIPS.map((pm) => {
-                              const active = paymentMethod === pm.id;
-                              return (
-                                <button
-                                  key={pm.id}
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() => {
-                                    triggerHaptic('selection');
-                                    setPaymentMethod((prev) => (prev === pm.id ? null : pm.id));
-                                  }}
-                                  className={`h-6.5 rounded-lg border px-2 text-[11px] font-semibold transition ${
-                                    active
-                                      ? 'border-brand-ink bg-accent text-brand-ink'
-                                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#514E66] dark:text-[#B3B3B8]'
-                                  }`}
-                                >
-                                  {pm.label}
-                                </button>
-                              );
-                            })}
+                        <div className="space-y-1" data-qe-payment-method>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-[#4E5D6C] dark:text-[#9A9AA3]">
+                              Payment Method <span className="opacity-65">(optional)</span>
+                            </span>
+                            <div className="inline-flex items-center gap-1">
+                              {PAYMENT_METHOD_CHIPS.map((pm) => {
+                                const active = paymentMethod === pm.id;
+                                return (
+                                  <button
+                                    key={pm.id}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => {
+                                      triggerHaptic('selection');
+                                      setPaymentMethod((prev) => (prev === pm.id ? null : pm.id));
+                                    }}
+                                    className={`h-6.5 rounded-lg border px-2 text-[11px] font-semibold transition ${
+                                      active
+                                        ? 'border-brand-ink bg-accent text-brand-ink'
+                                        : 'border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#514E66] dark:text-[#B3B3B8]'
+                                    }`}
+                                  >
+                                    {pm.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
+                          <p className="text-[10px] text-[#738291] dark:text-[#8E8F94] leading-snug">
+                            Optional label for how you paid—doesn&apos;t affect balances.
+                          </p>
                         </div>
                       )}
 
@@ -3028,7 +2900,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#34364A] dark:text-[#D1D1D6]"
                               >
                                 <Repeat className="h-3.5 w-3.5 text-brand-ink" />
-                                <span>Repeat</span>
+                                <span>Repeat this entry</span>
                                 <span
                                   aria-hidden="true"
                                   className={`relative inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
@@ -3048,6 +2920,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               type="button"
                               role="switch"
                               aria-checked={keepOpenAfterSave}
+                              title="Save and stay open to log the next entry"
+                              aria-label="Add another — save and stay open to log the next entry"
                               onClick={() => {
                                 triggerHaptic('selection');
                                 setKeepOpenAfterSave((v) => !v);
@@ -3073,6 +2947,8 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                           {effectiveType === 'expense' && (
                             <button
                               type="button"
+                              title="See amounts as hours of work based on your income"
+                              aria-label="Work hrs — see amounts as hours of work based on your income"
                               onClick={() => setShowHoursSetup((v) => !v)}
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-ink hover:underline"
                             >
@@ -3084,58 +2960,92 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       )}
 
                       {isRecurring && effectiveType !== 'transfer' && (
-                        <div className="space-y-2 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <button
-                              ref={cadenceBtnRef}
-                              type="button"
-                              onClick={() => togglePopover('cadence')}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
-                            >
-                              <span>{RECURRING_CADENCE_META[cadence].label}</span>
-                              <ChevronDown className="h-3 w-3 opacity-70" />
-                            </button>
-
-                            <div className="inline-flex rounded-lg surface-recessed p-0.5 text-[11px] font-medium">
-                              {(['manual', 'auto'] as const).map((h) => (
+                        <div
+                          data-qe-recurring-card
+                          className="space-y-2.5 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] p-3"
+                        >
+                          <div className="space-y-1.5">
+                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8E8F94]">
+                              How often
+                            </span>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {REPEAT_CADENCE_CHIPS.map((opt) => (
                                 <button
-                                  key={h}
+                                  key={opt.id}
                                   type="button"
-                                  onClick={() => setRecurringHandling(h)}
-                                  className={`rounded-md px-2 py-1 ${
-                                    recurringHandling === h
-                                      ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink font-semibold'
-                                      : 'text-[#738291]'
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setCadence(opt.id);
+                                  }}
+                                  className={`min-h-[34px] rounded-xl border px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                                    cadence === opt.id
+                                      ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
+                                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#B3B3B8] hover:border-brand-ink/40'
                                   }`}
                                 >
-                                  {h === 'manual' ? 'Manual' : 'Auto'}
+                                  {opt.label}
                                 </button>
                               ))}
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-4 gap-1">
-                            {(
-                              [
-                                {id: 'forever', label: 'Forever'},
-                                {id: 'until_date', label: 'Until'},
-                                {id: 'payments', label: 'Count'},
-                                {id: 'total', label: 'Total'},
-                              ] as const
-                            ).map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => setRecurringEndCond(opt.id)}
-                                className={`h-7 rounded-lg text-[11px] font-medium border transition ${
-                                  recurringEndCond === opt.id
-                                    ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                                    : 'border-[#E2E0EC] dark:border-white/[0.08] text-[#738291]'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
+                          <div className="space-y-1.5">
+                            <div className="grid grid-cols-2 gap-1 rounded-xl surface-recessed p-0.5 text-xs font-medium">
+                              {(['auto', 'manual'] as const).map((h) => (
+                                <button
+                                  key={h}
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setRecurringHandling(h);
+                                  }}
+                                  className={`min-h-[32px] rounded-lg px-2.5 transition-colors whitespace-nowrap ${
+                                    recurringHandling === h
+                                      ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink font-semibold'
+                                      : 'text-[#738291] dark:text-[#8E8F94]'
+                                  }`}
+                                >
+                                  {h === 'auto' ? 'Auto log' : 'Mark manually'}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] leading-snug">
+                              {recurringHandling === 'auto'
+                                ? 'Stakd logs and deducts this automatically on the due date.'
+                                : 'Stakd reminds you on the due date so you can mark it paid.'}
+                            </p>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8E8F94]">
+                              Ends
+                            </span>
+                            <div className="grid grid-cols-4 gap-1">
+                              {(
+                                [
+                                  {id: 'forever', label: 'Forever'},
+                                  {id: 'until_date', label: 'Until date'},
+                                  {id: 'payments', label: 'Payments'},
+                                  {id: 'total', label: 'Total'},
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic('selection');
+                                    setRecurringEndCond(opt.id);
+                                  }}
+                                  className={`min-h-[32px] rounded-xl text-[11px] font-medium border transition-colors whitespace-nowrap px-1 ${
+                                    recurringEndCond === opt.id
+                                      ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
+                                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#738291] dark:text-[#8E8F94]'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
                           </div>
 
                           {recurringEndCond === 'until_date' && (
@@ -3153,7 +3063,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxPayments}
                               onChange={(e) => setRecurringMaxPayments(e.target.value)}
                               placeholder="Number of payments (e.g. 12)"
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
                             />
                           )}
                           {recurringEndCond === 'total' && (
@@ -3165,13 +3075,21 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                               value={recurringMaxTotal}
                               onChange={(e) => setRecurringMaxTotal(e.target.value)}
                               placeholder={`Stop after total (${effectiveCurrency})`}
-                              className="w-full min-h-[34px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
+                              className="w-full min-h-[36px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs tabular-nums"
                             />
                           )}
 
-                          <p className="text-[11px] text-[#738291]">
-                            Next due {formatLongDate(nextRecurringDate)}
-                          </p>
+                          <div
+                            data-qe-schedule-preview
+                            className="rounded-xl border border-[#E2E0EC] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2 space-y-0.5"
+                          >
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-ink">
+                              Schedule preview
+                            </p>
+                            <p className="text-[11px] text-[#4E5D6C] dark:text-[#B3B3B8] leading-snug">
+                              {recurringPreview.summary}
+                            </p>
+                          </div>
                         </div>
                       )}
 
@@ -3273,7 +3191,31 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
             }`}
           >
             <div className="flex items-center gap-2">
-              {effectiveType !== 'transfer' && (
+              {effectiveType === 'transfer' ? (
+                <button
+                  ref={accountBtnRef}
+                  type="button"
+                  data-qe-account-btn
+                  disabled={isReadOnlyMemberTx}
+                  onClick={() => togglePopover('account')}
+                  aria-expanded={activePopover === 'account'}
+                  aria-label={
+                    effectiveFromAccount && effectiveToAccount
+                      ? `Transfer from ${effectiveFromAccount.name} to ${effectiveToAccount.name}`
+                      : 'Select transfer account'
+                  }
+                  className={`min-h-[46px] max-w-[46%] sm:max-w-[44%] shrink-0 flex items-center gap-1.5 rounded-2xl border px-2.5 text-left transition ${
+                    activePopover === 'account'
+                      ? 'border-brand-ink bg-accent/60 ring-2 ring-brand-ink/15'
+                      : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] hover:border-brand-ink/40'
+                  }`}
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-brand-ink shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                    {effectiveFromAccount?.name ?? 'From'} → {effectiveToAccount?.name ?? 'To'}
+                  </span>
+                </button>
+              ) : (
                 <button
                   ref={accountBtnRef}
                   type="button"
@@ -3526,226 +3468,51 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
         showDollarDisambiguation={parsed.currencyAmbiguous}
       />
 
-      {/* 2-Level Grouped Category Popover */}
-      <FloatingPopover
+      {/* Searchable Select Category Sheet */}
+      <CategoryPickerSheet
         open={activePopover === 'category'}
-        anchorRef={categoryBtnRef}
+        effectiveType={effectiveType}
+        categories={categories}
+        expenseCategories={expenseCategories}
+        incomeCategories={incomeCategories}
+        categoryGroups={categoryGroups}
+        selectedCategoryId={effectiveCategory?.id}
+        monthlySpendByCategory={monthlySpendByCategory}
+        currency={currency}
+        privacyMode={privacyMode}
+        onSelect={(catId) => {
+          setCategoryIdOverride(catId);
+          setActivePopover(null);
+        }}
+        onCreateCategory={handleCreateCategoryFromSheet}
         onClose={() => setActivePopover(null)}
-        align="left"
-        minWidth={280}
-        maxWidth={340}
-        className="p-2.5 space-y-2.5"
-      >
-        <div className="shrink-0 flex items-center gap-2 rounded-[12px] border border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-2.5 py-1.5">
-          <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
-          <input
-            ref={categorySearchRef}
-            type="text"
-            enterKeyHint="search"
-            autoCorrect="off"
-            value={categorySearch}
-            onChange={(e) => setCategorySearch(e.target.value)}
-            placeholder="Search categories…"
-            className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
-          />
-        </div>
+      />
 
-        <div className="flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-100px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
-          {groupedCategories.map((section) => (
-            <div key={section.label} className="space-y-1.5">
-              <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8A99A8]">
-                {section.label}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {section.items.map((cat) => {
-                  const active = effectiveCategory?.id === cat.id;
-                  const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('selection');
-                        setCategoryIdOverride(cat.id);
-                        setActivePopover(null);
-                      }}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
-                        active
-                          ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
-                          : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#111820] dark:text-[#F1F5F9] hover:border-brand-ink/40'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-md ${tone.bg} ${tone.text}`}
-                      >
-                        <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="truncate max-w-[130px]">{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Inline quick-create category */}
-        <div className="pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
-          {showInlineNewCat ? (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                maxLength={LIMITS.CATEGORY_NAME_MAX}
-                value={inlineCatName}
-                onChange={(e) => setInlineCatName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleCreateInlineCategory();
-                  }
-                }}
-                placeholder="New category name"
-                className="flex-1 min-h-[32px] rounded-lg border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-2.5 text-xs focus:border-brand-ink focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={!inlineCatName.trim() || creatingInlineCat}
-                onClick={() => void handleCreateInlineCategory()}
-                className="h-8 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-45"
-              >
-                Add
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowInlineNewCat(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline px-1"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>New category</span>
-            </button>
-          )}
-        </div>
-      </FloatingPopover>
-
-      {/* Account / From / To Selector Popover with Bank/Wallet Logos & Balances */}
-      <FloatingPopover
+      {/* 2-Column Select Account Sheet */}
+      <AccountPickerSheet
         open={activePopover === 'account' || activePopover === 'toAccount'}
-        anchorRef={activePopover === 'toAccount' ? toAccountBtnRef : accountBtnRef}
+        title={activePopover === 'toAccount' ? 'Select destination account' : 'Select account'}
+        subtitle={
+          activePopover === 'toAccount'
+            ? 'Choose where the money is going.'
+            : 'Choose which wallet or card to use.'
+        }
+        options={allAccountOptions}
+        selectedId={
+          activePopover === 'toAccount'
+            ? effectiveToAccount?.id
+            : effectiveFromAccount?.id
+        }
+        excludeId={activePopover === 'toAccount' ? effectiveFromAccount?.id : null}
+        balanceById={accountBalanceById}
+        privacyMode={privacyMode}
+        onSelect={(optId) => {
+          if (activePopover === 'toAccount') setToAccountIdOverride(optId);
+          else setAccountIdOverride(optId);
+          setActivePopover(null);
+        }}
         onClose={() => setActivePopover(null)}
-        align="right"
-        minWidth={280}
-        maxWidth={340}
-        className="p-2.5 space-y-2"
-      >
-        <div className="shrink-0 flex items-center gap-2 rounded-[12px] border border-[#E2E0EC] dark:border-[var(--border-subtle)] bg-[#F8F7FC] dark:bg-[var(--surface-recessed)] px-2.5 py-1.5">
-          <Search className="h-3.5 w-3.5 shrink-0 text-[#738291]" />
-          <input
-            ref={accountSearchRef}
-            type="text"
-            enterKeyHint="search"
-            autoCorrect="off"
-            value={accountSearch}
-            onChange={(e) => setAccountSearch(e.target.value)}
-            placeholder="Search bank, e-wallet, or card…"
-            className="focus-ring-none w-full bg-transparent text-xs text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:outline-none"
-          />
-        </div>
-
-        <div className="flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2 pr-0.5">
-          {groupedAccounts.personal.length > 0 && (
-            <div className="space-y-0.5">
-              <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
-                Personal Wallets
-              </p>
-              {groupedAccounts.personal.map((opt) =>
-                renderAccountRow(
-                  opt,
-                  (activePopover === 'toAccount' ? effectiveToAccount?.id : effectiveFromAccount?.id) === opt.id,
-                  () => {
-                    triggerHaptic('selection');
-                    if (activePopover === 'toAccount') setToAccountIdOverride(opt.id);
-                    else setAccountIdOverride(opt.id);
-                    setActivePopover(null);
-                  }
-                )
-              )}
-            </div>
-          )}
-
-          {groupedAccounts.shared.length > 0 && (
-            <div className="space-y-0.5">
-              <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
-                Shared Accounts
-              </p>
-              {groupedAccounts.shared.map((opt) =>
-                renderAccountRow(
-                  opt,
-                  (activePopover === 'toAccount' ? effectiveToAccount?.id : effectiveFromAccount?.id) === opt.id,
-                  () => {
-                    triggerHaptic('selection');
-                    if (activePopover === 'toAccount') setToAccountIdOverride(opt.id);
-                    else setAccountIdOverride(opt.id);
-                    setActivePopover(null);
-                  }
-                )
-              )}
-            </div>
-          )}
-
-          {groupedAccounts.cards.length > 0 && (
-            <div className="space-y-0.5">
-              <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-[#738291]">
-                Credit Cards
-              </p>
-              {groupedAccounts.cards.map((opt) =>
-                renderAccountRow(
-                  opt,
-                  (activePopover === 'toAccount' ? effectiveToAccount?.id : effectiveFromAccount?.id) === opt.id,
-                  () => {
-                    triggerHaptic('selection');
-                    if (activePopover === 'toAccount') setToAccountIdOverride(opt.id);
-                    else setAccountIdOverride(opt.id);
-                    setActivePopover(null);
-                  }
-                )
-              )}
-            </div>
-          )}
-        </div>
-      </FloatingPopover>
-
-      {/* Cadence Popover */}
-      <FloatingPopover
-        open={activePopover === 'cadence'}
-        anchorRef={cadenceBtnRef}
-        onClose={() => setActivePopover(null)}
-        align="left"
-        minWidth={180}
-        maxWidth={220}
-        className="p-1.5 space-y-0.5"
-      >
-        {CADENCE_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              setCadence(key);
-              setActivePopover(null);
-            }}
-            className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
-              cadence === key
-                ? 'bg-accent text-brand-ink font-semibold'
-                : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F7F6FC] dark:hover:bg-[#2A2B2E]'
-            }`}
-          >
-            <span>{RECURRING_CADENCE_META[key].label}</span>
-            {cadence === key && <Check className="h-3.5 w-3.5" />}
-          </button>
-        ))}
-      </FloatingPopover>
+      />
 
       <ReceiptLightbox
         target={receiptPreviewTarget}

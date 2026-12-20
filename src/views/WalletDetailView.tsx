@@ -16,12 +16,20 @@ import {AccountLogo} from '../components/AccountLogo';
 import {AccountModal} from '../components/AccountModal';
 import {MoneyText} from '../components/MoneyText';
 import {SheetModal} from '../components/SheetModal';
+import {TransactionDetailSheet} from '../components/TransactionDetailSheet';
 import {TransactionRow} from '../components/TransactionRow';
 import {WalletQrModal} from '../components/WalletQrModal';
 import {WalletStatisticsSheet} from '../components/WalletStatisticsSheet';
 import {useFinance} from '../context/FinanceContext';
+import {isSupabaseConfigured} from '../lib/supabase';
 import {toast} from 'sonner';
-import {formatCurrency, formatDayHeading, getTodayISO, shiftIsoDate} from '../lib/format';
+import {
+  formatCurrency,
+  formatDayHeading,
+  getCurrentTimeHHMM,
+  getTodayISO,
+  shiftIsoDate,
+} from '../lib/format';
 import {hapticSuccess, hapticTap, triggerHaptic} from '../lib/haptics';
 import {getWalletTransactions} from '../lib/walletStats';
 import type {Account, AccountType, Transaction} from '../types/finance';
@@ -54,6 +62,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
 }) => {
   const {
     user,
+    isPublicDemo,
     accounts,
     pockets,
     transactions,
@@ -66,6 +75,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
     spaceMembers,
     archiveAccount,
     deleteAccount,
+    saveTransaction,
     deleteTransaction,
     restoreTransaction,
   } = useFinance();
@@ -77,6 +87,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [spendableHelpOpen, setSpendableHelpOpen] = useState(false);
+  const [viewingTx, setViewingTx] = useState<Transaction | null>(null);
 
   // Horizontal swipe gesture tracking on the hero card carousel
   const swipeStartRef = useRef<{x: number; y: number} | null>(null);
@@ -137,6 +148,11 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
     [categories]
   );
 
+  const accountMap = useMemo(
+    () => new Map(accounts.map((a) => [a.id, a])),
+    [accounts]
+  );
+
   const handleWalletRowSwipeDelete = useCallback(
     (rowTx: Transaction) => {
       if (user && rowTx.ownerId !== user.uid) return;
@@ -165,6 +181,54 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
       onEditTransaction(rowTx);
     },
     [onEditTransaction]
+  );
+
+  const handleWalletRowDuplicate = useCallback(
+    (rowTx: Transaction) => {
+      triggerHaptic('selection');
+      void saveTransaction({
+        type: rowTx.type,
+        amount: rowTx.amount,
+        currency: rowTx.currency ?? currency,
+        categoryId: rowTx.categoryId,
+        categoryName: rowTx.categoryName,
+        merchant: rowTx.merchant,
+        note: rowTx.note,
+        date: getTodayISO(),
+        time: getCurrentTimeHHMM(),
+        accountId: rowTx.accountId,
+        accountName: rowTx.accountName,
+        toAccountId: rowTx.toAccountId,
+        toAccountName: rowTx.toAccountName,
+        toAmount: rowTx.toAmount,
+        toCurrency: rowTx.toCurrency,
+        transferFee: rowTx.transferFee,
+        fee: rowTx.fee,
+        cashback: rowTx.cashback,
+        cashbackAccountId: rowTx.cashbackAccountId,
+        cashbackAccountName: rowTx.cashbackAccountName,
+        tags: rowTx.tags,
+        scope: rowTx.scope ?? 'mine',
+      }).then((created) => {
+        hapticSuccess();
+        toast.success(`Duplicated "${rowTx.merchant}" for today`, {
+          duration: 5000,
+          ...(created
+            ? {
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    void deleteTransaction(created).then(() => {
+                      toast('Removed duplicate');
+                    });
+                  },
+                },
+              }
+            : {}),
+        });
+      });
+    },
+    [saveTransaction, deleteTransaction, currency]
   );
 
   const groupedTransactions = useMemo(() => {
@@ -544,8 +608,8 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                         key={tx.id}
                         tx={tx}
                         category={cat}
-                        account={tx.accountId ? accounts.find((a) => a.id === tx.accountId) : undefined}
-                        toAccount={tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : undefined}
+                        account={tx.accountId ? accountMap.get(tx.accountId) : undefined}
+                        toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
                         displayAccountName={tx.accountName}
                         displayToAccountName={tx.toAccountName}
                         displayCategoryName={tx.categoryName}
@@ -560,7 +624,7 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
                         swipeDisabled={!isOwnedTx}
                         onSwipeEdit={onEditTransaction}
                         onSwipeDelete={handleWalletRowSwipeDelete}
-                        onSelect={onEditTransaction}
+                        onSelect={setViewingTx}
                         onActionClick={handleWalletRowAction}
                         actionAriaLabel={`Edit ${tx.merchant}`}
                         onViewReceipt={onViewReceipt}
@@ -573,6 +637,37 @@ export const WalletDetailView: React.FC<WalletDetailViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Read-Only Transaction Overview Sheet */}
+      <TransactionDetailSheet
+        open={Boolean(viewingTx)}
+        tx={viewingTx}
+        category={viewingTx ? categoryMap.get(viewingTx.categoryId) : undefined}
+        account={viewingTx?.accountId ? accountMap.get(viewingTx.accountId) : undefined}
+        toAccount={viewingTx?.toAccountId ? accountMap.get(viewingTx.toAccountId) : undefined}
+        cashbackAccount={
+          viewingTx?.cashbackAccountId ? accountMap.get(viewingTx.cashbackAccountId) : undefined
+        }
+        currency={currency}
+        privacyMode={privacyMode}
+        useSupabaseReceipts={Boolean(user && !isPublicDemo && isSupabaseConfigured)}
+        togetherSpaceName={togetherSpace?.name}
+        isReadOnly={Boolean(viewingTx && user && viewingTx.ownerId !== user.uid)}
+        onClose={() => setViewingTx(null)}
+        onEdit={(target) => {
+          setViewingTx(null);
+          onEditTransaction(target);
+        }}
+        onDuplicate={(target) => {
+          setViewingTx(null);
+          handleWalletRowDuplicate(target);
+        }}
+        onDelete={(target) => {
+          setViewingTx(null);
+          handleWalletRowSwipeDelete(target);
+        }}
+        onViewReceipt={onViewReceipt}
+      />
 
       {/* Statistics Bottom Sheet */}
       <WalletStatisticsSheet

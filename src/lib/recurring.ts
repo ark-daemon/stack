@@ -1,6 +1,12 @@
-import {advanceDateByCadence, getTodayISO} from './format';
+import {advanceDateByCadence, formatLongDate, getTodayISO} from './format';
 import {computeNextPaydayDate, isExcludedFromCashflow} from './financeMetrics';
-import type {PaydaySchedule, RecurringItem, Transaction} from '../types/finance';
+import type {
+  PaydaySchedule,
+  RecurringCadence,
+  RecurringEndCondition,
+  RecurringItem,
+  Transaction,
+} from '../types/finance';
 
 /**
  * Checks whether a recurring schedule has satisfied its configured end condition.
@@ -311,4 +317,82 @@ export function buildAutoLogSummaryMessage(
     .join(', ');
   const extra = logged.length > 2 ? ` +${logged.length - 2} more` : '';
   return `Auto-logged ${logged.length} recurring items (${preview}${extra})`;
+}
+
+/**
+ * Advances a YYYY-MM-DD date by one cadence interval with month-end clamping
+ * (e.g. 2026-01-31 + monthly -> 2026-02-28; 2028-02-29 + yearly -> 2029-02-28).
+ */
+export function advanceDateByCadenceClamped(
+  isoDate: string,
+  cadence: RecurringCadence
+): string {
+  const parts = isoDate.split('-').map(Number);
+  const y = parts[0];
+  const m = parts[1];
+  const d = parts[2];
+  if (!y || !m || !d) return isoDate;
+
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const clampToMonth = (targetYear: number, targetMonthZeroIdx: number, desiredDay: number) => {
+    const normalized = new Date(targetYear, targetMonthZeroIdx, 1);
+    const ny = normalized.getFullYear();
+    const nmIdx = normalized.getMonth();
+    const daysInTargetMonth = new Date(ny, nmIdx + 1, 0).getDate();
+    const clampedDay = Math.min(desiredDay, daysInTargetMonth);
+    return `${ny}-${pad2(nmIdx + 1)}-${pad2(clampedDay)}`;
+  };
+
+  switch (cadence) {
+    case 'daily': {
+      const dt = new Date(y, m - 1, d + 1);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    case 'weekly': {
+      const dt = new Date(y, m - 1, d + 7);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    case 'biweekly': {
+      const dt = new Date(y, m - 1, d + 14);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    case 'twice_monthly': {
+      const dt = new Date(y, m - 1, d + 15);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    case 'monthly':
+      return clampToMonth(y, m - 1 + 1, d);
+    case 'quarterly':
+      return clampToMonth(y, m - 1 + 3, d);
+    case 'semiannual':
+      return clampToMonth(y, m - 1 + 6, d);
+    case 'yearly':
+      return clampToMonth(y + 1, m - 1, d);
+  }
+}
+
+/**
+ * Builds a plain-English recurring schedule preview sentence for the composer.
+ * Example: "Logged for Dec 20, 2026. Next entry appears on Jan 20, 2027."
+ */
+export function buildRecurringSchedulePreview(opts: {
+  startDate: string;
+  cadence: RecurringCadence;
+  endCondition?: RecurringEndCondition;
+  endDate?: string;
+  maxPayments?: number;
+}): {nextDateISO: string; summary: string} {
+  const nextDateISO = advanceDateByCadenceClamped(opts.startDate, opts.cadence);
+  const startLabel = formatLongDate(opts.startDate, 'words');
+  const nextLabel = formatLongDate(nextDateISO, 'words');
+  let suffix = '';
+  if (opts.endCondition === 'until_date' && opts.endDate) {
+    suffix = ` Stops after ${formatLongDate(opts.endDate, 'words')}.`;
+  } else if (opts.endCondition === 'payments' && opts.maxPayments && opts.maxPayments > 0) {
+    suffix = ` Repeats for ${opts.maxPayments} ${opts.maxPayments === 1 ? 'payment' : 'payments'}.`;
+  }
+  return {
+    nextDateISO,
+    summary: `Logged for ${startLabel}. Next entry appears on ${nextLabel}.${suffix}`,
+  };
 }
