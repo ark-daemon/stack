@@ -46,8 +46,8 @@ interface SidebarToolMeta {
 const DEFAULT_SIDEBAR_TOOLS: SidebarToolMeta[] = [
   {key: 'budget', label: 'Budget', icon: SlidersHorizontal},
   {key: 'goals', label: 'Goals', icon: Target},
-  {key: 'receivables', label: 'Owed to You', icon: Banknote},
-  {key: 'insights', label: 'Insights', icon: BarChart3},
+  {key: 'receivables', label: 'To Collect', icon: Banknote},
+  {key: 'insights', label: 'Stats', icon: BarChart3},
   {key: 'categories', label: 'Categories', icon: Tag},
 ];
 
@@ -63,7 +63,7 @@ interface SidebarPrefs {
 const MODULE_META: Record<TrackModuleKey, {label: string; icon: AppIcon}> = {
   investments: {label: 'Portfolio', icon: TrendingUp},
   credit_cards: {label: 'Credit Cards', icon: CreditCard},
-  loans: {label: 'Loans & OLA', icon: Landmark},
+  loans: {label: 'Loans', icon: Landmark},
   insurance: {label: 'Insurance', icon: ShieldCheck},
 };
 

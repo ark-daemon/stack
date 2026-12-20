@@ -11,6 +11,8 @@ interface SheetModalProps {
   title: string;
   subtitle?: string;
   maxWidthClass?: string;
+  /** Optional override for mobile sheet max-height (defaults to 'max-h-[85dvh]'). */
+  mobileMaxHeightClass?: string;
   desktopLayout?: 'center' | 'drawer';
   /** 'sheet' (default) renders handle-locked bottom sheet on mobile; 'dialog' renders centered modal with zero drag physics on all viewports */
   mobileLayout?: 'sheet' | 'dialog';
@@ -24,6 +26,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
   title,
   subtitle,
   maxWidthClass = 'sm:max-w-[540px] md:max-w-[540px] md:mx-auto',
+  mobileMaxHeightClass = 'max-h-[85dvh]',
   desktopLayout = 'center',
   mobileLayout = 'sheet',
   onClose,
@@ -32,7 +35,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 }) => {
   const isDrawer = desktopLayout === 'drawer';
   const isCenteredDialog = mobileLayout === 'dialog';
-  const {rendered, isDragging, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
+  const {rendered, isDragging, backdropRef, panelRef, scrollBodyRef, panelStyle, backdropStyle, dragHandlers} =
     useFluidSheet({
       open,
       onClose: () => {
@@ -80,6 +83,7 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
   return createPortal(
     <motion.div
+      ref={backdropRef}
       style={backdropStyle}
       className={`fixed inset-0 w-screen z-50 flex ${
         isCenteredDialog
@@ -102,10 +106,10 @@ export const SheetModal: React.FC<SheetModalProps> = ({
         style={panelStyle}
         className={`w-full max-w-full m-0 ${maxWidthClass} ${
           isCenteredDialog
-            ? 'max-h-[88dvh] rounded-[28px] border'
+            ? 'max-h-[88dvh] rounded-[20px] border'
             : isDrawer
-              ? 'max-h-[85dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l'
-              : 'max-h-[85dvh] rounded-t-[28px] sm:rounded-[28px] border-t sm:border'
+              ? `${mobileMaxHeightClass} sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-t-none sm:rounded-l-[28px] sm:rounded-r-none border-t sm:border-t-0 sm:border-l`
+              : `${mobileMaxHeightClass} rounded-t-[28px] sm:rounded-[28px] border-t sm:border`
         } flex flex-col bg-white dark:bg-[var(--surface-card)] border-[var(--border-subtle)] glass-sheet overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -134,9 +138,11 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           )}
 
           <div
-            className={`flex items-start justify-between gap-3 px-4 sm:px-6 ${
-              isCenteredDialog ? 'pt-5 pb-3.5' : 'pt-2.5 sm:pt-6 pb-3.5 sm:pb-4'
-            } border-b border-[#15102A]/[0.06] dark:border-white/[0.08]`}
+            className={`flex items-start justify-between gap-3 ${
+              isCenteredDialog
+                ? 'px-5 pt-5 pb-2'
+                : 'px-4 sm:px-6 pt-2.5 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#15102A]/[0.06] dark:border-white/[0.08]'
+            }`}
           >
             <div className="min-w-0">
               <h2
@@ -170,17 +176,21 @@ export const SheetModal: React.FC<SheetModalProps> = ({
           <div
             ref={scrollBodyRef}
             data-sheet-body
-            className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y px-4 sm:px-6 py-4 sm:py-5 ${
-              displayFooter
-                ? 'pb-6'
-                : isCenteredDialog
-                  ? 'pb-5'
-                  : 'pb-[max(24px,env(safe-area-inset-bottom,0px))]'
+            className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y ${
+              isCenteredDialog
+                ? displayFooter
+                  ? 'px-5 pt-2 pb-4'
+                  : 'px-5 pt-2 pb-5'
+                : `px-4 sm:px-6 py-4 sm:py-5 ${
+                    displayFooter
+                      ? 'pb-6'
+                      : 'pb-[max(24px,env(safe-area-inset-bottom,0px))]'
+                  }`
             }`}
           >
             {displayChildren}
           </div>
-          {displayFooter && (
+          {displayFooter && !isCenteredDialog && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white dark:from-[var(--surface-card)] to-transparent"
@@ -190,8 +200,10 @@ export const SheetModal: React.FC<SheetModalProps> = ({
 
         {displayFooter && (
           <div
-            className={`shrink-0 border-t border-[var(--border-subtle)] bg-white dark:bg-[var(--surface-card)] px-4 sm:px-6 py-3 ${
-              isCenteredDialog ? 'pb-4' : 'pb-[max(16px,env(safe-area-inset-bottom,0px))]'
+            className={`shrink-0 bg-white dark:bg-[var(--surface-card)] ${
+              isCenteredDialog
+                ? 'px-5 pt-1 pb-4'
+                : 'border-t border-[var(--border-subtle)] px-4 sm:px-6 py-3 pb-[max(16px,env(safe-area-inset-bottom,0px))]'
             }`}
           >
             {displayFooter}

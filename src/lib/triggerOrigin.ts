@@ -253,6 +253,41 @@ export interface UseFluidSheetOptions {
  * - Apple `rubberband` upward soft boundary + Apple `project` momentum dismissal
  * - Continuous backdrop opacity/blur + background canvas depth + causal haptic threshold tick
  */
+export interface KeyboardViewportMetrics {
+  keyboardOffset: number;
+  isKeyboardOpen: boolean;
+  maxHeightPx: number | null;
+}
+
+/**
+ * Computes software-keyboard lift offset and safe sheet max-height from
+ * `window.innerHeight` and `window.visualViewport` (handles both iOS Safari
+ * where `vv.offsetTop` may be non-zero and Android Chrome).
+ */
+export function computeKeyboardViewportMetrics(params: {
+  innerHeight: number;
+  viewportHeight: number;
+  viewportOffsetTop: number;
+  thresholdPx?: number;
+  minPanelHeightPx?: number;
+  verticalPaddingPx?: number;
+}): KeyboardViewportMetrics {
+  const {
+    innerHeight,
+    viewportHeight,
+    viewportOffsetTop,
+    thresholdPx = 80,
+    minPanelHeightPx = 240,
+    verticalPaddingPx = 16,
+  } = params;
+  const keyboardOffset = Math.max(0, Math.round(innerHeight - viewportHeight - viewportOffsetTop));
+  const isKeyboardOpen = keyboardOffset > thresholdPx;
+  const maxHeightPx = isKeyboardOpen
+    ? Math.max(minPanelHeightPx, Math.floor(viewportHeight - verticalPaddingPx))
+    : null;
+  return {keyboardOffset, isKeyboardOpen, maxHeightPx};
+}
+
 export function useFluidSheet({
   open,
   onClose,
@@ -265,6 +300,7 @@ export function useFluidSheet({
 }: UseFluidSheetOptions) {
   const [rendered, setRendered] = useState(open);
 
+  const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const depthTokenRef = useRef<symbol>(Symbol('fluid-sheet'));
@@ -972,53 +1008,121 @@ export function useFluidSheet({
       }
     };
 
-    panelEl.addEventListener('touchstart', onTouchStart, {passive: true});
-    panelEl.addEventListener('touchmove', onTouchMove, {passive: false});
-    panelEl.addEventListener('touchend', onTouchEnd, {passive: true});
-    panelEl.addEventListener('touchcancel', onTouchEnd, {passive: true});
+    // Bind non-passive touchmove strictly to the drag handle so scrolling inside
+    // `[data-sheet-body]` stays 100% compositor-smooth on Android/iOS.
+    const touchTarget = panelEl.querySelector<HTMLElement>('[data-sheet-handle]') ?? panelEl;
+    touchTarget.addEventListener('touchstart', onTouchStart, {passive: true});
+    touchTarget.addEventListener('touchmove', onTouchMove, {passive: false});
+    touchTarget.addEventListener('touchend', onTouchEnd, {passive: true});
+    touchTarget.addEventListener('touchcancel', onTouchEnd, {passive: true});
     return () => {
-      panelEl.removeEventListener('touchstart', onTouchStart);
-      panelEl.removeEventListener('touchmove', onTouchMove);
-      panelEl.removeEventListener('touchend', onTouchEnd);
-      panelEl.removeEventListener('touchcancel', onTouchEnd);
+      touchTarget.removeEventListener('touchstart', onTouchStart);
+      touchTarget.removeEventListener('touchmove', onTouchMove);
+      touchTarget.removeEventListener('touchend', onTouchEnd);
+      touchTarget.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [rendered, open, enableDrag, stopAnimations, x, y, scale, opacity, backdropProgress, setDraggingAttr]);
 
   // Keep mobile bottom sheets clear of the iOS / Android software keyboard via visualViewport
   useEffect(() => {
-    if (!rendered || !open || typeof window === 'undefined' || !window.visualViewport) return;
+    if (!rendered || !open || typeof window === 'undefined') return;
     const vv = window.visualViewport;
+    const scrollBodyEl = scrollBodyRef.current;
+    let focusScrollTimer: number | null = null;
+
+    const isEditableTarget = (el: EventTarget | null): el is HTMLElement => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        el.isContentEditable
+      );
+    };
+
+    const scrollActiveFieldIntoView = (target?: HTMLElement | null) => {
+      const body = scrollBodyRef.current;
+      if (!body) return;
+      const el = target ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (!el || !isEditableTarget(el) || !body.contains(el)) return;
+      try {
+        el.scrollIntoView({block: 'center', behavior: 'smooth'});
+      } catch {
+        el.scrollIntoView();
+      }
+    };
+
     const syncViewport = () => {
       const panelEl = panelRef.current;
-      if (!panelEl) return;
-      const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const backdropEl = backdropRef.current;
+      const bodyEl = scrollBodyRef.current;
+      if (!panelEl || !vv) return;
+      const metrics = computeKeyboardViewportMetrics({
+        innerHeight: window.innerHeight,
+        viewportHeight: vv.height,
+        viewportOffsetTop: vv.offsetTop,
+      });
       const isCoarse =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(pointer: coarse)').matches;
-      if (window.innerWidth >= 640 && !(isCoarse && keyboardHeight > 80)) {
+      if (window.innerWidth >= 640 && !(isCoarse && metrics.isKeyboardOpen)) {
         panelEl.style.maxHeight = '';
+        if (backdropEl) backdropEl.style.paddingBottom = '';
+        if (bodyEl) bodyEl.style.scrollPaddingBottom = '';
         return;
       }
-      if (keyboardHeight > 80) {
-        panelEl.style.maxHeight = `${Math.max(240, Math.floor(vv.height - 16))}px`;
+      if (metrics.isKeyboardOpen && metrics.maxHeightPx !== null) {
+        panelEl.style.maxHeight = `${metrics.maxHeightPx}px`;
+        if (backdropEl) backdropEl.style.paddingBottom = `${metrics.keyboardOffset}px`;
+        if (bodyEl) bodyEl.style.scrollPaddingBottom = '96px';
+        scrollActiveFieldIntoView();
       } else {
         panelEl.style.maxHeight = '';
+        if (backdropEl) backdropEl.style.paddingBottom = '';
+        if (bodyEl) bodyEl.style.scrollPaddingBottom = '';
       }
     };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (!isEditableTarget(e.target)) return;
+      const isCoarse =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches;
+      if (window.innerWidth >= 640 && !isCoarse) return;
+      const targetEl = e.target;
+      if (scrollBodyRef.current) {
+        scrollBodyRef.current.style.scrollPaddingBottom = '96px';
+      }
+      if (focusScrollTimer !== null) window.clearTimeout(focusScrollTimer);
+      focusScrollTimer = window.setTimeout(() => {
+        focusScrollTimer = null;
+        scrollActiveFieldIntoView(targetEl);
+      }, 100);
+    };
+
     syncViewport();
-    vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport, {passive: true});
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport, {passive: true});
+    scrollBodyEl?.addEventListener('focusin', onFocusIn);
     return () => {
-      vv.removeEventListener('resize', syncViewport);
-      vv.removeEventListener('scroll', syncViewport);
+      if (focusScrollTimer !== null) window.clearTimeout(focusScrollTimer);
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      scrollBodyEl?.removeEventListener('focusin', onFocusIn);
       const panelEl = panelRef.current;
+      const backdropEl = backdropRef.current;
+      const bodyEl = scrollBodyRef.current;
       if (panelEl) panelEl.style.maxHeight = '';
+      if (backdropEl) backdropEl.style.paddingBottom = '';
+      if (bodyEl) bodyEl.style.scrollPaddingBottom = '';
     };
   }, [rendered, open]);
 
   return {
     rendered,
     isDragging: false,
+    backdropRef,
     panelRef,
     scrollBodyRef,
     panelStyle: {x, y, scale, opacity},

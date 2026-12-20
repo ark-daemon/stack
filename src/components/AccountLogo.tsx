@@ -577,13 +577,14 @@ export interface AccountLogoProps {
   accountType?: AccountType;
   isCreditCard?: boolean;
   color?: CategoryColor;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'micro' | 'xs' | 'sm' | 'md' | 'lg';
   /** Optional explicit local logo path override (e.g. `/logos/bpi.png`); falls back cleanly on error. */
   logoSrc?: string;
   className?: string;
 }
 
 const SIZE_MAP: Record<NonNullable<AccountLogoProps['size']>, {box: string; icon: string; px: number}> = {
+  micro: {box: 'h-4 w-4 rounded-[4px]', icon: 'h-2.5 w-2.5', px: 16},
   xs: {box: 'h-5 w-5 rounded-md', icon: 'h-3 w-3', px: 20},
   sm: {box: 'h-9 w-9 rounded-xl', icon: 'h-4 w-4', px: 36},
   md: {box: 'h-10 w-10 rounded-xl', icon: 'h-4.5 w-4.5', px: 40},
@@ -594,6 +595,9 @@ function getBadgeTextSizeClass(
   size: NonNullable<AccountLogoProps['size']>,
   textLength: number
 ): string {
+  if (size === 'micro') {
+    return textLength >= 4 ? 'text-[5.5px]' : textLength === 3 ? 'text-[6px]' : 'text-[7px]';
+  }
   if (size === 'xs') {
     return textLength >= 4 ? 'text-[6.5px]' : textLength === 3 ? 'text-[7.5px]' : 'text-[8.5px]';
   }

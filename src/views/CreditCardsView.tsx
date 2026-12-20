@@ -230,7 +230,7 @@ export const CreditCardsView: React.FC = () => {
 
         <div className="col-span-2 sm:col-span-1 surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
           <p className="text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">
-            Overall Utilization
+            Credit Used
           </p>
           <p
             className={`mt-2 text-xl sm:text-2xl font-semibold tabular-nums ${
@@ -256,7 +256,7 @@ export const CreditCardsView: React.FC = () => {
             No credit cards tracked
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
-            Add your credit cards to watch utilization and record statement payments without double-counting.
+            Add your cards to track bills, limits, and payments.
           </p>
           <button
             type="button"
@@ -376,7 +376,7 @@ export const CreditCardsView: React.FC = () => {
 
                 <div className="mt-3">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-                    <span>Utilization</span>
+                    <span>Used</span>
                     <span className="tabular-nums break-words">
                       {privacyMode ? '••%' : `${rawPct}%`} of{' '}
                       <MoneyText

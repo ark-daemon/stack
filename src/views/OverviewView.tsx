@@ -215,6 +215,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [heroMode, setHeroMode] = useState<'cash' | 'networth'>('cash');
   const [safeMathOpen, setSafeMathOpen] = useState(false);
   const [selectedPulseIdx, setSelectedPulseIdx] = useState<number | null>(null);
+  const [spendPeriod, setSpendPeriod] = useState<'day' | 'week' | 'month'>('week');
   const [seeding, setSeeding] = useState(false);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
 
@@ -436,6 +437,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return {days, total14d, max14d, avgPerDay};
   }, [transactions, todayISO, fxRates, currency, dateFormat]);
 
+  const last7DaysSpend = useMemo(() => {
+    const weekdayInitials = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const days = dailySpend14d.days.slice(-7).map((day) => {
+      const weekdayIdx = new Date(`${day.iso}T12:00:00`).getDay();
+      return {
+        ...day,
+        weekdayInitial: weekdayInitials[weekdayIdx] ?? '',
+      };
+    });
+    const total7d = Math.round(days.reduce((sum, d) => sum + d.amount, 0) * 100) / 100;
+    const todayAmount = days[days.length - 1]?.amount ?? 0;
+    const max7d = Math.max(1, ...days.map((d) => d.amount));
+    return {days, total7d, todayAmount, max7d};
+  }, [dailySpend14d]);
+
   const groupedRecentActivity = useMemo(() => {
     // Transactions are already date-descending in FinanceContext; pick top 5 in O(N) without copying/sorting 1,000+ rows
     const HOME_RECENT_CAP = 5;
@@ -649,6 +665,115 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     [onEditTransaction]
   );
 
+  const renderMobileSpendStrip = () => {
+    const periodLabel =
+      spendPeriod === 'day'
+        ? 'Spent today'
+        : spendPeriod === 'week'
+          ? 'Last 7 days'
+          : 'This month';
+    const periodAmount =
+      spendPeriod === 'day'
+        ? last7DaysSpend.todayAmount
+        : spendPeriod === 'week'
+          ? last7DaysSpend.total7d
+          : monthSummary.expenses;
+
+    return (
+      <div data-mobile-spend-strip className="grid grid-cols-2 gap-2.5">
+        <section className="surface-card rounded-2xl p-3.5 flex flex-col justify-between min-w-0">
+          <h2 className="font-display text-[13px] font-semibold tracking-[-0.015em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
+            Last 7 days
+          </h2>
+          <div className="mt-3 flex items-end justify-between gap-1.5 h-16" aria-label="Daily spending over the last 7 days">
+            {last7DaysSpend.days.map((day) => {
+              const pct =
+                day.amount <= 0
+                  ? 12
+                  : Math.max(20, Math.round((day.amount / last7DaysSpend.max7d) * 100));
+              return (
+                <div
+                  key={day.iso}
+                  className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 min-w-0"
+                >
+                  <div className="w-full flex-1 flex items-end">
+                    <span
+                      className={`w-full h-full origin-bottom rounded-t-md rounded-b-[3px] transition-transform duration-150 ${
+                        day.isToday
+                          ? 'bg-[#8F83E8] dark:bg-[#C6B8FF]'
+                          : day.amount > 0
+                            ? 'bg-[#D5CFFF] dark:bg-[#3A3458]'
+                            : 'bg-[#ECEBF5] dark:bg-[#232426]'
+                      }`}
+                      style={{transform: `scaleY(${Math.max(0.1, pct / 100)})`}}
+                    />
+                  </div>
+                  <span
+                    className={`text-[10px] leading-none font-semibold ${
+                      day.isToday
+                        ? 'text-[#6D5DD3] dark:text-[#C6B8FF]'
+                        : 'text-[#8E96A4] dark:text-[#787882]'
+                    }`}
+                  >
+                    {day.weekdayInitial}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="surface-card rounded-2xl p-3.5 flex flex-col justify-between min-w-0">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold tracking-[-0.015em] text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+              {periodLabel}
+            </p>
+            <p className="mt-1 font-display text-xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
+              <LiveMoney
+                amount={periodAmount}
+                currency={currency}
+                compact={periodAmount >= 1_000_000}
+                asMoneyText
+              />
+            </p>
+          </div>
+          <div
+            role="tablist"
+            aria-label="Spending period"
+            className="mt-3 grid grid-cols-3 rounded-xl bg-[#F3F2F8] dark:bg-[#232426] p-0.5"
+          >
+            {([
+              {id: 'day', label: 'Day'},
+              {id: 'week', label: 'Week'},
+              {id: 'month', label: 'Month'},
+            ] as const).map((opt) => {
+              const active = spendPeriod === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setSpendPeriod(opt.id);
+                  }}
+                  className={`no-press min-h-[28px] rounded-[9px] text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs'
+                      : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  };
+
   const renderSpendingPulseCard = (compactMobile = false) => (
     <section
       className={`surface-card ${
@@ -658,7 +783,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <div>
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA]">
-            14-Day Spending Pulse
+            Recent Spending
           </h2>
           {activePulseDay ? (
             <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
@@ -896,7 +1021,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                   className="no-press inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
                 >
-                  Ready Cash
+                  Cash
                 </button>
                 <button
                   type="button"
@@ -926,7 +1051,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   }}
                 >
                   <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
-                    Ready Cash
+                    Cash
                   </span>
                   <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
                     Net Worth
@@ -964,7 +1089,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] sm:text-xs font-normal text-[#6E6C7A] dark:text-[#9A9AA3]">
                   {heroMode === 'cash'
-                    ? `Across ${liquidWallets.length} liquid ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
+                    ? `Across ${liquidWallets.length} ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                     : 'Cash + investments minus liabilities'}
                 </p>
                 <div className="flex items-center gap-2.5 shrink-0">
@@ -1084,8 +1209,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       />
                     </div>
                     <p className="text-[11px] opacity-90 text-pretty">
-                      Bills before payday exceed liquid cash by{' '}
-                      <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />.
+                      Upcoming bills before payday are{' '}
+                      <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />{' '}
+                      more than your cash.
                     </p>
                   </div>
                 )}
@@ -1099,7 +1225,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     }`}
                   >
                     <span>
-                      Ready cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
+                      Cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
                     </span>
                     <span>
                       − {safeToSpend.upcomingBills.length}{' '}
@@ -1235,7 +1361,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="inline-flex items-center gap-2">
                 <Banknote className="h-3.5 w-3.5" />
                 <span>
-                  Owed to you: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /> ({openReceivablesSummary.count})
+                  To collect: <LiveMoney amount={openReceivablesSummary.total} currency={currency} /> ({openReceivablesSummary.count})
                 </span>
               </span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1263,12 +1389,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
       )}
 
-        {/* Recent Activity Card (Directly beneath Hero Card with constant tight gap) */}
+        {/* MOBILE: Compact 2-column 7-day bar chart + spend switcher strip */}
+        <div className="md:hidden">{renderMobileSpendStrip()}</div>
+
+        {/* Recent Activity Card (Unnested rows, tight day-group spacing, time-only under date headers) */}
         <div
           data-overview-recent-activity
-          className="surface-card rounded-[24px] sm:rounded-[28px] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 min-w-0"
+          className="surface-card rounded-[24px] sm:rounded-[28px] p-3 sm:p-4 space-y-2 sm:space-y-2.5 min-w-0"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <h2 className="font-display text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F2F3]">
               Recent Activity
             </h2>
@@ -1296,10 +1425,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-3.5">
+            <div className="space-y-2.5">
               {groupedRecentActivity.groups.map((group) => (
                 <div key={group.date} className="space-y-0.5">
-                  <p className="px-2.5 sm:px-3 text-[10px] font-bold uppercase tracking-wider text-[#76728C] dark:text-[#8E8F94]">
+                  <p className="px-2 sm:px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#76728C] dark:text-[#8E8F94]">
                     {group.label}
                   </p>
                   <div className="space-y-0.5">
@@ -1312,12 +1441,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           key={tx.id}
                           tx={tx}
                           category={cat}
+                          account={tx.accountId ? accounts.find((a) => a.id === tx.accountId) : undefined}
+                          toAccount={tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : undefined}
                           displayAccountName={tx.accountName}
                           displayToAccountName={tx.toAccountName}
                           displayCategoryName={tx.categoryName}
                           currency={currency}
                           fxRates={fxRates}
                           privacyMode={privacyMode}
+                          density="compact"
+                          hideDate
                           togetherSpaceName={togetherSpace?.name}
                           showMemberAvatar={showMemberAvatar}
                           actorName={actorName}
@@ -1337,9 +1470,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
           )}
         </div>
-
-        {/* MOBILE: 14-Day Spending Pulse cleanly placed BELOW Recent Activity */}
-        <div className="md:hidden">{renderSpendingPulseCard(true)}</div>
         </div>
 
         {/* RIGHT COLUMN (40% Desktop/Tablet — independent stack: 1-Tap Routines -> Upcoming Bills -> Spending Pulse at bottom) */}
@@ -1496,7 +1626,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6C7A] dark:text-[#9A95B5]">
                   <Banknote className="h-3.5 w-3.5 text-cf-pos shrink-0" />
-                  <span>Owed to you</span>
+                  <span>To collect</span>
                 </span>
                 <button
                   type="button"

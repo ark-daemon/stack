@@ -215,8 +215,8 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       return [
         {
           id: 'all',
-          title: 'All Holdings',
-          subtitle: `${filteredHoldings.length} ${filteredHoldings.length === 1 ? 'position' : 'positions'}`,
+          title: 'All Investments',
+          subtitle: `${filteredHoldings.length} ${filteredHoldings.length === 1 ? 'investment' : 'investments'}`,
           totalBase: filteredHoldings.reduce((s, i) => s + i.marketValueBase, 0),
           items: filteredHoldings,
         },
@@ -236,7 +236,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           id: `plat_${platform}`,
           title: platform,
           platform,
-          subtitle: `${items.length} ${items.length === 1 ? 'position' : 'positions'}`,
+          subtitle: `${items.length} ${items.length === 1 ? 'investment' : 'investments'}`,
           totalBase: items.reduce((s, i) => s + i.marketValueBase, 0),
           items,
         }))
@@ -258,7 +258,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           id: `cls_${cls}`,
           title: meta.label,
           assetClass: cls,
-          subtitle: `${items.length} ${items.length === 1 ? 'position' : 'positions'}`,
+          subtitle: `${items.length} ${items.length === 1 ? 'investment' : 'investments'}`,
           totalBase: items.reduce((s, i) => s + i.marketValueBase, 0),
           items,
         };
@@ -847,9 +847,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <section
                 key={section.id}
                 data-portfolio-group={section.id}
-                className="surface-card rounded-2xl sm:rounded-[26px] overflow-hidden flex flex-col h-full"
+                className="surface-card rounded-2xl overflow-hidden flex flex-col h-full"
               >
-                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-3.5 pb-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {'platform' in section && section.platform ? (
                       <PlatformLogo institution={section.platform} size="xs" />

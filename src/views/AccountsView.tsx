@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   ChevronDown,
   CreditCard as CreditCardIcon,
@@ -137,7 +138,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [deleteTargetAccount, setDeleteTargetAccount] = useState<Account | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
-  // iOS-safe ~350ms long-press-to-reorder (cancels only the timer on >10px movement; never swallows normal taps)
+  // Exit reorder mode cleanly on Escape (desktop)
+  useEffect(() => {
+    if (!reorderMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setReorderMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [reorderMode]);
+
+  // iOS-safe ~420ms press-and-hold -> Quick Actions sheet (cancels cleanly on >8px scroll movement; never swallows 1-tap navigation)
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{x: number; y: number} | null>(null);
   const suppressLongPressClickRef = useRef(false);
@@ -162,13 +176,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     []
   );
 
-  const handleWalletLongPressStart = (e: React.PointerEvent) => {
+  const handleWalletLongPressStart = (e: React.PointerEvent, targetAccount: Account, canOpenActions: boolean) => {
     if (suppressResetTimerRef.current !== null) {
       window.clearTimeout(suppressResetTimerRef.current);
       suppressResetTimerRef.current = null;
     }
     suppressLongPressClickRef.current = false;
-    if (reorderMode || filteredAccounts.length <= 1) return;
+    if (reorderMode || !canOpenActions) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const targetEl = e.target as HTMLElement | null;
     if (
@@ -189,14 +203,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         suppressResetTimerRef.current = null;
       }, 450);
       triggerHaptic('selection');
-      setReorderMode(true);
-    }, 350);
+      setActionAccount(targetAccount);
+    }, 420);
   };
 
   const handleWalletLongPressMove = (e: React.PointerEvent) => {
     const origin = longPressOriginRef.current;
     if (!origin) return;
-    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 10) {
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
       clearLongPress();
     }
   };
@@ -530,7 +544,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           key={`${acc.scope ?? 'mine'}_${acc.id}`}
           data-account-card={acc.id}
           data-account-layout={layoutMode}
-          onPointerDown={handleWalletLongPressStart}
+          onPointerDown={(e) => handleWalletLongPressStart(e, acc, isOwner)}
           onPointerMove={handleWalletLongPressMove}
           onPointerUp={clearLongPress}
           onPointerCancel={clearLongPress}
@@ -624,21 +638,44 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         </button>
                       </>
                     ) : (
-                      isOwner && (
-                        <button
-                          type="button"
-                          data-wallet-actions-btn={acc.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            triggerHaptic('selection');
-                            setActionAccount(acc);
-                          }}
-                          aria-label={`Wallet options for ${acc.name}`}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </button>
-                      )
+                      <>
+                        {isAccountLowBalance(acc) ? (
+                          <span
+                            data-wallet-low-pill={acc.id}
+                            className="inline-flex h-5 shrink-0 items-center rounded-md bg-[#FDF4E6] dark:bg-[#312412] px-1.5 text-[10px] font-semibold text-[#B87318] dark:text-[#F0B95B] whitespace-nowrap"
+                          >
+                            Low
+                          </span>
+                        ) : acc.accountType === 'stored_value' && isOwner && onOpenTransfer ? (
+                          <button
+                            type="button"
+                            data-wallet-reload-btn={acc.id}
+                            aria-label={`Reload ${acc.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
+                            }}
+                            className="inline-flex h-5 shrink-0 items-center rounded-md bg-accent px-1.5 text-[10px] font-semibold text-brand-ink hover:opacity-90 transition-opacity whitespace-nowrap"
+                          >
+                            Reload
+                          </button>
+                        ) : null}
+                        {isOwner && (
+                          <button
+                            type="button"
+                            data-wallet-actions-btn={acc.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerHaptic('selection');
+                              setActionAccount(acc);
+                            }}
+                            aria-label={`Wallet options for ${acc.name}`}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -671,12 +708,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </div>
               </div>
 
-              {/* Bottom Row: Bold tabular-nums balance + pockets/excluded pill */}
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-end justify-between gap-x-2 gap-y-1.5 text-left min-w-0 w-full">
-                <div className="min-w-0 max-w-full">
+              {/* Bottom Row: Uniform single-row balance + quiet inline metadata pill */}
+              <div className="flex items-end justify-between gap-1.5 text-left min-w-0 w-full">
+                <div className="min-w-0 flex-1">
                   <p
                     title={formatCurrency(totalWithPockets, acc.currency, {masked: privacyMode})}
-                    className="text-[clamp(0.84rem,3.6vw,1.02rem)] sm:text-lg font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA] whitespace-nowrap"
+                    className="text-[clamp(0.84rem,3.6vw,1.02rem)] sm:text-lg font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA] whitespace-nowrap truncate"
                   >
                     <span className="sm:hidden">
                       <MoneyText
@@ -704,10 +741,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </p>
                   )}
                 </div>
-                {(acc.excludeFromTotal ||
-                  accPockets.length > 0 ||
-                  (isOwner && onOpenTransfer && acc.accountType === 'stored_value')) && (
-                  <div className="flex flex-wrap items-center gap-1 shrink-0 max-w-full">
+                {(acc.excludeFromTotal || accPockets.length > 0) && (
+                  <div className="flex items-center gap-1 shrink-0">
                     {acc.excludeFromTotal && (
                       <span
                         data-wallet-excluded-badge={acc.id}
@@ -720,21 +755,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       <span className="inline-flex shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-brand-ink whitespace-nowrap">
                         {accPockets.length} {accPockets.length === 1 ? 'pocket' : 'pockets'}
                       </span>
-                    )}
-                    {isOwner && onOpenTransfer && acc.accountType === 'stored_value' && (
-                      <button
-                        type="button"
-                        data-wallet-reload-btn={acc.id}
-                        aria-label={`Reload ${acc.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
-                        }}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand-ink hover:opacity-90 transition-opacity whitespace-nowrap"
-                      >
-                        <ArrowLeftRight className="h-2.5 w-2.5" />
-                        Reload
-                      </button>
                     )}
                   </div>
                 )}
@@ -856,19 +876,36 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </div>
             ) : (
               isOwner && (
-                <button
-                  type="button"
-                  data-wallet-actions-btn={acc.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerHaptic('selection');
-                    setActionAccount(acc);
-                  }}
-                  aria-label={`Wallet options for ${acc.name}`}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {onOpenTransfer && (acc.accountType === 'stored_value' || isAccountLowBalance(acc)) && (
+                    <button
+                      type="button"
+                      data-wallet-reload-btn={acc.id}
+                      aria-label={`Reload ${acc.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenTransfer({toAccountId: acc.id, currency: acc.currency});
+                      }}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-[11px] font-semibold text-brand-ink hover:opacity-90 transition-opacity whitespace-nowrap"
+                    >
+                      <ArrowLeftRight className="h-3 w-3" />
+                      Reload
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-wallet-actions-btn={acc.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerHaptic('selection');
+                      setActionAccount(acc);
+                    }}
+                    aria-label={`Wallet options for ${acc.name}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </div>
               )
             )}
           </div>
@@ -883,7 +920,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#738291] dark:text-[#8A99A8] tabular-nums">
-                  Spendable:{' '}
+                  Available:{' '}
                   <strong className="font-semibold text-[#111820] dark:text-[#F1F5F9]">
                     <MoneyText value={formatCurrency(acc.balance, acc.currency, {masked: privacyMode})} />
                   </strong>
@@ -1024,7 +1061,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         key={`${acc.scope ?? 'mine'}_${acc.id}`}
         data-account-card={acc.id}
         data-account-layout={layoutMode}
+        onPointerDown={(e) => handleWalletLongPressStart(e, acc, isOwner)}
+        onPointerMove={handleWalletLongPressMove}
+        onPointerUp={clearLongPress}
+        onPointerCancel={clearLongPress}
+        onPointerLeave={clearLongPress}
         onClick={(e) => {
+          if (suppressLongPressClickRef.current) {
+            suppressLongPressClickRef.current = false;
+            return;
+          }
           const targetEl = e.target as HTMLElement | null;
           if (targetEl?.closest('button, a, input, [role="button"]')) return;
           handlePrimaryCardTap();
@@ -1062,7 +1108,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   )}
                 </div>
                 <p
-                  title={`${distinctInstitution ?? (acc.accountType === 'stored_value' ? 'Stored-Value Card' : acc.currency)} · ${acc.currency}${
+                  title={`${distinctInstitution ?? (acc.accountType === 'stored_value' ? 'Prepaid Card' : acc.currency)} · ${acc.currency}${
                     acc.scope === 'together' && togetherSpace
                       ? ` · ${togetherSpace.name}${!isOwner && acc.ownerName ? ` (${acc.ownerName})` : ''}`
                       : ''
@@ -1071,7 +1117,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 >
                   {[
                     distinctInstitution ??
-                      (acc.accountType === 'stored_value' ? 'Stored-Value Card' : null),
+                      (acc.accountType === 'stored_value' ? 'Prepaid Card' : null),
                     acc.currency,
                     resolveAccountLiquidityTier(acc) !== 'liquid'
                       ? LIQUIDITY_TIER_META[resolveAccountLiquidityTier(acc)].shortLabel
@@ -1108,7 +1154,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               ) : (
                 <span
                   className="inline-flex items-center gap-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]"
-                  title="Member-owned account is view-only"
+                  title="View-only (added by another member)"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   View only
@@ -1121,7 +1167,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-[11px] font-medium text-[#738291] dark:text-[#6E7E8F]">
-                  Spendable
+                  Available
                 </p>
                 {isAccountLowBalance(acc) && (
                   <span
@@ -1305,7 +1351,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <div className="space-y-1.5">
             {accLedger.length === 0 ? (
               <p className="break-words text-xs text-[#738291] dark:text-[#6E7E8F]">
-                No transactions linked to {acc.name} yet.
+                No activity yet.
               </p>
             ) : (
               accLedger.map((tx) => {
@@ -1871,18 +1917,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </button>
             </div>
 
-            {reorderMode && (
+            {filteredAccounts.length > 1 && !reorderMode && (
               <button
                 type="button"
-                data-wallets-reorder-done-btn
+                data-wallets-reorder-btn
                 onClick={() => {
                   triggerHaptic('selection');
-                  setReorderMode(false);
+                  setReorderMode(true);
                 }}
-                className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-accent px-3.5 text-xs font-semibold text-brand-ink ring-1 ring-brand-ink/25 transition whitespace-nowrap"
+                aria-label="Reorder wallets"
+                title="Reorder wallets"
+                className="surface-card inline-flex h-10 items-center gap-1.5 rounded-2xl px-2.5 sm:px-3 text-xs font-semibold text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
               >
-                <GripVertical className="h-3.5 w-3.5" />
-                <span>Done</span>
+                <ArrowUpDown className="h-3.5 w-3.5 text-brand-ink" />
+                <span className="hidden sm:inline">Reorder</span>
               </button>
             )}
 
@@ -1939,11 +1987,43 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
       </div>
 
+      {/* Sticky Reorder Mode Bar (stays visible while scrolling long wallet lists) */}
+      {reorderMode && (
+        <div
+          role="status"
+          data-wallets-reorder-bar
+          className="sticky top-[calc(env(safe-area-inset-top,0px)+58px)] lg:top-3 z-20 flex items-center justify-between gap-3 rounded-2xl border border-brand-ink/30 bg-white/95 dark:bg-[var(--surface-elevated)]/95 px-3.5 py-2.5 shadow-sm"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <GripVertical className="h-4 w-4 text-brand-ink shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#111820] dark:text-[#F2F2F3] truncate">
+                Reordering wallets
+              </p>
+              <p className="text-[11px] text-[#738291] dark:text-[#8E8F94] truncate">
+                Use arrows on each card · Press Done when finished
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-wallets-reorder-done-btn
+            onClick={() => {
+              triggerHaptic('selection');
+              setReorderMode(false);
+            }}
+            className="btn-primary inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
       {/* Unboxed Canvas Total + Quiet Inline Breakdown Strip (wallets appear immediately above the fold) */}
       <div data-wallets-unboxed-summary className="px-0.5 py-0.5 space-y-1">
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#9A9AA3]">
-            Total Liquid ({currency})
+            Total Cash ({currency})
           </p>
           <span className="text-[11px] tabular-nums text-[#738291] dark:text-[#8E8F94]">
             {filteredAccounts.length} {filteredAccounts.length === 1 ? 'wallet' : 'wallets'}
@@ -1962,7 +2042,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </p>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs tabular-nums text-[#5A6978] dark:text-[#9A9AA3]">
           <span>
-            Spendable{' '}
+            Available{' '}
             <strong className="font-semibold text-[#111820] dark:text-[#E5E5EA]">
               <MoneyText
                 value={formatCurrency(totals.spendableBase, currency, {
@@ -2473,6 +2553,38 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       >
         {actionAccount && (
           <div data-wallet-actions-sheet className="space-y-1.5">
+            {onOpenTransfer && (actionAccount.accountType === 'stored_value' || isAccountLowBalance(actionAccount)) && (
+              <button
+                type="button"
+                data-wallet-action-reload
+                onClick={() => {
+                  const target = actionAccount;
+                  setActionAccount(null);
+                  onOpenTransfer({toAccountId: target.id, currency: target.currency});
+                }}
+                className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-brand-ink hover:bg-accent/50 dark:hover:bg-[#232426] transition"
+              >
+                <ArrowLeftRight className="h-4 w-4 shrink-0" />
+                <span>Reload {actionAccount.name}</span>
+              </button>
+            )}
+
+            {onOpenTransfer && (
+              <button
+                type="button"
+                data-wallet-action-transfer
+                onClick={() => {
+                  const target = actionAccount;
+                  setActionAccount(null);
+                  onOpenTransfer({toAccountId: target.id, currency: target.currency});
+                }}
+                className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
+              >
+                <ArrowLeftRight className="h-4 w-4 text-[#738291] shrink-0" />
+                <span>Transfer</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-wallet-action-reconcile
@@ -2484,7 +2596,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               className="flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F6F5FA] dark:hover:bg-[#232426] transition"
             >
               <Scale className="h-4 w-4 text-brand-ink shrink-0" />
-              <span>Check / Reconcile Balance</span>
+              <span>Update Balance</span>
             </button>
 
             {filteredAccounts.length > 1 && (

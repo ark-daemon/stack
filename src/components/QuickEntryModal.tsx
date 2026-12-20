@@ -2388,7 +2388,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       min="0"
                       value={transferFeeRaw}
                       onChange={(e) => setTransferFeeRaw(e.target.value)}
-                      placeholder="0 (optional InstaPay / load fee)"
+                      placeholder="0 (optional fee)"
                       className="w-full min-h-[38px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-xs font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#8E96A8] focus:border-brand-ink focus:outline-none"
                     />
                   </div>

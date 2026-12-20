@@ -35,6 +35,12 @@ export const OverviewNetWorthChart: React.FC<OverviewNetWorthChartProps> = React
       () => ({
         textStyle: {fontFamily: CHART_FONT_FAMILY},
         grid: {left: 2, right: 2, top: 6, bottom: 2},
+        xAxis: {
+          type: 'category' as const,
+          show: false,
+          boundaryGap: false,
+          data: data.map((d) => d.month),
+        },
         yAxis: {type: 'value', show: false, scale: true},
         tooltip: buildAxisTooltipOption({
           isDark,

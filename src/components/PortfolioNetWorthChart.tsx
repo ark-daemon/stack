@@ -72,6 +72,9 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
         textStyle: {fontFamily: CHART_FONT_FAMILY},
         grid: {left: 4, right: 10, top: 14, bottom: 6, containLabel: true},
         xAxis: {
+          type: 'category' as const,
+          boundaryGap: false,
+          data: chartSeries.map((pt) => pt.label),
           splitLine: {show: false},
           axisLine: {show: false},
           axisTick: {show: false},
@@ -80,6 +83,7 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
             fontSize: 11,
             fontFamily: CHART_FONT_FAMILY,
             margin: 10,
+            hideOverlap: true,
           },
         },
         yAxis: {
@@ -153,11 +157,8 @@ export const PortfolioNetWorthChart: React.FC<PortfolioNetWorthChartProps> = Rea
           dataKey="netWorth"
           variant="gradient"
           strokeVariant="solid"
-          strokeWidth={2.75}
+          strokeWidth={2.5}
         >
-          {chartData.length <= 16 ? (
-            <EChartsAreaChart.Dot variant="colored-border" />
-          ) : null}
           <EChartsAreaChart.ActiveDot variant="border" />
         </EChartsAreaChart.Area>
       </EChartsAreaChart>

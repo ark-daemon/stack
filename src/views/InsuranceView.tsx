@@ -242,7 +242,7 @@ export const InsuranceView: React.FC = () => {
           </button>
         </div>
         <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Keep life, health, car, home, and travel policies organized with renewal dates
+          Track your policies and renewal dates in one place
         </p>
       </div>
 

@@ -2195,7 +2195,7 @@ export const TRACK_MODULES: {
   },
   {
     key: 'loans',
-    label: 'Loans & OLA Payoff',
+    label: 'Loans',
     description: 'Philippine OLA & loan presets, fee-priority ranking, and extra payment simulator.',
   },
   {

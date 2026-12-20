@@ -134,8 +134,8 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
     <SheetModal
       open={open}
       onClose={onClose}
-      title="Statistics"
-      subtitle={`${account.name} activity and balance insights.`}
+      title="Wallet Summary"
+      subtitle={`Spending, income, and upcoming bills for ${account.name}`}
       maxWidthClass="sm:max-w-lg"
     >
       <div data-wallet-stats-sheet className="space-y-3.5 pb-2">
@@ -279,7 +279,7 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
             </div>
 
             <p className="text-[10.5px] text-[#6E6C7A] dark:text-[#8E8F94]">
-              {estimatedInterest.ratePa}% p.a. · Net after 20% tax · Display only
+              {estimatedInterest.ratePa}% p.a. · Net after 20% tax · Estimate only
             </p>
           </section>
         )}
@@ -294,7 +294,7 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
               Rest of Month
             </p>
             <span className="text-[11px] text-[#6E6C7A] dark:text-[#8E8F94]">
-              Scheduled recurring
+              Upcoming
             </span>
           </div>
 
@@ -330,7 +330,7 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
                 7-Day Activity
               </p>
               <p className="text-[10.5px] text-[#6E6C7A] dark:text-[#8E8F94]">
-                Daily cadence
+                Last 7 days
               </p>
             </div>
 

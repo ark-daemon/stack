@@ -301,7 +301,7 @@ export const LoansView: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2.5">
             <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-              Loans &amp; OLA Payoff
+              Loans
             </h1>
 
             <button
@@ -411,7 +411,7 @@ export const LoansView: React.FC = () => {
             <div className="md:col-span-2 min-w-0 rounded-2xl bg-white/75 dark:bg-[var(--surface-recessed)] border border-[#15102A]/[0.06] dark:border-white/[0.08] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  Extra Monthly Payoff Simulator (Highest Fee First)
+                  Pay Off Faster
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-brand-ink">
                   <MoneyText value={`+${formatCurrency(extraMonthly, currency, {masked: privacyMode})}`} muteCents={false} />
@@ -502,7 +502,7 @@ export const LoansView: React.FC = () => {
               ? spaces.find((s) => s.id === loan.spaceId) ?? togetherSpace
               : null;
             const providerSubtitle = isRevolving
-              ? `${loan.provider || 'Lender'} · Revolving line · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo`
+              ? `${loan.provider || 'Lender'} · Credit line · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo`
               : isTwiceMonthly
                 ? `${loan.provider || 'Lender'} · 2×/mo (Days ${day1} & ${day2}) · ${loan.monthlyFeePercent}%/mo`
                 : `${loan.provider || 'Lender'} · Due day ${loan.dueDay} · ${loan.monthlyFeePercent}%/mo fee`;

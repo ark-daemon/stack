@@ -213,7 +213,7 @@ export const GoalsView: React.FC = () => {
       {/* Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <div className="surface-hero rounded-2xl sm:rounded-[28px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Saved (Active)</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Saved</p>
           <p
             title={formatCurrency(summary.saved, currency, {masked: privacyMode})}
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#121118] dark:text-[#F4F4F6]"
@@ -232,7 +232,7 @@ export const GoalsView: React.FC = () => {
           </p>
         </div>
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Combined Target</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Total Goal</p>
           <p
             title={formatCurrency(summary.target, currency, {masked: privacyMode})}
             className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]"
@@ -251,7 +251,7 @@ export const GoalsView: React.FC = () => {
           </p>
         </div>
         <div className="col-span-2 sm:col-span-1 surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Overall Progress</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F]">Progress</p>
           <p className="mt-1 sm:mt-1.5 text-base sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111820] dark:text-[#F1F5F9]">
             <AnimatedPercent value={summary.pct} masked={privacyMode} />
           </p>
@@ -525,7 +525,7 @@ export const GoalsView: React.FC = () => {
         open={Boolean(contributingGoal)}
         onClose={() => setContributingGoal(null)}
         title={`Contribute to ${contributingGoal?.name ?? 'Goal'}`}
-        subtitle="Add progress and optionally deduct from a linked account"
+        subtitle="Add money to this goal, or move it from a wallet"
         footer={
           <button
             type="submit"

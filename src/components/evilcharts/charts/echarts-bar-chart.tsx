@@ -229,6 +229,8 @@ export interface BarProps {
   dataKey: string; // series key — must exist on the data + config
   variant?: BarVariant; // fill style for this bar only
   radius?: number; // corner radius — falls back to the root barRadius
+  flatBottom?: boolean; // keeps baseline corners flat ([r, r, 0, 0] vertical)
+  barMaxWidth?: number; // caps column width so sparse ranges stay proportional
   animationType?: BarAnimationType; // grow-in order — falls back to the root animationType
   isClickable?: boolean; // lets this bar be selected by clicking it
   enableHoverHighlight?: boolean; // dims the other bars while one is hovered
@@ -303,6 +305,8 @@ type BarSeriesConfig = {
   dataKey: string;
   variant: BarVariant;
   radius?: number;
+  flatBottom?: boolean;
+  barMaxWidth?: number;
   animationType?: BarAnimationType;
   isClickable: boolean;
   enableHoverHighlight: boolean;
@@ -378,6 +382,8 @@ function collectConfig(children: ReactNode): CollectedConfig {
         dataKey: props.dataKey,
         variant: props.variant ?? "default",
         radius: props.radius,
+        flatBottom: props.flatBottom,
+        barMaxWidth: props.barMaxWidth,
         animationType: props.animationType,
         isClickable: props.isClickable ?? false,
         enableHoverHighlight: props.enableHoverHighlight ?? false,
@@ -710,11 +716,12 @@ function barBorderRadius(
   radius: number,
   variant: BarVariant,
   isHorizontal: boolean,
+  flatBottom = false,
 ): number | number[] {
   // Blocks draw their own square segments; a radius would clip the end one. An
   // expandable bar is a thin line at rest, where a radius would swallow it.
   if (variant === "blocks" || variant === "expandable") return 0;
-  if (variant !== "stripped") return radius;
+  if (variant !== "stripped" && !flatBottom) return radius;
   // ECharts corner order: [top-left, top-right, bottom-right, bottom-left].
   return isHorizontal ? [0, radius, radius, 0] : [radius, radius, 0, 0];
 }
@@ -1164,7 +1171,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
     const isSelected = selectedDataKey === key;
     const dim = selectionOpacity(selectedDataKey, key);
     const resolvedRadius = bar.radius ?? ctx.barRadius;
-    const borderRadius = barBorderRadius(resolvedRadius, bar.variant, isHorizontal);
+    const borderRadius = barBorderRadius(resolvedRadius, bar.variant, isHorizontal, bar.flatBottom);
     // Square segments: the tile's height matches the measured bar width, so each
     // block is 1:1. Falls back to BLOCK_SIZE on the first push, before layout.
     const blockSize = ctx.barWidthPx ?? BLOCK_SIZE;
@@ -1284,6 +1291,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
       stack: isStacked ? "total" : undefined,
       barGap,
       barCategoryGap,
+      barMaxWidth: bar.barMaxWidth,
       cursor: bar.isClickable ? "pointer" : "default",
       // Selected series ride on top; when a selection is active the rest sink below.
       z: isSelected ? 3 : hasSelection ? 1 : 2,

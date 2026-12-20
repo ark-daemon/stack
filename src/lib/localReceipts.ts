@@ -76,11 +76,7 @@ function buildMetaEntry(path: string, blob: Blob, meta?: PutLocalReceiptMeta): L
 }
 
 function touchLocalBlobAccess(db: IDBDatabase, path: string, blobSize: number): void {
-  const existingMem = memoryMetaFallback.get(path);
   const now = Date.now();
-  if (existingMem) {
-    memoryMetaFallback.set(path, {...existingMem, lastAccessedAt: now});
-  }
   if (!db.objectStoreNames.contains(META_STORE_NAME)) return;
   try {
     const tx = db.transaction(META_STORE_NAME, 'readwrite');
@@ -96,7 +92,6 @@ function touchLocalBlobAccess(db: IDBDatabase, path: string, blobSize: number): 
         createdAt: typeof prev?.createdAt === 'number' ? prev.createdAt : now,
         lastAccessedAt: now,
       };
-      memoryMetaFallback.set(path, updated);
       try {
         store.put(updated, path);
       } catch {
@@ -114,12 +109,15 @@ export async function putLocalReceiptBlob(
   meta?: PutLocalReceiptMeta
 ): Promise<void> {
   const entry = buildMetaEntry(path, blob, meta);
-  memoryFallback.set(path, blob);
-  memoryMetaFallback.set(path, entry);
   const db = await openReceiptDb();
-  if (!db) return;
+  if (!db) {
+    // Only use in-memory fallback when IndexedDB is unavailable
+    memoryFallback.set(path, blob);
+    memoryMetaFallback.set(path, entry);
+    return;
+  }
 
-  await new Promise<void>((resolve) => {
+  const persisted = await new Promise<boolean>((resolve) => {
     try {
       const storeNames = db.objectStoreNames.contains(META_STORE_NAME)
         ? [STORE_NAME, META_STORE_NAME]
@@ -129,17 +127,24 @@ export async function putLocalReceiptBlob(
       if (storeNames.includes(META_STORE_NAME)) {
         tx.objectStore(META_STORE_NAME).put(entry, path);
       }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
     } catch {
-      resolve();
+      resolve(false);
     }
   });
+
+  if (!persisted) {
+    memoryFallback.set(path, blob);
+    memoryMetaFallback.set(path, entry);
+  }
 }
 
 export async function getLocalReceiptBlob(path: string): Promise<Blob | null> {
-  const mem = memoryFallback.get(path);
-  if (mem) {
+  const db = await openReceiptDb();
+  if (!db) {
+    const mem = memoryFallback.get(path);
+    if (!mem) return null;
     const prevMeta = memoryMetaFallback.get(path);
     if (prevMeta) {
       memoryMetaFallback.set(path, {...prevMeta, lastAccessedAt: Date.now()});
@@ -147,17 +152,13 @@ export async function getLocalReceiptBlob(path: string): Promise<Blob | null> {
     return mem;
   }
 
-  const db = await openReceiptDb();
-  if (!db) return null;
-
-  return new Promise<Blob | null>((resolve) => {
+  const fromDb = await new Promise<Blob | null>((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(path);
       req.onsuccess = () => {
         const val = req.result;
         if (val instanceof Blob) {
-          memoryFallback.set(path, val);
           touchLocalBlobAccess(db, path, val.size);
           resolve(val);
         } else {
@@ -169,6 +170,21 @@ export async function getLocalReceiptBlob(path: string): Promise<Blob | null> {
       resolve(null);
     }
   });
+
+  if (fromDb) return fromDb;
+  return memoryFallback.get(path) ?? null;
+}
+
+/** Internal test helper to verify memoryFallback stays empty when IndexedDB is available. */
+export function __getLocalReceiptFallbackSize(): number {
+  return memoryFallback.size;
+}
+
+/** Internal test helper to reset cached DB handle and in-memory fallback between tests. */
+export function __resetLocalReceiptStateForTest(): void {
+  dbPromise = null;
+  memoryFallback.clear();
+  memoryMetaFallback.clear();
 }
 
 export async function listLocalReceiptEntries(): Promise<LocalBlobMeta[]> {

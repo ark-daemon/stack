@@ -33,6 +33,17 @@ export function evictCachedReceiptUrl(path: string): void {
   }
 }
 
+function setCachedReceiptUrl(path: string, entry: CachedReceiptUrl): void {
+  evictCachedReceiptUrl(path);
+  receiptUrlCache.set(path, entry);
+}
+
+export function clearCachedReceiptUrls(): void {
+  for (const path of Array.from(receiptUrlCache.keys())) {
+    evictCachedReceiptUrl(path);
+  }
+}
+
 export async function uploadReceiptBlob(params: {
   path: string;
   blob: Blob;
@@ -60,9 +71,8 @@ export async function uploadReceiptBlob(params: {
     }
     // Cache an object URL locally for the current session so immediately viewing
     // the just-uploaded photo costs zero egress!
-    evictCachedReceiptUrl(path);
     const localObjUrl = URL.createObjectURL(blob);
-    receiptUrlCache.set(path, {
+    setCachedReceiptUrl(path, {
       url: localObjUrl,
       expiresAt: Date.now() + SIGNED_URL_TTL_SECONDS * 1000,
       isObjectUrl: true,
@@ -72,9 +82,8 @@ export async function uploadReceiptBlob(params: {
 
   // Local / Demo IndexedDB fallback (unsynced local-only — never evicted by LRU)
   await putLocalReceiptBlob(path, blob, {synced: false});
-  evictCachedReceiptUrl(path);
   const objectUrl = URL.createObjectURL(blob);
-  receiptUrlCache.set(path, {
+  setCachedReceiptUrl(path, {
     url: objectUrl,
     expiresAt: Number.POSITIVE_INFINITY,
     isObjectUrl: true,
@@ -103,7 +112,7 @@ export async function resolveReceiptUrl(params: {
     const localBlob = await getLocalReceiptBlob(path);
     if (localBlob) {
       const objectUrl = URL.createObjectURL(localBlob);
-      receiptUrlCache.set(path, {
+      setCachedReceiptUrl(path, {
         url: objectUrl,
         expiresAt: Number.POSITIVE_INFINITY,
         isObjectUrl: true,
@@ -117,7 +126,7 @@ export async function resolveReceiptUrl(params: {
       .from(RECEIPTS_BUCKET)
       .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
     if (!error && data?.signedUrl) {
-      receiptUrlCache.set(path, {
+      setCachedReceiptUrl(path, {
         url: data.signedUrl,
         expiresAt: Date.now() + SIGNED_URL_TTL_SECONDS * 1000,
         isObjectUrl: false,
@@ -130,7 +139,7 @@ export async function resolveReceiptUrl(params: {
   const blob = await getLocalReceiptBlob(path);
   if (!blob) return null;
   const objectUrl = URL.createObjectURL(blob);
-  receiptUrlCache.set(path, {
+  setCachedReceiptUrl(path, {
     url: objectUrl,
     expiresAt: Number.POSITIVE_INFINITY,
     isObjectUrl: true,

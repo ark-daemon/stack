@@ -2072,7 +2072,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     Date Format
                   </p>
                   <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
-                    Updates dates immediately across Overview, Activity, Bills &amp; Routines, Insights, Portfolio &amp; exports
+                    Updates dates immediately across Overview, Activity, Bills &amp; Routines, Stats, Portfolio &amp; exports
                   </p>
                 </div>
                 <span className="rounded-full bg-[#EFEBFD] dark:bg-[#241B47] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-brand-ink">
@@ -3661,7 +3661,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   subtitle: 'Desktop left sidebar, Overview, mobile dock & More hub',
                   icon: Wallet,
                   bullets: [
-                    'Desktop left sidebar: Jump in one click to Core pages (Overview, Wallets, Activity, Bills & Routines), Plan & Tools (Budget, Goals, Owed to You, Insights, Categories), and enabled Track More modules, or click Customize to hide and reorder tools.',
+                    'Desktop left sidebar: Jump in one click to Core pages (Overview, Wallets, Activity, Bills & Routines), Plan & Tools (Budget, Goals, To Collect, Stats, Categories), and enabled Track More modules, or click Customize to hide and reorder tools.',
                     'Overview hero card: Toggle between Ready Cash and Net Worth right at the top, and tap the collapsible Wallets drawer to filter recent activity by any bank or e-wallet.',
                     'Mobile dock & More hub: On phones, switch between Home (Overview), Wallets, Activity, and the 3×2 More sheet, with the floating + button always under your thumb.',
                   ],

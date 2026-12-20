@@ -8,9 +8,9 @@ import {
   Scale,
   StickyNote,
   Trash2,
-  Wallet,
   X,
 } from './icons';
+import {AccountLogo} from './AccountLogo';
 import {CategoryIcon} from './CategoryIcon';
 import {MoneyText} from './MoneyText';
 import {Tooltip} from './Tooltip';
@@ -38,6 +38,7 @@ import {
 } from '../lib/swipeRowPhysics';
 import {
   CATEGORY_COLOR_META,
+  type Account,
   type BudgetCategory,
   type CurrencyCode,
   type Transaction,
@@ -46,6 +47,8 @@ import {
 export interface TransactionRowProps {
   tx: Transaction;
   category?: BudgetCategory;
+  account?: Account;
+  toAccount?: Account;
   displayAccountName?: string;
   displayToAccountName?: string;
   displayCategoryName?: string;
@@ -53,6 +56,10 @@ export interface TransactionRowProps {
   fxRates: FxRatesMap;
   privacyMode: boolean;
   density?: 'comfortable' | 'compact';
+  /** 'flat' (default) for rows inside an existing card container (e.g. Home); 'card' for individual floating cards on canvas-level feeds. */
+  variant?: 'flat' | 'card';
+  /** Hide the short date (e.g. 'Dec 20') when already shown by a parent date group header, displaying only the time. */
+  hideDate?: boolean;
   togetherSpaceName?: string;
   showMemberAvatar?: boolean;
   actorName?: string;
@@ -108,6 +115,8 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
   ({
     tx,
     category,
+    account,
+    toAccount,
     displayAccountName,
     displayToAccountName,
     displayCategoryName,
@@ -115,6 +124,8 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     fxRates,
     privacyMode,
     density = 'comfortable',
+    variant = 'flat',
+    hideDate = false,
     togetherSpaceName,
     showMemberAvatar = false,
     actorName = 'You',
@@ -139,6 +150,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const isReconciliation = isBalanceAdjustmentTransaction(tx);
     const isIncome = tx.type === 'income';
     const isCompact = density === 'compact';
+    const isCard = variant === 'card';
 
     const swipeEnabled = !swipeDisabled && Boolean(onSwipeEdit || onSwipeDelete);
     const rowInstanceId = `${tx.scope ?? 'mine'}_${tx.id}`;
@@ -318,6 +330,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     const exactDateTime = txTimeLabel
       ? `${formatShortDate(tx.date)} · ${txTimeLabel}`
       : formatShortDate(tx.date);
+    const displayDateTime = hideDate ? txTimeLabel : exactDateTime;
 
     const hasNote = Boolean(tx.note && tx.note.trim().length > 0);
     const hasReceipt = Boolean(tx.receiptPath && tx.receiptPath.trim().length > 0);
@@ -405,11 +418,21 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
         className={`no-press group relative z-10 w-full rounded-2xl ${
           swipeEnabled ? 'touch-pan-y select-none' : ''
         } ${
-          swipeOffset < -0.5 || isSwiping
-            ? 'bg-[var(--surface-card)]'
-            : 'bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07]'
+          isCard
+            ? swipeEnabled
+              ? 'bg-white dark:bg-[#18181A] hover:bg-[#FAF9FE] dark:hover:bg-[#232426] active:bg-[#F3F1FA] dark:active:bg-[#232426]'
+              : 'bg-white dark:bg-[#18181A] border border-[#15102A]/[0.07] dark:border-white/[0.07] hover:bg-[#FAF9FE] dark:hover:bg-[#232426] active:bg-[#F3F1FA] dark:active:bg-[#232426]'
+            : swipeOffset < -0.5 || isSwiping
+              ? 'bg-[var(--surface-card)]'
+              : 'bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.05] dark:active:bg-white/[0.07]'
         } transition-colors cursor-pointer ${
-          isCompact ? 'px-2.5 py-2' : 'px-2.5 sm:px-3 py-2.5'
+          isCard
+            ? isCompact
+              ? 'px-3 py-2'
+              : 'px-3 py-2.5'
+            : isCompact
+              ? 'px-2.5 py-2'
+              : 'px-2.5 sm:px-3 py-2.5'
         }`}
       >
         <div className="flex items-center justify-between gap-2.5 min-w-0">
@@ -488,7 +511,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                 )}
                 {isReconciliation && (
                   <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-brand-ink">
-                    Balance Adj
+                    Balance Update
                   </span>
                 )}
                 <span className="hidden sm:inline truncate min-w-0 flex-1 text-[11px] text-[#738291] dark:text-[#8E8F94]">
@@ -533,7 +556,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
 
                   {isReconciliation && (
                     <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink">
-                      Balance Adj
+                      Balance Update
                     </span>
                   )}
 
@@ -601,40 +624,59 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                     data-tx-wallet-label
                     title={
                       isTransfer
-                        ? tx.merchant.includes('→')
-                          ? 'Transfer'
-                          : `${resolvedWallet || 'Account'} → ${resolvedToWallet || 'Account'}`
+                        ? `${resolvedWallet || 'Account'} → ${resolvedToWallet || 'Account'}`
                         : resolvedWallet || resolvedCategory || 'Uncategorized'
                     }
                     className="inline-flex flex-initial items-center gap-1 min-w-0 overflow-hidden"
                   >
-                    {!isTransfer && resolvedWallet && (
-                      <Wallet className="h-2.5 w-2.5 shrink-0 opacity-65" />
-                    )}
-                    <span className="truncate min-w-0">
-                      {isTransfer ? (
-                        tx.merchant.includes('→') ? (
-                          <>
-                            Transfer
-                            {tx.scope === 'together' && togetherSpaceName
-                              ? ` · ${togetherSpaceName}`
-                              : ''}
-                          </>
-                        ) : (
-                          <>
-                            <HighlightTokens
-                              text={resolvedWallet || 'Account'}
-                              tokens={queryTokens}
-                            />
-                            {' → '}
-                            <HighlightTokens
-                              text={resolvedToWallet || 'Account'}
-                              tokens={queryTokens}
-                            />
-                          </>
-                        )
-                      ) : (
-                        <>
+                    {isTransfer ? (
+                      <span className="inline-flex items-center gap-1 min-w-0 overflow-hidden">
+                        <AccountLogo
+                          name={account?.name ?? (resolvedWallet || 'Account')}
+                          institution={account?.institution}
+                          preset={account?.preset}
+                          accountType={account?.accountType}
+                          color={account?.color}
+                          size="micro"
+                        />
+                        <span className="truncate min-w-0">
+                          <HighlightTokens
+                            text={resolvedWallet || 'Account'}
+                            tokens={queryTokens}
+                          />
+                        </span>
+                        <span className="shrink-0 opacity-65" aria-hidden="true">→</span>
+                        <AccountLogo
+                          name={toAccount?.name ?? (resolvedToWallet || 'Account')}
+                          institution={toAccount?.institution}
+                          preset={toAccount?.preset}
+                          accountType={toAccount?.accountType}
+                          color={toAccount?.color}
+                          size="micro"
+                        />
+                        <span className="truncate min-w-0">
+                          <HighlightTokens
+                            text={resolvedToWallet || 'Account'}
+                            tokens={queryTokens}
+                          />
+                        </span>
+                        {tx.scope === 'together' && togetherSpaceName && (
+                          <span className="shrink-0 truncate">· {togetherSpaceName}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <>
+                        {resolvedWallet && (
+                          <AccountLogo
+                            name={account?.name ?? resolvedWallet}
+                            institution={account?.institution}
+                            preset={account?.preset}
+                            accountType={account?.accountType}
+                            color={account?.color}
+                            size="micro"
+                          />
+                        )}
+                        <span className="truncate min-w-0">
                           <HighlightTokens
                             text={resolvedWallet || resolvedCategory || 'Uncategorized'}
                             tokens={queryTokens}
@@ -642,9 +684,9 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
                           {tx.scope === 'together' && togetherSpaceName
                             ? ` · ${togetherSpaceName}`
                             : ''}
-                        </>
-                      )}
-                    </span>
+                        </span>
+                      </>
+                    )}
                   </span>
 
                   {/* Mobile (< sm): max 1 capped tag + +N so short wallets hug tags snugly and long wallets never crush to 0px */}
@@ -762,45 +804,47 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
 
               {!isCompact && (
                 <>
-                  <div
-                    data-tx-datetime
-                    className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#8E8F94]"
-                  >
-                    {txCurr !== currency && !privacyMode && (
-                      <span
-                        className="hidden sm:inline"
-                        title={tx.fxRateSource ? `Locked FX (${tx.fxRateSource})` : 'Converted'}
-                      >
-                        ≈{' '}
-                        <MoneyText
-                          value={formatCurrency(
-                            resolveTransactionBaseAmount(tx, currency, fxRates),
-                            currency
-                          )}
-                        />{' '}
-                        ·
-                      </span>
-                    )}
-                    {txFee > 0 && (
-                      <span className="hidden sm:inline">
-                        <MoneyText
-                          value={`+${formatCurrency(txFee, txCurr, {masked: privacyMode})}`}
-                        />{' '}
-                        fee ·
-                      </span>
-                    )}
-                    {showMemberAvatar && (
-                      <span
-                        title={actorName}
-                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(
-                          actorName
-                        )}`}
-                      >
-                        {getInitials(actorName)}
-                      </span>
-                    )}
-                    <span className="whitespace-nowrap">{exactDateTime}</span>
-                  </div>
+                  {(displayDateTime || showMemberAvatar || (txCurr !== currency && !privacyMode) || txFee > 0) && (
+                    <div
+                      data-tx-datetime
+                      className="mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-[#738291] dark:text-[#8E8F94]"
+                    >
+                      {txCurr !== currency && !privacyMode && (
+                        <span
+                          className="hidden sm:inline"
+                          title={tx.fxRateSource ? `Locked FX (${tx.fxRateSource})` : 'Converted'}
+                        >
+                          ≈{' '}
+                          <MoneyText
+                            value={formatCurrency(
+                              resolveTransactionBaseAmount(tx, currency, fxRates),
+                              currency
+                            )}
+                          />
+                          {displayDateTime || txFee > 0 ? ' ·' : ''}
+                        </span>
+                      )}
+                      {txFee > 0 && (
+                        <span className="hidden sm:inline">
+                          <MoneyText
+                            value={`+${formatCurrency(txFee, txCurr, {masked: privacyMode})}`}
+                          />{' '}
+                          fee{displayDateTime ? ' ·' : ''}
+                        </span>
+                      )}
+                      {showMemberAvatar && (
+                        <span
+                          title={actorName}
+                          className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${getAvatarColorClass(
+                            actorName
+                          )}`}
+                        >
+                          {getInitials(actorName)}
+                        </span>
+                      )}
+                      {displayDateTime && <span className="whitespace-nowrap">{displayDateTime}</span>}
+                    </div>
+                  )}
 
                   {txCashback > 0 && (
                     <div
@@ -817,7 +861,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
               )}
             </div>
 
-            <div className="relative shrink-0" data-no-swipe="true">
+            <div className="hidden sm:block pointer-coarse:hidden relative shrink-0" data-no-swipe="true">
               <button
                 type="button"
                 data-row-menu-btn={tx.id}
@@ -872,7 +916,13 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
     return (
       <div
         data-swipe-row-wrapper={tx.id}
-        className={`relative rounded-2xl ${notePreviewOpen ? 'overflow-visible' : 'overflow-hidden'}`}
+        className={`relative rounded-2xl ${
+          isCard
+            ? 'overflow-hidden bg-white dark:bg-[#18181A] border border-[#15102A]/[0.07] dark:border-white/[0.07]'
+            : notePreviewOpen
+              ? 'overflow-visible'
+              : 'overflow-hidden'
+        }`}
       >
         {/* Revealed Swipe-Left Action Tray (Edit 64px + Delete 64px = 128px) — hidden while row is closed so zero bleed-through */}
         <div

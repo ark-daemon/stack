@@ -855,8 +855,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
           Breakdown
         </h2>
-        <div className="surface-card rounded-[28px] overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 bg-[#F8F7FC] dark:bg-[var(--surface-input)] border-b border-[#111820]/[0.06] dark:border-white/[0.06]">
+        <div className="surface-card rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 pt-3.5 pb-2">
             <span className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">Assets</span>
             <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
               <MoneyText value={fmt(breakdown.totalAssets)} />

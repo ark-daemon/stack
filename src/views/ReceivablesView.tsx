@@ -278,7 +278,7 @@ export const ReceivablesView: React.FC = () => {
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2.5">
           <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-            Owed to You
+            To Collect
           </h1>
 
           <button
@@ -287,11 +287,11 @@ export const ReceivablesView: React.FC = () => {
             className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
           >
             <Plus className="h-4 w-4 shrink-0" />
-            Add Owed
+            Add Entry
           </button>
         </div>
         <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Track split bills, shared rides, and reimbursements waiting to come back
+          Split bills and money you lent
         </p>
       </div>
 
@@ -299,7 +299,7 @@ export const ReceivablesView: React.FC = () => {
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <div className="surface-hero rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 min-w-0">
           <p className="text-[11px] sm:text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
-            Total Owed to You
+            Total to Collect
           </p>
           <p
             title={formatCurrency(totals.openTotal, currency, {masked: privacyMode})}
@@ -358,8 +358,8 @@ export const ReceivablesView: React.FC = () => {
       <div className="inline-flex rounded-2xl p-1 surface-recessed filter-track-compact">
         {(
           [
-            {key: 'open' as ReceivableStatus, label: `Open (${openItems.length})`},
-            {key: 'settled' as ReceivableStatus, label: `Settled (${settledItems.length})`},
+            {key: 'open' as ReceivableStatus, label: `Unpaid (${openItems.length})`},
+            {key: 'settled' as ReceivableStatus, label: `Paid (${settledItems.length})`},
           ] as const
         ).map((opt) => {
           const active = statusTab === opt.key;
@@ -390,7 +390,7 @@ export const ReceivablesView: React.FC = () => {
             <Banknote className="h-5 w-5" />
           </div>
           <h2 className="mt-3 text-sm sm:text-base font-semibold text-[#111820] dark:text-[#F1F5F9]">
-            {statusTab === 'open' ? 'Nobody owes you right now' : 'No settled entries yet'}
+            {statusTab === 'open' ? 'Nobody owes you right now' : 'No paid items yet'}
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[#5B6775] dark:text-[#9AA8B6] max-w-sm mx-auto">
             {statusTab === 'open'
@@ -580,7 +580,7 @@ export const ReceivablesView: React.FC = () => {
       <SheetModal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit Money Owed' : 'Add Money Owed to You'}
+        title={editing ? 'Edit Entry' : 'Add to Collect'}
         subtitle="Keep track of who owes you so nothing gets forgotten"
         footer={
           <button

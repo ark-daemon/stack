@@ -7,7 +7,6 @@ import {
 } from '@/components/evilcharts/charts/echarts-area-chart';
 import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart';
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
-import {EChartsLineChart} from '@/components/evilcharts/charts/echarts-line-chart';
 import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
 import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
@@ -704,18 +703,31 @@ export const InsightsView: React.FC = () => {
 
   const savingsRateBarsData = useMemo(
     () =>
-      monthlySeries.map((entry) => ({
-        value: entry.savingsRate,
-        itemStyle: {
-          color:
-            entry.savingsRate >= 20
-              ? cfActive.pos
-              : entry.savingsRate >= 0
-                ? cfActive.warn
-                : cfActive.neg,
-          borderRadius: entry.savingsRate >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
-        },
-      })),
+      monthlySeries.map((entry) => {
+        const baseColor =
+          entry.savingsRate >= 20
+            ? cfActive.pos
+            : entry.savingsRate >= 0
+              ? cfActive.warn
+              : cfActive.neg;
+        return {
+          value: entry.savingsRate,
+          itemStyle: {
+            color: {
+              type: 'linear' as const,
+              x: 0,
+              y: entry.savingsRate >= 0 ? 0 : 1,
+              x2: 0,
+              y2: entry.savingsRate >= 0 ? 1 : 0,
+              colorStops: [
+                {offset: 0, color: baseColor},
+                {offset: 1, color: `${baseColor}73`},
+              ],
+            },
+            borderRadius: entry.savingsRate >= 0 ? [8, 8, 0, 0] : [0, 0, 8, 8],
+          },
+        };
+      }),
     [monthlySeries, cfActive.pos, cfActive.warn, cfActive.neg]
   );
 
@@ -726,7 +738,7 @@ export const InsightsView: React.FC = () => {
         colors: {light: [cfLight.pos], dark: [cfDark.pos]},
       },
       benchmark: {
-        label: '20% Benchmark',
+        label: '20% Target',
         colors: {light: [cfLight.pos], dark: [cfDark.pos]},
       },
     }),
@@ -769,15 +781,15 @@ export const InsightsView: React.FC = () => {
       <div className="space-y-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
-            Insights
+            Stats
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Spending pace, category mix, cash flow, budget limits, and #tags
+            Trends, top categories, and monthly cashflow
           </p>
         </div>
 
-        {/* Timeframe pills + Scalable Space, Wallets, #Tags dropdowns */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Timeframe pills + single-row horizontally scrollable filter strip */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_auto] sm:inline-flex rounded-2xl surface-recessed filter-track-compact p-1 w-full sm:w-auto">
             {PERIOD_OPTIONS.map((p) => (
               <button
@@ -798,66 +810,68 @@ export const InsightsView: React.FC = () => {
             ))}
           </div>
 
-          <SpaceDropdown
-            mode="filter"
-            value={scopeFilter}
-            onChange={(next) => {
-              setScopeFilter(next);
-              if (next === 'mine') setMemberFilter('all');
-            }}
-            ariaLabel="Filter insights by space"
-            className="min-h-[40px] rounded-xl text-xs"
-          />
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0">
+            <SpaceDropdown
+              mode="filter"
+              value={scopeFilter}
+              onChange={(next) => {
+                setScopeFilter(next);
+                if (next === 'mine') setMemberFilter('all');
+              }}
+              ariaLabel="Filter stats by space"
+              className="min-h-[40px] shrink-0 rounded-xl text-xs"
+            />
 
-          <SelectDropdown
-            variant="toolbar"
-            ariaLabel="Filter insights by wallet"
-            value={accountFilter}
-            onChange={setAccountFilter}
-            active={accountFilter !== 'all'}
-            menuMinWidth={230}
-            searchable
-            searchPlaceholder="Search wallets…"
-            groups={buildAccountSelectGroups({
-              accounts,
-              includeSharedGrouping: false,
-              includeCreditCards: false,
-              emptyOptionLabel: 'All Wallets',
-              emptyOptionValue: 'all',
-            })}
-            className="min-h-[40px] rounded-xl text-xs"
-          />
-
-          <SelectDropdown
-            variant="toolbar"
-            ariaLabel="Filter insights by tag"
-            value={tagFilter}
-            onChange={setTagFilter}
-            active={tagFilter !== 'all'}
-            menuMinWidth={185}
-            leadingIcon={<Hash className="h-3.5 w-3.5 text-brand-ink" />}
-            options={tagDropdownOptions}
-            className="min-h-[40px] rounded-xl text-xs"
-          />
-
-          {spaceMembers.length > 1 && scopeFilter !== 'mine' && (
             <SelectDropdown
               variant="toolbar"
-              ariaLabel="Filter insights by member"
-              value={memberFilter}
-              onChange={setMemberFilter}
-              active={memberFilter !== 'all'}
-              menuMinWidth={190}
-              options={[
-                {value: 'all', label: 'All Members'},
-                ...spaceMembers.map((m) => ({
-                  value: m.uid,
-                  label: m.isMe ? `${m.name} (You)` : m.name,
-                })),
-              ]}
-              className="min-h-[40px] rounded-xl text-xs"
+              ariaLabel="Filter stats by wallet"
+              value={accountFilter}
+              onChange={setAccountFilter}
+              active={accountFilter !== 'all'}
+              menuMinWidth={230}
+              searchable
+              searchPlaceholder="Search wallets…"
+              groups={buildAccountSelectGroups({
+                accounts,
+                includeSharedGrouping: false,
+                includeCreditCards: false,
+                emptyOptionLabel: 'All Wallets',
+                emptyOptionValue: 'all',
+              })}
+              className="min-h-[40px] shrink-0 rounded-xl text-xs"
             />
-          )}
+
+            <SelectDropdown
+              variant="toolbar"
+              ariaLabel="Filter stats by tag"
+              value={tagFilter}
+              onChange={setTagFilter}
+              active={tagFilter !== 'all'}
+              menuMinWidth={185}
+              leadingIcon={<Hash className="h-3.5 w-3.5 text-brand-ink" />}
+              options={tagDropdownOptions}
+              className="min-h-[40px] shrink-0 rounded-xl text-xs"
+            />
+
+            {spaceMembers.length > 1 && scopeFilter !== 'mine' && (
+              <SelectDropdown
+                variant="toolbar"
+                ariaLabel="Filter stats by member"
+                value={memberFilter}
+                onChange={setMemberFilter}
+                active={memberFilter !== 'all'}
+                menuMinWidth={190}
+                options={[
+                  {value: 'all', label: 'All Members'},
+                  ...spaceMembers.map((m) => ({
+                    value: m.uid,
+                    label: m.isMe ? `${m.name} (You)` : m.name,
+                  })),
+                ]}
+                className="min-h-[40px] shrink-0 rounded-xl text-xs"
+              />
+            )}
+          </div>
         </div>
 
         {/* Non-Truncating Full-Width Custom Date Inputs */}
@@ -977,7 +991,7 @@ export const InsightsView: React.FC = () => {
                       />
                     </p>
                     <p className="mt-0.5 text-xs text-[#738291] dark:text-[#8A99A8]">
-                      Logged on {cumulativeSpendingData[0].date}. Add expenses on 2+ days to plot a curve.
+                      Add expenses on 2+ days to see your trend.
                     </p>
                   </>
                 ) : (
@@ -987,7 +1001,7 @@ export const InsightsView: React.FC = () => {
                 )}
               </div>
             ) : (
-              <EChartsLineChart
+              <EChartsAreaChart
                 data={cumulativeSpendingData}
                 config={spendingConfig}
                 xDataKey="date"
@@ -996,9 +1010,9 @@ export const InsightsView: React.FC = () => {
                 className="h-full w-full"
                 chartOptions={spendingChartOptions}
               >
-                <EChartsLineChart.Grid />
-                <EChartsLineChart.XAxis dataKey="date" hideDots />
-                <EChartsLineChart.YAxis
+                <EChartsAreaChart.Grid />
+                <EChartsAreaChart.XAxis dataKey="date" hideDots />
+                <EChartsAreaChart.YAxis
                   hideDots
                   tickFormatter={(v) =>
                     formatCurrency(Number(v ?? 0), currency, {
@@ -1007,11 +1021,16 @@ export const InsightsView: React.FC = () => {
                     })
                   }
                 />
-                <EChartsLineChart.Tooltip variant="frosted-glass" roundness="xl" />
-                <EChartsLineChart.Line dataKey="total" strokeWidth={2.5}>
-                  <EChartsLineChart.ActiveDot variant="border" />
-                </EChartsLineChart.Line>
-              </EChartsLineChart>
+                <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
+                <EChartsAreaChart.Area
+                  dataKey="total"
+                  variant="gradient"
+                  strokeVariant="solid"
+                  strokeWidth={2.5}
+                >
+                  <EChartsAreaChart.ActiveDot variant="border" />
+                </EChartsAreaChart.Area>
+              </EChartsAreaChart>
             )}
           </div>
         </section>
@@ -1075,7 +1094,7 @@ export const InsightsView: React.FC = () => {
                       <EChartsPieChart.Pie
                         innerRadius="60%"
                         outerRadius="88%"
-                        cornerRadius={5}
+                        cornerRadius={6}
                         paddingAngle={3}
                         isClickable
                       />
@@ -1230,7 +1249,7 @@ export const InsightsView: React.FC = () => {
                 Income vs. Expenses
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                Inflow vs. outflow · {periodLabel}
+                Money in vs. out · {periodLabel}
               </p>
             </div>
             <div className="flex items-center gap-2.5 shrink-0 pt-0.5 text-[11px] font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -1256,7 +1275,7 @@ export const InsightsView: React.FC = () => {
               data={monthlySeries}
               config={incomeExpenseConfig}
               xDataKey="month"
-              barRadius={6}
+              barRadius={8}
               animation={shouldAnimateChart()}
               className="h-full w-full"
               chartOptions={incomeExpenseOptions}
@@ -1273,8 +1292,8 @@ export const InsightsView: React.FC = () => {
                 }
               />
               <EChartsBarChart.Tooltip variant="frosted-glass" roundness="xl" />
-              <EChartsBarChart.Bar dataKey="income" radius={6} enableHoverHighlight />
-              <EChartsBarChart.Bar dataKey="expenses" radius={6} enableHoverHighlight />
+              <EChartsBarChart.Bar dataKey="income" variant="gradient" radius={8} flatBottom barMaxWidth={30} enableHoverHighlight />
+              <EChartsBarChart.Bar dataKey="expenses" variant="gradient" radius={8} flatBottom barMaxWidth={30} enableHoverHighlight />
             </EChartsBarChart>
           </div>
         </section>
@@ -1290,7 +1309,7 @@ export const InsightsView: React.FC = () => {
                 Net Cash Flow
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                Surplus or deficit · {periodLabel}
+                Left over each month · {periodLabel}
               </p>
             </div>
             <span
@@ -1379,7 +1398,7 @@ export const InsightsView: React.FC = () => {
                 Savings Rate
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                Dashed 20% benchmark · {periodLabel}
+                20% target · {periodLabel}
               </p>
             </div>
             <span
@@ -1580,7 +1599,7 @@ export const InsightsView: React.FC = () => {
         >
           <div className="mb-3">
             <h2 className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-              Tag Leaderboard
+              Top Tags
             </h2>
             <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
               Top #tags by spend · <span className="sm:hidden">tap</span>

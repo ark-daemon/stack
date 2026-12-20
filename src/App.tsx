@@ -159,13 +159,13 @@ const PAGE_TITLES: Record<NavTab, string> = {
   accounts: 'Wallets',
   budget: 'Budget',
   goals: 'Goals',
-  receivables: 'Owed to You',
+  receivables: 'To Collect',
   transactions: 'Activity',
   recurring: 'Bills & Routines',
-  insights: 'Insights',
+  insights: 'Stats',
   categories: 'Categories',
   credit_cards: 'Credit Cards',
-  loans: 'Loans & OLA Payoff',
+  loans: 'Loans',
   insurance: 'Insurance',
   more: 'More',
   settings: 'Settings',
@@ -974,7 +974,7 @@ const StakdShell: React.FC = () => {
           // ignore history errors in restricted environments
         }
       }
-      const savedY = tabScrollMapRef.current.get(tab) ?? 0;
+      const savedY = pushHistory && SECONDARY_MOBILE_TABS.has(tab) ? 0 : (tabScrollMapRef.current.get(tab) ?? 0);
       window.requestAnimationFrame(() => {
         window.scrollTo({top: savedY, behavior: 'instant' as ScrollBehavior});
       });

@@ -3,12 +3,12 @@ import {Check, ChevronDown, Plus, Scale, Search, Trash2, X} from './icons';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
 import {
-  LIQUIDITY_TIER_META,
   computeAccountReconciliation,
   inferAccountLiquidityTier,
 } from '../lib/financeMetrics';
 import {formatCurrency, formatNumericInput, parseNumericInput} from '../lib/format';
 import {triggerHaptic} from '../lib/haptics';
+import {buildInstitutionSearchResults} from '../lib/institutionSearch';
 import {CurrencyPicker} from './CurrencyPicker';
 import {InlineFormError} from './InlineFormError';
 import {
@@ -41,6 +41,20 @@ interface AccountModalProps {
 
 const COLOR_KEYS = ACCENT_TONE_PICKER_KEYS;
 const LIQUIDITY_TIERS: LiquidityTier[] = ['liquid', 'marketable', 'locked'];
+const WALLET_TIER_COPY: Record<LiquidityTier, {label: string; description: string}> = {
+  liquid: {
+    label: 'Everyday Cash',
+    description: 'Cash, debit, and e-wallets you can spend right away.',
+  },
+  marketable: {
+    label: 'Invested',
+    description: 'Stocks, funds, or crypto that can be sold when needed.',
+  },
+  locked: {
+    label: 'Locked Savings',
+    description: 'Time deposits, MP2, or locked savings not for daily spending.',
+  },
+};
 const TOP_ACCOUNT_PRESET_IDS = ['gotyme', 'maribank', 'gcash', 'maya', 'bpi', 'bdo', 'beep'] as const;
 const TOP_ACCOUNT_PRESETS = TOP_ACCOUNT_PRESET_IDS.map((id) =>
   ACCOUNT_PRESETS.find((p) => p.id === id)
@@ -49,9 +63,9 @@ const ACCOUNT_TYPE_OPTIONS: {value: AccountType; label: string}[] = [
   {value: 'bank', label: 'Bank Account'},
   {value: 'ewallet', label: 'E-Wallet'},
   {value: 'cash', label: 'Physical Cash'},
-  {value: 'stored_value', label: 'Stored-Value Card (Beep / RFID)'},
-  {value: 'crypto', label: 'Crypto Vault'},
-  {value: 'stocks', label: 'Brokerage / Equities'},
+  {value: 'stored_value', label: 'Prepaid Card (Beep / RFID)'},
+  {value: 'crypto', label: 'Crypto'},
+  {value: 'stocks', label: 'Stocks & Funds'},
 ];
 
 export const AccountModal: React.FC<AccountModalProps> = ({
@@ -93,6 +107,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [reconcileMode, setReconcileMode] = useState<ReconcileBalanceMode>('adjustment');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [directoryAnchorMode, setDirectoryAnchorMode] = useState<'more' | 'input'>('more');
   const [directorySearch, setDirectorySearch] = useState('');
@@ -119,24 +134,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   );
   const activeLiquidityTier = liquidityTierOverride ?? inferredLiquidityTier;
 
-  const groupedInstitutions = useMemo(() => {
-    const q = directorySearch.trim().toLowerCase();
-    const filtered = INSTITUTION_DIRECTORY.filter(
-      (item) =>
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.institution.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q) ||
-        item.keywords.some((kw) => kw.includes(q))
-    );
-    const groups = new Map<string, InstitutionDirectoryItem[]>();
-    for (const item of filtered) {
-      const list = groups.get(item.group);
-      if (list) list.push(item);
-      else groups.set(item.group, [item]);
-    }
-    return Array.from(groups.entries()).map(([label, items]) => ({label, items}));
-  }, [directorySearch]);
+  const institutionResults = useMemo(
+    () => buildInstitutionSearchResults(INSTITUTION_DIRECTORY, directorySearch),
+    [directorySearch]
+  );
 
   useEffect(() => {
     if (!directoryOpen) return;
@@ -180,6 +181,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setActualBalance('');
       setReconcileNote('');
       setReconcileMode('adjustment');
+      const hasCustomAdvanced =
+        Boolean(editing.liquidityTier) ||
+        (typeof editing.excludeFromSafeToSpend === 'boolean' &&
+          editing.excludeFromSafeToSpend !== (editing.accountType === 'stored_value')) ||
+        (typeof editing.lowBalanceThreshold === 'number' && editing.lowBalanceThreshold > 0) ||
+        (typeof editing.interestRatePa === 'number' && editing.interestRatePa > 0) ||
+        Boolean(editing.note?.trim());
+      setMoreOptionsOpen(hasCustomAdvanced);
     } else {
       setMode('details');
       setPreset('gotyme');
@@ -198,6 +207,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setActualBalance('');
       setReconcileNote('');
       setReconcileMode('adjustment');
+      setMoreOptionsOpen(false);
     }
   }, [open, editing, initialMode, currency, defaultScope, togetherSpace]);
 
@@ -375,7 +385,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       triggerHaptic('success');
       toast.success(
         nextArchived
-          ? `Archived ${editing.name}. Past Activity & Insights history stays intact.`
+          ? `Archived ${editing.name}. Past Activity & Stats history stays intact.`
           : `Restored ${editing.name} to active wallets.`
       );
       onClose();
@@ -405,6 +415,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     <SheetModal
       open={open}
       mobileLayout={editing && mode === 'reconcile' ? 'dialog' : 'sheet'}
+      mobileMaxHeightClass={editing && mode === 'reconcile' ? undefined : 'max-h-[90dvh]'}
       maxWidthClass={editing && mode === 'reconcile' ? 'sm:max-w-md' : undefined}
       onClose={onClose}
       title={
@@ -459,7 +470,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           {(
             [
               {key: 'details', label: 'Edit Details'},
-              {key: 'reconcile', label: 'Set Actual Balance'},
+              {key: 'reconcile', label: 'Update Balance'},
             ] as const
           ).map((tab) => (
             <button
@@ -509,7 +520,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
             {hasPockets && (
               <p className="pt-2 border-t border-[#111820]/[0.06] dark:border-white/[0.06] text-[11px] tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Spendable {formatCurrency(editing.balance, editing.currency)} +{' '}
+                Available {formatCurrency(editing.balance, editing.currency)} +{' '}
                 {accountPockets.length} {accountPockets.length === 1 ? 'pocket' : 'pockets'}{' '}
                 {formatCurrency(accountPocketsTotal, editing.currency)}
               </p>
@@ -519,8 +530,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               {hasPockets
-                ? `Actual Bank App Balance (Total w/ Pockets · ${editing.currency})`
-                : `Actual Balance (${editing.currency})`}
+                ? `Current Balance in Bank App (incl. pockets · ${editing.currency})`
+                : `Current Balance (${editing.currency})`}
             </label>
             <input
               type="text"
@@ -541,7 +552,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <Scale className="h-3.5 w-3.5 text-brand-ink" />
                 {reconcileDelta !== null && reconcileDelta > 0.005 && reconcileMode === 'interest'
                   ? 'Interest Earned'
-                  : 'Quiet adjustment'}
+                  : 'Balance update'}
               </span>
               {reconcileDelta !== null && Math.abs(reconcileDelta) >= 0.005 ? (
                 <span
@@ -580,7 +591,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       : 'text-[#5B586B] dark:text-[#8E8F94]'
                   }`}
                 >
-                  Balance Adjustment
+                  Update balance
                 </button>
                 <button
                   type="button"
@@ -622,7 +633,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             )}
             <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
               {reconcileDelta !== null && reconcileDelta > 0.005 && reconcileMode === 'interest'
-                ? 'Logs this increase as an Interest Earned income entry that counts toward monthly Income, Cashflow, and Insights.'
+                ? 'Logs this increase as an Interest Earned income entry that counts toward monthly Income, Cashflow, and Stats.'
                 : 'Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.'}
             </p>
           </div>
@@ -649,7 +660,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {linkedTxCount === 1 ? 'transaction' : 'transactions'}
             </p>
             <p className="text-[11px] leading-relaxed text-[#5C3A41] dark:text-[#D8BCC2]">
-              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Insights history intact.
+              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Stats history intact.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <button
@@ -788,7 +799,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        {!editing && (
+        {!editing && togetherSpace && (
           <div>
             <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
               Space
@@ -821,7 +832,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-                Bank / Company
+                Bank / Wallet
               </label>
               <button
                 type="button"
@@ -861,7 +872,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
         <div>
           <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-            Type
+            Account Type
           </label>
           <SelectDropdown
             value={accountType}
@@ -880,206 +891,246 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </div>
 
         <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
-              Liquidity Tier
-            </label>
-            {liquidityTierOverride !== null ? (
-              <button
-                type="button"
-                onClick={() => setLiquidityTierOverride(null)}
-                className="text-[11px] font-medium text-brand-ink hover:underline"
-              >
-                Reset to Auto ({LIQUIDITY_TIER_META[inferredLiquidityTier].shortLabel})
-              </button>
-            ) : (
-              <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-                Auto: {LIQUIDITY_TIER_META[inferredLiquidityTier].shortLabel}
-              </span>
-            )}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1">
-            {LIQUIDITY_TIERS.map((tier) => {
-              const active = activeLiquidityTier === tier;
-              return (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() =>
-                    setLiquidityTierOverride(tier === inferredLiquidityTier ? null : tier)
-                  }
-                  className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
-                    active
-                      ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink shadow-xs'
-                      : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
-                  }`}
-                >
-                  {LIQUIDITY_TIER_META[tier].shortLabel}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-            {LIQUIDITY_TIER_META[activeLiquidityTier].description}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
-          <div className="min-w-0">
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Spendable Balance
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="any"
-              required
-              value={balance}
-              onChange={(e) => setBalance(e.target.value)}
-              placeholder="0.00"
-              className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-              Currency
-            </label>
-            <CurrencyPicker
-              value={accCurrency}
-              onChange={setAccCurrency}
-              compactTrigger
-              align="right"
-              ariaLabel="Currency"
-              className="px-2.5"
-            />
-          </div>
-        </div>
-
-        {activeLiquidityTier === 'liquid' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 py-2.5">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                  Count in Safe to Spend
-                </p>
-                <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
-                  {excludeFromSafeToSpend
-                    ? 'Excluded from Safe to Spend (still counted in Net Worth).'
-                    : 'Included in your Ready Cash Safe to Spend buffer.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!excludeFromSafeToSpend}
-                aria-label="Count in Safe to Spend"
-                onClick={() => setExcludeFromSafeToSpend((prev) => !prev)}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                  !excludeFromSafeToSpend
-                    ? 'bg-[#6355D8] dark:bg-[#A78BFA]'
-                    : 'bg-[#D6D4E4] dark:bg-[#2C2C35]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
-                    !excludeFromSafeToSpend ? 'translate-x-5.5' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div>
-              <label
-                htmlFor="account-low-balance-threshold"
-                className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
-              >
-                Low-balance alert (optional)
+          <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Current Balance
               </label>
               <input
-                id="account-low-balance-threshold"
                 type="number"
                 inputMode="decimal"
-                enterKeyHint="done"
-                min="0"
                 step="any"
-                value={lowBalanceThreshold}
-                onChange={(e) => setLowBalanceThreshold(e.target.value)}
-                placeholder="e.g. 100 (optional)"
-                className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                required
+                value={balance}
+                onChange={(e) => setBalance(e.target.value)}
+                placeholder="0.00"
+                className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-base font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
-              <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-                Highlights this card and shows a reload reminder when its balance drops at or below this amount.
-              </p>
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                Currency
+              </label>
+              <CurrencyPicker
+                value={accCurrency}
+                onChange={setAccCurrency}
+                compactTrigger
+                align="right"
+                ariaLabel="Currency"
+                className="px-2.5"
+              />
             </div>
           </div>
-        )}
-
-        <div>
-          <label
-            htmlFor="account-interest-rate-pa"
-            className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
-          >
-            Interest rate (% p.a.) <span className="text-[#738291] font-normal">(optional)</span>
-          </label>
-          <input
-            id="account-interest-rate-pa"
-            data-account-interest-rate-input
-            type="number"
-            inputMode="decimal"
-            enterKeyHint="done"
-            min="0"
-            max="100"
-            step="0.01"
-            value={interestRatePa}
-            onChange={(e) => setInterestRatePa(e.target.value)}
-            placeholder="e.g., 3.25 for MariBank / GoTyme"
-            className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-          />
           <p className="mt-1 text-[11px] text-[#738291] dark:text-[#8E8F94]">
-            Display-only estimate after 20% PH tax. Never auto-posts entries.
+            What your bank or wallet shows right now.
           </p>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-            Color Accent
-          </label>
-          <div className="grid grid-cols-6 gap-2 p-1.5">
-            {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
-              const meta = CATEGORY_COLOR_META[key];
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setColor(key)}
-                  title={meta.label}
-                  aria-label={meta.label}
-                  className={`min-h-[44px] sm:min-h-[34px] w-full rounded-xl transition ${
-                    color === key
-                      ? 'ring-2 ring-offset-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-white dark:ring-offset-[#18181A]'
-                      : 'opacity-85 hover:opacity-100'
-                  }`}
-                  style={{backgroundColor: meta.hex}}
-                />
-              );
-            })}
-          </div>
-        </div>
+        {/* Secondary / Advanced Options Accordion */}
+        <div className="rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC]/60 dark:bg-[var(--surface-input)]/40 overflow-hidden">
+          <button
+            type="button"
+            data-account-more-options-toggle
+            aria-expanded={moreOptionsOpen}
+            onClick={() => {
+              triggerHaptic('selection');
+              setMoreOptionsOpen((v) => !v);
+            }}
+            className="flex w-full min-h-[44px] items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-[#F1F0F6]/70 dark:hover:bg-white/[0.04]"
+          >
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]">
+                More options
+              </span>
+              <span className="ml-2 text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                Wallet tier, alerts, interest, color &amp; note
+              </span>
+            </div>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-[#738291] transition-transform duration-150 ${
+                moreOptionsOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
 
-        <div>
-          <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
-            Note (optional)
-          </label>
-          <input
-            type="text"
-            enterKeyHint="done"
-            maxLength={LIMITS.NOTE_MAX}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Payroll account, daily spending"
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
-          />
+          {moreOptionsOpen && (
+            <div
+              data-account-more-options-panel
+              className="space-y-4 border-t border-[#E2E0EC]/80 dark:border-white/[0.07] px-3.5 py-3.5"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
+                    Wallet tier
+                  </label>
+                  {liquidityTierOverride !== null ? (
+                    <button
+                      type="button"
+                      onClick={() => setLiquidityTierOverride(null)}
+                      className="text-[11px] font-medium text-brand-ink hover:underline"
+                    >
+                      Reset to Auto ({WALLET_TIER_COPY[inferredLiquidityTier].label})
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                      Auto: {WALLET_TIER_COPY[inferredLiquidityTier].label}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1">
+                  {LIQUIDITY_TIERS.map((tier) => {
+                    const active = activeLiquidityTier === tier;
+                    return (
+                      <button
+                        key={tier}
+                        type="button"
+                        onClick={() =>
+                          setLiquidityTierOverride(tier === inferredLiquidityTier ? null : tier)
+                        }
+                        className={`min-h-[38px] rounded-xl px-1.5 text-[11px] sm:text-xs font-medium transition ${
+                          active
+                            ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink shadow-xs'
+                            : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
+                        }`}
+                      >
+                        {WALLET_TIER_COPY[tier].label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                  {WALLET_TIER_COPY[activeLiquidityTier].description}
+                </p>
+              </div>
+
+              {activeLiquidityTier === 'liquid' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                        Count in daily spending
+                      </p>
+                      <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
+                        {excludeFromSafeToSpend
+                          ? 'Excluded from daily spending (still counted in Net Worth).'
+                          : 'Included in your everyday spending balance.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!excludeFromSafeToSpend}
+                      aria-label="Count in daily spending"
+                      onClick={() => setExcludeFromSafeToSpend((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                        !excludeFromSafeToSpend
+                          ? 'bg-[#6355D8] dark:bg-[#A78BFA]'
+                          : 'bg-[#D6D4E4] dark:bg-[#2C2C35]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4.5 w-4.5 rounded-full bg-white transition-transform duration-150 ease-[var(--ease-out)] ${
+                          !excludeFromSafeToSpend ? 'translate-x-5.5' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="account-low-balance-threshold"
+                      className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                    >
+                      Low-balance alert (optional)
+                    </label>
+                    <input
+                      id="account-low-balance-threshold"
+                      type="number"
+                      inputMode="decimal"
+                      enterKeyHint="done"
+                      min="0"
+                      step="any"
+                      value={lowBalanceThreshold}
+                      onChange={(e) => setLowBalanceThreshold(e.target.value)}
+                      placeholder="e.g. 100 (optional)"
+                      className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                    />
+                    <p className="mt-1 text-[11px] text-[#738291] dark:text-[#6E7E8F]">
+                      Highlights this card and shows a reload reminder when its balance drops at or below this amount.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="account-interest-rate-pa"
+                  className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5"
+                >
+                  Interest rate (% p.a.) <span className="text-[#738291] font-normal">(optional)</span>
+                </label>
+                <input
+                  id="account-interest-rate-pa"
+                  data-account-interest-rate-input
+                  type="number"
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={interestRatePa}
+                  onChange={(e) => setInterestRatePa(e.target.value)}
+                  placeholder="e.g., 3.25 for MariBank / GoTyme"
+                  className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-4 text-sm font-medium tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+                <p className="mt-1 text-[11px] text-[#738291] dark:text-[#8E8F94]">
+                  Display-only estimate after 20% PH tax. Never auto-posts entries.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Color Accent
+                </label>
+                <div className="grid grid-cols-6 gap-2 p-1.5">
+                  {(COLOR_KEYS.includes(color) ? COLOR_KEYS : [color, ...COLOR_KEYS]).map((key) => {
+                    const meta = CATEGORY_COLOR_META[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setColor(key)}
+                        title={meta.label}
+                        aria-label={meta.label}
+                        className={`min-h-[44px] sm:min-h-[34px] w-full rounded-xl transition ${
+                          color === key
+                            ? 'ring-2 ring-offset-2 ring-[#111820] dark:ring-[#F1F5F9] ring-offset-white dark:ring-offset-[#18181A]'
+                            : 'opacity-85 hover:opacity-100'
+                        }`}
+                        style={{backgroundColor: meta.hex}}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#4E5D6C] dark:text-[#9AA8B6] mb-1.5">
+                  Note (optional)
+                </label>
+                <input
+                  type="text"
+                  enterKeyHint="done"
+                  maxLength={LIMITS.NOTE_MAX}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Payroll account, daily spending"
+                  className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {editing && deleteGuardOpen && (
@@ -1089,7 +1140,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {linkedTxCount === 1 ? 'transaction' : 'transactions'}
             </p>
             <p className="text-[11px] leading-relaxed text-[#5C3A41] dark:text-[#D8BCC2]">
-              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Insights history intact.
+              Archive it instead to hide it from pickers and active totals while keeping all past Activity & Stats history intact.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <button
@@ -1179,7 +1230,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           )}
         </div>
 
-        <div className="mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain space-y-2.5 pr-0.5">
+        <div
+          className={`mt-2 flex-1 min-h-0 max-h-[min(15rem,calc(var(--popover-max-h,280px)-64px))] overflow-y-auto overscroll-contain pr-0.5 ${
+            institutionResults.mode === 'flat' ? 'space-y-1.5' : 'space-y-2.5'
+          }`}
+        >
           {directorySearch.trim() && (
             <button
               type="button"
@@ -1196,12 +1251,59 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </button>
           )}
 
-          {groupedInstitutions.length === 0 ? (
+          {institutionResults.mode === 'flat' ? (
+            institutionResults.items.length === 0 ? (
+              <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
+                No matching institutions
+              </p>
+            ) : (
+              <div
+                data-bank-search-flat-list
+                className="space-y-0.5 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]"
+              >
+                {institutionResults.items.map((item) => {
+                  const active =
+                    preset === item.id ||
+                    institution.toLowerCase() === item.institution.toLowerCase();
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => applyDirectoryItem(item)}
+                      className={`w-full min-h-[38px] pointer-coarse:min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#E6E6FA] dark:bg-[#21203B] text-brand-ink'
+                          : 'text-[#111820] dark:text-[#F1F5F9] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <AccountLogo
+                          name={item.name}
+                          institution={item.institution}
+                          preset={item.id}
+                          accountType={item.accountType}
+                          color={item.color}
+                          size="xs"
+                        />
+                        <span className="truncate">{item.name}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] font-normal text-[#738291] dark:text-[#8E8F94]">
+                          {item.group}
+                        </span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          ) : institutionResults.sections.length === 0 ? (
             <p className="px-2.5 py-3 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
               No matching institutions
             </p>
           ) : (
-            groupedInstitutions.map((section) => (
+            institutionResults.sections.map((section) => (
               <div key={section.label} className="space-y-0.5">
                 <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
                   {section.label}

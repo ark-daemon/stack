@@ -160,7 +160,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
           </div>
         </div>
         <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Liquid accounts, savings pockets, and long-term net worth
+          Your wallets, savings, and net worth
         </p>
       </div>
 

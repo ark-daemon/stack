@@ -384,7 +384,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </p>
         </div>
         <div className="surface-card rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 min-w-0">
-          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budgeted</p>
+          <p className="text-[11px] sm:text-xs font-medium text-[#738291] dark:text-[#6E7E8F] truncate">Total Budget</p>
           <p
             title={fmt(totalBudgeted)}
             className="mt-1 sm:mt-1.5 text-[clamp(1rem,2.4vw,1.35rem)] xl:text-2xl font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-[#111820] dark:text-[#F1F5F9]"
@@ -560,7 +560,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               {totalIncome > 0 && (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
-                    <span>Income Allocation</span>
+                    <span>Where Your Income Goes</span>
                     <span className="tabular-nums">
                       Expenses {formatPercent(savingsGoal.expenseShare)} · Saved{' '}
                       {formatPercent(Math.max(0, savingsGoal.savingsRate))}
@@ -950,7 +950,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             ) : (
               <div className="surface-recessed rounded-2xl py-6 px-4 text-center">
                 <p className="text-sm font-semibold text-[#111820] dark:text-[#F1F5F9]">
-                  No active monthly limits or spending yet
+                  No limits or spending this month
                 </p>
                 <p className="mt-0.5 text-xs text-[#738291] dark:text-[#8A99A8]">
                   Pick a category below to set your first monthly allowance.

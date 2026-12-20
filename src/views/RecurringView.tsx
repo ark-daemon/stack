@@ -440,12 +440,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-1 sm:pt-0 scroll-mt-16">
       {/* Header with standardized left-aligned filter pills directly under title & subtitle */}
       <div className="space-y-2.5 sm:space-y-3">
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-display text-[22px] sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Bills &amp; Routines
             </h1>
 
@@ -475,7 +475,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             </div>
           </div>
           <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Scheduled bills, subscriptions, and 1-tap daily routines
+            Your upcoming bills and 1-tap routines
           </p>
         </div>
 
@@ -761,7 +761,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="surface-hero rounded-[28px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Monthly Bills Run Rate</p>
+          <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">Monthly Bills</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.monthlyBills, currency)}
             className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words"
@@ -785,7 +785,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           </p>
         </div>
         <div className="surface-card rounded-[24px] p-4 sm:p-5 min-w-0">
-          <p className="text-xs font-medium text-[#6E6C7A] dark:text-[#6E7E8F]">12-Month Commitment</p>
+          <p className="text-xs font-medium text-[#6E6C7A] dark:text-[#6E7E8F]">Yearly Total</p>
           <p
             title={privacyMode ? undefined : formatCurrency(summary.annualBills, currency)}
             className="mt-1.5 text-[clamp(1rem,4vw,1.25rem)] xl:text-2xl font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA] break-words"
@@ -842,48 +842,43 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           </button>
         </div>
       ) : viewMode === 'list' ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {sections.dueThisCutoff.length > 0 && (
-            <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
+            <section className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
                   Due This Cutoff ({sections.dueThisCutoff.length})
                 </h2>
                 <span className="text-[11px] font-medium text-[#738291] dark:text-[#8A99A8]">
                   Through {formatShortDate(nextPaydayISO)}
                 </span>
               </div>
-              <div className="list-inset">
+              <div className="surface-card rounded-2xl overflow-hidden list-inset">
                 {sections.dueThisCutoff.map(renderRow)}
               </div>
             </section>
           )}
 
           {sections.later.length > 0 && (
-            <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9A9AA3]">
-                  Later ({sections.later.length})
-                </h2>
-              </div>
-              <div className="list-inset">
+            <section className="space-y-2">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9A9AA3]">
+                Later ({sections.later.length})
+              </h2>
+              <div className="surface-card rounded-2xl overflow-hidden list-inset">
                 {sections.later.map(renderRow)}
               </div>
             </section>
           )}
 
           {sections.paidThisMonth.length > 0 && (
-            <section
-              data-paid-this-month-section
-              className="surface-card rounded-[24px] overflow-hidden"
-            >
+            <section data-paid-this-month-section className="space-y-2">
               <button
                 type="button"
                 onClick={() => setPaidSectionOpen((v) => !v)}
                 aria-expanded={paidSectionOpen}
-                className="no-press flex w-full items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F3FAF6] dark:bg-[#121D18] text-left transition-colors hover:bg-[#EAF5F0] dark:hover:bg-[#15241D]"
+                className="no-press flex w-full items-center justify-between gap-2 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#1F7A5A] dark:text-[#4ADEA8]">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#1F7A5A] dark:text-[#4ADEA8]">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Paid This Month ({sections.paidThisMonth.length})
                 </span>
@@ -894,7 +889,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 />
               </button>
               {paidSectionOpen && (
-                <div className="list-inset">
+                <div className="surface-card rounded-2xl overflow-hidden list-inset">
                   {sections.paidThisMonth.map(renderRow)}
                 </div>
               )}
@@ -902,13 +897,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           )}
 
           {sections.paused.length > 0 && (
-            <section className="surface-card rounded-[24px] overflow-hidden">
-              <div className="px-4 sm:px-5 py-2.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
-                  Paused ({sections.paused.length})
-                </h2>
-              </div>
-              <div className="list-inset">
+            <section className="space-y-2">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#6E7E8F]">
+                Paused ({sections.paused.length})
+              </h2>
+              <div className="surface-card rounded-2xl overflow-hidden list-inset">
                 {sections.paused.map(renderRow)}
               </div>
             </section>
@@ -1092,8 +1085,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 : Array.from(dedupedMonthMap.values());
               return (
                 <>
-                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#111820]/[0.06] dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[var(--surface-input)]">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
+                  <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
                       {selectedDay !== null
                         ? `${formatAppDate(`${monthKey}-${String(selectedDay).padStart(2, '0')}`, {style: 'full'})} (${itemsToShow.length})`
                         : `All Scheduled in ${formatMonthLabel(monthKey, true)} (${itemsToShow.length})`}

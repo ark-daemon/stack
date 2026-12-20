@@ -389,6 +389,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return map;
   }, [accounts, creditCards]);
 
+  const fullAccountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+
   // All unique tags across transactions with counts
   const availableTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1226,7 +1228,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     );
   };
 
-  const renderTransactionRow = (tx: Transaction, _showExplicitDate: boolean) => {
+  const renderTransactionRow = (tx: Transaction, showExplicitDate: boolean) => {
     const rowKey = `${tx.scope ?? 'mine'}_${tx.id}`;
     const cat = categoryMap.get(tx.categoryId);
     const fromAcc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
@@ -1245,6 +1247,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         key={rowKey}
         tx={tx}
         category={cat}
+        account={tx.accountId ? fullAccountMap.get(tx.accountId) : undefined}
+        toAccount={tx.toAccountId ? fullAccountMap.get(tx.toAccountId) : undefined}
         displayAccountName={displayAccountName}
         displayToAccountName={displayToAccountName}
         displayCategoryName={displayCategoryName}
@@ -1252,6 +1256,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         fxRates={fxRates}
         privacyMode={privacyMode}
         density={density}
+        variant="card"
+        hideDate={!showExplicitDate}
         togetherSpaceName={togetherSpace?.name}
         showMemberAvatar={spaceMembers.length > 1}
         actorName={actorName}
@@ -1283,7 +1289,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               Activity
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-              Every expense, income, and transfer in one place
+              All your transactions
               <span className="lg:hidden tabular-nums text-[#738291] dark:text-[#8E8F94]">
                 {' '}· {visibleTransactions.length}{' '}
                 {visibleTransactions.length === 1 ? 'entry' : 'entries'}
@@ -1817,7 +1823,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 {activeFilterChips.length > 0
                   ? 'No transactions match your filters'
                   : dateRangeMode === 'today'
-                    ? 'No transactions logged today yet'
+                    ? 'Nothing logged today'
                     : dateRangeMode === 'week'
                       ? 'No transactions in the last 7 days'
                       : `No transactions in ${formatMonthLabel(monthKey)}`}
@@ -1869,12 +1875,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   {sortedTransactions.length === 1 ? 'item' : 'items'}
                 </span>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-1.5">
                 {paginatedTransactions.map((tx) => renderTransactionRow(tx, true))}
               </div>
             </div>
           ) : (
-            <div className="bg-transparent">
+            <div className="bg-transparent space-y-4">
               {dayGroups.map((group) => {
                 const isCollapsed = Boolean(collapsedDays[group.date]);
                 const relHeading = formatRelativeDate(group.date);
@@ -1888,7 +1894,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <section
                     key={group.date}
                     data-day-group={group.date}
-                    className="bg-transparent mt-4 first:mt-0"
+                    className="bg-transparent"
                   >
                     <button
                       type="button"
@@ -1951,14 +1957,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           </div>
                           <span
                             aria-hidden="true"
-                            className={`shrink-0 ${density === 'comfortable' ? 'w-7' : 'w-6'}`}
+                            className={`hidden sm:inline-block pointer-coarse:hidden shrink-0 ${density === 'comfortable' ? 'w-7' : 'w-6'}`}
                           />
                         </div>
                       )}
                     </button>
 
                     {!isCollapsed && (
-                      <div className="space-y-0.5">
+                      <div className="space-y-1.5">
                         {group.items.map((tx) => renderTransactionRow(tx, false))}
                       </div>
                     )}
