@@ -847,7 +847,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div
             role="tablist"
             aria-label="Spending period"
-            className="shrink-0 inline-grid grid-cols-3 h-8 rounded-xl bg-[#F3F2F8] dark:bg-[#232426] p-0.5"
+            className="shrink-0 inline-flex items-center h-8 rounded-xl bg-[#F3F2F8] dark:bg-[#232426] p-0.5 gap-0.5"
           >
             {([
               {id: 'day', label: 'Day'},
@@ -866,9 +866,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     setSpendPeriod(opt.id);
                     setSelectedSpendBarIdx(null);
                   }}
-                  className={`no-press px-2.5 rounded-[9px] text-xs font-semibold transition-colors ${
+                  className={`no-press h-7 min-h-0 px-2.5 rounded-[10px] text-xs font-medium leading-none transition-colors ${
                     active
-                      ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs'
+                      ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs font-semibold'
                       : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
                   }`}
                 >

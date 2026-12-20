@@ -1835,7 +1835,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       <div className="space-y-3">
         {!embedded && (
           <div className="hidden lg:block">
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
               Accounts
             </h1>
             <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
@@ -2053,20 +2053,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               />
             </strong>
           </span>
-          <span aria-hidden="true" className="opacity-45">·</span>
-          <span>
-            Pockets{' '}
-            <strong className="font-semibold text-brand-ink">
-              <MoneyText
-                value={formatCurrency(totals.pocketsBase, currency, {
-                  compact: Math.abs(totals.pocketsBase) >= 1_000_000,
-                  masked: privacyMode,
-                })}
-                muteCents={false}
-              />
-            </strong>
-          </span>
-          {visibleCreditCards.length > 0 && (
+          {(pockets.length > 0 || totals.pocketsBase > 0) && (
+            <>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span>
+                Pockets{' '}
+                <strong className="font-semibold text-brand-ink">
+                  <MoneyText
+                    value={formatCurrency(totals.pocketsBase, currency, {
+                      compact: Math.abs(totals.pocketsBase) >= 1_000_000,
+                      masked: privacyMode,
+                    })}
+                    muteCents={false}
+                  />
+                </strong>
+              </span>
+            </>
+          )}
+          {(visibleCreditCards.length > 0 || totals.cardDebtBase > 0) && (
             <>
               <span aria-hidden="true" className="opacity-45">·</span>
               <span>

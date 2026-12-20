@@ -148,3 +148,57 @@ test('respects disabled preference, invalid timezone fallback, and 30-min slot h
   assert.equal(isWithinReminderSlot(20, 29, 20, 0), true);
   assert.equal(isWithinReminderSlot(20, 30, 20, 0), false);
 });
+
+test('supports multi-time daily reminderSlots for 2x and 3x frequencies', () => {
+  const pref2x: ReminderPreference = {
+    ...basePref,
+    reminderSlots: [
+      {hour: 12, minute: 30},
+      {hour: 20, minute: 0},
+    ],
+  };
+  // 04:30 UTC === 12:30 Asia/Manila
+  assert.equal(
+    evaluateDailyReminderDecision({
+      pref: pref2x,
+      now: new Date('2026-12-13T04:30:00Z'),
+      transactionsToday: [],
+    }).action,
+    'send'
+  );
+  // 10:00 UTC === 18:00 Asia/Manila (not in 2x)
+  assert.equal(
+    evaluateDailyReminderDecision({
+      pref: pref2x,
+      now: new Date('2026-12-13T10:00:00Z'),
+      transactionsToday: [],
+    }).action,
+    'skip_outside_slot'
+  );
+  // 12:00 UTC === 20:00 Asia/Manila (in 2x)
+  assert.equal(
+    evaluateDailyReminderDecision({
+      pref: pref2x,
+      now: new Date('2026-12-13T12:00:00Z'),
+      transactionsToday: [],
+    }).action,
+    'send'
+  );
+
+  const pref3x: ReminderPreference = {
+    ...basePref,
+    reminderSlots: [
+      {hour: 12, minute: 30},
+      {hour: 18, minute: 0},
+      {hour: 20, minute: 0},
+    ],
+  };
+  assert.equal(
+    evaluateDailyReminderDecision({
+      pref: pref3x,
+      now: new Date('2026-12-13T10:05:00Z'),
+      transactionsToday: [],
+    }).action,
+    'send'
+  );
+});

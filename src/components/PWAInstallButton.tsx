@@ -262,9 +262,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
               ref={triggerBtnRef}
               type="button"
               onClick={handleClick}
-              className="btn-primary inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap"
+              className="btn-primary inline-flex h-9 min-h-0 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-3.5 w-3.5" />
               {cardButtonLabel}
             </button>
           </div>

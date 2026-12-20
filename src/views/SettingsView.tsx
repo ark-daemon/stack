@@ -113,11 +113,14 @@ import {
   type PushStatus,
 } from '../lib/pushNotifications';
 import {
+  DEFAULT_REMINDER_SLOTS_BY_FREQ,
   REMINDER_TIME_OPTIONS,
   detectBrowserTimezone,
   formatReminderTime,
+  normalizeReminderSlots,
   parseReminderSlotValue,
   toReminderSlotValue,
+  type ReminderFrequency,
   type ReminderPreference,
 } from '../lib/reminderSchedule';
 import {buildCurrencyOptions} from '../lib/selectOptions';
@@ -460,10 +463,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleChangeDailyReminderTime = async (slotValue: string) => {
     const {hour, minute} = parseReminderSlotValue(slotValue);
+    const currentSlots = normalizeReminderSlots(dailyReminder);
+    const nextSlots = [{hour, minute}, ...currentSlots.slice(1)];
     const nextPref: ReminderPreference = {
       ...dailyReminder,
       reminderHour: hour,
       reminderMinute: minute,
+      reminderSlots: nextSlots,
       timezone: detectBrowserTimezone(),
     };
     setDailyReminder(nextPref);
@@ -476,6 +482,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return `Daily reminder time set to ${formatReminderTime(hour, minute)}`;
       },
       error: 'Could not update reminder time.',
+    });
+    await savePromise;
+  };
+
+  const handleChangeDailyReminderFrequency = async (freq: ReminderFrequency) => {
+    const defaultSlots = DEFAULT_REMINDER_SLOTS_BY_FREQ[freq];
+    const nextSlots = defaultSlots.map((slot, idx) =>
+      idx === defaultSlots.length - 1
+        ? {hour: dailyReminder.reminderHour, minute: dailyReminder.reminderMinute}
+        : slot
+    );
+    const primary = nextSlots[0];
+    const nextPref: ReminderPreference = {
+      ...dailyReminder,
+      reminderHour: primary.hour,
+      reminderMinute: primary.minute,
+      reminderSlots: nextSlots,
+      timezone: detectBrowserTimezone(),
+    };
+    setDailyReminder(nextPref);
+    triggerHaptic('selection');
+    const savePromise = saveDailyReminderPref(user?.uid, nextPref);
+    toast.promise(savePromise, {
+      loading: 'Updating reminder schedule…',
+      success: () => {
+        triggerHaptic('success');
+        return `Daily reminders set to ${freq}× per day`;
+      },
+      error: 'Could not update reminder schedule.',
     });
     await savePromise;
   };
@@ -1225,7 +1260,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div data-settings-view className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 pb-8">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
+        <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3]">
           Settings
         </h1>
         <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
@@ -1238,7 +1273,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         role="tablist"
         aria-label="Settings sections"
         data-tour="settings-tabs"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl surface-recessed p-1"
+        className="grid grid-cols-3 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9"
       >
         <button
           type="button"
@@ -1248,14 +1283,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'spaces') triggerHaptic('selection');
             setSettingsTab('spaces');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
             settingsTab === 'spaces'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
-            <Users className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
+            <Users className="hidden min-[360px]:inline h-3.5 w-3.5 shrink-0" />
             <span className="tabular-nums whitespace-nowrap">
               <span className="min-[480px]:hidden">Spaces</span>
               <span className="hidden min-[480px]:inline">Shared Spaces</span>
@@ -1271,14 +1306,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'personal') triggerHaptic('selection');
             setSettingsTab('personal');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
             settingsTab === 'personal'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
-            <User className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
+            <User className="hidden min-[360px]:inline h-3.5 w-3.5 shrink-0" />
             <span>Personal</span>
           </span>
         </button>
@@ -1290,14 +1325,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'tutorial') triggerHaptic('selection');
             setSettingsTab('tutorial');
           }}
-          className={`relative min-h-[42px] inline-flex items-center justify-center rounded-xl px-1.5 sm:px-2 text-xs sm:text-sm font-medium transition-colors duration-150 ${
+          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
             settingsTab === 'tutorial'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
           }`}
         >
           <span className="relative z-10 inline-flex items-center justify-center gap-1.5 sm:gap-2">
-            <Compass className="hidden min-[360px]:inline h-4 w-4 shrink-0" />
+            <Compass className="hidden min-[360px]:inline h-3.5 w-3.5 shrink-0" />
             <span>Tutorial</span>
           </span>
         </button>
@@ -1832,18 +1867,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <form
               onSubmit={handleSaveName}
-              className="pb-4 border-b border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-end justify-between gap-2.5"
+              className="pb-3.5 border-b border-[#111820]/[0.06] dark:border-white/[0.06] space-y-1.5"
             >
-              <div className="flex-1 min-w-0">
+              <div>
                 <label
                   htmlFor="settings-display-name"
-                  className="block text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9]"
+                  className="block text-xs font-medium text-[#111820] dark:text-[#F1F5F9]"
                 >
                   Display Name
                 </label>
-                <p className="mt-0.5 text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9AA8B6]">
+                <p className="text-[11px] text-[#4E5D6C] dark:text-[#9AA8B6]">
                   Shown in your greeting and shared spaces
                 </p>
+              </div>
+              <div className="flex items-center gap-2">
                 <input
                   id="settings-display-name"
                   type="text"
@@ -1851,38 +1888,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Enter the name to use"
-                  className="mt-1.5 w-full min-h-[40px] sm:min-h-[44px] rounded-xl sm:rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                  className="flex-1 min-w-0 h-10 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-[16px] sm:text-sm text-[#111820] dark:text-[#F1F5F9] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
                 />
+                <button
+                  type="submit"
+                  disabled={
+                    busyAction === 'name' ||
+                    !displayName.trim() ||
+                    (profile?.nameConfirmed !== false &&
+                      displayName.trim() === (profile?.displayName || '').trim())
+                  }
+                  className="btn-primary h-10 min-h-0 shrink-0 rounded-xl px-4 text-xs font-semibold whitespace-nowrap inline-flex items-center justify-center"
+                >
+                  <span className="btn-label-stack">
+                    <span data-hidden={busyAction === 'name' ? 'true' : undefined}>Save</span>
+                    <span data-hidden={busyAction !== 'name' ? 'true' : undefined}>Saving…</span>
+                  </span>
+                </button>
               </div>
-              <button
-                type="submit"
-                disabled={
-                  busyAction === 'name' ||
-                  !displayName.trim() ||
-                  (profile?.nameConfirmed !== false &&
-                    displayName.trim() === (profile?.displayName || '').trim())
-                }
-                className="btn-primary min-h-[40px] sm:min-h-[44px] w-full sm:w-auto rounded-xl sm:rounded-2xl px-4 text-xs sm:text-sm font-medium whitespace-nowrap inline-flex items-center justify-center"
-              >
-                <span className="btn-label-stack">
-                  <span data-hidden={busyAction === 'name' ? 'true' : undefined}>Save Name</span>
-                  <span data-hidden={busyAction !== 'name' ? 'true' : undefined}>Saving…</span>
-                </span>
-              </button>
             </form>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div>
-                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F4F4F6]">Appearance</p>
-                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#111820] dark:text-[#F4F4F6]">Appearance</p>
+                <p className="text-[11px] text-[#4E5D6C] dark:text-[#9A9AA3]">
                   {themePreference === 'system'
                     ? `Matches device (${theme === 'dark' ? 'Matte Black' : 'Cool Soft'})`
-                    : 'Cool Soft light or Matte Black dark'}
+                    : 'Light or dark'}
                 </p>
               </div>
               <div
                 data-appearance-control
-                className="relative grid grid-cols-3 rounded-2xl surface-recessed p-1 w-full sm:w-68"
+                className="relative grid grid-cols-3 rounded-xl surface-recessed filter-track-compact p-0.5 h-8 w-52 shrink-0"
               >
                 {(
                   [
@@ -1900,24 +1937,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       if (themePreference !== key) triggerHaptic('selection');
                       updatePreferences({theme: key});
                     }}
-                    className="no-press relative min-h-[36px] inline-flex items-center justify-center rounded-xl text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
+                    className="no-press relative h-7 min-h-0 inline-flex items-center justify-center rounded-[10px] text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
                   >
-                    <span className="inline-flex items-center justify-center gap-1.5">
-                      <Icon className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center justify-center gap-1">
+                      <Icon className="h-3 w-3" />
                       {label}
                     </span>
                   </button>
                 ))}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-1 grid grid-cols-3 rounded-xl bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
+                  className="pointer-events-none absolute inset-0.5 grid grid-cols-3 rounded-[10px] bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
                   style={{
                     clipPath:
                       themePreference === 'light'
-                        ? 'inset(0 66.667% 0 0 round 14px)'
+                        ? 'inset(0 66.667% 0 0 round 10px)'
                         : themePreference === 'system'
-                          ? 'inset(0 33.333% 0 33.333% round 14px)'
-                          : 'inset(0 0 0 66.667% round 14px)',
+                          ? 'inset(0 33.333% 0 33.333% round 10px)'
+                          : 'inset(0 0 0 66.667% round 10px)',
                     transition: prefersReduced
                       ? 'none'
                       : 'clip-path 180ms var(--ease-out)',
@@ -1932,9 +1969,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ).map(({key, label, Icon}) => (
                     <span
                       key={key}
-                      className="min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium"
+                      className="h-7 inline-flex items-center justify-center gap-1 rounded-[10px] text-xs font-medium"
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3 w-3" />
                       {label}
                     </span>
                   ))}
@@ -1945,20 +1982,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Cashflow Colors (Blue & Coral default vs Teal & Coral) */}
             <div
               data-cashflow-colors-section
-              className="pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              className="pt-3.5 border-t border-[#111820]/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2"
             >
-              <div>
-                <p className="text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F4F4F6]">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#111820] dark:text-[#F4F4F6]">
                   Cashflow Colors
                 </p>
-                <p className="text-[11px] sm:text-xs text-[#4E5D6C] dark:text-[#9A9AA3]">
-                  Colors for income, expenses, and chart trends
+                <p className="text-[11px] text-[#4E5D6C] dark:text-[#9A9AA3]">
+                  Income, expenses &amp; charts
                 </p>
               </div>
               <div
                 role="group"
                 aria-label="Cashflow Colors"
-                className="relative grid grid-cols-2 rounded-2xl surface-recessed p-1 w-full sm:w-64 shrink-0"
+                className="relative grid grid-cols-2 rounded-xl surface-recessed filter-track-compact p-0.5 h-8 w-56 shrink-0"
               >
                 {(
                   [
@@ -1987,9 +2024,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         if (!selected) triggerHaptic('selection');
                         setCashflowPalette(opt.key);
                       }}
-                      className="no-press relative min-h-[36px] inline-flex items-center justify-center rounded-xl px-2 text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
+                      className="no-press relative h-7 min-h-0 inline-flex items-center justify-center rounded-[10px] px-2 text-xs font-medium text-[#4E5D6C] hover:text-[#1E1D26] dark:text-[#9A9AA3] dark:hover:text-[#E5E3F5] transition-colors duration-150"
                     >
-                      <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                      <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
                         <span className="inline-flex items-center gap-0.5" aria-hidden="true">
                           <span className={`h-2 w-2 rounded-full ${opt.posDot}`} />
                           <span className={`h-2 w-2 rounded-full ${opt.negDot}`} />
@@ -2001,12 +2038,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 })}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-1 grid grid-cols-2 rounded-xl bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
+                  className="pointer-events-none absolute inset-0.5 grid grid-cols-2 rounded-[10px] bg-white text-[#1E1D26] shadow-xs dark:bg-[rgba(150,135,226,0.20)] dark:text-[#DDD6FE] dark:shadow-none"
                   style={{
                     clipPath:
                       cashflowPalette === 'blue-coral'
-                        ? 'inset(0 50% 0 0 round 14px)'
-                        : 'inset(0 0 0 50% round 14px)',
+                        ? 'inset(0 50% 0 0 round 10px)'
+                        : 'inset(0 0 0 50% round 10px)',
                     transition: prefersReduced
                       ? 'none'
                       : 'clip-path 180ms var(--ease-out)',
@@ -2030,7 +2067,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ).map((opt) => (
                     <span
                       key={opt.key}
-                      className="min-h-[36px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-medium"
+                      className="h-7 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-2 text-xs font-medium"
                     >
                       <span className="inline-flex items-center gap-0.5">
                         <span className={`h-2 w-2 rounded-full ${opt.posDot}`} />
@@ -2285,27 +2322,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
-                    <div className="min-w-0">
+                  <div className="space-y-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                        Reminder time
+                        Daily check-ins
                       </p>
-                      <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
-                        {dailyReminder.timezone} · Auto-skips if you already logged today
-                      </p>
+                      <div
+                        role="group"
+                        aria-label="Daily reminder frequency"
+                        className="inline-flex items-center h-8 rounded-xl surface-recessed filter-track-compact p-0.5 gap-0.5"
+                      >
+                        {([1, 2, 3] as ReminderFrequency[]).map((freq) => {
+                          const currentCount = normalizeReminderSlots(dailyReminder).length;
+                          const active = currentCount === freq;
+                          return (
+                            <button
+                              key={freq}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => void handleChangeDailyReminderFrequency(freq)}
+                              className={`h-7 min-h-0 px-2.5 rounded-[10px] text-xs font-medium transition-colors ${
+                                active
+                                  ? 'seg-pill-active'
+                                  : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                              }`}
+                            >
+                              {freq}×
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="w-[132px] shrink-0">
-                      <SelectDropdown
-                        value={toReminderSlotValue(
-                          dailyReminder.reminderHour,
-                          dailyReminder.reminderMinute
-                        )}
-                        onChange={(val) => void handleChangeDailyReminderTime(val)}
-                        options={REMINDER_TIME_OPTIONS}
-                        ariaLabel="Daily log reminder time"
-                        align="right"
-                        className="min-h-[38px] text-xs"
-                      />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                          Reminder time
+                        </p>
+                        <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
+                          {dailyReminder.timezone} · Auto-skips if logged today
+                        </p>
+                      </div>
+                      <div className="w-[124px] shrink-0">
+                        <SelectDropdown
+                          value={toReminderSlotValue(
+                            dailyReminder.reminderHour,
+                            dailyReminder.reminderMinute
+                          )}
+                          onChange={(val) => void handleChangeDailyReminderTime(val)}
+                          options={REMINDER_TIME_OPTIONS}
+                          ariaLabel="Daily log reminder time"
+                          align="right"
+                          className="h-9 min-h-0 text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
 

@@ -436,7 +436,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="submit"
               form="account-reconcile-form"
               disabled={saving || reconcileDelta === null || Math.abs(reconcileDelta) < 0.005}
-              className="btn-primary w-full min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-45 disabled:cursor-not-allowed"
+              className="btn-primary w-full h-10 min-h-0 rounded-xl px-5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {saving ? 'Saving…' : 'Set Actual Balance'}
             </button>
@@ -447,7 +447,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleDeleteClick}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-3.5 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                className="inline-flex h-10 min-h-0 items-center justify-center gap-1.5 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-3.5 text-sm font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
               >
                 <Trash2 className="h-4 w-4" />
                 Delete
@@ -457,7 +457,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="submit"
               form="account-details-form"
               disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+              className="btn-primary flex-1 h-10 min-h-0 rounded-xl px-5 text-sm font-semibold"
             >
               {saving ? 'Saving…' : editing ? 'Save Account' : 'Add Account'}
             </button>
@@ -466,7 +466,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       }
     >
       {editing && (
-        <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
+        <div className="mb-3.5 grid grid-cols-2 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9">
           {(
             [
               {key: 'details', label: 'Edit Details'},

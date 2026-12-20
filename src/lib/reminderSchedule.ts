@@ -2,10 +2,20 @@ export const DEFAULT_REMINDER_HOUR = 20;
 export const DEFAULT_REMINDER_MINUTE = 0;
 export const DEFAULT_REMINDER_TIMEZONE = 'Asia/Manila';
 
+export type ReminderFrequency = 1 | 2 | 3;
+
+export const DEFAULT_REMINDER_SLOTS_BY_FREQ: Record<ReminderFrequency, {hour: number; minute: 0 | 30}[]> = {
+  1: [{hour: 20, minute: 0}],
+  2: [{hour: 12, minute: 30}, {hour: 20, minute: 0}],
+  3: [{hour: 12, minute: 30}, {hour: 18, minute: 0}, {hour: 20, minute: 0}],
+};
+
 export interface ReminderPreference {
   enabled: boolean;
   reminderHour: number; // 0..23
   reminderMinute: 0 | 30;
+  /** Optional multi-time daily slots (up to 3). When omitted, falls back to [reminderHour:reminderMinute]. */
+  reminderSlots?: {hour: number; minute: 0 | 30}[];
   timezone: string;
   lastRemindedLocalDate?: string | null;
 }
@@ -43,6 +53,23 @@ export function normalizeReminderHour(hour: number): number {
 
 export function normalizeReminderMinute(minute: number): 0 | 30 {
   return minute >= 30 ? 30 : 0;
+}
+
+export function normalizeReminderSlots(
+  pref: Pick<ReminderPreference, 'reminderHour' | 'reminderMinute' | 'reminderSlots'>
+): {hour: number; minute: 0 | 30}[] {
+  if (Array.isArray(pref.reminderSlots) && pref.reminderSlots.length > 0) {
+    return pref.reminderSlots.slice(0, 3).map((s) => ({
+      hour: normalizeReminderHour(s.hour),
+      minute: normalizeReminderMinute(s.minute),
+    }));
+  }
+  return [
+    {
+      hour: normalizeReminderHour(pref.reminderHour),
+      minute: normalizeReminderMinute(pref.reminderMinute),
+    },
+  ];
 }
 
 export function formatReminderTime(hour: number, minute: number): string {
@@ -178,7 +205,11 @@ export function evaluateDailyReminderDecision(params: {
     return {action: 'skip_disabled', localDate, localHour, localMinute};
   }
 
-  if (!isWithinReminderSlot(localHour, localMinute, pref.reminderHour, pref.reminderMinute)) {
+  const slots = normalizeReminderSlots(pref);
+  const matchesAnySlot = slots.some((slot) =>
+    isWithinReminderSlot(localHour, localMinute, slot.hour, slot.minute)
+  );
+  if (!matchesAnySlot) {
     return {action: 'skip_outside_slot', localDate, localHour, localMinute};
   }
 

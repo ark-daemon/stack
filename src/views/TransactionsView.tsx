@@ -1289,7 +1289,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="space-y-3">
         <div className="flex items-center lg:items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
               Activity
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">

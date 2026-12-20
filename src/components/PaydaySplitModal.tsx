@@ -366,7 +366,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         type="button"
         disabled={savingPlan || running}
         onClick={() => void handleSavePlan()}
-        className="min-h-[42px] inline-flex items-center justify-center rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
+        className="h-10 min-h-0 inline-flex items-center justify-center rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[#141222] px-4 text-sm font-semibold text-[#111820] dark:text-[#F1F5F9] hover:bg-[#EFEFF8] dark:hover:bg-[#1D1A30] disabled:opacity-50 transition"
       >
         <span className="btn-label-stack">
           <span data-hidden={savingPlan ? 'true' : undefined}>
@@ -382,7 +382,7 @@ export const PaydaySplitModal: React.FC<PaydaySplitModalProps> = ({
         type="button"
         disabled={!canRun}
         onClick={() => void handleRunSplit()}
-        className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold"
+        className="btn-primary h-10 min-h-0 inline-flex items-center justify-center rounded-xl px-5 text-sm font-semibold"
       >
         <span className="btn-label-stack">
           <span data-hidden={running ? 'true' : undefined}>

@@ -291,7 +291,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                     setError('');
                     setShowEditor(true);
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition"
+                  className="inline-flex h-8 min-h-0 items-center gap-1 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] px-2.5 text-xs font-medium text-brand-ink hover:bg-[#E6E6FA]/60 dark:hover:bg-[#21203B] transition"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New routine</span>
@@ -334,7 +334,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                         type="button"
                         disabled={runningId !== null}
                         onClick={() => void handleRunRoutine(routine)}
-                        className="btn-card-action inline-flex min-h-[34px] items-center gap-1 rounded-xl px-3 text-xs font-semibold whitespace-nowrap"
+                        className="btn-card-action inline-flex h-8 min-h-0 items-center gap-1 rounded-xl px-3 text-xs font-medium whitespace-nowrap"
                       >
                         <Play className="h-3 w-3" weight="fill" />
                         <span>{runningId === routine.id ? 'Logging…' : 'Log now'}</span>
@@ -433,7 +433,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. To Office (Normal)"
-                className="w-full min-h-[42px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3.5 text-sm font-medium text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
+                className="w-full h-10 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] px-3 text-[16px] sm:text-sm font-medium text-[#111820] dark:text-[#F4F4F6] placeholder:text-[#738291] dark:placeholder:text-[#8E8E98] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20"
               />
             </div>
 
@@ -591,7 +591,7 @@ export const RoutineModal: React.FC<RoutineModalProps> = ({open, onClose, onLogg
               <button
                 type="submit"
                 disabled={saving}
-                className="btn-primary min-h-[42px] inline-flex items-center justify-center rounded-2xl px-5 text-xs sm:text-sm font-semibold"
+                className="btn-primary h-10 min-h-0 inline-flex items-center justify-center rounded-xl px-5 text-sm font-semibold"
               >
                 <span>{saving ? 'Saving…' : 'Save Routine'}</span>
               </button>

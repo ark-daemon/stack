@@ -534,7 +534,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         <div className="space-y-3">
           {!embedded && (
             <div className="hidden lg:block">
-              <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F1F5F9]">
+              <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F1F5F9]">
                 Net Worth &amp; Portfolio
               </h1>
               <p className="mt-1 text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">

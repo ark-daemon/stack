@@ -126,13 +126,13 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       title={editing ? 'Edit Category' : 'New Category'}
       subtitle="Track spending or income under a custom label, icon, and optional monthly limit"
       footer={
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {editing && (
             <button
               type="button"
               disabled={saving}
               onClick={handleDelete}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+              className="inline-flex h-10 min-h-0 items-center justify-center gap-1.5 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
             >
               <Trash2 className="h-4 w-4" />
               Delete
@@ -142,7 +142,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             type="submit"
             form="category-modal-form"
             disabled={saving}
-            className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium disabled:opacity-60"
+            className="btn-primary flex-1 h-10 min-h-0 rounded-xl px-5 text-sm font-semibold disabled:opacity-60"
           >
             {saving ? 'Saving…' : editing ? 'Save Category' : 'Create Category'}
           </button>
@@ -150,7 +150,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       }
     >
       <form id="category-modal-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
+        <div className="grid grid-cols-2 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9">
           {(['expense', 'income'] as const).map((opt) => (
             <button
               key={opt}

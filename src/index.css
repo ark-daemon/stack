@@ -750,22 +750,22 @@ html.dark[data-cashflow-palette="teal-coral"] {
   }
 }
 
-/* Coarse-pointer touch targets (>= 40px) across phones AND landscape tablets (>= 1024px) */
+/* Coarse-pointer touch targets: keep compact pills/tabs flush inside their tracks without overflow */
 @media (pointer: coarse) {
   .filter-pill-compact,
   .filter-input-compact {
-    min-height: 40px !important;
+    min-height: 36px;
   }
 
   .filter-track-compact {
-    min-height: 46px !important;
-    padding: 3px;
+    min-height: 36px;
+    padding: 2px;
     align-items: center;
   }
 
   .filter-track-compact > button,
   [role="tab"] {
-    min-height: 40px !important;
+    min-height: 0;
   }
 }
 

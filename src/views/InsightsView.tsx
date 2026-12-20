@@ -780,7 +780,7 @@ export const InsightsView: React.FC = () => {
       {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
       <div className="space-y-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
+          <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3]">
             Stats
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">

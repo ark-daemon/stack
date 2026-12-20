@@ -453,7 +453,7 @@ export const CategoriesView: React.FC = () => {
       <div className="space-y-2.5 sm:space-y-3">
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
               Categories
             </h1>
 

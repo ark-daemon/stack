@@ -223,7 +223,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
     <SheetModal
       open={open}
       onClose={onClose}
-      title={editing ? 'Edit Scheduled Bill' : 'New Scheduled Bill'}
+      title={editing ? 'Edit Bill' : 'New Bill'}
       subtitle={
         isReadOnly
           ? `Added by ${editing?.loggedByName || 'Member'} · View only`
@@ -231,13 +231,13 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
       }
       footer={
         !isReadOnly ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {editing && (
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleDelete}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
+                className="inline-flex h-10 min-h-0 items-center justify-center gap-1.5 rounded-xl border border-[#C84050]/25 dark:border-[#F87D8A]/25 px-4 text-sm font-semibold text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#32171D] transition"
               >
                 <Trash2 className="h-4 w-4" />
                 Delete
@@ -247,7 +247,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               type="submit"
               form="recurring-modal-form"
               disabled={saving}
-              className="btn-primary flex-1 min-h-[46px] rounded-2xl px-5 text-sm font-medium"
+              className="btn-primary flex-1 h-10 min-h-0 rounded-xl px-5 text-sm font-semibold"
             >
               {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Bill'}
             </button>
@@ -256,14 +256,14 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
       }
     >
       <form id="recurring-modal-form" onSubmit={handleSubmit} className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl surface-recessed p-1">
+        <div className="grid grid-cols-2 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9">
           {(['expense', 'income'] as const).map((opt) => (
             <button
               key={opt}
               type="button"
               disabled={isReadOnly}
               onClick={() => setType(opt)}
-              className={`min-h-[40px] rounded-xl text-sm font-medium transition ${
+              className={`h-8 min-h-0 rounded-[10px] text-xs font-medium transition ${
                 type === opt
                   ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -301,7 +301,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={type === 'income' ? 'e.g. Monthly Salary, Retainer' : 'e.g. Spotify Duo, Condo Rent, Converge Fiber'}
-            className="w-full min-h-[46px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-4 text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+            className="w-full h-10 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-[16px] sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
           />
         </div>
 
@@ -311,7 +311,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               Amount
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 tabular-nums text-base text-[#4E5D6C] dark:text-[#9AA8B6]">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 tabular-nums text-sm text-[#4E5D6C] dark:text-[#9AA8B6]">
                 {currencySymbol}
               </span>
               <input
@@ -325,7 +325,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full min-h-[48px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-11 pr-4 text-lg tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
+                className="w-full h-10 rounded-xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-9 pr-3 text-[16px] sm:text-sm tabular-nums text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-ink/20 transition"
               />
             </div>
           </div>
@@ -342,7 +342,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
               menuMinWidth={240}
               ariaLabel="Currency"
               searchPlaceholder="Search currency…"
-              className="min-h-[48px] px-2.5 tabular-nums"
+              className="h-10 min-h-0 px-2.5 text-sm tabular-nums"
             />
           </div>
         </div>
