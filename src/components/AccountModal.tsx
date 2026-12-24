@@ -466,7 +466,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       }
     >
       {editing && (
-        <div className="mb-3.5 grid grid-cols-2 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9">
+        <div
+          role="tablist"
+          aria-label="Account editor mode"
+          className="mb-4 relative grid grid-cols-2 gap-1 rounded-full surface-recessed p-1 h-11 items-stretch"
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-full bg-white dark:bg-[#2A2B2E] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mode === 'reconcile' ? 'translate-x-[calc(100%+4px)]' : 'translate-x-0'
+            }`}
+          />
           {(
             [
               {key: 'details', label: 'Edit Details'},
@@ -476,14 +486,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <button
               key={tab.key}
               type="button"
+              role="tab"
+              aria-selected={mode === tab.key}
               onClick={() => {
-                setMode(tab.key);
-                setError('');
+                if (mode !== tab.key) {
+                  triggerHaptic('selection');
+                  setMode(tab.key);
+                  setError('');
+                }
               }}
-              className={`min-h-[38px] rounded-xl text-xs font-medium transition ${
+              className={`no-press relative z-10 inline-flex h-full items-center justify-center rounded-full text-[13px] font-semibold leading-none transition-colors duration-150 ${
                 mode === tab.key
-                  ? 'bg-white dark:bg-[#2A2B2E] text-brand-ink shadow-xs'
-                  : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
+                  ? 'text-[#111820] dark:text-[#F2F2F3]'
+                  : 'text-[#5B586B] dark:text-[#9AA8B6]'
               }`}
             >
               {tab.label}
@@ -493,7 +508,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       )}
 
       {editing && mode === 'reconcile' ? (
-        <form id="account-reconcile-form" onSubmit={handleReconcileSubmit} className="space-y-4">
+        <form
+          key="account-reconcile-pane"
+          id="account-reconcile-form"
+          onSubmit={handleReconcileSubmit}
+          className="space-y-4 animate-pane-enter"
+        >
           <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -633,8 +653,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             )}
             <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE]">
               {reconcileDelta !== null && reconcileDelta > 0.005 && reconcileMode === 'interest'
-                ? 'Logs this increase as an Interest Earned income entry that counts toward monthly Income, Cashflow, and Stats.'
-                : 'Saves a quiet adjustment entry that will not change your monthly income, spending, or budgets.'}
+                ? 'Logged as Interest Earned income.'
+                : 'Won’t affect monthly budgets or spending.'}
             </p>
           </div>
 
@@ -716,7 +736,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <InlineFormError message={error} />
         </form>
       ) : (
-      <form id="account-details-form" onSubmit={handleSubmit} className="space-y-4">
+      <form
+        key="account-details-pane"
+        id="account-details-form"
+        onSubmit={handleSubmit}
+        className="space-y-4 animate-pane-enter"
+      >
         {/* Live Logo Preview */}
         {(() => {
           const detectedBrand = resolveAccountBrand({name, institution, preset, accountType});

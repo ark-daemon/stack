@@ -51,6 +51,29 @@ export function mapSupabaseUser(user: User | null | undefined): AppUser | null {
   };
 }
 
+/**
+ * Synchronously inspects Supabase's persisted localStorage session entry so returning
+ * PWA users can paint their cached workspace immediately while token refresh runs in
+ * the background (fixing slow cold starts after 1+ hour idle on iPhone).
+ */
+export function getCachedSupabaseUserSync(): AppUser | null {
+  if (typeof window === 'undefined' || !isSupabaseConfigured || !supabaseUrl) return null;
+  try {
+    const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+    if (!projectRef) return null;
+    const raw = window.localStorage.getItem(`sb-${projectRef}-auth-token`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      user?: User | null;
+      currentSession?: {user?: User | null};
+    };
+    const userObj = parsed?.user ?? parsed?.currentSession?.user ?? null;
+    return mapSupabaseUser(userObj);
+  } catch {
+    return null;
+  }
+}
+
 export const PENDING_INVITE_STORAGE_KEY = 'stakd_pending_invite_v1';
 
 export function savePendingInvite(invite: {spaceId: string; code: string} | null): void {

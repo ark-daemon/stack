@@ -31,6 +31,7 @@ import {
   signOutWithScope,
 } from '../lib/sessionHardening';
 import {
+  getCachedSupabaseUserSync,
   handleCloudError,
   isSupabaseConfigured,
   loadAndClearPendingInvite,
@@ -1317,10 +1318,19 @@ function buildPaydaySplitExecution(params: {
 }
 
 export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const initialBootRef = useRef<{user: AppUser | null; hasCache: boolean} | null>(null);
+  if (initialBootRef.current === null) {
+    const cachedUser =
+      typeof window !== 'undefined' && isSupabaseConfigured && !readBreakUiModeFromUrl() && !readPublicDemoFromUrl()
+        ? getCachedSupabaseUserSync()
+        : null;
+    const hasCache = cachedUser ? hydrateStoreFromLocalCache(cachedUser.uid) : false;
+    initialBootRef.current = {user: hasCache ? cachedUser : null, hasCache};
+  }
+  const [user, setUser] = useState<AppUser | null>(() => initialBootRef.current?.user ?? null);
+  const [authLoading, setAuthLoading] = useState(() => !initialBootRef.current?.hasCache);
   const [dataLoading, setDataLoading] = useState(false);
-  const [profileReady, setProfileReady] = useState(false);
+  const [profileReady, setProfileReady] = useState(() => Boolean(initialBootRef.current?.hasCache));
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1950,7 +1960,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         }
         if (active) setProfileReady(true);
       } catch (error) {
-        handleCloudError(error, OperationType.WRITE, userPath);
+        if (hadLocalCache) {
+          console.warn('Background workspace hydration deferred (using local cache):', error);
+          if (active) setProfileReady(true);
+        } else {
+          handleCloudError(error, OperationType.WRITE, userPath);
+        }
       }
     };
 
@@ -1986,6 +2001,13 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         if (mapped) {
           setPublicDemoMode(false);
           writePublicDemoToUrl(false);
+        } else if (
+          activeUserRef.current &&
+          typeof navigator !== 'undefined' &&
+          navigator.onLine === false
+        ) {
+          setAuthLoading(false);
+          return;
         }
         void syncUserSession(mapped);
       })

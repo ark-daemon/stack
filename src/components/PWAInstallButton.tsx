@@ -1,7 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Download, Monitor, PlusSquare, Share, Smartphone, WifiOff, X} from './icons';
+import {CheckCircle2, Download, Monitor, PlusSquare, RefreshCw, Share, Smartphone, WifiOff, X} from './icons';
 import {motion} from 'motion/react';
 import {useOnlineStatus, usePWAInstall} from '../hooks/usePWAInstall';
+import {
+  getOutboxStatus,
+  subscribeOutboxStatus,
+  type OutboxStatus,
+} from '../lib/offlineOutbox';
 import {lockPageScroll} from '../lib/scrollLock';
 import {useFluidSheet} from '../lib/triggerOrigin';
 
@@ -367,17 +372,71 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const [outbox, setOutbox] = useState<OutboxStatus>(() => getOutboxStatus());
+  const [showSyncedBanner, setShowSyncedBanner] = useState(false);
 
-  if (isOnline) return null;
+  useEffect(() => {
+    let prevPending = getOutboxStatus().pendingCount;
+    let hideTimer: number | undefined;
+    const unsub = subscribeOutboxStatus((next) => {
+      setOutbox(next);
+      if (prevPending > 0 && next.pendingCount === 0 && !next.syncing && isOnline) {
+        setShowSyncedBanner(true);
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => setShowSyncedBanner(false), 2600);
+      }
+      prevPending = next.pendingCount;
+    });
+    return () => {
+      unsub();
+      window.clearTimeout(hideTimer);
+    };
+  }, [isOnline]);
+
+  if (isOnline && outbox.pendingCount === 0 && !outbox.syncing && !showSyncedBanner) {
+    return null;
+  }
+
+  if (isOnline && showSyncedBanner && outbox.pendingCount === 0 && !outbox.syncing) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] sm:right-auto z-50 flex items-center gap-2 rounded-full bg-cf-pos-soft text-cf-pos border border-cf-pos/20 px-4 py-2 text-xs font-semibold shadow-sm"
+      >
+        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <span>All synced</span>
+      </div>
+    );
+  }
+
+  if (isOnline && (outbox.syncing || outbox.pendingCount > 0)) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] sm:right-auto z-50 flex items-center gap-2 rounded-full bg-[#2B2166] dark:bg-[#232426] border border-white/15 px-4 py-2 text-xs font-medium text-white shadow-lg"
+      >
+        <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${outbox.syncing ? 'animate-spin' : ''}`} />
+        <span>
+          Syncing {outbox.pendingCount} {outbox.pendingCount === 1 ? 'change' : 'changes'}…
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] sm:right-auto z-50 flex items-center gap-2.5 rounded-2xl bg-[#B87318] px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] sm:right-auto z-50 flex items-center gap-2 rounded-full bg-[#B87318] px-4 py-2 text-xs font-semibold text-white shadow-lg"
     >
       <WifiOff className="h-4 w-4 shrink-0" />
-      <span>Offline mode: changes are cached locally and will sync automatically.</span>
+      <span>
+        {outbox.pendingCount > 0
+          ? `Offline · ${outbox.pendingCount} saved locally`
+          : 'Offline · saved locally'}
+      </span>
     </div>
   );
 };

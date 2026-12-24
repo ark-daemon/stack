@@ -235,15 +235,12 @@ export const InsuranceView: React.FC = () => {
           <button
             type="button"
             onClick={() => openModal()}
-            className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium"
+            className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold shadow-sm"
           >
-            <Plus className="h-4 w-4 shrink-0" />
+            <Plus className="h-4 w-4 shrink-0" weight="bold" />
             Add Policy
           </button>
         </div>
-        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Track your policies and renewal dates in one place
-        </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">

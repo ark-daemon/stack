@@ -461,14 +461,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleChangeDailyReminderTime = async (slotValue: string) => {
+  const handleChangeDailyReminderTime = async (slotValue: string, slotIndex = 0) => {
     const {hour, minute} = parseReminderSlotValue(slotValue);
     const currentSlots = normalizeReminderSlots(dailyReminder);
-    const nextSlots = [{hour, minute}, ...currentSlots.slice(1)];
+    const nextSlots = currentSlots.map((slot, idx) =>
+      idx === slotIndex ? {hour, minute} : slot
+    );
+    const primary = nextSlots[0] ?? {hour, minute};
     const nextPref: ReminderPreference = {
       ...dailyReminder,
-      reminderHour: hour,
-      reminderMinute: minute,
+      reminderHour: primary.hour,
+      reminderMinute: primary.minute,
       reminderSlots: nextSlots,
       timezone: detectBrowserTimezone(),
     };
@@ -479,7 +482,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       loading: 'Updating reminder time…',
       success: () => {
         triggerHaptic('success');
-        return `Daily reminder time set to ${formatReminderTime(hour, minute)}`;
+        const label =
+          nextSlots.length > 1
+            ? `Check-in #${slotIndex + 1} set to ${formatReminderTime(hour, minute)}`
+            : `Daily reminder set to ${formatReminderTime(hour, minute)}`;
+        return label;
       },
       error: 'Could not update reminder time.',
     });
@@ -618,8 +625,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSendTestAlert = async () => {
     const testPromise = sendLocalSystemNotification(
-      'Stakd alerts are active',
-      'Bills due soon, loan reminders, and auto-deducted entries will appear right here.',
+      'You’re all set',
+      'Bills due, loan reminders, and daily check-ins will appear here.',
       '/'
     ).then((ok) => {
       if (!ok) {
@@ -1264,7 +1271,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Settings
         </h1>
         <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Manage shared spaces, device alerts, preferences, and date-range backups
+          Spaces, alerts, and preferences
         </p>
       </div>
 
@@ -1273,7 +1280,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         role="tablist"
         aria-label="Settings sections"
         data-tour="settings-tabs"
-        className="grid grid-cols-3 gap-0.5 rounded-xl surface-recessed filter-track-compact p-0.5 h-9"
+        className="grid grid-cols-3 gap-1 rounded-full surface-recessed filter-track-compact p-1 h-11 items-stretch"
       >
         <button
           type="button"
@@ -1283,7 +1290,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'spaces') triggerHaptic('selection');
             setSettingsTab('spaces');
           }}
-          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
+          className={`relative h-full w-full inline-flex items-center justify-center rounded-full px-2 text-[13px] font-semibold leading-none transition-colors duration-150 ${
             settingsTab === 'spaces'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
@@ -1306,7 +1313,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'personal') triggerHaptic('selection');
             setSettingsTab('personal');
           }}
-          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
+          className={`relative h-full w-full inline-flex items-center justify-center rounded-full px-2 text-[13px] font-semibold leading-none transition-colors duration-150 ${
             settingsTab === 'personal'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
@@ -1325,7 +1332,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             if (settingsTab !== 'tutorial') triggerHaptic('selection');
             setSettingsTab('tutorial');
           }}
-          className={`relative h-8 min-h-0 inline-flex items-center justify-center rounded-[10px] px-1.5 sm:px-2 text-xs font-medium transition-colors duration-150 ${
+          className={`relative h-full w-full inline-flex items-center justify-center rounded-full px-2 text-[13px] font-semibold leading-none transition-colors duration-150 ${
             settingsTab === 'tutorial'
               ? 'seg-pill-active'
               : 'text-[#4E5D6C] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-[#F4F4F6]'
@@ -2322,7 +2329,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
               ) : (
                 <>
-                  <div className="space-y-2 pt-0.5">
+                  <div className="space-y-2.5 pt-0.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
                         Daily check-ins
@@ -2330,7 +2337,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <div
                         role="group"
                         aria-label="Daily reminder frequency"
-                        className="inline-flex items-center h-8 rounded-xl surface-recessed filter-track-compact p-0.5 gap-0.5"
+                        className="inline-flex h-9 items-stretch rounded-full surface-recessed p-1 gap-0.5"
                       >
                         {([1, 2, 3] as ReminderFrequency[]).map((freq) => {
                           const currentCount = normalizeReminderSlots(dailyReminder).length;
@@ -2341,7 +2348,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               type="button"
                               aria-pressed={active}
                               onClick={() => void handleChangeDailyReminderFrequency(freq)}
-                              className={`h-7 min-h-0 px-2.5 rounded-[10px] text-xs font-medium transition-colors ${
+                              className={`h-full min-w-[34px] px-2.5 rounded-full text-xs font-semibold leading-none transition-colors ${
                                 active
                                   ? 'seg-pill-active'
                                   : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
@@ -2354,29 +2361,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
-                          Reminder time
-                        </p>
-                        <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
-                          {dailyReminder.timezone} · Auto-skips if logged today
-                        </p>
-                      </div>
-                      <div className="w-[124px] shrink-0">
-                        <SelectDropdown
-                          value={toReminderSlotValue(
-                            dailyReminder.reminderHour,
-                            dailyReminder.reminderMinute
-                          )}
-                          onChange={(val) => void handleChangeDailyReminderTime(val)}
-                          options={REMINDER_TIME_OPTIONS}
-                          ariaLabel="Daily log reminder time"
-                          align="right"
-                          className="h-9 min-h-0 text-xs"
-                        />
-                      </div>
-                    </div>
+                    {(() => {
+                      const activeSlots = normalizeReminderSlots(dailyReminder);
+                      const slotLabels = ['1st check-in', '2nd check-in', '3rd check-in'];
+                      return (
+                        <div className="space-y-2">
+                          {activeSlots.map((slot, slotIdx) => (
+                            <div
+                              key={slotIdx}
+                              className="flex items-center justify-between gap-2.5"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-[#111820] dark:text-[#F1F5F9]">
+                                  {activeSlots.length === 1
+                                    ? 'Reminder time'
+                                    : slotLabels[slotIdx] ?? `Check-in ${slotIdx + 1}`}
+                                </p>
+                                {slotIdx === activeSlots.length - 1 && (
+                                  <p className="text-[11px] text-[#738291] dark:text-[#8E9EAE] truncate">
+                                    {dailyReminder.timezone} · Skips if logged today
+                                  </p>
+                                )}
+                              </div>
+                              <div className="w-[126px] shrink-0">
+                                <SelectDropdown
+                                  value={toReminderSlotValue(slot.hour, slot.minute)}
+                                  onChange={(val) =>
+                                    void handleChangeDailyReminderTime(val, slotIdx)
+                                  }
+                                  options={REMINDER_TIME_OPTIONS}
+                                  ariaLabel={
+                                    activeSlots.length === 1
+                                      ? 'Daily log reminder time'
+                                      : `Daily check-in ${slotIdx + 1} time`
+                                  }
+                                  align="right"
+                                  className="h-9 min-h-0 text-xs"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {pushStatus?.permission === 'denied' && (

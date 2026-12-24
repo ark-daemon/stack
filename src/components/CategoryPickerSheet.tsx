@@ -191,46 +191,20 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
         </div>
       }
     >
-      <div data-category-picker-sheet className="space-y-3">
-        {/* Search categories input */}
-        <div className="flex items-center gap-2 rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 py-2.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
-          <Search className="h-4 w-4 shrink-0 text-[#738291] dark:text-[#8E8F94]" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            enterKeyHint="search"
-            autoCorrect="off"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search categories"
-            aria-label="Search categories"
-            className="focus-ring-none w-full bg-transparent text-sm text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] focus:outline-none"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear category search"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:text-[#111820] dark:hover:text-[#F2F2F3]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Floating category rows */}
+      <div data-category-picker-sheet className="flex flex-col min-h-[300px] gap-2.5">
+        {/* Compact category rows */}
         {groupedSections.length === 0 ? (
-          <p className="py-6 text-center text-xs text-[#738291] dark:text-[#8E8F94]">
+          <p className="py-10 text-center text-xs text-[#738291] dark:text-[#8E8F94]">
             No categories match "{search}".
           </p>
         ) : (
-          <div className="space-y-3.5">
+          <div className="space-y-3 pb-2">
             {groupedSections.map((section) => (
-              <div key={section.label} className="space-y-1.5">
+              <div key={section.label} className="space-y-1">
                 <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8E8F94]">
                   {section.label}
                 </p>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {section.items.map((cat) => {
                     const selected = cat.id === selectedCategoryId;
                     const tone = CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
@@ -247,24 +221,24 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                           onSelect(cat.id);
                           onClose();
                         }}
-                        className={`w-full flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors ${
+                        className={`w-full flex items-center justify-between gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${
                           selected
                             ? 'border-brand-ink bg-accent/55 dark:bg-[#23203A] ring-1 ring-brand-ink/20'
-                            : 'border-[#E2E0EC] dark:border-white/[0.07] bg-[#F8F7FC] dark:bg-[#232426] hover:border-brand-ink/40'
+                            : 'border-[#E2E0EC]/80 dark:border-white/[0.06] bg-[#F8F7FC] dark:bg-[#232426] hover:border-brand-ink/40'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${tone.bg} ${tone.text}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${tone.bg} ${tone.text}`}
                           >
                             <CategoryIcon icon={cat.icon} className="h-4 w-4" />
                           </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-[#111820] dark:text-[#F2F2F3]">
+                          <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
+                            <p className="truncate text-[13.5px] font-semibold text-[#111820] dark:text-[#F2F2F3]">
                               {cat.name}
                             </p>
                             {hasBudget && (
-                              <p className="truncate text-[11px] tabular-nums text-[#738291] dark:text-[#8E8F94]">
+                              <p className="shrink-0 text-[11px] tabular-nums text-[#738291] dark:text-[#8E8F94]">
                                 {formatCurrency(spent, currency, {masked: privacyMode, whole: true})}
                                 {' / '}
                                 {formatCurrency(cat.monthlyLimit, currency, {
@@ -279,14 +253,14 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                         {/* Crisp radio indicator */}
                         <span
                           aria-hidden="true"
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                             selected
                               ? 'border-brand-ink bg-primary'
                               : 'border-[#C7C2DE] dark:border-white/[0.20] bg-transparent'
                           }`}
                         >
                           {selected && (
-                            <span className="h-2 w-2 rounded-full bg-primary-foreground" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
                           )}
                         </span>
                       </button>
@@ -297,6 +271,34 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
             ))}
           </div>
         )}
+
+        {/* Bottom-pinned floating search pill (always reachable while scrolling, iOS 26 / Cash Captain style) */}
+        <div className="sheet-bottom-search">
+          <div className="flex items-center gap-2 rounded-full border border-[#E2E0EC] dark:border-white/[0.12] bg-white/95 dark:bg-[#232426]/95 px-3.5 py-2.5 shadow-sm focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+            <Search className="h-4 w-4 shrink-0 text-[#738291] dark:text-[#8E8F94]" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              enterKeyHint="search"
+              autoCorrect="off"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search categories"
+              aria-label="Search categories"
+              className="focus-ring-none w-full bg-transparent text-sm text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear category search"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#738291] hover:text-[#111820] dark:hover:text-[#F2F2F3]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </SheetModal>
   );

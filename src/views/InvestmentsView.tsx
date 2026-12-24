@@ -475,12 +475,9 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
       <div className="space-y-2.5 sm:space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3]">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
               Portfolio
             </h1>
-            <p className="mt-0.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-              Investments, cost basis, and unrealized P&amp;L across all asset classes
-            </p>
           </div>
           <div
             data-portfolio-header-actions
@@ -491,15 +488,15 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               value={spaceFilter}
               onChange={setSpaceFilter}
               ariaLabel="Filter portfolio by space"
-              className="min-h-[36px] sm:min-h-[38px] rounded-xl sm:rounded-2xl text-xs"
+              className="min-h-[42px] rounded-full text-xs sm:text-[13px]"
             />
             <button
               type="button"
               data-add-position-btn
               onClick={() => onOpenAddPosition(defaultAddClassForDomain)}
-              className="btn-primary inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+              className="btn-primary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap shrink-0 shadow-sm"
             >
-              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" weight="bold" />
+              <Plus className="h-4 w-4" weight="bold" />
               <span>Add Position</span>
             </button>
           </div>
@@ -510,7 +507,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           role="tablist"
           aria-label="Portfolio asset domains"
           data-portfolio-domain-tabs
-          className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-2xl surface-recessed filter-track-compact p-1 gap-0.5"
+          className="inline-flex h-11 items-stretch max-w-full overflow-x-auto no-scrollbar rounded-full surface-recessed filter-track-compact p-1 gap-1"
         >
           {DOMAIN_TABS.map((tab) => {
             const active = domainFilter === tab.key;

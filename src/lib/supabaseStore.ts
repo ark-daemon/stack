@@ -1,5 +1,13 @@
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {createDebouncedStorageWriter} from './debouncedStorage';
+import {
+  enqueueOutboxMutation,
+  flushOfflineOutbox,
+  hydrateOfflineOutbox,
+  isDeviceOnline,
+  isRetryableNetworkError,
+  type OutboxMutation,
+} from './offlineOutbox';
 import {supabase} from './supabase';
 
 export const db = {kind: 'supabase-store'} as const;
@@ -1107,7 +1115,52 @@ async function persistDeleteDoc(docRef: DocRef): Promise<void> {
   throw new Error(`deleteDoc requires a document reference, got ${docRef.path}`);
 }
 
+async function executeOutboxMutation(mutation: OutboxMutation): Promise<void> {
+  const ref = doc(db, mutation.path);
+  if (mutation.op === 'set') {
+    await persistSetDoc(ref, mutation.data ?? {}, mutation.updatedAt);
+  } else if (mutation.op === 'update') {
+    const merged = mutation.merged ?? {
+      ...(storeCache.docs.get(mutation.path) ?? {}),
+      ...(mutation.data ?? {}),
+    };
+    await persistUpdateDoc(ref, mutation.data ?? {}, merged, mutation.updatedAt);
+  } else {
+    await persistDeleteDoc(ref);
+  }
+}
+
+export async function flushPendingOfflineWrites(): Promise<{
+  flushed: number;
+  remaining: number;
+}> {
+  if (!supabase || !isDeviceOnline()) {
+    return {flushed: 0, remaining: 0};
+  }
+  return flushOfflineOutbox(executeOutboxMutation);
+}
+
+let outboxListenersRegistered = false;
+function ensureOutboxListeners(): void {
+  if (outboxListenersRegistered || typeof window === 'undefined') return;
+  outboxListenersRegistered = true;
+  const triggerFlush = () => {
+    if (isDeviceOnline()) {
+      void flushPendingOfflineWrites();
+    }
+  };
+  window.addEventListener('online', triggerFlush);
+  window.addEventListener('focus', triggerFlush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') triggerFlush();
+  });
+  void hydrateOfflineOutbox().then(() => {
+    triggerFlush();
+  });
+}
+
 export async function setDoc(docRef: DocRef, data: Record<string, unknown>): Promise<void> {
+  ensureOutboxListeners();
   const nowIso = new Date().toISOString();
   const clean = stripServerTimestamps(data, nowIso);
   const optimisticRecord =
@@ -1119,10 +1172,30 @@ export async function setDoc(docRef: DocRef, data: Record<string, unknown>): Pro
 
   markLocalWrite([scope]);
   emitScopesImmediately([scope]);
+  if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
+
+  if (!isDeviceOnline()) {
+    enqueueOutboxMutation({
+      path: docRef.path,
+      op: 'set',
+      data: clean,
+      updatedAt: nowIso,
+    });
+    return;
+  }
 
   try {
     await persistSetDoc(docRef, clean, nowIso);
   } catch (error) {
+    if (isRetryableNetworkError(error)) {
+      enqueueOutboxMutation({
+        path: docRef.path,
+        op: 'set',
+        data: clean,
+        updatedAt: nowIso,
+      });
+      return;
+    }
     rollbackCacheMutation(storeCache, docRef, undoSnap);
     emitScopesImmediately([scope]);
     throw error;
@@ -1130,12 +1203,17 @@ export async function setDoc(docRef: DocRef, data: Record<string, unknown>): Pro
 }
 
 export async function updateDoc(docRef: DocRef, patch: Record<string, unknown>): Promise<void> {
+  ensureOutboxListeners();
   const nowIso = new Date().toISOString();
   const cleanPatch = stripServerTimestamps(patch, nowIso);
   let existing = storeCache.docs.get(docRef.path);
-  if (!existing) {
-    const fetched = await getDoc(docRef);
-    existing = fetched.exists() ? fetched.data() : {};
+  if (!existing && isDeviceOnline()) {
+    try {
+      const fetched = await getDoc(docRef);
+      existing = fetched.exists() ? fetched.data() : {};
+    } catch {
+      existing = {};
+    }
   }
   const merged = {...(existing ?? {}), ...cleanPatch};
   const scope = scopeKeyForTarget(docRef.target);
@@ -1143,10 +1221,32 @@ export async function updateDoc(docRef: DocRef, patch: Record<string, unknown>):
 
   markLocalWrite([scope]);
   emitScopesImmediately([scope]);
+  if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
+
+  if (!isDeviceOnline()) {
+    enqueueOutboxMutation({
+      path: docRef.path,
+      op: 'update',
+      data: cleanPatch,
+      merged,
+      updatedAt: nowIso,
+    });
+    return;
+  }
 
   try {
     await persistUpdateDoc(docRef, cleanPatch, merged, nowIso);
   } catch (error) {
+    if (isRetryableNetworkError(error)) {
+      enqueueOutboxMutation({
+        path: docRef.path,
+        op: 'update',
+        data: cleanPatch,
+        merged,
+        updatedAt: nowIso,
+      });
+      return;
+    }
     rollbackCacheMutation(storeCache, docRef, undoSnap);
     emitScopesImmediately([scope]);
     throw error;
@@ -1154,15 +1254,35 @@ export async function updateDoc(docRef: DocRef, patch: Record<string, unknown>):
 }
 
 export async function deleteDoc(docRef: DocRef): Promise<void> {
+  ensureOutboxListeners();
+  const nowIso = new Date().toISOString();
   const scope = scopeKeyForTarget(docRef.target);
   const undoSnap = applyCacheDelete(storeCache, docRef);
 
   markLocalWrite([scope]);
   emitScopesImmediately([scope]);
+  if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
+
+  if (!isDeviceOnline()) {
+    enqueueOutboxMutation({
+      path: docRef.path,
+      op: 'delete',
+      updatedAt: nowIso,
+    });
+    return;
+  }
 
   try {
     await persistDeleteDoc(docRef);
   } catch (error) {
+    if (isRetryableNetworkError(error)) {
+      enqueueOutboxMutation({
+        path: docRef.path,
+        op: 'delete',
+        updatedAt: nowIso,
+      });
+      return;
+    }
     rollbackCacheMutation(storeCache, docRef, undoSnap);
     emitScopesImmediately([scope]);
     throw error;
@@ -1196,7 +1316,7 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
     },
     async commit() {
       if (ops.length === 0) return;
-      const client = requireClient();
+      ensureOutboxListeners();
       const nowIso = new Date().toISOString();
       const affectedScopes = new Set<string>();
       const undoStack: Array<{ref: DocRef; snap: CacheMutationSnapshot}> = [];
@@ -1212,12 +1332,16 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
         | {type: 'delete'; ref: DocRef}
       > = [];
 
-      // Ensure any uncached update targets are loaded in parallel before applying optimistic merge
-      const uncachedUpdateRefs = ops
-        .filter((op) => op.type === 'update' && !storeCache.docs.has(op.ref.path))
-        .map((op) => op.ref);
-      if (uncachedUpdateRefs.length > 0) {
-        await Promise.all(uncachedUpdateRefs.map((ref) => getDoc(ref)));
+      // Ensure any uncached update targets are loaded in parallel when online
+      if (isDeviceOnline()) {
+        const uncachedUpdateRefs = ops
+          .filter((op) => op.type === 'update' && !storeCache.docs.has(op.ref.path))
+          .map((op) => op.ref);
+        if (uncachedUpdateRefs.length > 0) {
+          await Promise.all(
+            uncachedUpdateRefs.map((ref) => getDoc(ref).catch(() => null))
+          );
+        }
       }
 
       // Apply all optimistic cache mutations synchronously first
@@ -1248,6 +1372,40 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
       markLocalWrite(affectedScopes);
       emitScopesImmediately(affectedScopes);
       if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
+
+      const enqueueBatch = () => {
+        for (const op of preparedOps) {
+          if (op.type === 'set') {
+            enqueueOutboxMutation({
+              path: op.ref.path,
+              op: 'set',
+              data: op.clean,
+              updatedAt: nowIso,
+            });
+          } else if (op.type === 'update') {
+            enqueueOutboxMutation({
+              path: op.ref.path,
+              op: 'update',
+              data: op.cleanPatch,
+              merged: op.merged,
+              updatedAt: nowIso,
+            });
+          } else {
+            enqueueOutboxMutation({
+              path: op.ref.path,
+              op: 'delete',
+              updatedAt: nowIso,
+            });
+          }
+        }
+      };
+
+      if (!isDeviceOnline()) {
+        enqueueBatch();
+        return;
+      }
+
+      const client = requireClient();
 
       try {
         const bulkUserUpserts: Array<{
@@ -1380,6 +1538,10 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
           }
         }
       } catch (error) {
+        if (isRetryableNetworkError(error)) {
+          enqueueBatch();
+          return;
+        }
         for (let i = undoStack.length - 1; i >= 0; i--) {
           rollbackCacheMutation(storeCache, undoStack[i].ref, undoStack[i].snap);
         }

@@ -167,15 +167,12 @@ export const CreditCardsView: React.FC = () => {
           <button
             type="button"
             onClick={() => openModal()}
-            className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
+            className="btn-primary inline-flex min-h-[42px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold shadow-sm transition"
           >
-            <Plus className="h-4 w-4 shrink-0" />
+            <Plus className="h-4 w-4 shrink-0" weight="bold" />
             Add Card
           </button>
         </div>
-        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Track statement balances, credit usage, and pay right from your accounts
-        </p>
       </div>
 
       {/* Summary strip */}
@@ -276,45 +273,112 @@ export const CreditCardsView: React.FC = () => {
                 : 0;
             const pct = Math.min(100, Math.max(0, rawPct));
             const available = Math.max(0, card.creditLimit - card.statementBalance);
-            const subtitle = `${card.issuer || 'Card'} · Statement day ${card.statementDay} · Due day ${card.dueDay}`;
+            const keyText = `${card.issuer} ${card.name}`.toLowerCase();
+            const cardGradient = keyText.includes('bpi')
+              ? 'from-[#7A1C2E] via-[#5E1423] to-[#2F0A12]'
+              : keyText.includes('bdo')
+                ? 'from-[#163A7A] via-[#0F2A5B] to-[#0A1A38]'
+                : keyText.includes('metrobank')
+                  ? 'from-[#283B8F] via-[#1C2A69] to-[#111940]'
+                  : keyText.includes('unionbank') || keyText.includes('ub')
+                    ? 'from-[#3A2F2A] via-[#26201D] to-[#151210]'
+                    : keyText.includes('rcbc')
+                      ? 'from-[#134E5E] via-[#0E3844] to-[#0A2229]'
+                      : keyText.includes('security')
+                        ? 'from-[#1B4965] via-[#13364B] to-[#0B202C]'
+                        : keyText.includes('eastwest')
+                          ? 'from-[#4A266A] via-[#341A4B] to-[#1E0F2C]'
+                          : keyText.includes('maya')
+                            ? 'from-[#162922] via-[#101C18] to-[#0A110E]'
+                            : keyText.includes('hsbc')
+                              ? 'from-[#2D2D32] via-[#1E1E22] to-[#121215]'
+                              : keyText.includes('citi')
+                                ? 'from-[#1D4E89] via-[#143763] to-[#0C213C]'
+                                : 'from-[#352C66] via-[#251E4A] to-[#17132E]';
+            const nowDay = new Date().getDate();
+            const daysUntilDue =
+              card.dueDay >= nowDay ? card.dueDay - nowDay : 30 - nowDay + card.dueDay;
+            const dueBadge =
+              card.statementBalance <= 0
+                ? 'Paid'
+                : daysUntilDue === 0
+                  ? 'Due today'
+                  : daysUntilDue === 1
+                    ? 'Due tomorrow'
+                    : `Due in ${daysUntilDue}d`;
             return (
               <div
                 key={card.id}
-                className="surface-card min-w-0 rounded-[28px] p-4 sm:p-5"
+                className="surface-card min-w-0 rounded-[28px] p-3.5 sm:p-4 space-y-3.5"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <AccountLogo
-                      name={card.name}
-                      institution={card.issuer}
-                      accountType="bank"
-                      color="indigo"
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <h3
-                        dir="auto"
-                        title={card.name}
-                        className="truncate text-base font-semibold text-[#111820] dark:text-[#F1F5F9]"
-                      >
-                        {card.name}
-                      </h3>
-                      <p
-                        title={subtitle}
-                        className="truncate tabular-nums text-xs text-[#4E5D6C] dark:text-[#9AA8B6]"
-                      >
-                        {subtitle}
-                      </p>
+                {/* Visual credit card face */}
+                <div
+                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} p-4 sm:p-5 text-white shadow-md`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/[0.08]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-8 -bottom-14 h-32 w-32 rounded-full bg-white/[0.05]"
+                  />
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AccountLogo
+                        name={card.name}
+                        institution={card.issuer}
+                        accountType="bank"
+                        color="indigo"
+                        size="sm"
+                        className="ring-1 ring-white/25"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-white/75">
+                          {card.issuer || 'Credit Card'}
+                        </p>
+                        <h3
+                          dir="auto"
+                          title={card.name}
+                          className="truncate text-sm sm:text-base font-semibold leading-tight text-white"
+                        >
+                          {card.name}
+                        </h3>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => openModal(card)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 transition"
+                      aria-label={`Edit ${card.name}`}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openModal(card)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
-                    aria-label={`Edit ${card.name}`}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
+
+                  <div className="relative mt-5 flex items-end justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      {/* Metallic EMV chip */}
+                      <span
+                        aria-hidden="true"
+                        className="h-6 w-8 rounded-md bg-gradient-to-br from-[#F3DF9F] via-[#D8B968] to-[#9E7E36] border border-white/25 shadow-inner opacity-90"
+                      />
+                      <span className="text-[11px] font-medium tabular-nums text-white/75">
+                        Stmt {card.statementDay} · Due {card.dueDay}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        card.statementBalance <= 0
+                          ? 'bg-emerald-400/20 text-emerald-100'
+                          : daysUntilDue <= 3
+                            ? 'bg-rose-400/30 text-rose-50'
+                            : 'bg-white/15 text-white'
+                      }`}
+                    >
+                      {dueBadge}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">

@@ -54,7 +54,11 @@ interface WheelColumnProps<T extends string | number> {
   formatItem: (item: T) => string;
   onSelectIndex: (index: number) => void;
   syncToken: number;
+  loop?: boolean;
 }
+
+const LOOP_COPIES = 5;
+const MIDDLE_COPY = Math.floor(LOOP_COPIES / 2);
 
 function WheelColumn<T extends string | number>({
   label,
@@ -63,19 +67,42 @@ function WheelColumn<T extends string | number>({
   formatItem,
   onSelectIndex,
   syncToken,
+  loop = false,
 }: WheelColumnProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const lastReportedRef = useRef<number>(selectedIndex);
   const suppressScrollRef = useRef<boolean>(false);
   const suppressTimerRef = useRef<number | null>(null);
+  const recenterTimerRef = useRef<number | null>(null);
 
-  // Position the scroll wheel cleanly when opened or reset via "Now"
+  const count = items.length;
+  const shouldLoop = loop && count > 2;
+  const renderedItems = shouldLoop
+    ? Array.from({length: count * LOOP_COPIES}, (_, i) => ({
+        value: items[i % count],
+        logicalIndex: i % count,
+        virtualIndex: i,
+        key: `${Math.floor(i / count)}-${String(items[i % count])}`,
+      }))
+    : items.map((value, i) => ({
+        value,
+        logicalIndex: i,
+        virtualIndex: i,
+        key: String(value),
+      }));
+
+  const targetVirtualForLogical = useCallback(
+    (logicalIdx: number) => (shouldLoop ? MIDDLE_COPY * count + logicalIdx : logicalIdx),
+    [count, shouldLoop]
+  );
+
+  // Position the scroll wheel cleanly in the middle copy when opened or reset via "Now"
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
     lastReportedRef.current = selectedIndex;
     suppressScrollRef.current = true;
-    el.scrollTop = selectedIndex * ITEM_HEIGHT;
+    el.scrollTop = targetVirtualForLogical(selectedIndex) * ITEM_HEIGHT;
     if (suppressTimerRef.current !== null) {
       window.clearTimeout(suppressTimerRef.current);
     }
@@ -83,12 +110,15 @@ function WheelColumn<T extends string | number>({
       suppressScrollRef.current = false;
       suppressTimerRef.current = null;
     }, 120);
-  }, [syncToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [syncToken, targetVirtualForLogical]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
       if (suppressTimerRef.current !== null) {
         window.clearTimeout(suppressTimerRef.current);
+      }
+      if (recenterTimerRef.current !== null) {
+        window.clearTimeout(recenterTimerRef.current);
       }
     };
   }, []);
@@ -96,29 +126,59 @@ function WheelColumn<T extends string | number>({
   const handleScroll = useCallback(() => {
     const el = listRef.current;
     if (!el || suppressScrollRef.current) return;
-    const rawIdx = Math.round(el.scrollTop / ITEM_HEIGHT);
-    const clampedIdx = Math.max(0, Math.min(items.length - 1, rawIdx));
-    if (clampedIdx !== lastReportedRef.current) {
-      lastReportedRef.current = clampedIdx;
+    const rawVirtual = Math.round(el.scrollTop / ITEM_HEIGHT);
+    const maxVirtual = renderedItems.length - 1;
+    const clampedVirtual = Math.max(0, Math.min(maxVirtual, rawVirtual));
+    const logicalIdx = shouldLoop ? ((clampedVirtual % count) + count) % count : clampedVirtual;
+    if (logicalIdx !== lastReportedRef.current) {
+      lastReportedRef.current = logicalIdx;
       triggerHaptic('selection');
-      onSelectIndex(clampedIdx);
+      onSelectIndex(logicalIdx);
     }
-  }, [items.length, onSelectIndex]);
 
-  const scrollToIndex = useCallback(
-    (idx: number) => {
-      const clampedIdx = Math.max(0, Math.min(items.length - 1, idx));
+    // Silently jump back to the middle copy once momentum settles so the drum never hits an edge
+    if (shouldLoop) {
+      if (recenterTimerRef.current !== null) {
+        window.clearTimeout(recenterTimerRef.current);
+      }
+      recenterTimerRef.current = window.setTimeout(() => {
+        recenterTimerRef.current = null;
+        const node = listRef.current;
+        if (!node) return;
+        const currentVirtual = Math.round(node.scrollTop / ITEM_HEIGHT);
+        const minMiddle = MIDDLE_COPY * count;
+        const maxMiddle = minMiddle + count - 1;
+        if (currentVirtual < minMiddle - count || currentVirtual > maxMiddle + count) {
+          const curLogical = ((currentVirtual % count) + count) % count;
+          suppressScrollRef.current = true;
+          node.scrollTop = (MIDDLE_COPY * count + curLogical) * ITEM_HEIGHT;
+          if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+          }
+          suppressTimerRef.current = window.setTimeout(() => {
+            suppressScrollRef.current = false;
+            suppressTimerRef.current = null;
+          }, 50);
+        }
+      }, 150);
+    }
+  }, [count, onSelectIndex, renderedItems.length, shouldLoop]);
+
+  const scrollToVirtual = useCallback(
+    (virtualIdx: number) => {
+      const clampedVirtual = Math.max(0, Math.min(renderedItems.length - 1, virtualIdx));
+      const logicalIdx = shouldLoop ? ((clampedVirtual % count) + count) % count : clampedVirtual;
       const el = listRef.current;
-      if (clampedIdx !== lastReportedRef.current) {
-        lastReportedRef.current = clampedIdx;
+      if (logicalIdx !== lastReportedRef.current) {
+        lastReportedRef.current = logicalIdx;
         triggerHaptic('selection');
-        onSelectIndex(clampedIdx);
+        onSelectIndex(logicalIdx);
       }
       if (el) {
-        el.scrollTo({top: clampedIdx * ITEM_HEIGHT, behavior: 'smooth'});
+        el.scrollTo({top: clampedVirtual * ITEM_HEIGHT, behavior: 'smooth'});
       }
     },
-    [items.length, onSelectIndex]
+    [count, onSelectIndex, renderedItems.length, shouldLoop]
   );
 
   return (
@@ -129,12 +189,15 @@ function WheelColumn<T extends string | number>({
       tabIndex={0}
       onScroll={handleScroll}
       onKeyDown={(e) => {
+        const curVirtual = listRef.current
+          ? Math.round(listRef.current.scrollTop / ITEM_HEIGHT)
+          : targetVirtualForLogical(selectedIndex);
         if (e.key === 'ArrowDown') {
           e.preventDefault();
-          scrollToIndex(selectedIndex + 1);
+          scrollToVirtual(curVirtual + 1);
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          scrollToIndex(selectedIndex - 1);
+          scrollToVirtual(curVirtual - 1);
         }
       }}
       style={{
@@ -148,16 +211,17 @@ function WheelColumn<T extends string | number>({
       className="no-scrollbar relative z-10 flex-1 overflow-y-auto overscroll-contain touch-pan-y select-none focus:outline-none"
     >
       <div style={{height: `${SPACER_HEIGHT}px`}} aria-hidden="true" />
-      {items.map((item, idx) => {
-        const isActive = idx === selectedIndex;
-        const distance = Math.abs(idx - selectedIndex);
+      {renderedItems.map((entry) => {
+        const isActive = entry.logicalIndex === selectedIndex;
+        const rawDist = Math.abs(entry.logicalIndex - selectedIndex);
+        const distance = shouldLoop ? Math.min(rawDist, count - rawDist) : rawDist;
         return (
           <button
-            key={String(item)}
+            key={entry.key}
             type="button"
             role="option"
             aria-selected={isActive}
-            onClick={() => scrollToIndex(idx)}
+            onClick={() => scrollToVirtual(entry.virtualIndex)}
             style={{
               height: `${ITEM_HEIGHT}px`,
               scrollSnapAlign: 'center',
@@ -170,7 +234,7 @@ function WheelColumn<T extends string | number>({
                   : 'text-sm font-normal text-[#8E96A8]/55 dark:text-[#738291]/50'
             }`}
           >
-            {formatItem(item)}
+            {formatItem(entry.value)}
           </button>
         );
       })}
@@ -282,7 +346,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
           className="pointer-events-none absolute inset-x-2 top-1/2 -translate-y-1/2 h-10 rounded-xl bg-accent/85 dark:bg-[#232426] border border-brand-ink/15 dark:border-white/[0.09]"
         />
 
-        {/* Hour Column (1–12) */}
+        {/* Hour Column (1–12, loops infinitely) */}
         <WheelColumn
           label="Hour"
           items={HOURS_12}
@@ -290,6 +354,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
           formatItem={(h) => String(h)}
           onSelectIndex={handleHourIndex}
           syncToken={syncToken}
+          loop
         />
 
         {/* Centered Colon Divider */}
@@ -300,7 +365,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
           :
         </span>
 
-        {/* Minute Column (00–59) */}
+        {/* Minute Column (00–59, loops infinitely) */}
         <WheelColumn
           label="Minute"
           items={MINUTES_60}
@@ -308,6 +373,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
           formatItem={(m) => String(m).padStart(2, '0')}
           onSelectIndex={handleMinuteIndex}
           syncToken={syncToken}
+          loop
         />
 
         {/* AM / PM Column */}

@@ -846,8 +846,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           <div
-            className="relative h-14 flex items-end justify-between gap-1"
+            className="relative h-14 flex items-end justify-between gap-1 touch-pan-y select-none"
             aria-label="Daily spending over the last 7 days"
+            onPointerMove={(e) => {
+              if (e.buttons === 0 && e.pointerType === 'mouse') return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+              const nextIdx = Math.floor(ratio * bars.length);
+              if (nextIdx !== selectedSpendBarIdx) {
+                triggerHaptic('selection');
+                setSelectedSpendBarIdx(nextIdx);
+              }
+            }}
           >
             {avgLinePct > 0 && (
               <div
@@ -904,13 +914,34 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
 
-        {/* Right Card: Today / This week / This month */}
-        <div className="surface-card rounded-2xl p-3.5 flex flex-col justify-between gap-2 min-w-0">
+        {/* Right Card: Today / This week / This month (Swipe left/right to switch D/W/M) */}
+        <div
+          className="surface-card rounded-2xl p-3.5 flex flex-col justify-between gap-2 min-w-0 touch-pan-y select-none"
+          onTouchStart={(e) => {
+            const x = e.touches[0]?.clientX;
+            if (x !== undefined) e.currentTarget.dataset.swipeX = String(x);
+          }}
+          onTouchEnd={(e) => {
+            const start = Number(e.currentTarget.dataset.swipeX);
+            const end = e.changedTouches[0]?.clientX;
+            delete e.currentTarget.dataset.swipeX;
+            if (!Number.isFinite(start) || end === undefined) return;
+            const dx = end - start;
+            if (Math.abs(dx) < 28) return;
+            const order: Array<'day' | 'week' | 'month'> = ['day', 'week', 'month'];
+            const idx = order.indexOf(spendPeriod);
+            const nextIdx = dx < 0 ? Math.min(order.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (nextIdx !== idx) {
+              triggerHaptic('selection');
+              setSpendPeriod(order[nextIdx]);
+            }
+          }}
+        >
           <div className="flex items-center justify-end">
             <div
               role="tablist"
               aria-label="Spending period"
-              className="inline-flex items-center h-7 rounded-lg bg-[#F3F2F8] dark:bg-[#232426] filter-track-compact p-0.5 gap-0.5"
+              className="inline-flex items-stretch h-8 rounded-full bg-[#F3F2F8] dark:bg-[#232426] p-0.5 gap-0.5"
             >
               {([
                 {id: 'day', label: 'D', title: 'Today'},
@@ -929,9 +960,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       triggerHaptic('selection');
                       setSpendPeriod(opt.id);
                     }}
-                    className={`no-press h-6 min-h-0 px-2 rounded-md text-[11px] font-medium leading-none transition-colors ${
+                    className={`no-press h-full min-w-[26px] px-2 rounded-full text-[11px] font-semibold leading-none transition-colors ${
                       active
-                        ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs font-semibold'
+                        ? 'bg-white dark:bg-[#18181A] text-[#1E1D26] dark:text-[#F2F1FA] shadow-xs'
                         : 'text-[#6E6C7A] dark:text-[#9A9AA3]'
                     }`}
                   >
@@ -946,7 +977,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <p className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
               {periodLabel}
             </p>
-            <p className="mt-0.5 font-display text-lg sm:text-xl font-bold tabular-nums tracking-[-0.02em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
+            <p className="mt-0.5 font-display text-xl font-semibold tabular-nums tracking-[-0.025em] text-[#1E1D26] dark:text-[#F2F1FA] truncate">
               <LiveMoney
                 amount={periodAmount}
                 currency={currency}
@@ -956,9 +987,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </p>
           </div>
 
-          <p className="text-[11px] tabular-nums text-[#76728C] dark:text-[#8E8F94] truncate">
-            {periodMeta}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] tabular-nums text-[#76728C] dark:text-[#8E8F94] truncate">
+              {periodMeta}
+            </p>
+            <span aria-hidden="true" className="flex items-center gap-1 shrink-0">
+              {(['day', 'week', 'month'] as const).map((id) => (
+                <span
+                  key={id}
+                  className={`h-1 rounded-full transition-all ${
+                    spendPeriod === id ? 'w-3 bg-brand-ink' : 'w-1 bg-[#D4D0E5] dark:bg-white/20'
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
         </div>
       </section>
     );

@@ -48,6 +48,8 @@ import {readBreakUiModeFromUrl} from './lib/breakUiFixtures';
 import {isSupabaseConfigured} from './lib/supabase';
 import {useNotificationAlertCount} from './lib/notificationAlerts';
 import {sendLocalSystemNotification} from './lib/pushNotifications';
+import {preloadBrandLogos} from './lib/logoPreload';
+import {ALL_BRAND_LOGO_URLS} from './components/AccountLogo';
 import {
   getInteractiveTourStorageKey,
   shouldAutoLaunchInteractiveTour,
@@ -64,7 +66,9 @@ import {
   type TransactionType,
 } from './types/finance';
 
-import {SignInView} from './views/SignInView';
+const SignInView = lazy(() =>
+  import('./views/SignInView').then((m) => ({default: m.SignInView}))
+);
 
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({default: m.AccountModal}))
@@ -97,50 +101,66 @@ const WelcomeNameModal = lazy(() =>
   import('./components/WelcomeNameModal').then((m) => ({default: m.WelcomeNameModal}))
 );
 
+const loadWalletsHubView = () => import('./components/WalletsHubView');
+const loadBudgetView = () => import('./views/BudgetView');
+const loadCategoriesView = () => import('./views/CategoriesView');
+const loadCreditCardsView = () => import('./views/CreditCardsView');
+const loadGoalsView = () => import('./views/GoalsView');
+const loadInsightsView = () => import('./views/InsightsView');
+const loadInsuranceView = () => import('./views/InsuranceView');
+const loadInvestmentsView = () => import('./views/InvestmentsView');
+const loadLoansView = () => import('./views/LoansView');
+const loadMoreHubView = () => import('./views/MoreHubView');
+const loadOverviewView = () => import('./views/OverviewView');
+const loadReceivablesView = () => import('./views/ReceivablesView');
+const loadRecurringView = () => import('./views/RecurringView');
+const loadSettingsView = () => import('./views/SettingsView');
+const loadTransactionsView = () => import('./views/TransactionsView');
+
 const WalletsHubView = lazy(() =>
-  import('./components/WalletsHubView').then((m) => ({default: m.WalletsHubView}))
+  loadWalletsHubView().then((m) => ({default: m.WalletsHubView}))
 );
 const BudgetView = lazy(() =>
-  import('./views/BudgetView').then((m) => ({default: m.BudgetView}))
+  loadBudgetView().then((m) => ({default: m.BudgetView}))
 );
 const CategoriesView = lazy(() =>
-  import('./views/CategoriesView').then((m) => ({default: m.CategoriesView}))
+  loadCategoriesView().then((m) => ({default: m.CategoriesView}))
 );
 const CreditCardsView = lazy(() =>
-  import('./views/CreditCardsView').then((m) => ({default: m.CreditCardsView}))
+  loadCreditCardsView().then((m) => ({default: m.CreditCardsView}))
 );
 const GoalsView = lazy(() =>
-  import('./views/GoalsView').then((m) => ({default: m.GoalsView}))
+  loadGoalsView().then((m) => ({default: m.GoalsView}))
 );
 const InsightsView = lazy(() =>
-  import('./views/InsightsView').then((m) => ({default: m.InsightsView}))
+  loadInsightsView().then((m) => ({default: m.InsightsView}))
 );
 const InsuranceView = lazy(() =>
-  import('./views/InsuranceView').then((m) => ({default: m.InsuranceView}))
+  loadInsuranceView().then((m) => ({default: m.InsuranceView}))
 );
 const InvestmentsView = lazy(() =>
-  import('./views/InvestmentsView').then((m) => ({default: m.InvestmentsView}))
+  loadInvestmentsView().then((m) => ({default: m.InvestmentsView}))
 );
 const LoansView = lazy(() =>
-  import('./views/LoansView').then((m) => ({default: m.LoansView}))
+  loadLoansView().then((m) => ({default: m.LoansView}))
 );
 const MoreHubView = lazy(() =>
-  import('./views/MoreHubView').then((m) => ({default: m.MoreHubView}))
+  loadMoreHubView().then((m) => ({default: m.MoreHubView}))
 );
 const OverviewView = lazy(() =>
-  import('./views/OverviewView').then((m) => ({default: m.OverviewView}))
+  loadOverviewView().then((m) => ({default: m.OverviewView}))
 );
 const ReceivablesView = lazy(() =>
-  import('./views/ReceivablesView').then((m) => ({default: m.ReceivablesView}))
+  loadReceivablesView().then((m) => ({default: m.ReceivablesView}))
 );
 const RecurringView = lazy(() =>
-  import('./views/RecurringView').then((m) => ({default: m.RecurringView}))
+  loadRecurringView().then((m) => ({default: m.RecurringView}))
 );
 const SettingsView = lazy(() =>
-  import('./views/SettingsView').then((m) => ({default: m.SettingsView}))
+  loadSettingsView().then((m) => ({default: m.SettingsView}))
 );
 const TransactionsView = lazy(() =>
-  import('./views/TransactionsView').then((m) => ({default: m.TransactionsView}))
+  loadTransactionsView().then((m) => ({default: m.TransactionsView}))
 );
 
 const LazyModalGate: React.FC<{open: boolean; children: React.ReactNode}> = ({open, children}) => {
@@ -304,24 +324,24 @@ const WorkspaceSkeleton: React.FC<{tab?: NavTab}> = ({tab = 'overview'}) => {
 
   if (tab === 'settings') {
     return (
-      <div className="space-y-6 pb-6" aria-busy="true" aria-label="Loading settings">
+      <div className="max-w-3xl mx-auto space-y-5 pb-6" aria-busy="true" aria-label="Loading settings">
         <div className="hidden lg:block space-y-2">
-          <div className="shimmer-block h-8 w-36 rounded-xl" />
-          <div className="shimmer-block h-3.5 w-72 rounded-lg" />
+          <div className="shimmer-block h-7 w-32 rounded-xl" />
+          <div className="shimmer-block h-3.5 w-52 max-w-full rounded-lg" />
         </div>
-        <div className="surface-recessed rounded-2xl p-1 grid grid-cols-3 gap-1">
+        <div className="surface-recessed rounded-full p-1 grid grid-cols-3 gap-1">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="shimmer-block h-[42px] rounded-xl" />
+            <div key={i} className="shimmer-block h-9 rounded-full" />
           ))}
         </div>
-        <div className="surface-card rounded-[28px] p-5 sm:p-6 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
-              <div className="space-y-2">
-                <div className="shimmer-block h-4 w-40 rounded-md" />
-                <div className="shimmer-block h-3 w-64 rounded-md" />
+        <div className="surface-card rounded-[24px] p-4 sm:p-5 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className="shimmer-block h-4 w-[48%] rounded-md" />
+                <div className="shimmer-block h-3 w-[72%] rounded-md" />
               </div>
-              <div className="shimmer-block h-10 w-32 rounded-2xl shrink-0" />
+              <div className="shimmer-block h-9 w-20 rounded-xl shrink-0" />
             </div>
           ))}
         </div>
@@ -1288,6 +1308,36 @@ const StakdShell: React.FC = () => {
     setHoldingModalOpen(true);
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    preloadBrandLogos(ALL_BRAND_LOGO_URLS);
+    const prefetch = () => {
+      void loadWalletsHubView();
+      void loadTransactionsView();
+      void loadMoreHubView();
+      void loadSettingsView();
+      void loadBudgetView();
+      void loadGoalsView();
+      void loadRecurringView();
+      void loadCategoriesView();
+      void loadCreditCardsView();
+      void loadInsuranceView();
+      void loadInvestmentsView();
+      void loadLoansView();
+      void loadReceivablesView();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: {timeout?: number}) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, {timeout: 1200});
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 600);
+    return () => window.clearTimeout(timer);
+  }, [user]);
+
   if (authLoading) {
     return (
       <div className="min-h-[100svh] bg-[var(--surface-canvas)] flex items-center justify-center">
@@ -1302,7 +1352,17 @@ const StakdShell: React.FC = () => {
   }
 
   if (!user) {
-    return <SignInView />;
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-[100svh] bg-[var(--surface-canvas)] flex items-center justify-center">
+            <StakdMark className="h-11 w-11" />
+          </div>
+        }
+      >
+        <SignInView />
+      </Suspense>
+    );
   }
 
   const handleInlineTourAction = (type: TourActionType) => {

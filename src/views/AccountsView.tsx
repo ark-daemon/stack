@@ -1892,7 +1892,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 data-wallets-layout-list
                 onClick={() => handleSetLayoutMode('list')}
                 aria-pressed={layoutMode === 'list'}
-                className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
+                className={`no-press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
                   layoutMode === 'list'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1906,7 +1906,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 data-wallets-layout-cards
                 onClick={() => handleSetLayoutMode('cards')}
                 aria-pressed={layoutMode === 'cards'}
-                className={`no-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
+                className={`no-press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
                   layoutMode === 'cards'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1927,7 +1927,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 }}
                 aria-label="Reorder wallets"
                 title="Reorder wallets"
-                className="surface-card inline-flex h-10 items-center gap-1.5 rounded-2xl px-2.5 sm:px-3 text-xs font-semibold text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
+                className="surface-card inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition whitespace-nowrap"
               >
                 <ArrowUpDown className="h-3.5 w-3.5 text-brand-ink" />
                 <span className="hidden sm:inline">Reorder</span>
@@ -1963,24 +1963,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {onOpenTransfer && (
               <button
                 type="button"
                 onClick={() => onOpenTransfer()}
-                className="surface-card inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] whitespace-nowrap"
+                className="surface-card inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] sm:text-sm font-semibold text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] whitespace-nowrap"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-ink" />
-                <span className="hidden min-[400px]:inline">Transfer</span>
+                <ArrowLeftRight className="h-4 w-4 text-brand-ink" />
+                <span className="hidden min-[380px]:inline">Transfer</span>
               </button>
             )}
             <button
               type="button"
               onClick={openNewAccount}
-              className="btn-primary inline-flex min-h-[36px] sm:min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
+              className="btn-primary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap shadow-sm"
             >
-              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span className="sm:hidden">Add</span>
+              <Plus className="h-4 w-4" weight="bold" />
+              <span className="sm:hidden">Add Account</span>
               <span className="hidden sm:inline">Add Account</span>
             </button>
           </div>

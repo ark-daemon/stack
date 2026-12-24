@@ -112,7 +112,7 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
             role="tablist"
             aria-label="Wallets view switcher"
             data-wallets-switcher
-            className="inline-flex rounded-2xl surface-recessed p-0.5 sm:p-1 gap-0.5 sm:gap-1 shrink-0"
+            className="inline-flex h-11 items-stretch rounded-full surface-recessed p-1 gap-1 shrink-0"
           >
             <button
               type="button"
@@ -126,13 +126,13 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
                   onChangeSubTab('accounts');
                 }
               }}
-              className={`no-press inline-flex min-h-[34px] sm:min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 text-xs font-semibold whitespace-nowrap ${
+              className={`no-press inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${
                 subTab === 'accounts'
                   ? 'seg-pill-active'
                   : 'text-[#514E66] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-white'
               }`}
             >
-              <Wallet className="h-3.5 w-3.5" weight={subTab === 'accounts' ? 'fill' : 'regular'} />
+              <Wallet className="h-4 w-4" weight={subTab === 'accounts' ? 'fill' : 'regular'} />
               <span>Accounts</span>
             </button>
             <button
@@ -148,20 +148,17 @@ export const WalletsHubView: React.FC<WalletsHubViewProps> = React.memo(({
                   onChangeSubTab('portfolio');
                 }
               }}
-              className={`no-press inline-flex min-h-[34px] sm:min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 text-xs font-semibold whitespace-nowrap ${
+              className={`no-press inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${
                 subTab === 'portfolio'
                   ? 'seg-pill-active'
                   : 'text-[#514E66] dark:text-[#9A9AA3] hover:text-[#111820] dark:hover:text-white'
               }`}
             >
-              <PieChart className="h-3.5 w-3.5" weight={subTab === 'portfolio' ? 'fill' : 'regular'} />
+              <PieChart className="h-4 w-4" weight={subTab === 'portfolio' ? 'fill' : 'regular'} />
               <span>Net Worth</span>
             </button>
           </div>
         </div>
-        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Your wallets, savings, and net worth
-        </p>
       </div>
 
       <Suspense fallback={<SubTabFallback />}>

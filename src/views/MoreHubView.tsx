@@ -201,18 +201,36 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
           onNavigate('settings');
         },
       },
+      {
+        key: 'theme_mode',
+        label: theme === 'dark' ? 'Dark Mode' : 'Light Mode',
+        icon: theme === 'dark' ? Sun : Moon,
+        iconColorClass:
+          theme === 'dark'
+            ? 'text-[#F4B459]'
+            : 'text-[#7C5CE6]',
+        onPress: onToggleTheme,
+      },
     ],
-    [deletedTransactions.length, onNavigate]
+    [deletedTransactions.length, onNavigate, onToggleTheme, theme]
   );
 
   const renderGridCard = (item: GridCardItem, spanFull = false) => {
     const Icon = item.icon;
+    const isThemeTile = item.key === 'theme_mode';
     return (
       <button
         key={item.key}
         type="button"
-        aria-label={item.label}
+        aria-label={
+          isThemeTile
+            ? theme === 'dark'
+              ? 'Switch to Light Mode'
+              : 'Switch to Dark Mode'
+            : item.label
+        }
         data-more-tool={item.key}
+        data-more-theme-toggle={isThemeTile ? true : undefined}
         data-more-card={item.tab === 'categories' ? 'categories' : undefined}
         onPointerDown={() => {
           if (item.tab) onPrefetchTab(item.tab);
@@ -224,58 +242,43 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
             onNavigate(item.tab);
           }
         }}
-        className={`surface-card min-h-[44px] !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-3 py-2 flex items-center gap-2 text-left min-w-0 transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)] ${
+        className={`surface-card min-h-[60px] !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-3.5 py-3 flex items-center gap-2.5 text-left min-w-0 transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)] ${
           spanFull ? 'col-span-2' : ''
         }`}
       >
-        <Icon
-          weight="duotone"
-          className={`h-[19px] w-[19px] shrink-0 ${item.iconColorClass}`}
-        />
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F4F2FB] dark:bg-white/[0.06]">
+          <Icon
+            weight="duotone"
+            className={`h-5 w-5 shrink-0 ${item.iconColorClass}`}
+          />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
           {item.label}
         </span>
         {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
-          <span className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold tabular-nums text-brand-ink dark:bg-[#9B87F5]/25 dark:text-[#D6CBFF]">
+          <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold tabular-nums text-brand-ink dark:bg-[#9B87F5]/25 dark:text-[#D6CBFF]">
             {item.badgeCount}
           </span>
         )}
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#98A4B0] dark:text-[#6E7078]" />
+        {!isThemeTile && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#98A4B0] dark:text-[#6E7078]" />
+        )}
       </button>
     );
   };
 
   return (
-    <div data-more-hub-view className="space-y-3 max-w-3xl mx-auto">
-      {/* Compact Header + Single Clean Theme Toggle */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[22px] font-bold tracking-tight leading-tight text-[#111820] dark:text-[#F2F2F3]">
-            More
-          </h1>
-          <p className="mt-0.5 text-xs text-[#6B7888] dark:text-[#8E8F94]">
-            Plan your budgets, goals, and more.
-          </p>
-        </div>
-        <button
-          type="button"
-          data-more-theme-toggle
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] text-[#4E5D6C] dark:text-[#C5C5CE] hover:bg-[#F7F6FC] dark:hover:bg-[var(--surface-elevated)] transition-[transform,background-color] duration-150"
-        >
-          {theme === 'dark' ? (
-            <Sun weight="duotone" className="h-[18px] w-[18px] text-[#F4B459]" />
-          ) : (
-            <Moon weight="duotone" className="h-[18px] w-[18px] text-[#7C5CE6]" />
-          )}
-        </button>
+    <div data-more-hub-view className="space-y-4 max-w-3xl mx-auto">
+      {/* Clean Header */}
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] leading-tight text-[#111820] dark:text-[#F2F2F3]">
+          More
+        </h1>
       </div>
 
-      {/* Top Section: 5 Compact Floating Primary Cards */}
+      {/* Top Section: Generous Primary Action Cards */}
       <section aria-label="Planning and stats">
-        <div data-more-primary-list className="space-y-1.5">
+        <div data-more-primary-list className="space-y-2">
           {primaryCards.map((item) => {
             const Icon = item.icon;
             return (
@@ -285,23 +288,25 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
                 data-more-card={item.key}
                 onPointerDown={() => onPrefetchTab(item.tab)}
                 onClick={() => onNavigate(item.tab)}
-                className="surface-card flex w-full items-center gap-3 !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-3.5 py-2.5 text-left transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)]"
+                className="surface-card flex min-h-[64px] w-full items-center gap-3.5 !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-4 py-3 text-left transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)]"
               >
-                <Icon
-                  weight="duotone"
-                  className={`h-5 w-5 shrink-0 ${item.iconColorClass}`}
-                />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F4F2FB] dark:bg-white/[0.06]">
+                  <Icon
+                    weight="duotone"
+                    className={`h-[22px] w-[22px] shrink-0 ${item.iconColorClass}`}
+                  />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
+                  <span className="block truncate text-[15px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
                     {item.title}
                   </span>
-                  <span className="mt-0.5 block truncate text-[11px] leading-snug text-[#6B7888] dark:text-[#8E8F94]">
+                  <span className="mt-0.5 block truncate text-xs leading-snug text-[#6B7888] dark:text-[#8E8F94]">
                     {item.subtitle}
                   </span>
                 </span>
                 {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
                   <span
-                    className={`inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums leading-none ${
+                    className={`inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums leading-none ${
                       item.badgeTone === 'alert'
                         ? 'bg-[#DC3545] text-white'
                         : 'bg-accent text-brand-ink dark:bg-[#9B87F5]/25 dark:text-[#D6CBFF]'
@@ -318,22 +323,22 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
       </section>
 
       {/* Optional Tracking Modules Section with Single Manage Button */}
-      <section aria-label="Tracking modules" className="space-y-1.5">
+      <section aria-label="Tracking modules" className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#738291] dark:text-[#8E8F94]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#738291] dark:text-[#8E8F94]">
             Tracking
           </p>
           <button
             type="button"
             data-more-manage-modules
             onClick={onOpenTrackMore}
-            className="text-xs font-semibold text-brand-ink hover:underline"
+            className="text-[13px] font-semibold text-brand-ink hover:underline"
           >
             Manage
           </button>
         </div>
         {moduleCards.length > 0 ? (
-          <div data-more-modules-grid className="grid grid-cols-2 gap-1.5">
+          <div data-more-modules-grid className="grid grid-cols-2 gap-2">
             {moduleCards.map((item, idx) =>
               renderGridCard(
                 item,
@@ -346,20 +351,20 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
             type="button"
             data-more-tool="track_more"
             onClick={onOpenTrackMore}
-            className="surface-card w-full min-h-[44px] !rounded-2xl border border-dashed border-[#D2CFE0] dark:border-white/[0.12] px-3.5 py-2 flex items-center justify-between gap-2 text-left text-xs font-medium text-[#6B7888] dark:text-[#9A9AA3] hover:border-brand-ink/40 transition-colors"
+            className="surface-card w-full min-h-[56px] !rounded-2xl border border-dashed border-[#D2CFE0] dark:border-white/[0.12] px-4 py-3 flex items-center justify-between gap-2 text-left text-[13px] font-medium text-[#6B7888] dark:text-[#9A9AA3] hover:border-brand-ink/40 transition-colors"
           >
-            <span>Turn on Portfolio, Credit Cards, Loans, or Insurance</span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-brand-ink" />
+            <span>Add Portfolio, Cards, Loans, or Insurance</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-brand-ink" />
           </button>
         )}
       </section>
 
-      {/* Bottom Section: Compact Utility Grid (no duplicate Track More tile) */}
-      <section aria-label="Tools and settings" className="space-y-1.5">
-        <p className="px-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#738291] dark:text-[#8E8F94]">
+      {/* Bottom Section: Generous Utility Grid incl. Recently Deleted + Theme Mode side-by-side */}
+      <section aria-label="Tools and settings" className="space-y-2">
+        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#738291] dark:text-[#8E8F94]">
           Tools
         </p>
-        <div data-more-tools-grid className="grid grid-cols-2 gap-1.5">
+        <div data-more-tools-grid className="grid grid-cols-2 gap-2">
           {utilityCards.map((item, idx) =>
             renderGridCard(item, idx === utilityCards.length - 1 && utilityCards.length % 2 === 1)
           )}

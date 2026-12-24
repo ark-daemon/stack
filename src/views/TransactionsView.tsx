@@ -1733,79 +1733,114 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               compact: compactUniform,
               masked: privacyMode,
             });
+            const totalFlow = Math.max(0, kpis.income) + Math.max(0, kpis.expenses);
+            const incomeShare =
+              totalFlow > 0 ? Math.max(4, Math.min(96, (Math.max(0, kpis.income) / totalFlow) * 100)) : 50;
+            const savingsRate =
+              kpis.income > 0 ? Math.round(((kpis.income - kpis.expenses) / kpis.income) * 100) : null;
             return (
               <div
                 data-activity-kpi-bar
-                className="surface-card rounded-2xl grid grid-cols-3 divide-x divide-[#15102A]/[0.08] dark:divide-white/[0.08] py-3 sm:py-3.5"
+                className="surface-card rounded-[24px] p-4 sm:p-5 space-y-3.5"
               >
-                <div className="min-w-0 px-2.5 sm:px-4">
-                  <p
-                    title="Net Cash Flow"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] truncate"
-                  >
-                    <span className="sm:hidden">Net</span>
-                    <span className="hidden sm:inline">Net Cash Flow</span>
-                  </p>
-                  <p
-                    data-activity-kpi-amount="net"
-                    title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
-                    className={`mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums whitespace-nowrap ${
-                      kpis.net >= 0
-                        ? 'text-cf-pos'
-                        : 'text-[#1E1D26] dark:text-[#F2F2F3]'
-                    }`}
-                  >
-                    <MoneyText value={netFormatted} />
-                  </p>
-                </div>
-
-                <div className="min-w-0 px-2.5 sm:px-4">
-                  <p
-                    title="Income"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] truncate"
-                  >
-                    <span className="sm:hidden">Income</span>
-                    <span className="hidden sm:inline">Income</span>
-                  </p>
-                  <p
-                    data-activity-kpi-amount="income"
-                    title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
-                    className="mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums text-cf-pos whitespace-nowrap"
-                  >
-                    <MoneyText value={incomeFormatted} />
-                  </p>
-                </div>
-
-                <div className="min-w-0 px-2.5 sm:px-4">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <p
-                      title="Expenses"
-                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94] whitespace-nowrap"
+                      title="Net Cash Flow"
+                      className="text-[11px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94]"
                     >
-                      Expenses
+                      Net Cash Flow
                     </p>
-                    {kpis.expenseDeltaPct !== null && !privacyMode && (
-                      <span
-                        className={`hidden 2xl:inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-medium tabular-nums whitespace-nowrap ${
-                          kpis.expenseDeltaPct <= 0
-                            ? 'bg-cf-pos-soft text-cf-pos'
-                            : 'bg-cf-neg-soft text-cf-neg'
-                        }`}
-                      >
-                        {kpis.expenseDeltaPct <= 0 ? '↘ ' : '↗ '}
-                        {kpis.expenseDeltaPct > 0 ? '+' : ''}
-                        {Math.round(kpis.expenseDeltaPct)}%
-                      </span>
+                    <p
+                      data-activity-kpi-amount="net"
+                      title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
+                      className={`mt-0.5 font-display text-2xl sm:text-[28px] leading-tight font-semibold tracking-[-0.03em] tabular-nums ${
+                        kpis.net >= 0
+                          ? 'text-cf-pos'
+                          : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                      }`}
+                    >
+                      <MoneyText value={netFormatted} />
+                    </p>
+                  </div>
+                  {savingsRate !== null && !privacyMode && (
+                    <span
+                      className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
+                        savingsRate >= 0
+                          ? 'bg-cf-pos-soft text-cf-pos'
+                          : 'bg-cf-neg-soft text-cf-neg'
+                      }`}
+                    >
+                      {savingsRate >= 0 ? `${savingsRate}% saved` : `${Math.abs(savingsRate)}% over`}
+                    </span>
+                  )}
+                </div>
+
+                {/* Proportional Income vs. Expenses split bar */}
+                {totalFlow > 0 && !privacyMode && (
+                  <div className="h-2 w-full rounded-full overflow-hidden flex gap-0.5 bg-[#ECEAF4] dark:bg-white/[0.06]">
+                    {kpis.income > 0 && (
+                      <div
+                        className="h-full rounded-full bg-[var(--cf-pos)] transition-[width] duration-300"
+                        style={{width: `${kpis.expenses > 0 ? incomeShare : 100}%`}}
+                      />
+                    )}
+                    {kpis.expenses > 0 && (
+                      <div
+                        className="h-full rounded-full bg-[#1E1D26]/75 dark:bg-white/35 transition-[width] duration-300"
+                        style={{width: `${kpis.income > 0 ? 100 - incomeShare : 100}%`}}
+                      />
                     )}
                   </div>
-                  <p
-                    data-activity-out-total
-                    data-activity-kpi-amount="expenses"
-                    title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
-                    className="mt-1 text-[clamp(0.76rem,3.3vw,1.15rem)] sm:text-xl xl:text-[22px] leading-tight font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F2F3] whitespace-nowrap"
-                  >
-                    <MoneyText value={expensesFormatted} />
-                  </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 pt-0.5">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--cf-pos)]" aria-hidden="true" />
+                      <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+                        Income
+                      </span>
+                    </div>
+                    <p
+                      data-activity-kpi-amount="income"
+                      title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
+                      className="text-sm sm:text-[15px] font-semibold tracking-[-0.02em] tabular-nums text-cf-pos whitespace-nowrap"
+                    >
+                      <MoneyText value={incomeFormatted} muteCents={false} />
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1E1D26]/75 dark:bg-white/40" aria-hidden="true" />
+                      <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+                        Expenses
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p
+                        data-activity-out-total
+                        data-activity-kpi-amount="expenses"
+                        title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
+                        className="text-sm sm:text-[15px] font-semibold tracking-[-0.02em] tabular-nums text-[#1E1D26] dark:text-[#F2F2F3] whitespace-nowrap"
+                      >
+                        <MoneyText value={expensesFormatted} muteCents={false} />
+                      </p>
+                      {kpis.expenseDeltaPct !== null && !privacyMode && (
+                        <span
+                          className={`hidden xl:inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums whitespace-nowrap ${
+                            kpis.expenseDeltaPct <= 0
+                              ? 'bg-cf-pos-soft text-cf-pos'
+                              : 'bg-cf-neg-soft text-cf-neg'
+                          }`}
+                        >
+                          {kpis.expenseDeltaPct <= 0 ? '↘' : '↗'}
+                          {Math.abs(Math.round(kpis.expenseDeltaPct))}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             );

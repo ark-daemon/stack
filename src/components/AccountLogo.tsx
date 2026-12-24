@@ -607,6 +607,10 @@ function getBadgeTextSizeClass(
   return textLength >= 4 ? 'text-[10px]' : textLength === 3 ? 'text-[11.5px]' : 'text-[13px]';
 }
 
+export const ALL_BRAND_LOGO_URLS: readonly string[] = Array.from(
+  new Set(Object.values(BRAND_LOGO_FILES).filter((v): v is string => Boolean(v)))
+);
+
 export const AccountLogo: React.FC<AccountLogoProps> = ({
   name,
   institution,
@@ -619,6 +623,7 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
   className = '',
 }) => {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const brand = resolveAccountBrand({name, institution, preset, accountType});
   const dims = SIZE_MAP[size];
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.teal;
@@ -640,6 +645,7 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
 
   if (showOfficialImage && resolvedLogoSrc) {
     const isDarkLogoMark = brand === 'maya';
+    const imgKey = `${resolvedLogoSrc}:${retryCount}`;
     return (
       <span
         data-account-logo-kind="image"
@@ -648,15 +654,22 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
         } ${dims.box} ${className}`}
       >
         <img
+          key={imgKey}
           src={resolvedLogoSrc}
           alt=""
           width={dims.px}
           height={dims.px}
           aria-hidden="true"
-          loading="lazy"
+          loading="eager"
           decoding="async"
           draggable={false}
-          onError={() => setFailedSrc(resolvedLogoSrc)}
+          onError={() => {
+            if (retryCount < 1) {
+              window.setTimeout(() => setRetryCount((c) => c + 1), 250);
+            } else {
+              setFailedSrc(resolvedLogoSrc);
+            }
+          }}
           className={`h-full w-full object-cover ${isDarkLogoMark ? 'dark:brightness-115 dark:contrast-110' : ''}`}
         />
         <span
