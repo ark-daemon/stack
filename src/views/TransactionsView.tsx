@@ -1754,10 +1754,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     <p
                       data-activity-kpi-amount="net"
                       title={formatCurrency(kpis.net, currency, {signed: true, masked: privacyMode})}
-                      className={`mt-0.5 font-display text-2xl sm:text-[28px] leading-tight font-semibold tracking-[-0.03em] tabular-nums ${
+                      className={`mt-0.5 font-display text-[28px] sm:text-[32px] leading-tight font-semibold tracking-[-0.03em] tabular-nums ${
                         kpis.net >= 0
-                          ? 'text-cf-pos'
-                          : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                          ? 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                          : 'text-cf-neg'
                       }`}
                     >
                       <MoneyText value={netFormatted} />
@@ -1776,54 +1776,52 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   )}
                 </div>
 
-                {/* Proportional Income vs. Expenses split bar */}
+                {/* Opposing split bar with crisp center divider (Cash Captain style) */}
                 {totalFlow > 0 && !privacyMode && (
-                  <div className="h-2 w-full rounded-full overflow-hidden flex gap-0.5 bg-[#ECEAF4] dark:bg-white/[0.06]">
+                  <div className="flex items-center gap-1.5 w-full h-2.5">
                     {kpis.income > 0 && (
                       <div
                         className="h-full rounded-full bg-[var(--cf-pos)] transition-[width] duration-300"
                         style={{width: `${kpis.expenses > 0 ? incomeShare : 100}%`}}
                       />
                     )}
+                    {kpis.income > 0 && kpis.expenses > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-[1.5px] shrink-0 rounded-full bg-[#1E1D26]/20 dark:bg-white/25"
+                      />
+                    )}
                     {kpis.expenses > 0 && (
                       <div
-                        className="h-full rounded-full bg-[#1E1D26]/75 dark:bg-white/35 transition-[width] duration-300"
+                        className="h-full rounded-full bg-[var(--cf-neg)] transition-[width] duration-300"
                         style={{width: `${kpis.income > 0 ? 100 - incomeShare : 100}%`}}
                       />
                     )}
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3 pt-0.5">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--cf-pos)]" aria-hidden="true" />
-                      <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
-                        Income
-                      </span>
-                    </div>
+                <div className="flex items-start justify-between gap-3 pt-0.5">
+                  <div className="min-w-0">
                     <p
                       data-activity-kpi-amount="income"
                       title={formatCurrency(kpis.income, currency, {masked: privacyMode})}
-                      className="text-sm sm:text-[15px] font-semibold tracking-[-0.02em] tabular-nums text-cf-pos whitespace-nowrap"
+                      className="text-[15px] sm:text-base font-semibold tracking-[-0.02em] tabular-nums text-cf-pos whitespace-nowrap"
                     >
                       <MoneyText value={incomeFormatted} muteCents={false} />
                     </p>
+                    <p className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94]">
+                      <span className="text-cf-pos mr-1" aria-hidden="true">↗</span>
+                      Income
+                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1E1D26]/75 dark:bg-white/40" aria-hidden="true" />
-                      <span className="text-xs font-medium text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
-                        Expenses
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="min-w-0 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
                       <p
                         data-activity-out-total
                         data-activity-kpi-amount="expenses"
                         title={formatCurrency(kpis.expenses, currency, {masked: privacyMode})}
-                        className="text-sm sm:text-[15px] font-semibold tracking-[-0.02em] tabular-nums text-[#1E1D26] dark:text-[#F2F2F3] whitespace-nowrap"
+                        className="text-[15px] sm:text-base font-semibold tracking-[-0.02em] tabular-nums text-cf-neg whitespace-nowrap"
                       >
                         <MoneyText value={expensesFormatted} muteCents={false} />
                       </p>
@@ -1840,6 +1838,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </span>
                       )}
                     </div>
+                    <p className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6C7A] dark:text-[#8E8F94]">
+                      <span className="text-cf-neg mr-1" aria-hidden="true">↘</span>
+                      Expenses
+                    </p>
                   </div>
                 </div>
               </div>
