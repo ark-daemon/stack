@@ -1955,50 +1955,64 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   </div>
                 )}
 
-                {/* Live Parsed Preview Row (Amount, Math Result, FX Estimate, Work Hours) */}
+                {/* Live Smart Receipt Tape Preview (Amount, Math Breakdown, FX Estimate, Work Hours) */}
                 {(parsed.valid || parsed.amountExpression || hoursOfWorkLabel) && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#15102A]/[0.06] dark:border-white/[0.06] text-xs tabular-nums">
-                    {parsed.valid && (
-                      <span
-                        className={`font-semibold ${
-                          effectiveType === 'income'
-                            ? 'text-cf-pos'
-                            : effectiveType === 'transfer'
-                              ? 'text-[#6355D8] dark:text-[#C7BFFE]'
-                              : 'text-[#1E1D26] dark:text-[#F2F2F3]'
-                        }`}
-                      >
-                        {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
-                        {formatCurrency(parsed.amount, effectiveCurrency)}
-                      </span>
-                    )}
-                    {parsed.valid && parsed.merchant && effectiveType !== 'transfer' && (
-                      <span className="inline-flex items-center gap-1.5 text-[#514E66] dark:text-[#B3B3B8] min-w-0 max-w-[190px]">
-                        {effectiveCategory && (
+                  <div
+                    data-qe-receipt-tape
+                    className="animate-pane-enter relative mt-1 rounded-xl border border-dashed border-[#D5D1E8] dark:border-white/[0.14] bg-white/92 dark:bg-[#1B1B20]/95 px-3 py-2 text-xs tabular-nums space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 min-w-0 text-[#514E66] dark:text-[#B3B3B8]">
+                        {effectiveCategory && effectiveType !== 'transfer' && (
                           <span
-                            className={`inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
                           >
                             <CategoryIcon icon={effectiveCategory.icon} className="h-3 w-3" />
                           </span>
                         )}
-                        <span className="truncate">· {parsed.merchant}</span>
+                        <span className="truncate font-medium text-[#1E1D26] dark:text-[#F2F2F3]">
+                          {parsed.merchant || (effectiveType === 'transfer' ? 'Transfer' : effectiveCategory?.name || 'Entry')}
+                        </span>
                       </span>
-                    )}
-                    {parsed.amountExpression && (
-                      <span className="inline-flex items-center rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-brand-ink">
-                        {parsed.amountExpression} = {formatCurrency(parsed.amount, effectiveCurrency)}
-                      </span>
-                    )}
-                    {parsed.valid && effectiveCurrency !== currency && (
-                      <span className="text-[11px] text-[#738291] dark:text-[#8E8F94]">
-                        ≈ {formatCurrency(convertAmount(parsed.amount, effectiveCurrency, currency, fxRates), currency)}
-                      </span>
-                    )}
-                    {hoursOfWorkLabel && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#FAF2E5] dark:bg-[#332615] px-1.5 py-0.5 text-[11px] font-medium text-[#B87318] dark:text-[#F0B95B]">
-                        <Clock className="h-3 w-3 shrink-0" />
-                        <span>≈ {hoursOfWorkLabel}</span>
-                      </span>
+                      {parsed.valid && (
+                        <span
+                          className={`shrink-0 font-bold text-[13px] ${
+                            effectiveType === 'income'
+                              ? 'text-cf-pos'
+                              : effectiveType === 'transfer'
+                                ? 'text-[#6355D8] dark:text-[#C7BFFE]'
+                                : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                          }`}
+                        >
+                          {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
+                          {formatCurrency(parsed.amount, effectiveCurrency)}
+                        </span>
+                      )}
+                    </div>
+
+                    {(parsed.amountExpression ||
+                      (parsed.valid && effectiveCurrency !== currency) ||
+                      hoursOfWorkLabel) && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-dashed border-[#E5E2F2] dark:border-white/[0.09] text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {parsed.amountExpression && (
+                            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 font-semibold text-brand-ink">
+                              {parsed.amountExpression} = {formatCurrency(parsed.amount, effectiveCurrency)}
+                            </span>
+                          )}
+                          {parsed.valid && effectiveCurrency !== currency && (
+                            <span className="text-[#738291] dark:text-[#8E8F94]">
+                              ≈ {formatCurrency(convertAmount(parsed.amount, effectiveCurrency, currency, fxRates), currency)}
+                            </span>
+                          )}
+                        </div>
+                        {hoursOfWorkLabel && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF2E5] dark:bg-[#332615] px-2 py-0.5 font-medium text-[#B87318] dark:text-[#F0B95B]">
+                            <Clock className="h-3 w-3 shrink-0" />
+                            <span>≈ {hoursOfWorkLabel}</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
