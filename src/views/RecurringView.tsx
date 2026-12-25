@@ -18,6 +18,7 @@ import {
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MoneyText} from '../components/MoneyText';
 import {RecurringModal} from '../components/RecurringModal';
+import {SlideToPayButton} from '../components/SlideToPayButton';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {useFinance} from '../context/FinanceContext';
 import {toast} from 'sonner';
@@ -410,17 +411,17 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               <div className="inline-flex items-center gap-1.5 shrink-0">
                 <span
                   data-paid-badge={item.id}
-                  className="inline-flex h-8 min-h-0 items-center gap-1.5 rounded-xl bg-cf-pos-soft border border-[var(--cf-pos)]/20 px-2.5 text-xs font-semibold text-cf-pos whitespace-nowrap"
+                  className="inline-flex h-9 min-h-0 items-center gap-1.5 rounded-full bg-cf-pos-soft border border-dashed border-[var(--cf-pos)]/45 px-3 text-xs font-bold tracking-wide text-cf-pos whitespace-nowrap"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  {isIncome ? `Received · ${currentMonthShort}` : `Paid for ${currentMonthShort}`}
+                  {isIncome ? `Received · ${currentMonthShort}` : `PAID · ${currentMonthShort}`}
                 </span>
                 <button
                   type="button"
                   data-undo-paid-btn={item.id}
                   disabled={revertingId === item.id}
                   onClick={(e) => void handleUndoPaid(item, undefined, e)}
-                  className="inline-flex h-8 min-h-0 items-center gap-1 rounded-xl border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#2A2B2E] disabled:opacity-50 transition whitespace-nowrap"
+                  className="inline-flex h-9 min-h-0 items-center gap-1 rounded-full border border-[#15102A]/[0.09] dark:border-white/[0.1] bg-white dark:bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[#4C4E63] dark:text-[#D5D5DC] hover:bg-[#F4F3FB] dark:hover:bg-[#2A2B2E] disabled:opacity-50 transition whitespace-nowrap"
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
                   <span className="btn-label-stack">
@@ -430,21 +431,13 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                data-mark-paid-btn={item.id}
-                disabled={payingId === item.id}
-                onClick={(e) => void handleMarkPaid(item, e)}
-                className="inline-flex h-8 min-h-0 items-center gap-1.5 rounded-xl border border-[#15102A]/[0.08] dark:border-white/[0.08] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[#2B2840] dark:text-[#E5E5EC] hover:bg-primary hover:text-primary-foreground hover:border-transparent dark:hover:bg-[#25252C] disabled:opacity-50 transition whitespace-nowrap shrink-0"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="btn-label-stack">
-                  <span data-hidden={payingId === item.id ? 'true' : undefined}>
-                    {isIncome ? 'Log Received' : 'Mark Paid'}
-                  </span>
-                  <span data-hidden={payingId === item.id ? undefined : 'true'}>Logging…</span>
-                </span>
-              </button>
+              <SlideToPayButton
+                dataId={item.id}
+                label={isIncome ? 'Slide received' : 'Slide to pay'}
+                busyLabel="Logging…"
+                busy={payingId === item.id}
+                onConfirm={(e) => void handleMarkPaid(item, e as unknown as React.MouseEvent)}
+              />
             ))}
         </div>
       </div>

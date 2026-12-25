@@ -340,12 +340,37 @@ export const GoalsView: React.FC = () => {
             return (
               <article
                 key={`${goal.scope ?? 'mine'}_${goal.id}`}
-                className="relative surface-card surface-interactive h-full flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 gap-3 sm:gap-4"
+                data-goal-card={goal.id}
+                className="relative overflow-hidden surface-card surface-interactive h-full flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 gap-3 sm:gap-4"
               >
+                {/* Subtle Liquid Jar Fill rising from bottom proportional to progress % */}
+                {pct > 0 && (
+                  <div
+                    aria-hidden="true"
+                    data-goal-liquid-fill
+                    style={{height: `${Math.max(8, Math.min(100, pct))}%`}}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  >
+                    <svg
+                      viewBox="0 0 300 18"
+                      preserveAspectRatio="none"
+                      className={`block h-3.5 w-full -mb-px ${tone.text} opacity-[0.07] dark:opacity-[0.10]`}
+                    >
+                      <path
+                        d="M0 10 Q 75 0, 150 9 T 300 8 L 300 18 L 0 18 Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    <div
+                      className={`h-full w-full ${tone.bar} opacity-[0.06] dark:opacity-[0.09]`}
+                    />
+                  </div>
+                )}
+
                 {justCompletedId === goal.id && !prefersReducedMotion && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[28px] ring-2 ring-[#1F7A5A] dark:ring-[#4ADEA8] animate-goal-ring-pulse"
+                    className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-2 ring-[#1F7A5A] dark:ring-[#4ADEA8] animate-goal-ring-pulse"
                   />
                 )}
                 <button
@@ -354,7 +379,7 @@ export const GoalsView: React.FC = () => {
                     setEditing(goal);
                     setModalOpen(true);
                   }}
-                  className="no-press flex-1 flex flex-col justify-between gap-4 w-full text-left rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
+                  className="no-press relative z-10 flex-1 flex flex-col justify-between gap-4 w-full text-left rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5 min-w-0">
@@ -380,12 +405,19 @@ export const GoalsView: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
-                      </span>
+                      {pct >= 100 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#432EA8]/40 dark:border-[#C4B5FD]/40 bg-[#EFEBFD] dark:bg-[#241E44] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#432EA8] dark:text-[#D5CFFF]">
+                          <CheckCircle2 className="h-3.5 w-3.5" weight="fill" />
+                          <span>Reached</span>
+                        </span>
+                      ) : (
+                        <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                          {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
+                        </span>
+                      )}
                       <span
                         title={`Edit ${goal.name}`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#738291] dark:text-[#9A9AA3] group-hover:text-brand-ink transition"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-[#738291] dark:text-[#9A9AA3] group-hover:text-brand-ink transition"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </span>
@@ -438,7 +470,7 @@ export const GoalsView: React.FC = () => {
                               duration: prefersReducedMotion ? 0.16 : 0.24,
                               ease: MOTION_EASINGS.easeOut,
                             }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#E6E2FF] dark:bg-[#231D42] px-2 py-0.5 text-[11px] font-semibold text-[#432EA8] dark:text-[#C4B5FD]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#E6E2FF] dark:bg-[#231D42] px-2.5 py-0.5 text-[11px] font-semibold text-[#432EA8] dark:text-[#C4B5FD]"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             <span>Target reached</span>
@@ -468,11 +500,11 @@ export const GoalsView: React.FC = () => {
                 </button>
 
                 {goal.status === 'active' && (
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="relative z-10 flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={(e) => openContribute(goal, e)}
-                      className="btn-card-action flex-1 min-h-[42px] rounded-xl text-xs font-semibold"
+                      className="btn-card-action flex-1 min-h-[42px] rounded-full text-xs font-semibold"
                     >
                       + Contribute
                     </button>
