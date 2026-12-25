@@ -411,7 +411,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = React.memo(
           swipeEnabled && (swipeOffset !== 0 || isSwiping)
             ? {
                 transform: `translate3d(${swipeOffset}px, 0, 0)`,
-                transition: isSwiping ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: isSwiping ? 'none' : 'transform 180ms var(--ease-out)',
               }
             : undefined
         }

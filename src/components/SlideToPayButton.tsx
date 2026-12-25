@@ -1,4 +1,5 @@
 import React, {useRef, useState} from 'react';
+import {useReducedMotion} from 'motion/react';
 import {Check, ChevronRight} from './icons';
 import {triggerHaptic} from '../lib/haptics';
 
@@ -13,15 +14,17 @@ export interface SlideToPayButtonProps {
 
 /**
  * Tactile "Slide to Pay" pill for Recurring Bills.
- * Drag the thumb right past 78% (with mid-slide haptic tick) OR tap directly
- * for effortless 1-tap / keyboard accessibility.
+ * Drag the thumb right past 72% (or flick quickly past 38%) with mid-slide
+ * haptic tick, OR tap / press Enter/Space for effortless accessibility.
  */
 export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
   ({label, busyLabel = 'Logging…', busy = false, disabled = false, dataId, onConfirm}) => {
+    const prefersReduced = useReducedMotion();
     const trackRef = useRef<HTMLDivElement | null>(null);
     const dragRef = useRef<{
       pointerId: number;
       startX: number;
+      startTime: number;
       currentDx: number;
       maxTravel: number;
       moved: boolean;
@@ -35,7 +38,7 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
     const pad = 4;
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (disabled || busy) return;
+      if (disabled || busy || dragRef.current !== null) return;
       e.stopPropagation();
       const track = trackRef.current;
       if (!track) return;
@@ -49,6 +52,7 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       dragRef.current = {
         pointerId: e.pointerId,
         startX: e.clientX,
+        startTime: performance.now(),
         currentDx: 0,
         maxTravel,
         moved: false,
@@ -89,9 +93,11 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       handledByPointerRef.current = true;
       setDragging(false);
 
+      const elapsedMs = Math.max(16, performance.now() - drag.startTime);
+      const velocityPxPerMs = drag.currentDx / elapsedMs;
       const ratio = drag.maxTravel > 0 ? drag.currentDx / drag.maxTravel : 0;
       setOffsetX(0);
-      if (!drag.moved || ratio >= 0.72) {
+      if (!drag.moved || ratio >= 0.72 || (ratio >= 0.38 && velocityPxPerMs > 0.35)) {
         onConfirm(e);
       }
     };
@@ -131,7 +137,7 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={cancelDrag}
-        className={`relative inline-flex h-9 min-w-[140px] select-none touch-pan-y items-center overflow-hidden rounded-full border border-[#15102A]/[0.09] dark:border-white/[0.10] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] pl-1 pr-3.5 text-xs font-semibold text-[#2B2840] dark:text-[#E5E5EC] transition-colors hover:border-brand-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 shrink-0 ${
+        className={`relative inline-flex h-9 min-w-[140px] select-none touch-pan-y items-center overflow-hidden rounded-full border border-[#15102A]/[0.09] dark:border-white/[0.10] bg-[#F4F3FA] dark:bg-[var(--surface-elevated)] pl-1 pr-3.5 text-xs font-semibold text-[#2B2840] dark:text-[#E5E5EC] transition-colors duration-150 hover:border-brand-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ink/40 shrink-0 ${
           disabled || busy ? 'opacity-55 pointer-events-none' : 'cursor-pointer'
         }`}
       >
@@ -149,8 +155,8 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
         <span
           aria-hidden="true"
           style={{
-            transform: `translateX(${offsetX.toFixed(1)}px)`,
-            transition: dragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: prefersReduced ? 'none' : `translate3d(${offsetX.toFixed(1)}px, 0, 0)`,
+            transition: dragging || prefersReduced ? 'none' : 'transform 180ms var(--ease-out)',
           }}
           className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white dark:bg-[#2B2C32] text-brand-ink shadow-xs ring-1 ring-black/[0.06] dark:ring-white/[0.10]"
         >

@@ -473,7 +473,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-full bg-white dark:bg-[#2A2B2E] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-full bg-white dark:bg-[#2A2B2E] shadow-sm transition-transform duration-[180ms] ease-[var(--ease-out)] ${
               mode === 'reconcile' ? 'translate-x-[calc(100%+4px)]' : 'translate-x-0'
             }`}
           />

@@ -315,6 +315,13 @@ export const CreditCardsView: React.FC = () => {
                 <div
                   data-cc-visual-face={card.id}
                   onPointerMove={(e) => {
+                    if (e.pointerType !== 'mouse') return;
+                    if (
+                      typeof window !== 'undefined' &&
+                      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                    ) {
+                      return;
+                    }
                     const el = e.currentTarget;
                     const r = el.getBoundingClientRect();
                     if (r.width <= 0 || r.height <= 0) return;
@@ -322,31 +329,39 @@ export const CreditCardsView: React.FC = () => {
                     const py = ((e.clientY - r.top) / r.height) * 100;
                     const rx = ((py - 50) / 50) * -4;
                     const ry = ((px - 50) / 50) * 5;
-                    el.style.setProperty('--mx', `${px.toFixed(1)}%`);
-                    el.style.setProperty('--my', `${py.toFixed(1)}%`);
-                    el.style.setProperty('--sheen-op', '1');
+                    el.style.transition = 'none';
                     el.style.transform = `perspective(800px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+                    const sheen = el.firstElementChild as HTMLElement | null;
+                    if (sheen?.dataset.ccSheen !== undefined) {
+                      sheen.style.opacity = '1';
+                      sheen.style.background = `radial-gradient(220px circle at ${px.toFixed(1)}% ${py.toFixed(1)}%, rgba(255,255,255,0.22), transparent 65%)`;
+                    }
                   }}
                   onPointerLeave={(e) => {
                     const el = e.currentTarget;
-                    el.style.setProperty('--sheen-op', '0');
+                    el.style.transition = 'transform 220ms var(--ease-out)';
                     el.style.transform = '';
+                    const sheen = el.firstElementChild as HTMLElement | null;
+                    if (sheen?.dataset.ccSheen !== undefined) {
+                      sheen.style.opacity = '0';
+                    }
                   }}
                   onPointerUp={(e) => {
                     const el = e.currentTarget;
-                    el.style.setProperty('--sheen-op', '0');
+                    el.style.transition = 'transform 220ms var(--ease-out)';
                     el.style.transform = '';
+                    const sheen = el.firstElementChild as HTMLElement | null;
+                    if (sheen?.dataset.ccSheen !== undefined) {
+                      sheen.style.opacity = '0';
+                    }
                   }}
-                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} p-4 sm:p-5 text-white shadow-md transition-transform duration-200 ease-out will-change-transform motion-reduce:transform-none`}
+                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} p-4 sm:p-5 text-white shadow-md motion-reduce:transform-none`}
                 >
-                  {/* Specular light sheen gliding with finger/pointer */}
+                  {/* Specular light sheen gliding with fine pointer (updated directly, zero parent var recalc) */}
                   <span
+                    data-cc-sheen
                     aria-hidden="true"
-                    style={{
-                      opacity: 'var(--sheen-op, 0)',
-                      background:
-                        'radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.22), transparent 65%)',
-                    }}
+                    style={{opacity: 0}}
                     className="pointer-events-none absolute inset-0 transition-opacity duration-200"
                   />
                   <span

@@ -1678,16 +1678,25 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
 }
 
 .animate-cal-flip-next {
-  animation: stakd-cal-flip-next 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stakd-cal-flip-next 220ms var(--ease-out) both;
 }
 
 .animate-cal-flip-prev {
-  animation: stakd-cal-flip-prev 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stakd-cal-flip-prev 220ms var(--ease-out) both;
+}
+
+@keyframes stakd-cal-flip-fade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-cal-flip-next,
   .animate-cal-flip-prev {
-    animation: none;
+    animation: stakd-cal-flip-fade 160ms var(--ease-out) both;
   }
 }

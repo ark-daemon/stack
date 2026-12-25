@@ -1,4 +1,5 @@
 import React, {useMemo, useRef, useState} from 'react';
+import {useReducedMotion} from 'motion/react';
 import {triggerHaptic} from '../../lib/haptics';
 
 export interface SpinSnapSlice {
@@ -51,11 +52,13 @@ function normalizeDeg(deg: number): number {
  */
 export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
   ({slices, selectedName, onSelectName, centerLabel, centerAmount, centerSublabel}) => {
+    const prefersReduced = useReducedMotion();
     const svgRef = useRef<SVGSVGElement | null>(null);
     const dragRef = useRef<{
       pointerId: number;
       startPointerAngle: number;
       startRotation: number;
+      currentRot: number;
       moved: boolean;
     } | null>(null);
 
@@ -113,13 +116,18 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
     };
 
     const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-      if (arcs.length < 2) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      if (arcs.length < 2 || dragRef.current !== null) return;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic events without active pointer
+      }
       const startAngle = getPointerAngle(e.clientX, e.clientY);
       dragRef.current = {
         pointerId: e.pointerId,
         startPointerAngle: startAngle,
         startRotation: effectiveRotation,
+        currentRot: effectiveRotation,
         moved: false,
       };
       setRotation(effectiveRotation);
@@ -135,6 +143,7 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
       if (delta < -180) delta += 360;
       if (Math.abs(delta) > 4) drag.moved = true;
       const nextRot = drag.startRotation + delta;
+      drag.currentRot = nextRot;
       setRotation(nextRot);
 
       if (drag.moved) {
@@ -152,14 +161,14 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
       dragRef.current = null;
       setDragging(false);
       if (drag.moved) {
-        const hit = resolveSliceAtTop(rotation);
+        const hit = resolveSliceAtTop(drag.currentRot);
         if (hit) {
           const desired = normalizeDeg(-hit.midAngle);
-          const cur = normalizeDeg(rotation);
+          const cur = normalizeDeg(drag.currentRot);
           let delta = desired - cur;
           if (delta > 180) delta -= 360;
           if (delta < -180) delta += 360;
-          setRotation(rotation + delta);
+          setRotation(drag.currentRot + delta);
         }
       }
     };
@@ -201,7 +210,8 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
             style={{
               transform: `rotate(${effectiveRotation.toFixed(2)}deg)`,
               transformOrigin: '90px 90px',
-              transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              transition:
+                dragging || prefersReduced ? 'none' : 'transform 240ms var(--ease-out)',
             }}
           >
             {arcs.map((arc) => {
