@@ -239,7 +239,7 @@ export const CurrencySkylineBanner: React.FC<{code: CurrencyCode}> = React.memo(
     <div
       key={code}
       data-currency-skyline={code}
-      className={`animate-pane-enter relative overflow-hidden rounded-2xl border border-[#ECEBF5] dark:border-white/[0.08] bg-gradient-to-br ${dest.skyTintLight} dark:${dest.skyTintDark} px-3 py-2 flex items-center justify-between gap-2`}
+      className={`relative overflow-hidden rounded-2xl border border-[#ECEBF5] dark:border-white/[0.08] bg-gradient-to-br ${dest.skyTintLight} dark:${dest.skyTintDark} px-3 py-2 flex items-center justify-between gap-2`}
     >
       <div className="min-w-0 z-10">
         <div className="inline-flex items-center gap-1.5">

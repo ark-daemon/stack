@@ -995,7 +995,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {(['day', 'week', 'month'] as const).map((id) => (
                 <span
                   key={id}
-                  className={`h-1 rounded-full transition-all ${
+                  className={`h-1 rounded-full transition-colors duration-150 ${
                     spendPeriod === id ? 'w-3 bg-brand-ink' : 'w-1 bg-[#D4D0E5] dark:bg-white/20'
                   }`}
                 />
@@ -1442,7 +1442,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <div className="mt-2 space-y-1.5">
                     <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#E8E4FA] dark:bg-white/[0.08]">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
+                        className={`h-full rounded-full ${
                           isShortfall
                             ? 'bg-cf-neg'
                             : overDailyPace

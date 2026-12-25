@@ -1959,7 +1959,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                 {(parsed.valid || parsed.amountExpression || hoursOfWorkLabel) && (
                   <div
                     data-qe-receipt-tape
-                    className="animate-pane-enter relative mt-1 rounded-xl border border-dashed border-[#D5D1E8] dark:border-white/[0.14] bg-white/92 dark:bg-[#1B1B20]/95 px-3 py-2 text-xs tabular-nums space-y-1.5"
+                    className="relative mt-1 rounded-xl border border-dashed border-[#D5D1E8] dark:border-white/[0.14] bg-white/92 dark:bg-[#1B1B20]/95 px-3 py-2 text-xs tabular-nums space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 min-w-0 text-[#514E66] dark:text-[#B3B3B8]">

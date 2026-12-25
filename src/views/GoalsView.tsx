@@ -349,7 +349,7 @@ export const GoalsView: React.FC = () => {
                     aria-hidden="true"
                     data-goal-liquid-fill
                     style={{height: `${Math.max(8, Math.min(100, pct))}%`}}
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                   >
                     <svg
                       viewBox="0 0 300 18"

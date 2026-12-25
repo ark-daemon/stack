@@ -523,12 +523,10 @@ html.dark[data-cashflow-palette="teal-coral"] {
 @media (hover: hover) and (pointer: fine) {
   .surface-interactive:hover {
     border-color: rgba(83, 67, 192, 0.28);
-    box-shadow: var(--shadow-hover);
   }
 
   .dark .surface-interactive:hover {
     border-color: rgba(255, 255, 255, 0.16);
-    box-shadow: var(--shadow-hover);
   }
 }
 
@@ -1635,27 +1633,6 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-@keyframes stakd-pane-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-pane-enter {
-  animation: stakd-pane-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-pane-enter {
-    animation: none;
-  }
 }
 
 /* Floating bottom search pill inside picker sheets (iOS 26 / Cash Captain style) */

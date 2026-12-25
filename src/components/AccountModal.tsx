@@ -512,7 +512,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           key="account-reconcile-pane"
           id="account-reconcile-form"
           onSubmit={handleReconcileSubmit}
-          className="space-y-4 animate-pane-enter"
+          className="space-y-4"
         >
           <div className="rounded-2xl bg-[#F1F0F6]/80 dark:bg-[var(--surface-input)] border border-[#111820]/[0.05] dark:border-white/[0.06] px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
@@ -740,7 +740,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         key="account-details-pane"
         id="account-details-form"
         onSubmit={handleSubmit}
-        className="space-y-4 animate-pane-enter"
+        className="space-y-4"
       >
         {/* Live Logo Preview */}
         {(() => {

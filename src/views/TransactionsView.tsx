@@ -1781,7 +1781,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <div className="flex items-center gap-1.5 w-full h-2.5">
                     {kpis.income > 0 && (
                       <div
-                        className="h-full rounded-full bg-[var(--cf-pos)] transition-[width] duration-300"
+                        className="h-full rounded-full bg-[var(--cf-pos)]"
                         style={{width: `${kpis.expenses > 0 ? incomeShare : 100}%`}}
                       />
                     )}
@@ -1793,7 +1793,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     )}
                     {kpis.expenses > 0 && (
                       <div
-                        className="h-full rounded-full bg-[var(--cf-neg)] transition-[width] duration-300"
+                        className="h-full rounded-full bg-[var(--cf-neg)]"
                         style={{width: `${kpis.income > 0 ? 100 - incomeShare : 100}%`}}
                       />
                     )}

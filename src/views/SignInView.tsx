@@ -306,58 +306,6 @@ function getEmailGreetingName(rawEmail: string): string | null {
   return first.charAt(0).toUpperCase() + first.slice(1, 14).toLowerCase();
 }
 
-/**
- * Scroll-reveal wrapper powered by IntersectionObserver + GPU CSS transform/opacity
- * so scroll choreography is unmistakable even on machines where OS animation-effects
- * suppress MotionConfig springs.
- */
-const ScrollReveal: React.FC<{
-  delayMs?: number;
-  offsetY?: number;
-  scaleFrom?: number;
-  className?: string;
-  children: React.ReactNode;
-}> = ({delayMs = 0, offsetY = 36, scaleFrom = 0.96, className = '', children}) => {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      {threshold: 0.14, rootMargin: '0px 0px -40px 0px'}
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        opacity: visible ? 1 : 0,
-        transform: visible
-          ? 'none'
-          : `translate3d(0, ${offsetY}px, 0) scale(${scaleFrom})`,
-        transition: `transform 540ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`,
-        willChange: visible ? 'auto' : 'transform, opacity',
-      }}
-    >
-      {children}
-    </div>
-  );
-};
-
 const TxGlyph: React.FC<{kind: 'coffee' | 'ride' | 'food'}> = ({kind}) => {
   if (kind === 'coffee') {
     return (
@@ -937,7 +885,6 @@ const HeroPage: React.FC<{
               style={{
                 background:
                   'radial-gradient(circle, rgba(155, 135, 245, 0.32) 0%, rgba(213, 207, 255, 0.24) 48%, rgba(248, 247, 252, 0) 76%)',
-                animation: 'stakdHeroHalo 9s ease-in-out infinite',
               }}
             />
             <div className="grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_224px] lg:items-center gap-5">
@@ -1443,7 +1390,7 @@ const HeroPage: React.FC<{
           className="border-t border-[#2B2166]/[0.08] bg-gradient-to-b from-white via-[#F5F3FF]/80 to-[#F8F7FC]"
         >
           <div className="mx-auto max-w-[1120px] px-4 sm:px-8 py-10 sm:py-16">
-            <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div className="max-w-[560px]">
                 <h2 className="font-display text-[24px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#1E1D26]">
                   Everything your money needs in one place
@@ -1456,7 +1403,7 @@ const HeroPage: React.FC<{
                 <ShieldCheck className="h-3.5 w-3.5 text-[#5343C0]" weight="duotone" />
                 <span>No bank logins required</span>
               </span>
-            </ScrollReveal>
+            </div>
 
             {/* Mobile/Tablet Compact 4-Pill Switcher (All 4 pillars in 1 thumb-friendly screen!) */}
             <div
@@ -2156,7 +2103,6 @@ const HeroPage: React.FC<{
          * CHAPTER 3: BOLD DEEP-VIOLET CLOSING CTA BAND (Aligned with Pass 4E)
          * ================================================================ */}
         <section className="mx-auto w-full max-w-[1120px] px-4 sm:px-8 py-10 sm:py-14">
-          <ScrollReveal offsetY={22} scaleFrom={0.985}>
             <div
               className="relative overflow-hidden rounded-[28px] bg-[#2B2166] px-6 sm:px-10 py-8 sm:py-10 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_28px_68px_-28px_rgba(43,33,102,0.5)]"
             >
@@ -2193,7 +2139,6 @@ const HeroPage: React.FC<{
                 </button>
               </div>
             </div>
-          </ScrollReveal>
         </section>
       </main>
 
@@ -3065,16 +3010,6 @@ export const SignInView: React.FC = () => {
           100% {
             opacity: 0;
             transform: translate3d(-110%, -94px, 0) scale(0.72);
-          }
-        }
-        @keyframes stakdHeroHalo {
-          0%, 100% {
-            transform: translate3d(-50%, 0, 0) scale(1);
-            opacity: 0.58;
-          }
-          50% {
-            transform: translate3d(-50%, -8px, 0) scale(1.06);
-            opacity: 0.8;
           }
         }
         @keyframes stakdMarqueeLeft {
