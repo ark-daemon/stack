@@ -1092,12 +1092,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                               type="button"
                               onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
                               aria-label={`View items for ${formatMonthLabel(monthKey, true)} ${cell.day}`}
-                              className={`hidden sm:inline-flex items-center justify-center tabular-nums text-[11px] font-medium ${
+                              className={`hidden sm:inline-flex self-start items-center justify-center tabular-nums text-[11px] font-medium ${
                                 isToday
                                   ? 'h-5 w-5 rounded-full bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-semibold'
                                   : isSelected
-                                    ? 'text-brand-ink font-semibold text-left'
-                                    : 'text-[#5A586E] dark:text-[#B4B4BE] hover:underline text-left'
+                                    ? 'px-0.5 text-brand-ink font-semibold'
+                                    : 'px-0.5 text-[#5A586E] dark:text-[#B4B4BE] hover:underline'
                               }`}
                             >
                               {cell.day}

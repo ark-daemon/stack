@@ -1242,7 +1242,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Hero balance view"
-                className="relative inline-grid grid-cols-2 rounded-full bg-white/80 dark:bg-[rgba(213,207,255,0.10)] p-0.5 text-xs font-semibold border border-brand-ink/[0.1] dark:border-transparent"
+                className="relative inline-grid h-10 grid-cols-2 items-stretch rounded-full bg-white/80 dark:bg-[rgba(213,207,255,0.10)] p-1 text-xs font-semibold border border-brand-ink/[0.1] dark:border-transparent"
               >
                 <button
                   type="button"
@@ -1252,7 +1252,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('cash');
                   }}
-                  className="no-press inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
+                  className="no-press inline-flex h-full items-center justify-center whitespace-nowrap rounded-full px-3 sm:px-3.5 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
                 >
                   Cash
                 </button>
@@ -1266,13 +1266,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     triggerHaptic('selection');
                     setHeroMode('networth');
                   }}
-                  className="no-press inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
+                  className="no-press inline-flex h-full items-center justify-center whitespace-nowrap rounded-full px-3 sm:px-3.5 text-center text-[#5A5775] hover:text-[#1E1D26] dark:text-[#C4BCE4] dark:hover:text-[#F8F7FD] transition-colors"
                 >
                   Net Worth
                 </button>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0.5 grid grid-cols-2 rounded-full bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]"
+                  className="pointer-events-none absolute inset-1 grid grid-cols-2 rounded-full bg-primary text-primary-foreground shadow-xs dark:shadow-none dark:bg-[#C9C1F6] dark:text-[#18142B]"
                   style={{
                     clipPath:
                       heroMode === 'cash'
@@ -1283,10 +1283,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       : 'clip-path 180ms var(--ease-out)',
                   }}
                 >
-                  <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
+                  <span className="inline-flex h-full items-center justify-center whitespace-nowrap rounded-full px-3 sm:px-3.5 text-center">
                     Cash
                   </span>
-                  <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-center">
+                  <span className="inline-flex h-full items-center justify-center whitespace-nowrap rounded-full px-3 sm:px-3.5 text-center">
                     Net Worth
                   </span>
                 </div>

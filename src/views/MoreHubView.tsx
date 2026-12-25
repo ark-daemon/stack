@@ -204,11 +204,11 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
       {
         key: 'theme_mode',
         label: theme === 'dark' ? 'Dark Mode' : 'Light Mode',
-        icon: theme === 'dark' ? Sun : Moon,
+        icon: theme === 'dark' ? Moon : Sun,
         iconColorClass:
           theme === 'dark'
-            ? 'text-[#F4B459]'
-            : 'text-[#7C5CE6]',
+            ? 'text-[#C4B5FD]'
+            : 'text-[#D98218]',
         onPress: onToggleTheme,
       },
     ],
@@ -242,7 +242,7 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
             onNavigate(item.tab);
           }
         }}
-        className={`surface-card min-h-[60px] !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-3.5 py-3 flex items-center gap-2.5 text-left min-w-0 transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)] ${
+        className={`surface-card min-h-[60px] !rounded-2xl border border-[#15102A]/[0.07] dark:border-white/[0.07] px-3 py-3 flex items-center gap-2 text-left min-w-0 transition-[transform,background-color] duration-150 hover:bg-[#FAF9FE] dark:hover:bg-[var(--surface-elevated)] ${
           spanFull ? 'col-span-2' : ''
         }`}
       >
@@ -252,7 +252,7 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
             className={`h-5 w-5 shrink-0 ${item.iconColorClass}`}
           />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
+        <span className="min-w-0 flex-1 truncate text-[13px] sm:text-[13.5px] font-semibold leading-tight text-[#111820] dark:text-[#F2F2F3]">
           {item.label}
         </span>
         {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
@@ -261,7 +261,7 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({
           </span>
         )}
         {!isThemeTile && (
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#98A4B0] dark:text-[#6E7078]" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#98A4B0] dark:text-[#6E7078]" />
         )}
       </button>
     );

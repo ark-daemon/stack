@@ -134,7 +134,33 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
       maxWidthClass="sm:max-w-[460px] md:max-w-[460px] md:mx-auto"
       onClose={onClose}
       footer={
-        <div className="space-y-2">
+        <div className="space-y-2.5">
+          {/* Bottom-pinned search pill (always reachable while scrolling, zero peek-through) */}
+          <div className="flex items-center gap-2 rounded-full border border-[#E2E0EC] dark:border-white/[0.10] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 py-2.5 focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
+            <Search className="h-4 w-4 shrink-0 text-[#738291] dark:text-[#8E8F94]" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              enterKeyHint="search"
+              autoCorrect="off"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search categories"
+              aria-label="Search categories"
+              className="focus-ring-none w-full bg-transparent text-sm text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear category search"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#738291] hover:text-[#111820] dark:hover:text-[#F2F2F3]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
           {onCreateCategory && (
             <div>
               {showInlineNew ? (
@@ -151,13 +177,13 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                       }
                     }}
                     placeholder="New category name"
-                    className="flex-1 min-h-[40px] rounded-xl border border-[#E2E0EC] dark:border-white/[0.10] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3 text-xs text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none"
+                    className="flex-1 min-h-[40px] rounded-full border border-[#E2E0EC] dark:border-white/[0.10] bg-[#F8F7FC] dark:bg-[var(--surface-input)] px-3.5 text-xs text-[#111820] dark:text-[#F2F2F3] focus:border-brand-ink focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={!newName.trim() || creating}
                     onClick={() => void handleCreate()}
-                    className="btn-primary h-10 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-45"
+                    className="btn-primary h-10 rounded-full px-4 text-xs font-semibold disabled:opacity-45"
                   >
                     Add
                   </button>
@@ -169,7 +195,7 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                     triggerHaptic('selection');
                     setShowInlineNew(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-1 py-1 text-xs font-semibold text-brand-ink hover:underline"
+                  className="inline-flex items-center gap-1.5 px-1 py-0.5 text-xs font-semibold text-brand-ink hover:underline"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New category</span>
@@ -184,21 +210,21 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
               triggerHaptic('selection');
               onClose();
             }}
-            className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-sm font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:text-[#111820] dark:hover:text-[#F2F2F3] transition-colors"
+            className="w-full min-h-[44px] rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-sm font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:text-[#111820] dark:hover:text-[#F2F2F3] transition-colors"
           >
             Cancel
           </button>
         </div>
       }
     >
-      <div data-category-picker-sheet className="flex flex-col min-h-[300px] gap-2.5">
+      <div data-category-picker-sheet className="space-y-3">
         {/* Compact category rows */}
         {groupedSections.length === 0 ? (
           <p className="py-10 text-center text-xs text-[#738291] dark:text-[#8E8F94]">
             No categories match "{search}".
           </p>
         ) : (
-          <div className="space-y-3 pb-2">
+          <div className="space-y-3">
             {groupedSections.map((section) => (
               <div key={section.label} className="space-y-1">
                 <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#738291] dark:text-[#8E8F94]">
@@ -271,34 +297,6 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
             ))}
           </div>
         )}
-
-        {/* Bottom-pinned floating search pill (always reachable while scrolling, iOS 26 / Cash Captain style) */}
-        <div className="sheet-bottom-search">
-          <div className="flex items-center gap-2 rounded-full border border-[#E2E0EC] dark:border-white/[0.12] bg-white/95 dark:bg-[#232426]/95 px-3.5 py-2.5 shadow-sm focus-within:border-brand-ink focus-within:ring-2 focus-within:ring-brand-ink/20 transition">
-            <Search className="h-4 w-4 shrink-0 text-[#738291] dark:text-[#8E8F94]" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              enterKeyHint="search"
-              autoCorrect="off"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search categories"
-              aria-label="Search categories"
-              className="focus-ring-none w-full bg-transparent text-sm text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] focus:outline-none"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Clear category search"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#738291] hover:text-[#111820] dark:hover:text-[#F2F2F3]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
       </div>
     </SheetModal>
   );
