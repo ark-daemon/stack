@@ -343,13 +343,15 @@ export const GoalsView: React.FC = () => {
                 data-goal-card={goal.id}
                 className="relative overflow-hidden surface-card surface-interactive h-full flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 gap-3 sm:gap-4"
               >
-                {/* Subtle Liquid Jar Fill rising from bottom proportional to progress % */}
+                {/* Subtle Liquid Jar Fill rising from bottom proportional to progress % (compositor-only translate3d) */}
                 {pct > 0 && (
                   <div
                     aria-hidden="true"
                     data-goal-liquid-fill
-                    style={{height: `${Math.max(8, Math.min(100, pct))}%`}}
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 transition-[height] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+                    style={{
+                      transform: `translate3d(0, ${(100 - Math.max(8, Math.min(100, pct))).toFixed(2)}%, 0)`,
+                    }}
+                    className="pointer-events-none absolute inset-0 z-0 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
                   >
                     <svg
                       viewBox="0 0 300 18"

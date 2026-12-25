@@ -54,6 +54,7 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
   ({slices, selectedName, onSelectName, centerLabel, centerAmount, centerSublabel}) => {
     const prefersReduced = useReducedMotion();
     const svgRef = useRef<SVGSVGElement | null>(null);
+    const ringGroupRef = useRef<SVGGElement | null>(null);
     const dragRef = useRef<{
       pointerId: number;
       startPointerAngle: number;
@@ -130,6 +131,9 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
         currentRot: effectiveRotation,
         moved: false,
       };
+      if (ringGroupRef.current) {
+        ringGroupRef.current.style.transition = 'none';
+      }
       setRotation(effectiveRotation);
       setDragging(true);
     };
@@ -144,7 +148,9 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
       if (Math.abs(delta) > 4) drag.moved = true;
       const nextRot = drag.startRotation + delta;
       drag.currentRot = nextRot;
-      setRotation(nextRot);
+      if (ringGroupRef.current) {
+        ringGroupRef.current.style.transform = `rotate(${nextRot.toFixed(2)}deg)`;
+      }
 
       if (drag.moved) {
         const hit = resolveSliceAtTop(nextRot);
@@ -169,6 +175,8 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
           if (delta > 180) delta -= 360;
           if (delta < -180) delta += 360;
           setRotation(drag.currentRot + delta);
+        } else {
+          setRotation(drag.currentRot);
         }
       }
     };
@@ -207,6 +215,7 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
           />
 
           <g
+            ref={ringGroupRef}
             style={{
               transform: `rotate(${effectiveRotation.toFixed(2)}deg)`,
               transformOrigin: '90px 90px',

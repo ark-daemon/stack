@@ -349,8 +349,8 @@ export const WalletStatisticsSheet: React.FC<WalletStatisticsSheetProps> = ({
                   >
                     <div className="w-full max-w-[14px] flex-1 flex items-end justify-center">
                       <div
-                        style={{height: `${heightPct}%`}}
-                        className={`w-full rounded-full transition-[height,background-color] duration-200 ${
+                        style={{transform: `scaleY(${(heightPct / 100).toFixed(3)})`}}
+                        className={`w-full h-full origin-bottom rounded-full transition-[transform,background-color] duration-200 ${
                           bar.totalActivity === 0
                             ? 'bg-[#E2DFEE] dark:bg-white/[0.08]'
                             : isMostlyIn

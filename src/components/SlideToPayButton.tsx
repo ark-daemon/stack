@@ -21,6 +21,9 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
   ({label, busyLabel = 'Logging…', busy = false, disabled = false, dataId, onConfirm}) => {
     const prefersReduced = useReducedMotion();
     const trackRef = useRef<HTMLDivElement | null>(null);
+    const fillRef = useRef<HTMLSpanElement | null>(null);
+    const knobRef = useRef<HTMLSpanElement | null>(null);
+    const labelRef = useRef<HTMLSpanElement | null>(null);
     const dragRef = useRef<{
       pointerId: number;
       startX: number;
@@ -29,13 +32,36 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       maxTravel: number;
       moved: boolean;
       halfTicked: boolean;
+      ready: boolean;
     } | null>(null);
     const handledByPointerRef = useRef(false);
-    const [offsetX, setOffsetX] = useState(0);
-    const [dragging, setDragging] = useState(false);
+    const [ready, setReady] = useState(false);
 
     const knobSize = 28;
     const pad = 4;
+
+    const applyVisuals = (dx: number, maxTravel: number, isDragging: boolean) => {
+      const progress = maxTravel > 0 ? Math.max(0, Math.min(1, dx / maxTravel)) : 0;
+      const knob = knobRef.current;
+      if (knob) {
+        knob.style.transition =
+          isDragging || prefersReduced ? 'none' : 'transform 180ms var(--ease-out)';
+        knob.style.transform = prefersReduced ? 'none' : `translate3d(${dx.toFixed(1)}px, 0, 0)`;
+      }
+      const fill = fillRef.current;
+      if (fill) {
+        const scaleX = isDragging ? Math.min(1, progress + 0.2) : 0;
+        fill.style.transition = isDragging
+          ? 'none'
+          : 'transform 180ms var(--ease-out), opacity 150ms var(--ease-out)';
+        fill.style.transform = `scaleX(${scaleX.toFixed(3)})`;
+        fill.style.opacity = isDragging ? (0.22 + progress * 0.4).toFixed(3) : '0';
+      }
+      const lbl = labelRef.current;
+      if (lbl) {
+        lbl.style.opacity = isDragging ? Math.max(0.25, 1 - progress * 1.15).toFixed(3) : '1';
+      }
+    };
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       if (disabled || busy || dragRef.current !== null) return;
@@ -57,8 +83,9 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
         maxTravel,
         moved: false,
         halfTicked: false,
+        ready: false,
       };
-      setDragging(true);
+      applyVisuals(0, maxTravel, true);
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -72,7 +99,12 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
         drag.halfTicked = true;
         triggerHaptic('selection');
       }
-      setOffsetX(dx);
+      const isNowReady = drag.maxTravel > 0 && dx / drag.maxTravel >= 0.72;
+      if (isNowReady !== drag.ready) {
+        drag.ready = isNowReady;
+        setReady(isNowReady);
+      }
+      applyVisuals(dx, drag.maxTravel, true);
     };
 
     const cancelDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -81,8 +113,8 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       e.stopPropagation();
       dragRef.current = null;
       handledByPointerRef.current = true;
-      setDragging(false);
-      setOffsetX(0);
+      if (drag.ready) setReady(false);
+      applyVisuals(0, drag.maxTravel, false);
     };
 
     const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -91,12 +123,12 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       e.stopPropagation();
       dragRef.current = null;
       handledByPointerRef.current = true;
-      setDragging(false);
+      if (drag.ready) setReady(false);
+      applyVisuals(0, drag.maxTravel, false);
 
       const elapsedMs = Math.max(16, performance.now() - drag.startTime);
       const velocityPxPerMs = drag.currentDx / elapsedMs;
       const ratio = drag.maxTravel > 0 ? drag.currentDx / drag.maxTravel : 0;
-      setOffsetX(0);
       if (!drag.moved || ratio >= 0.72 || (ratio >= 0.38 && velocityPxPerMs > 0.35)) {
         onConfirm(e);
       }
@@ -111,9 +143,6 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
       }
       onConfirm(e);
     };
-
-    const maxApprox = Math.max(24, (trackRef.current?.clientWidth ?? 144) - knobSize - pad * 2);
-    const progress = Math.max(0, Math.min(1, offsetX / maxApprox));
 
     return (
       <div
@@ -141,26 +170,25 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
           disabled || busy ? 'opacity-55 pointer-events-none' : 'cursor-pointer'
         }`}
       >
-        {/* Progressive lilac fill trailing the thumb */}
+        {/* Progressive lilac fill trailing the thumb (compositor-only scaleX + opacity) */}
         <span
+          ref={fillRef}
           aria-hidden="true"
-          style={{
-            width: `${Math.min(100, (progress * 100) + (dragging ? 20 : 0))}%`,
-            opacity: dragging ? 0.22 + progress * 0.4 : 0,
-          }}
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-brand-track transition-opacity duration-150"
+          style={{transform: 'scaleX(0)', opacity: 0}}
+          className="pointer-events-none absolute inset-0 origin-left rounded-full bg-brand-track"
         />
 
         {/* Sliding thumb knob */}
         <span
+          ref={knobRef}
           aria-hidden="true"
           style={{
-            transform: prefersReduced ? 'none' : `translate3d(${offsetX.toFixed(1)}px, 0, 0)`,
-            transition: dragging || prefersReduced ? 'none' : 'transform 180ms var(--ease-out)',
+            transform: 'translate3d(0px, 0, 0)',
+            transition: prefersReduced ? 'none' : 'transform 180ms var(--ease-out)',
           }}
           className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white dark:bg-[#2B2C32] text-brand-ink shadow-xs ring-1 ring-black/[0.06] dark:ring-white/[0.10]"
         >
-          {progress >= 0.72 ? (
+          {ready ? (
             <Check className="h-3.5 w-3.5" weight="bold" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5" weight="bold" />
@@ -169,7 +197,7 @@ export const SlideToPayButton: React.FC<SlideToPayButtonProps> = React.memo(
 
         {/* Centered label fades gently as thumb slides across */}
         <span
-          style={{opacity: Math.max(0.25, 1 - progress * 1.15)}}
+          ref={labelRef}
           className="relative z-0 flex-1 pl-2 text-center whitespace-nowrap transition-opacity duration-100"
         >
           {busy ? busyLabel : label}
