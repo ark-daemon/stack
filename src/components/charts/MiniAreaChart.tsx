@@ -3,6 +3,7 @@ import {triggerHaptic} from '../../lib/haptics';
 
 export interface MiniAreaPoint {
   label: string;
+  fullLabel?: string;
   value: number;
 }
 
@@ -10,8 +11,13 @@ export interface MiniAreaChartProps {
   data: readonly MiniAreaPoint[];
   strokeColor: string;
   formatValue?: (val: number) => string;
+  formatSublabel?: (idx: number) => {text: string; tone: 'positive' | 'negative'} | null;
   showScrubTooltip?: boolean;
   strokeWidth?: number;
+  baselineValue?: number;
+  baselineColor?: string;
+  yDomain?: [number, number];
+  showXAxisLabels?: boolean;
   className?: string;
 }
 
@@ -43,41 +49,75 @@ export const MiniAreaChart: React.FC<MiniAreaChartProps> = React.memo(
     data,
     strokeColor,
     formatValue,
+    formatSublabel,
     showScrubTooltip = true,
     strokeWidth = 2.25,
+    baselineValue,
+    baselineColor = 'rgba(130, 125, 160, 0.35)',
+    yDomain,
+    showXAxisLabels = false,
     className = 'h-full w-full',
   }) => {
     const gradId = useId().replace(/:/g, '');
     const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
-    const vbW = 320;
-    const vbH = 80;
-    const padTop = 8;
-    const padBottom = 4;
+    const vbW = 360;
+    const vbH = showXAxisLabels ? 140 : 80;
+    const padTop = showXAxisLabels ? 14 : 8;
+    const padBottom = showXAxisLabels ? 8 : 4;
     const padX = 2;
 
     const geom = useMemo(() => {
       if (data.length === 0) return null;
       const values = data.map((d) => (Number.isFinite(d.value) ? d.value : 0));
-      const minVal = Math.min(...values);
-      const maxVal = Math.max(...values);
+      const minVal = yDomain ? yDomain[0] : Math.min(...values);
+      const maxVal = yDomain ? yDomain[1] : Math.max(...values);
       const span = maxVal - minVal;
       const usableW = vbW - padX * 2;
       const usableH = vbH - padTop - padBottom;
 
+      const toY = (v: number) => {
+        const norm = span === 0 ? 0.5 : (v - minVal) / span;
+        return padTop + (1 - Math.max(0, Math.min(1, norm))) * usableH;
+      };
+
       const coords = values.map((v, i) => {
         const x = data.length === 1 ? vbW / 2 : padX + (i / (data.length - 1)) * usableW;
-        const norm = span === 0 ? 0.5 : (v - minVal) / span;
-        const y = padTop + (1 - norm) * usableH;
-        return {x, y, label: data[i].label, value: v};
+        const y = toY(v);
+        return {
+          x,
+          y,
+          label: data[i].label,
+          fullLabel: data[i].fullLabel ?? data[i].label,
+          value: v,
+        };
       });
 
       const linePath = buildSmoothPath(coords);
       const first = coords[0];
       const last = coords[coords.length - 1];
       const areaPath = `${linePath} L ${last.x.toFixed(2)} ${vbH} L ${first.x.toFixed(2)} ${vbH} Z`;
-      return {coords, linePath, areaPath};
-    }, [data]);
+      const baselineY =
+        baselineValue !== undefined && Number.isFinite(baselineValue)
+          ? toY(baselineValue)
+          : null;
+
+      // Pick up to 5 evenly-spaced x-axis labels so they never collide on mobile
+      const tickIndices: number[] = [];
+      if (showXAxisLabels && coords.length > 0) {
+        if (coords.length <= 5) {
+          for (let i = 0; i < coords.length; i++) tickIndices.push(i);
+        } else {
+          const steps = 4;
+          for (let s = 0; s <= steps; s++) {
+            const idx = Math.round((s / steps) * (coords.length - 1));
+            if (!tickIndices.includes(idx)) tickIndices.push(idx);
+          }
+        }
+      }
+
+      return {coords, linePath, areaPath, baselineY, tickIndices};
+    }, [data, yDomain, baselineValue, showXAxisLabels, vbH, padTop, padBottom]);
 
     if (!geom) return null;
 
@@ -85,6 +125,8 @@ export const MiniAreaChart: React.FC<MiniAreaChartProps> = React.memo(
       activeIdx !== null && activeIdx >= 0 && activeIdx < geom.coords.length
         ? geom.coords[activeIdx]
         : null;
+    const activeSublabel =
+      activePoint && activeIdx !== null && formatSublabel ? formatSublabel(activeIdx) : null;
 
     const handleScrub = (clientX: number, target: HTMLDivElement) => {
       if (!showScrubTooltip || geom.coords.length < 2) return;
@@ -99,76 +141,111 @@ export const MiniAreaChart: React.FC<MiniAreaChartProps> = React.memo(
     };
 
     return (
-      <div
-        className={`relative select-none touch-pan-y ${className}`}
-        onPointerDown={(e) => handleScrub(e.clientX, e.currentTarget)}
-        onPointerMove={(e) => {
-          if (e.buttons === 0 && e.pointerType === 'mouse' && activeIdx === null) return;
-          handleScrub(e.clientX, e.currentTarget);
-        }}
-        onPointerLeave={() => setActiveIdx(null)}
-        onPointerUp={() => setActiveIdx(null)}
-        onPointerCancel={() => setActiveIdx(null)}
-      >
-        {showScrubTooltip && activePoint && (
-          <div
-            style={{
-              left: `${Math.max(12, Math.min(88, (activePoint.x / vbW) * 100))}%`,
-            }}
-            className="pointer-events-none absolute -top-2 -translate-x-1/2 -translate-y-full z-10 rounded-full bg-[#1E1D26] dark:bg-[#F2F2F3] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white dark:text-[#16131F] whitespace-nowrap shadow-md"
+      <div className={`flex flex-col ${className}`}>
+        <div
+          className="relative flex-1 min-h-0 w-full select-none touch-pan-y"
+          onPointerDown={(e) => handleScrub(e.clientX, e.currentTarget)}
+          onPointerMove={(e) => {
+            if (e.buttons === 0 && e.pointerType === 'mouse' && activeIdx === null) return;
+            handleScrub(e.clientX, e.currentTarget);
+          }}
+          onPointerLeave={() => setActiveIdx(null)}
+          onPointerUp={() => setActiveIdx(null)}
+          onPointerCancel={() => setActiveIdx(null)}
+        >
+          {showScrubTooltip && activePoint && (
+            <div
+              style={{
+                left: `${Math.max(16, Math.min(84, (activePoint.x / vbW) * 100))}%`,
+              }}
+              className="pointer-events-none absolute -top-2 -translate-x-1/2 -translate-y-full z-10 rounded-2xl bg-[#1E1D26] dark:bg-[#F2F2F3] px-3 py-1.5 text-[11px] font-semibold tabular-nums text-white dark:text-[#16131F] whitespace-nowrap shadow-md flex items-center gap-1.5"
+            >
+              <span className="opacity-75 font-medium">{activePoint.fullLabel}</span>
+              {formatValue && <span>{formatValue(activePoint.value)}</span>}
+              {activeSublabel && (
+                <span
+                  className={
+                    activeSublabel.tone === 'positive'
+                      ? 'text-[#6EE7B7] dark:text-[#0F766E]'
+                      : 'text-[#FDA4AF] dark:text-[#BE123C]'
+                  }
+                >
+                  {activeSublabel.text}
+                </span>
+              )}
+            </div>
+          )}
+
+          <svg
+            viewBox={`0 0 ${vbW} ${vbH}`}
+            preserveAspectRatio="none"
+            className="h-full w-full overflow-visible"
+            role="img"
+            aria-label="Trend area chart"
           >
-            {activePoint.label}
-            {formatValue ? ` · ${formatValue(activePoint.value)}` : ''}
+            <defs>
+              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+                <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
+              </linearGradient>
+            </defs>
+            {geom.baselineY !== null && (
+              <line
+                x1={padX}
+                x2={vbW - padX}
+                y1={geom.baselineY}
+                y2={geom.baselineY}
+                stroke={baselineColor}
+                strokeWidth="1.25"
+                strokeDasharray="4 4"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <path d={geom.areaPath} fill={`url(#${gradId})`} />
+            <path
+              d={geom.linePath}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            {activePoint && (
+              <>
+                <line
+                  x1={activePoint.x}
+                  x2={activePoint.x}
+                  y1={padTop}
+                  y2={vbH}
+                  stroke={strokeColor}
+                  strokeOpacity="0.38"
+                  strokeDasharray="3 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <circle
+                  cx={activePoint.x}
+                  cy={activePoint.y}
+                  r="4.5"
+                  fill={strokeColor}
+                  stroke="#FFFFFF"
+                  strokeWidth="2"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </>
+            )}
+          </svg>
+        </div>
+
+        {showXAxisLabels && geom.tickIndices.length > 0 && (
+          <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[11px] font-medium tabular-nums text-[#6E6C7A] dark:text-[#8E8F94]">
+            {geom.tickIndices.map((idx) => (
+              <span key={idx} className="truncate">
+                {geom.coords[idx]?.label}
+              </span>
+            ))}
           </div>
         )}
-
-        <svg
-          viewBox={`0 0 ${vbW} ${vbH}`}
-          preserveAspectRatio="none"
-          className="h-full w-full overflow-visible"
-          role="img"
-          aria-label="Trend area chart"
-        >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
-              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-          <path d={geom.areaPath} fill={`url(#${gradId})`} />
-          <path
-            d={geom.linePath}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
-          {activePoint && (
-            <>
-              <line
-                x1={activePoint.x}
-                x2={activePoint.x}
-                y1={padTop}
-                y2={vbH}
-                stroke={strokeColor}
-                strokeOpacity="0.35"
-                strokeDasharray="3 3"
-                vectorEffect="non-scaling-stroke"
-              />
-              <circle
-                cx={activePoint.x}
-                cy={activePoint.y}
-                r="4"
-                fill={strokeColor}
-                stroke="#FFFFFF"
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-              />
-            </>
-          )}
-        </svg>
       </div>
     );
   }

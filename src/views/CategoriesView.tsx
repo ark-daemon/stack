@@ -449,63 +449,58 @@ export const CategoriesView: React.FC = () => {
       onTouchEnd={handleTouchEndOnPage}
       onTouchCancel={handleTouchEndOnPage}
     >
-      {/* Header + Left-Aligned Filter Bar Directly Under Title & Subtitle */}
+      {/* Header + Left-Aligned Filter Bar */}
       <div className="space-y-2.5 sm:space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2.5">
-            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-              Categories
-            </h1>
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+            Categories
+          </h1>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {categories.length < 15 && (
-                <button
-                  type="button"
-                  disabled={seedingStarter}
-                  onClick={() => void handleLoadStarterCategories()}
-                  className="hidden sm:inline-flex surface-card min-h-[38px] items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span className="btn-label-stack">
-                    <span data-hidden={seedingStarter ? 'true' : undefined}>Starter Pack</span>
-                    <span data-hidden={seedingStarter ? undefined : 'true'}>Loading…</span>
-                  </span>
-                </button>
-              )}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {categories.length < 15 && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingGroup(null);
-                  setGroupModalOpen(true);
-                }}
-                className="surface-card inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
+                disabled={seedingStarter}
+                onClick={() => void handleLoadStarterCategories()}
+                className="hidden sm:inline-flex surface-card h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-brand-ink hover:bg-accent/60 disabled:opacity-60 transition"
               >
-                <FolderPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                <span>Group</span>
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="btn-label-stack">
+                  <span data-hidden={seedingStarter ? 'true' : undefined}>Starter Pack</span>
+                  <span data-hidden={seedingStarter ? undefined : 'true'}>Loading…</span>
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingCat(null);
-                  setDefaultGroupId(orderedAllGroups[0]?.id);
-                  setDefaultCatType('expense');
-                  setCatModalOpen(true);
-                }}
-                className="btn-primary inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap transition"
-              >
-                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                <span>Add Category</span>
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setEditingGroup(null);
+                setGroupModalOpen(true);
+              }}
+              className="surface-card inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs sm:text-sm font-semibold whitespace-nowrap text-[#111820] dark:text-[#F2F2F3] hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
+            >
+              <FolderPlus className="h-4 w-4 shrink-0" />
+              <span>Group</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCat(null);
+                setDefaultGroupId(orderedAllGroups[0]?.id);
+                setDefaultCatType('expense');
+                setCatModalOpen(true);
+              }}
+              className="btn-primary inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs sm:text-sm font-semibold whitespace-nowrap transition"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Add</span>
+            </button>
           </div>
-          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Drag to put favorites first, reflected in Quick Entry, Budget, and Bills
-          </p>
         </div>
 
         {/* Standardized left-aligned filter tabs + Expand/Collapse all */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="surface-recessed filter-track-compact inline-flex rounded-2xl p-1">
+          <div className="surface-recessed inline-flex h-11 items-stretch rounded-full p-1">
             {(
               [
                 {id: 'all', label: 'All'},
@@ -520,7 +515,7 @@ export const CategoriesView: React.FC = () => {
                   triggerHaptic('selection');
                   setTypeFilter(tab.id);
                 }}
-                className={`min-h-[32px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                className={`no-press h-full rounded-full px-4 text-xs font-semibold transition-colors ${
                   typeFilter === tab.id
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -535,7 +530,7 @@ export const CategoriesView: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleExpandAll}
-              className="inline-flex min-h-[34px] lg:min-h-[30px] lg:h-[30px] items-center gap-1.5 rounded-xl lg:rounded-full px-3 text-xs font-semibold text-brand-ink hover:bg-accent/60 transition"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-brand-ink hover:bg-accent/60 transition"
             >
               <span>{anyExpanded ? 'Collapse all' : 'Expand all'}</span>
             </button>

@@ -1,5 +1,5 @@
-import React, {useMemo} from 'react';
-import {Check} from './icons';
+import React, {useEffect, useMemo, useState} from 'react';
+import {Check, Search, X} from './icons';
 import {AccountLogo} from './AccountLogo';
 import {SheetModal} from './SheetModal';
 import {formatCurrency} from '../lib/format';
@@ -32,7 +32,7 @@ interface AccountPickerSheetProps {
 export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
   open,
   title = 'Select account',
-  subtitle = 'Choose which wallet to use.',
+  subtitle,
   options,
   selectedId,
   excludeId,
@@ -41,10 +41,26 @@ export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
   onSelect,
   onClose,
 }) => {
-  const visibleOptions = useMemo(
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+
+  const baseOptions = useMemo(
     () => (excludeId ? options.filter((o) => o.id !== excludeId) : options),
     [options, excludeId]
   );
+
+  const visibleOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return baseOptions;
+    return baseOptions.filter((o) =>
+      `${o.name} ${o.institution ?? ''} ${o.currency} ${ACCOUNT_TYPE_LABEL[o.accountType] ?? ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [baseOptions, query]);
 
   const grouped = useMemo(() => {
     const personal = visibleOptions.filter((a) => !a.isCreditCard && a.scope !== 'together');
@@ -58,6 +74,7 @@ export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
   }, [visibleOptions]);
 
   const showSectionHeaders = grouped.length > 1;
+  const showBottomSearch = baseOptions.length >= 6;
 
   return (
     <SheetModal
@@ -69,22 +86,49 @@ export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
       maxWidthClass="sm:max-w-[460px] md:max-w-[460px] md:mx-auto"
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('selection');
-            onClose();
-          }}
-          className="w-full min-h-[44px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-sm font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:text-[#111820] dark:hover:text-[#F2F2F3] transition-colors"
-        >
-          Cancel
-        </button>
+        <div className="space-y-2.5">
+          {showBottomSearch && (
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#738291] dark:text-[#8E8F94]" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search accounts…"
+                aria-label="Search accounts"
+                enterKeyHint="search"
+                autoCorrect="off"
+                className="w-full h-11 rounded-full border border-[#E2E0EC] dark:border-white/[0.09] bg-[#F8F7FC] dark:bg-[var(--surface-input)] pl-10 pr-9 text-sm text-[#111820] dark:text-[#F2F2F3] placeholder:text-[#738291] dark:placeholder:text-[#8E8F94] outline-none focus:border-brand-ink transition"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear account search"
+                  className="absolute right-2.5 flex h-7 w-7 items-center justify-center rounded-full text-[#738291] hover:text-[#111820] dark:hover:text-[#F2F2F3]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              onClose();
+            }}
+            className="w-full min-h-[44px] rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-sm font-semibold text-[#4E5D6C] dark:text-[#B3B3B8] hover:text-[#111820] dark:hover:text-[#F2F2F3] transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
       }
     >
       <div data-account-picker-sheet className="space-y-4">
         {grouped.length === 0 ? (
           <p className="py-6 text-center text-xs text-[#738291] dark:text-[#8E8F94]">
-            No active wallets available.
+            {query.trim() ? `No accounts match "${query}".` : 'No active wallets available.'}
           </p>
         ) : (
           grouped.map((section) => (

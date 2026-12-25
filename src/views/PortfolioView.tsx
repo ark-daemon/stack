@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useMemo, useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {
   ArrowRight,
   Landmark,
@@ -11,6 +11,7 @@ import {AccountLogo} from '../components/AccountLogo';
 import {AnimatedCurrency} from '../components/AnimatedNumber';
 import {CurrencyFlag} from '../components/CurrencyFlag';
 import {MoneyText} from '../components/MoneyText';
+import {PortfolioNetWorthChart} from '../components/PortfolioNetWorthChart';
 import {SpaceDropdown} from '../components/SpaceDropdown';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {useFinance} from '../context/FinanceContext';
@@ -42,12 +43,6 @@ import {
   type NavTab,
   getHoldingMarketValue,
 } from '../types/finance';
-
-const PortfolioNetWorthChart = lazy(() =>
-  import('../components/PortfolioNetWorthChart').then((m) => ({
-    default: m.PortfolioNetWorthChart,
-  }))
-);
 
 interface PortfolioViewProps {
   embedded?: boolean;
@@ -614,7 +609,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-7 sm:inline-flex rounded-2xl surface-recessed filter-track-compact p-1 w-full sm:w-auto shrink-0">
+          <div className="grid grid-cols-7 sm:inline-flex h-10 sm:h-11 items-stretch rounded-full surface-recessed p-1 w-full sm:w-auto shrink-0">
             {(['1W', '1M', '3M', '6M', 'YTD', '1Y', 'All'] as TimeframeKey[]).map((tf) => (
               <button
                 key={tf}
@@ -623,7 +618,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   if (timeframe !== tf) triggerHaptic('selection');
                   setTimeframe(tf);
                 }}
-                className={`no-press relative min-h-[34px] rounded-xl px-1.5 sm:px-2.5 tabular-nums text-[11px] sm:text-xs font-semibold ${
+                className={`no-press relative h-full rounded-full px-1.5 sm:px-3 tabular-nums text-[11px] sm:text-xs font-semibold ${
                   timeframe === tf
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -635,26 +630,17 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
         </div>
 
-        <div data-networth-chart-box className="h-60 sm:h-80 w-full">
-          <Suspense
-            fallback={
-              <div
-                aria-busy="true"
-                className="h-full w-full rounded-2xl bg-white/55 dark:bg-white/[0.04]"
-              />
-            }
-          >
-            <PortfolioNetWorthChart
-              chartSeries={chartSeries}
-              startValue={periodStats.startValue}
-              yDomain={periodStats.yDomain}
-              isPositive={periodStats.isPositive}
-              isDark={isDark}
-              currency={currency}
-              privacyMode={privacyMode}
-              isDailyWindow={isDailyWindow}
-            />
-          </Suspense>
+        <div data-networth-chart-box className="h-56 sm:h-72 w-full pt-2">
+          <PortfolioNetWorthChart
+            chartSeries={chartSeries}
+            startValue={periodStats.startValue}
+            yDomain={periodStats.yDomain}
+            isPositive={periodStats.isPositive}
+            isDark={isDark}
+            currency={currency}
+            privacyMode={privacyMode}
+            isDailyWindow={isDailyWindow}
+          />
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-4 border-t border-[#111820]/[0.06] dark:border-white/[0.08]">

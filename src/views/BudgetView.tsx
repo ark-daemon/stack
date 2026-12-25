@@ -305,39 +305,34 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Header + Left-Aligned Controls Directly Under Title & Subtitle */}
+      {/* Header + Left-Aligned Controls */}
       <div className="space-y-2.5 sm:space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2.5">
-            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-              Budget
-            </h1>
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+            Budget
+          </h1>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenAddCategory}
-                className="btn-primary min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                New Category
-              </button>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAddCategory}
+              className="btn-primary h-11 inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              New Category
+            </button>
           </div>
-          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Monthly allowances, parent category pace, and savings target
-          </p>
         </div>
 
         {/* Standardized Left-Aligned Filter Bar (Month Stepper + Scalable Space Dropdown) */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="surface-card inline-flex items-center justify-between gap-1 rounded-2xl p-1 lg:h-[30px] lg:rounded-full lg:px-1 lg:py-0 lg:gap-0.5">
+          <div className="surface-card inline-flex h-11 items-center justify-between gap-1 rounded-full p-1 lg:h-9 lg:px-1 lg:py-0 lg:gap-0.5">
             <Tooltip label="Previous month">
               <button
                 type="button"
                 onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, -1))}
                 aria-label="Previous month"
-                className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
+                className="flex h-9 w-9 lg:h-7 lg:w-7 items-center justify-center rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
               >
                 <ChevronLeft className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               </button>
@@ -350,7 +345,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 type="button"
                 onClick={() => onChangeMonth(shiftMonthKey(selectedMonth, 1))}
                 aria-label="Next month"
-                className="flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-xl lg:rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
+                className="flex h-9 w-9 lg:h-7 lg:w-7 items-center justify-center rounded-full text-[#4E5D6C] hover:bg-[#F2F0FE] dark:text-[#9AA8B6] dark:hover:bg-white/[0.08]"
               >
                 <ChevronRight className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               </button>
@@ -362,7 +357,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             value={scope}
             onChange={setScope}
             ariaLabel="Filter budget by space"
-            className="min-h-[40px] rounded-2xl text-xs"
+            className="min-h-[42px] rounded-full text-xs"
           />
         </div>
       </div>

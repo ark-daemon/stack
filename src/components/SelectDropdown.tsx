@@ -160,7 +160,9 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
     if (!open) return;
     if (showSearch) {
       const raf = window.requestAnimationFrame(() => {
-        searchInputRef.current?.focus();
+        if (window.matchMedia('(pointer: fine)').matches) {
+          searchInputRef.current?.focus();
+        }
       });
       return () => window.cancelAnimationFrame(raf);
     }
@@ -360,11 +362,11 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         maxWidth={resolvedMaxWidth}
         className={`overflow-hidden ${menuClassName}`}
       >
-        <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0 max-h-full">
+        <div onKeyDown={handleKeyDown} className="flex flex-col-reverse sm:flex-col min-h-0 max-h-full">
           {showSearch && (
-            <div className="shrink-0 p-2 border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
+            <div className="shrink-0 p-2 border-t sm:border-t-0 sm:border-b border-[#15102A]/[0.06] dark:border-white/[0.06]">
               <div className="relative flex items-center">
-                <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
+                <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#738291] dark:text-[#6E7E8F]" />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -374,7 +376,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full h-10 sm:h-8 rounded-xl bg-[#F6F5FB] dark:bg-[var(--surface-input)] pl-8 pr-8 text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-transparent focus:ring-brand-ink/45 transition"
+                  className="w-full h-10 sm:h-8 rounded-full bg-[#F6F5FB] dark:bg-[var(--surface-input)] pl-8.5 pr-8 text-[13px] sm:text-xs text-[#111820] dark:text-[#F1F5F9] placeholder-[#738291] dark:placeholder-[#6E7E8F] outline-none ring-1 ring-[#15102A]/[0.06] dark:ring-white/[0.07] focus:ring-brand-ink/45 transition"
                 />
                 {query && (
                   <button
@@ -384,7 +386,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
                       setQuery('');
                       searchInputRef.current?.focus();
                     }}
-                    className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-md text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9] hover:bg-black/5 dark:hover:bg-white/10 transition"
+                    className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[#738291] hover:text-[#111820] dark:hover:text-[#F1F5F9] hover:bg-black/5 dark:hover:bg-white/10 transition"
                   >
                     <X className="h-3 w-3" />
                   </button>

@@ -1885,14 +1885,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div
               role="group"
               aria-label="Accounts layout"
-              className="surface-recessed filter-track-compact inline-flex shrink-0 rounded-2xl p-1"
+              className="surface-recessed inline-flex h-11 shrink-0 items-stretch rounded-full p-1"
             >
               <button
                 type="button"
                 data-wallets-layout-list
                 onClick={() => handleSetLayoutMode('list')}
                 aria-pressed={layoutMode === 'list'}
-                className={`no-press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
+                className={`no-press inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
                   layoutMode === 'list'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -1906,7 +1906,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 data-wallets-layout-cards
                 onClick={() => handleSetLayoutMode('cards')}
                 aria-pressed={layoutMode === 'cards'}
-                className={`no-press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${
+                className={`no-press inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
                   layoutMode === 'cards'
                     ? 'seg-pill-active'
                     : 'text-[#4E5D6C] dark:text-[#9AA8B6]'

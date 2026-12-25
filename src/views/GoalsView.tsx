@@ -176,27 +176,22 @@ export const GoalsView: React.FC = () => {
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="space-y-2.5 sm:space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2.5">
-            <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-              Goals
-            </h1>
+        <div className="flex items-center justify-between gap-2.5">
+          <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+            Goals
+          </h1>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setModalOpen(true);
-              }}
-              className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              New Goal
-            </button>
-          </div>
-          <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-            Track personal and shared savings targets and see if you are on pace
-          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="btn-primary inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            New Goal
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -205,7 +200,7 @@ export const GoalsView: React.FC = () => {
             value={scopeFilter}
             onChange={setScopeFilter}
             ariaLabel="Filter goals by space"
-            className="min-h-[38px] rounded-2xl text-xs"
+            className="min-h-[40px] rounded-full text-xs"
           />
         </div>
       </div>
@@ -259,7 +254,7 @@ export const GoalsView: React.FC = () => {
       </div>
 
       {/* Status Tabs */}
-      <div className="surface-recessed filter-track-compact grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-2xl p-1">
+      <div className="surface-recessed grid grid-cols-3 sm:inline-flex h-11 w-full sm:w-auto items-stretch rounded-full p-1">
         {(['active', 'completed', 'archived'] as const).map((status) => {
           const count = scopedGoals.filter((g) => g.status === status).length;
           const active = tab === status;
@@ -271,7 +266,7 @@ export const GoalsView: React.FC = () => {
                 triggerHaptic('selection');
                 setTab(status);
               }}
-              className={`no-press relative min-h-[38px] rounded-xl px-1.5 sm:px-4 text-[11px] sm:text-xs font-medium capitalize tabular-nums whitespace-nowrap ${
+              className={`no-press relative h-full rounded-full px-2 sm:px-4 text-xs font-semibold capitalize tabular-nums whitespace-nowrap ${
                 active
                   ? 'seg-pill-active'
                   : 'text-[#4E5D6C] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
