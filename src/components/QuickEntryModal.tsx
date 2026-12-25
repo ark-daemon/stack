@@ -1955,65 +1955,135 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                   </div>
                 )}
 
-                {/* Live Smart Receipt Tape Preview (Amount, Math Breakdown, FX Estimate, Work Hours) */}
+                {/* Live Thermal Paper Receipt Tape Preview */}
                 {(parsed.valid || parsed.amountExpression || hoursOfWorkLabel) && (
                   <div
                     data-qe-receipt-tape
-                    className="relative mt-1 rounded-xl border border-dashed border-[#D5D1E8] dark:border-white/[0.14] bg-white/92 dark:bg-[#1B1B20]/95 px-3 py-2 text-xs tabular-nums space-y-1.5"
+                    className="relative mt-1.5 drop-shadow-[0_6px_14px_rgba(24,20,48,0.08)] dark:drop-shadow-[0_6px_16px_rgba(0,0,0,0.4)]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 min-w-0 text-[#514E66] dark:text-[#B3B3B8]">
-                        {effectiveCategory && effectiveType !== 'transfer' && (
+                    {/* Top serrated thermal paper edge */}
+                    <svg
+                      viewBox="0 0 320 6"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      className="block h-[6px] w-full text-[#FFFDF7] dark:text-[#1D1C22]"
+                    >
+                      <path
+                        d="M0 6 L5 0 L10 6 L15 0 L20 6 L25 0 L30 6 L35 0 L40 6 L45 0 L50 6 L55 0 L60 6 L65 0 L70 6 L75 0 L80 6 L85 0 L90 6 L95 0 L100 6 L105 0 L110 6 L115 0 L120 6 L125 0 L130 6 L135 0 L140 6 L145 0 L150 6 L155 0 L160 6 L165 0 L170 6 L175 0 L180 6 L185 0 L190 6 L195 0 L200 6 L205 0 L210 6 L215 0 L220 6 L225 0 L230 6 L235 0 L240 6 L245 0 L250 6 L255 0 L260 6 L265 0 L270 6 L275 0 L280 6 L285 0 L290 6 L295 0 L300 6 L305 0 L310 6 L315 0 L320 6 Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+
+                    <div className="bg-[#FFFDF7] dark:bg-[#1D1C22] border-x border-[#E8E2D4] dark:border-white/[0.08] px-3.5 py-2.5 text-xs tabular-nums space-y-2">
+                      {/* Receipt header */}
+                      <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#8A8275] dark:text-[#7E7D8A]">
+                        <span>STAKD RECEIPT · {effectiveType}</span>
+                        <span>
+                          {effectiveDate || 'TODAY'}
+                          {effectiveFromAccount ? ` · ${effectiveFromAccount.name.slice(0, 12)}` : ''}
+                        </span>
+                      </div>
+
+                      {/* Main line item */}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="inline-flex items-center gap-1.5 min-w-0 text-[#514E66] dark:text-[#B3B3B8]">
+                          {effectiveCategory && effectiveType !== 'transfer' && (
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.05] dark:ring-white/[0.08] ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
+                            >
+                              <CategoryIcon icon={effectiveCategory.icon} className="h-3 w-3" />
+                            </span>
+                          )}
+                          <span className="truncate font-mono text-[12px] font-semibold text-[#1E1D26] dark:text-[#F2F2F3]">
+                            {parsed.merchant ||
+                              (effectiveType === 'transfer'
+                                ? 'Transfer'
+                                : effectiveCategory?.name || 'Entry')}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="flex-1 border-b border-dotted border-[#D5CEBE] dark:border-white/[0.14] mx-1 self-end mb-1"
+                        />
+                        {parsed.valid && (
                           <span
-                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.06] ${effectiveCatMeta.bg} ${effectiveCatMeta.text}`}
+                            className={`shrink-0 font-mono font-bold text-[13.5px] ${
+                              effectiveType === 'income'
+                                ? 'text-cf-pos'
+                                : effectiveType === 'transfer'
+                                  ? 'text-[#6355D8] dark:text-[#C7BFFE]'
+                                  : 'text-[#1E1D26] dark:text-[#F2F2F3]'
+                            }`}
                           >
-                            <CategoryIcon icon={effectiveCategory.icon} className="h-3 w-3" />
+                            {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
+                            {formatCurrency(parsed.amount, effectiveCurrency)}
                           </span>
                         )}
-                        <span className="truncate font-medium text-[#1E1D26] dark:text-[#F2F2F3]">
-                          {parsed.merchant || (effectiveType === 'transfer' ? 'Transfer' : effectiveCategory?.name || 'Entry')}
-                        </span>
-                      </span>
-                      {parsed.valid && (
-                        <span
-                          className={`shrink-0 font-bold text-[13px] ${
-                            effectiveType === 'income'
-                              ? 'text-cf-pos'
-                              : effectiveType === 'transfer'
-                                ? 'text-[#6355D8] dark:text-[#C7BFFE]'
-                                : 'text-[#1E1D26] dark:text-[#F2F2F3]'
-                          }`}
-                        >
-                          {effectiveType === 'expense' ? '−' : effectiveType === 'income' ? '+' : ''}
-                          {formatCurrency(parsed.amount, effectiveCurrency)}
-                        </span>
-                      )}
-                    </div>
+                      </div>
 
-                    {(parsed.amountExpression ||
-                      (parsed.valid && effectiveCurrency !== currency) ||
-                      hoursOfWorkLabel) && (
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-dashed border-[#E5E2F2] dark:border-white/[0.09] text-[11px]">
+                      {/* Math breakdown, FX conversion, work-hours stamp & mini barcode */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-dashed border-[#DDD5C5] dark:border-white/[0.1] text-[10.5px]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {parsed.amountExpression && (
-                            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 font-semibold text-brand-ink">
+                            <span className="inline-flex items-center rounded-md bg-[#F2ECDF] dark:bg-[#2A2834] px-1.5 py-0.5 font-mono font-semibold text-[#3C3554] dark:text-[#D5CFFF]">
                               {parsed.amountExpression} = {formatCurrency(parsed.amount, effectiveCurrency)}
                             </span>
                           )}
                           {parsed.valid && effectiveCurrency !== currency && (
-                            <span className="text-[#738291] dark:text-[#8E8F94]">
-                              ≈ {formatCurrency(convertAmount(parsed.amount, effectiveCurrency, currency, fxRates), currency)}
+                            <span className="font-mono text-[#7D7568] dark:text-[#8E8F94]">
+                              ≈{' '}
+                              {formatCurrency(
+                                convertAmount(parsed.amount, effectiveCurrency, currency, fxRates),
+                                currency
+                              )}
+                            </span>
+                          )}
+                          {hoursOfWorkLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#E5C898]/70 dark:border-[#6B4E23] bg-[#FAF2E5] dark:bg-[#332615] px-1.5 py-0.5 font-mono font-semibold text-[#9C5F12] dark:text-[#F0B95B]">
+                              <Clock className="h-2.5 w-2.5 shrink-0" />
+                              <span>≈ {hoursOfWorkLabel}</span>
                             </span>
                           )}
                         </div>
-                        {hoursOfWorkLabel && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF2E5] dark:bg-[#332615] px-2 py-0.5 font-medium text-[#B87318] dark:text-[#F0B95B]">
-                            <Clock className="h-3 w-3 shrink-0" />
-                            <span>≈ {hoursOfWorkLabel}</span>
-                          </span>
-                        )}
+
+                        {/* Subtle decorative thermal mini barcode */}
+                        <svg
+                          viewBox="0 0 64 12"
+                          aria-hidden="true"
+                          className="h-3 w-14 shrink-0 text-[#1E1D26]/30 dark:text-white/25 ml-auto"
+                        >
+                          <rect x="0" y="0" width="2" height="12" fill="currentColor" />
+                          <rect x="4" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="7" y="0" width="3" height="12" fill="currentColor" />
+                          <rect x="12" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="15" y="0" width="2" height="12" fill="currentColor" />
+                          <rect x="20" y="0" width="3" height="12" fill="currentColor" />
+                          <rect x="25" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="28" y="0" width="2" height="12" fill="currentColor" />
+                          <rect x="33" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="36" y="0" width="3" height="12" fill="currentColor" />
+                          <rect x="41" y="0" width="2" height="12" fill="currentColor" />
+                          <rect x="45" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="49" y="0" width="3" height="12" fill="currentColor" />
+                          <rect x="54" y="0" width="1" height="12" fill="currentColor" />
+                          <rect x="57" y="0" width="2" height="12" fill="currentColor" />
+                          <rect x="61" y="0" width="3" height="12" fill="currentColor" />
+                        </svg>
                       </div>
-                    )}
+                    </div>
+
+                    {/* Bottom serrated thermal paper edge */}
+                    <svg
+                      viewBox="0 0 320 6"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      className="block h-[6px] w-full text-[#FFFDF7] dark:text-[#1D1C22]"
+                    >
+                      <path
+                        d="M0 0 L5 6 L10 0 L15 6 L20 0 L25 6 L30 0 L35 6 L40 0 L45 6 L50 0 L55 6 L60 0 L65 6 L70 0 L75 6 L80 0 L85 6 L90 0 L95 6 L100 0 L105 6 L110 0 L115 6 L120 0 L125 6 L130 0 L135 6 L140 0 L145 6 L150 0 L155 6 L160 0 L165 6 L170 0 L175 6 L180 0 L185 6 L190 0 L195 6 L200 0 L205 6 L210 0 L215 6 L220 0 L225 6 L230 0 L235 6 L240 0 L245 6 L250 0 L255 6 L260 0 L265 6 L270 0 L275 6 L280 0 L285 6 L290 0 L295 6 L300 0 L305 6 L310 0 L315 6 L320 0 Z"
+                        fill="currentColor"
+                      />
+                    </svg>
                   </div>
                 )}
 

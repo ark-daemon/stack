@@ -1439,37 +1439,66 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Payday Horizon Runway Bar */}
-                  <div className="mt-2 space-y-1.5">
-                    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#E8E4FA] dark:bg-white/[0.08]">
-                      <div
-                        className={`h-full rounded-full ${
-                          isShortfall
-                            ? 'bg-cf-neg'
-                            : overDailyPace
-                              ? 'bg-[#E88A38] dark:bg-[#F5A75C]'
-                              : 'bg-brand-track'
-                        }`}
-                        style={{
-                          width: `${isShortfall ? shortfallProgressPct : elapsedPct}%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[10.5px] tabular-nums text-[#6B6780] dark:text-[#A39EBE]">
-                      <span>
+                  {/* Payday Horizon Segmented Daily Runway Ruler */}
+                  <div className="mt-2.5 space-y-2" data-payday-runway>
+                    {(() => {
+                      const totalTicks = 15;
+                      const pctFilled = isShortfall ? shortfallProgressPct : elapsedPct;
+                      const todayIdx = Math.min(
+                        totalTicks - 1,
+                        Math.max(0, Math.round((pctFilled / 100) * (totalTicks - 1)))
+                      );
+                      return (
+                        <div
+                          className="flex items-end gap-[3px] h-4 w-full"
+                          aria-label={`${safeToSpend.daysUntilPayday} days left until payday`}
+                        >
+                          {Array.from({length: totalTicks}, (_, i) => {
+                            const isPast = i < todayIdx;
+                            const isToday = i === todayIdx;
+                            return (
+                              <span
+                                key={i}
+                                className={`flex-1 rounded-full ${
+                                  isToday
+                                    ? isShortfall
+                                      ? 'h-4 bg-cf-neg shadow-[0_0_8px_rgba(200,64,80,0.55)]'
+                                      : overDailyPace
+                                        ? 'h-4 bg-[#E88A38] dark:bg-[#F5A75C] shadow-[0_0_8px_rgba(232,138,56,0.5)]'
+                                        : 'h-4 bg-brand-ink dark:bg-[#B8A8FF] shadow-[0_0_8px_rgba(99,85,216,0.5)]'
+                                    : isPast
+                                      ? isShortfall
+                                        ? 'h-2 bg-cf-neg/65'
+                                        : overDailyPace
+                                          ? 'h-2 bg-[#E88A38]/65 dark:bg-[#F5A75C]/65'
+                                          : 'h-2 bg-brand-track/75'
+                                      : 'h-2 bg-[#E4E0F7] dark:bg-white/[0.1]'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                    <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-[#6B6780] dark:text-[#A39EBE]">
+                      <span className="inline-flex items-center gap-1 font-medium">
                         {isShortfall ? (
-                          <>
-                            Bills exceed cash by{' '}
+                          <span className="text-cf-neg font-semibold">
+                            Short by{' '}
                             <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} whole />
-                          </>
+                          </span>
                         ) : (
                           <>
-                            <LiveMoney amount={dailyAllowance} currency={currency} whole />
-                            /day safe pace
+                            <span className="font-semibold text-[#1E1D26] dark:text-[#F2F2F3]">
+                              <LiveMoney amount={dailyAllowance} currency={currency} whole />
+                            </span>
+                            <span>/day safe pace</span>
                           </>
                         )}
                       </span>
-                      <span>Payday {formatShortDate(safeToSpend.nextPaydayISO)}</span>
+                      <span className="rounded-full bg-[#EFEAFE] dark:bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold text-[#4333A8] dark:text-[#D5CFFF]">
+                        Payday {formatShortDate(safeToSpend.nextPaydayISO)}
+                      </span>
                     </div>
                   </div>
 

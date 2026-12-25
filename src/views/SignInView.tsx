@@ -2485,10 +2485,10 @@ const SignInPage: React.FC<{
                   >
                     <div className="space-y-1.5">
                       <h1 className="font-display text-[26px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#1E1D26]">
-                        Open your stack
+                        Sign in to your stack
                       </h1>
                       <p className="text-[14.5px] text-[#5B586B]">
-                        Pick up where you left off on any device.
+                        Existing users pick up right where they left off. New here? Your account is created automatically.
                       </p>
 
                       {pendingInvite && (

@@ -1766,38 +1766,50 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   </div>
                   {savingsRate !== null && !privacyMode && (
                     <span
-                      className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
+                      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ring-1 ring-inset ${
                         savingsRate >= 0
-                          ? 'bg-cf-pos-soft text-cf-pos'
-                          : 'bg-cf-neg-soft text-cf-neg'
+                          ? 'bg-cf-pos-soft text-cf-pos ring-[#1F7A5A]/15 dark:ring-[#4ADEA8]/20'
+                          : 'bg-cf-neg-soft text-cf-neg ring-[#C84050]/15 dark:ring-[#F87D8A]/20'
                       }`}
                     >
-                      {savingsRate >= 0 ? `${savingsRate}% saved` : `${Math.abs(savingsRate)}% over`}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          savingsRate >= 0 ? 'bg-[var(--cf-pos)]' : 'bg-[var(--cf-neg)]'
+                        }`}
+                      />
+                      {savingsRate >= 0 ? `Kept ${savingsRate}%` : `Over ${Math.abs(savingsRate)}%`}
                     </span>
                   )}
                 </div>
 
-                {/* Opposing split bar with crisp center divider (Cash Captain style) */}
+                {/* Luminous opposing split bar with flow ratio */}
                 {totalFlow > 0 && !privacyMode && (
-                  <div className="flex items-center gap-1.5 w-full h-2.5">
-                    {kpis.income > 0 && (
-                      <div
-                        className="h-full rounded-full bg-[var(--cf-pos)]"
-                        style={{width: `${kpis.expenses > 0 ? incomeShare : 100}%`}}
-                      />
-                    )}
-                    {kpis.income > 0 && kpis.expenses > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="h-4 w-[1.5px] shrink-0 rounded-full bg-[#1E1D26]/20 dark:bg-white/25"
-                      />
-                    )}
-                    {kpis.expenses > 0 && (
-                      <div
-                        className="h-full rounded-full bg-[var(--cf-neg)]"
-                        style={{width: `${kpis.income > 0 ? 100 - incomeShare : 100}%`}}
-                      />
-                    )}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 w-full h-3">
+                      {kpis.income > 0 && (
+                        <div
+                          className="h-full rounded-full bg-[var(--cf-pos)] shadow-[0_2px_10px_-2px_rgba(31,122,90,0.45)]"
+                          style={{width: `${kpis.expenses > 0 ? incomeShare : 100}%`}}
+                        />
+                      )}
+                      {kpis.income > 0 && kpis.expenses > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="h-4 w-[2px] shrink-0 rounded-full bg-[#1E1D26]/20 dark:bg-white/25"
+                        />
+                      )}
+                      {kpis.expenses > 0 && (
+                        <div
+                          className="h-full rounded-full bg-[var(--cf-neg)] shadow-[0_2px_10px_-2px_rgba(200,64,80,0.45)]"
+                          style={{width: `${kpis.income > 0 ? 100 - incomeShare : 100}%`}}
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-[10.5px] font-medium tabular-nums text-[#6E6C7A] dark:text-[#8E8F94]">
+                      <span>In {Math.round(incomeShare)}%</span>
+                      <span>Out {Math.round(100 - incomeShare)}%</span>
+                    </div>
                   </div>
                 )}
 

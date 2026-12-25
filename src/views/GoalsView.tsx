@@ -343,29 +343,41 @@ export const GoalsView: React.FC = () => {
                 data-goal-card={goal.id}
                 className="relative overflow-hidden surface-card surface-interactive h-full flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 gap-3 sm:gap-4"
               >
-                {/* Subtle Liquid Jar Fill rising from bottom proportional to progress % (compositor-only translate3d) */}
+                {/* Tactile Glass Jar Liquid Fill rising from bottom proportional to progress % (compositor-only translate3d) */}
                 {pct > 0 && (
                   <div
                     aria-hidden="true"
                     data-goal-liquid-fill
                     style={{
-                      transform: `translate3d(0, ${(100 - Math.max(8, Math.min(100, pct))).toFixed(2)}%, 0)`,
+                      transform: `translate3d(0, ${(100 - Math.max(10, Math.min(100, pct))).toFixed(2)}%, 0)`,
                     }}
                     className="pointer-events-none absolute inset-0 z-0 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
                   >
                     <svg
-                      viewBox="0 0 300 18"
+                      viewBox="0 0 300 22"
                       preserveAspectRatio="none"
-                      className={`block h-3.5 w-full -mb-px ${tone.text} opacity-[0.07] dark:opacity-[0.10]`}
+                      className={`block h-4 w-full -mb-px ${tone.text}`}
                     >
                       <path
-                        d="M0 10 Q 75 0, 150 9 T 300 8 L 300 18 L 0 18 Z"
+                        d="M0 12 Q 75 2, 150 11 T 300 10 L 300 22 L 0 22 Z"
                         fill="currentColor"
+                        fillOpacity="0.14"
+                      />
+                      <path
+                        d="M0 12 Q 75 2, 150 11 T 300 10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeOpacity="0.34"
                       />
                     </svg>
                     <div
-                      className={`h-full w-full ${tone.bar} opacity-[0.06] dark:opacity-[0.09]`}
-                    />
+                      className={`relative h-full w-full ${tone.bar} opacity-[0.11] dark:opacity-[0.16]`}
+                    >
+                      <span className="absolute left-[18%] top-4 h-2 w-2 rounded-full bg-white/50 dark:bg-white/25" />
+                      <span className="absolute left-[46%] top-9 h-1.5 w-1.5 rounded-full bg-white/45 dark:bg-white/20" />
+                      <span className="absolute right-[22%] top-6 h-2.5 w-2.5 rounded-full bg-white/40 dark:bg-white/20" />
+                    </div>
                   </div>
                 )}
 
@@ -386,7 +398,7 @@ export const GoalsView: React.FC = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5 min-w-0">
                       <div
-                        className={`icon-squircle mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone.bg} ${tone.text}`}
+                        className={`icon-squircle mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.08] ${tone.bg} ${tone.text}`}
                       >
                         <CategoryIcon icon={goal.icon} className="h-5 w-5" />
                       </div>
@@ -409,7 +421,7 @@ export const GoalsView: React.FC = () => {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {pct >= 100 ? (
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border border-dashed border-[#432EA8]/40 dark:border-[#C4B5FD]/40 bg-[#EFEBFD] dark:bg-[#241E44] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#432EA8] dark:text-[#D5CFFF] ${
+                          className={`inline-flex items-center gap-1 rounded-lg border-2 border-dashed border-[#1F7A5A]/70 dark:border-[#4ADEA8]/70 bg-[#E6F8F0]/90 dark:bg-[#133326]/90 px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#146C4C] dark:text-[#4ADEA8] -rotate-6 shadow-sm ${
                             justCompletedId === goal.id ? 'animate-stamp-settle' : ''
                           }`}
                         >
@@ -417,7 +429,7 @@ export const GoalsView: React.FC = () => {
                           <span>Reached</span>
                         </span>
                       ) : (
-                        <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                        <span className="inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#111820] dark:text-[#F1F5F9] ring-1 ring-black/[0.06] dark:ring-white/[0.08]">
                           {privacyMode ? '••%' : `${pct.toFixed(0)}%`}
                         </span>
                       )}

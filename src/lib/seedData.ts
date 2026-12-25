@@ -536,6 +536,8 @@ export const SAMPLE_CREDIT_CARDS: {
   statementDay: number;
   dueDay: number;
   note: string;
+  artId?: string;
+  last4?: string;
 }[] = [
   {
     id: 'cc_bpi_rewards',
@@ -547,6 +549,34 @@ export const SAMPLE_CREDIT_CARDS: {
     statementDay: 12,
     dueDay: 2,
     note: 'Groceries & utilities cashback card',
+    artId: 'bpi-amore-cashback',
+    last4: '4821',
+  },
+  {
+    id: 'cc_ub_rewards',
+    name: 'UnionBank Rewards Platinum',
+    issuer: 'UnionBank',
+    creditLimit: 95000,
+    statementBalance: 8200,
+    currency: 'PHP',
+    statementDay: 18,
+    dueDay: 8,
+    note: '3× dining & shopping points',
+    artId: 'ub-rewards-visa',
+    last4: '9042',
+  },
+  {
+    id: 'cc_maya_black',
+    name: 'Maya Black',
+    issuer: 'Maya',
+    creditLimit: 60000,
+    statementBalance: 0,
+    currency: 'PHP',
+    statementDay: 25,
+    dueDay: 15,
+    note: 'Zero foreign fee travel & online card',
+    artId: 'maya-black',
+    last4: '3317',
   },
 ];
 

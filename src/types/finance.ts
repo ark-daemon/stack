@@ -452,6 +452,9 @@ export interface CreditCard {
   statementDay: number;
   dueDay: number;
   note: string;
+  artId?: string;
+  last4?: string;
+  customArtDataUrl?: string;
   scope?: 'mine' | 'together';
   spaceId?: string;
   createdAt?: Timestamp;

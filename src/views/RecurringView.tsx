@@ -435,10 +435,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               <div className="inline-flex items-center gap-1.5 shrink-0">
                 <span
                   data-paid-badge={item.id}
-                  className="inline-flex h-9 min-h-0 items-center gap-1.5 rounded-full bg-cf-pos-soft border border-dashed border-[var(--cf-pos)]/45 px-3 text-xs font-bold tracking-wide text-cf-pos whitespace-nowrap"
+                  className="inline-flex h-8 min-h-0 items-center gap-1 rounded-lg bg-[#E6F8F0]/90 dark:bg-[#133326]/90 border-2 border-dashed border-[#1F7A5A]/60 dark:border-[#4ADEA8]/60 px-2.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#146C4C] dark:text-[#4ADEA8] -rotate-3 shadow-xs whitespace-nowrap"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  {isIncome ? `Received · ${currentMonthShort}` : `PAID · ${currentMonthShort}`}
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" weight="fill" />
+                  {isIncome ? `RCVD · ${currentMonthShort}` : `PAID · ${currentMonthShort}`}
                 </span>
                 <button
                   type="button"
@@ -856,21 +856,24 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
           ) : sections.paidThisMonth.length > 0 ? (
             <div
               data-cutoff-cleared-banner
-              className="animate-milestone-enter flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[#1F7A5A]/30 dark:border-[#4ADEA8]/25 bg-[#1F7A5A]/[0.06] dark:bg-[#4ADEA8]/[0.07] px-4 py-3"
+              className="animate-milestone-enter relative overflow-hidden flex items-center justify-between gap-3 rounded-[22px] border border-[#1F7A5A]/22 dark:border-[#4ADEA8]/25 bg-gradient-to-br from-[#EDFBF4] via-[#F7FDF9] to-white dark:from-[#122B22] dark:via-[#152420] dark:to-[#18191D] px-4 py-3.5 shadow-xs"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1F7A5A]/12 dark:bg-[#4ADEA8]/15 text-[#1F7A5A] dark:text-[#4ADEA8]">
-                  <CheckCircle2 className="h-4 w-4" weight="fill" />
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1F7A5A] dark:bg-[#4ADEA8] text-white dark:text-[#0C2119] shadow-sm">
+                  <CheckCircle2 className="h-5 w-5" weight="fill" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                  <p className="text-xs sm:text-sm font-bold text-[#111820] dark:text-[#F4F4F6]">
                     All bills paid for this cutoff
                   </p>
-                  <p className="text-[11px] text-[#514E66] dark:text-[#9A9AA3]">
-                    Clear through {formatShortDate(nextPaydayISO)}
+                  <p className="text-[11px] text-[#3F6B59] dark:text-[#8CCBB2]">
+                    You’re clear through {formatShortDate(nextPaydayISO)}
                   </p>
                 </div>
               </div>
+              <span className="shrink-0 rounded-lg border-2 border-dashed border-[#1F7A5A]/50 dark:border-[#4ADEA8]/50 bg-white/80 dark:bg-black/25 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#146C4C] dark:text-[#4ADEA8] -rotate-3">
+                CLEAR
+              </span>
             </div>
           ) : null}
 
@@ -1101,17 +1104,20 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   </p>
                 </div>
 
-                {/* Tactile desk-calendar card with subtle top binding rings + swipe month flip */}
-                <div className="relative pt-2.5">
+                {/* Tactile physical desk-pad calendar with metallic rings & punched holes */}
+                <div className="relative pt-3">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-6 right-6 z-10 flex items-center justify-between"
+                    className="pointer-events-none absolute top-0 left-5 right-5 z-10 flex items-center justify-between"
                   >
                     {Array.from({length: 10}).map((_, ringIdx) => (
                       <span
                         key={ringIdx}
-                        className="h-4.5 w-1.5 rounded-full bg-gradient-to-b from-[#D4D2E2] via-[#ECEBF5] to-[#B7B4CC] dark:from-[#4A4B54] dark:via-[#656773] dark:to-[#2B2C32] shadow-xs ring-1 ring-black/[0.08] dark:ring-white/[0.12]"
-                      />
+                        className="relative flex flex-col items-center"
+                      >
+                        <span className="h-5 w-2 rounded-full bg-gradient-to-b from-[#EAE8F5] via-[#C9C6DC] to-[#8F8CA6] dark:from-[#6C6E7C] dark:via-[#494B56] dark:to-[#24252B] shadow-[0_2px_4px_rgba(18,14,36,0.28)] ring-1 ring-black/15 dark:ring-white/15" />
+                        <span className="-mt-1 h-1.5 w-2.5 rounded-full bg-[#1E1D26]/20 dark:bg-black/60" />
+                      </span>
                     ))}
                   </div>
 

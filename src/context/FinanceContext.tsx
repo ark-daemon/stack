@@ -352,6 +352,9 @@ export interface CreditCardInput {
   statementDay: number;
   dueDay: number;
   note: string;
+  artId?: string;
+  last4?: string;
+  customArtDataUrl?: string;
   scope?: 'mine' | 'together';
   spaceId?: string;
 }
@@ -5465,6 +5468,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         input.scope === 'together' && (input.spaceId || togetherSpace?.id) ? 'together' : 'mine';
       const resolvedSpaceId =
         resolvedScope === 'together' ? input.spaceId || togetherSpace?.id : undefined;
+      const cleanLast4 = (input.last4 || '').replace(/\D/g, '').slice(-4);
+      const cleanArtId = clampString(input.artId || '', 48);
+      const cleanCustomArt =
+        typeof input.customArtDataUrl === 'string' &&
+        input.customArtDataUrl.startsWith('data:image/') &&
+        input.customArtDataUrl.length <= 160_000
+          ? input.customArtDataUrl
+          : '';
       const payload = {
         name: clampString(input.name, LIMITS.ACCOUNT_NAME_MAX) || 'Credit Card',
         issuer: clampString(input.issuer || '', LIMITS.INSTITUTION_MAX),
@@ -5474,6 +5485,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         statementDay: Math.round(clampNumber(input.statementDay, 1, 31)),
         dueDay: Math.round(clampNumber(input.dueDay, 1, 31)),
         note: clampString(input.note || '', LIMITS.SHORT_NOTE_MAX),
+        artId: cleanArtId || undefined,
+        last4: cleanLast4 || undefined,
+        customArtDataUrl: cleanCustomArt || undefined,
         scope: resolvedScope,
         ...(resolvedSpaceId ? {spaceId: resolvedSpaceId} : {}),
       };

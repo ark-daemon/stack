@@ -181,20 +181,34 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
       }
     };
 
+    const activeArc = arcs.find((a) => a.name === selectedName) ?? null;
+    const dialAccent = activeArc?.color ?? '#6355D8';
+
     return (
       <div
         data-spin-snap-donut
-        className="relative mx-auto flex h-52 w-52 items-center justify-center select-none touch-none"
+        className="relative mx-auto flex h-56 w-56 items-center justify-center select-none touch-none"
       >
-        {/* Crisp 12-o'clock snap notch indicator */}
+        {/* Soft active-category radial glow behind center readout */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 z-10 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-brand-ink shadow-xs"
+          className="pointer-events-none absolute h-28 w-28 rounded-full blur-2xl opacity-20 dark:opacity-25 transition-colors duration-200"
+          style={{backgroundColor: dialAccent}}
+        />
+
+        {/* Glowing 12-o'clock snap indicator pip */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 z-10 h-2.5 w-2.5 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-[#18181D] transition-colors duration-200"
+          style={{
+            backgroundColor: dialAccent,
+            boxShadow: `0 0 10px ${dialAccent}88`,
+          }}
         />
 
         <svg
           ref={svgRef}
-          viewBox="0 0 180 180"
+          viewBox="0 0 200 200"
           className={`h-full w-full ${arcs.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
           role="img"
           aria-label="Interactive category spending donut"
@@ -203,11 +217,39 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
         >
-          {/* Subtle track ring */}
+          {/* Hardware bezel radial tick marks */}
+          <g aria-hidden="true">
+            {Array.from({length: 36}, (_, idx) => {
+              const deg = idx * 10;
+              const isMajor = idx % 3 === 0;
+              const rad = ((deg - 90) * Math.PI) / 180;
+              const rOuter = 94;
+              const rInner = isMajor ? 87.5 : 90.5;
+              const x1 = 100 + rInner * Math.cos(rad);
+              const y1 = 100 + rInner * Math.sin(rad);
+              const x2 = 100 + rOuter * Math.cos(rad);
+              const y2 = 100 + rOuter * Math.sin(rad);
+              return (
+                <line
+                  key={idx}
+                  x1={x1.toFixed(2)}
+                  y1={y1.toFixed(2)}
+                  x2={x2.toFixed(2)}
+                  y2={y2.toFixed(2)}
+                  stroke={idx === 0 ? dialAccent : 'currentColor'}
+                  strokeOpacity={idx === 0 ? 0.9 : isMajor ? 0.22 : 0.1}
+                  strokeWidth={idx === 0 ? 2 : isMajor ? 1.4 : 1}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+          </g>
+
+          {/* Subtle recessed track ring */}
           <circle
-            cx="90"
-            cy="90"
-            r="64"
+            cx="100"
+            cy="100"
+            r="66"
             fill="none"
             stroke="currentColor"
             strokeOpacity="0.06"
@@ -218,7 +260,7 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
             ref={ringGroupRef}
             style={{
               transform: `rotate(${effectiveRotation.toFixed(2)}deg)`,
-              transformOrigin: '90px 90px',
+              transformOrigin: '100px 100px',
               transition:
                 dragging || prefersReduced ? 'none' : 'transform 240ms var(--ease-out)',
             }}
@@ -229,12 +271,12 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
               return (
                 <path
                   key={arc.key}
-                  d={describeArc(90, 90, 64, arc.startAngle, arc.endAngle)}
+                  d={describeArc(100, 100, 66, arc.startAngle, arc.endAngle)}
                   fill="none"
                   stroke={arc.color}
-                  strokeWidth={isSelected ? 25 : 21}
+                  strokeWidth={isSelected ? 25 : 20}
                   strokeLinecap="round"
-                  opacity={isDimmed ? 0.32 : 1}
+                  opacity={isDimmed ? 0.3 : 1}
                   onClick={(e) => {
                     e.stopPropagation();
                     triggerHaptic('selection');
@@ -248,15 +290,18 @@ export const SpinSnapDonut: React.FC<SpinSnapDonutProps> = React.memo(
         </svg>
 
         {/* Center live readout */}
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-8">
-          <span className="max-w-[96px] truncate text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-9">
+          <span className="max-w-[100px] truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#738291] dark:text-[#9A9AA3]">
             {centerLabel}
           </span>
-          <span className="mt-0.5 text-[15px] font-bold tabular-nums text-[#111820] dark:text-[#F4F4F6]">
+          <span className="mt-0.5 text-[16px] font-bold tabular-nums text-[#111820] dark:text-[#F4F4F6]">
             {centerAmount}
           </span>
           {centerSublabel && (
-            <span className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-brand-ink">
+            <span
+              className="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums bg-white/80 dark:bg-black/30 ring-1 ring-black/[0.06] dark:ring-white/[0.08]"
+              style={{color: dialAccent}}
+            >
               {centerSublabel}
             </span>
           )}

@@ -590,8 +590,10 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               )}
             </div>
 
+            {/* Proportional Bento Allocation Strip */}
             <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-[#ECEBF3] dark:bg-[var(--surface-elevated)] gap-0.5"
+              data-portfolio-bento-bar
+              className="flex h-11 w-full overflow-hidden rounded-2xl bg-[#ECEBF3] dark:bg-[var(--surface-elevated)] gap-1 p-1"
               onPointerLeave={(e) => {
                 if (e.pointerType === 'mouse') setHoveredSlice(null);
               }}
@@ -599,17 +601,40 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               {summary.slices.map((slice) => {
                 const isSelected = classFilter === slice.assetClass;
                 const dimmed = classFilter !== 'all' && !isSelected;
+                const showInlineLabel = slice.pct >= 24;
                 return (
-                  <span
+                  <button
                     key={slice.assetClass}
+                    type="button"
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredSlice(slice.assetClass);
+                    }}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setClassFilter((prev) =>
+                        prev === slice.assetClass ? 'all' : slice.assetClass
+                      );
+                    }}
                     style={{
-                      width: `${Math.max(slice.pct, 2)}%`,
+                      width: `${Math.max(slice.pct, 4)}%`,
                       backgroundColor: slice.meta.chartColor,
                     }}
-                    className={`h-full transition-opacity duration-150 first:rounded-l-full last:rounded-r-full ${
+                    title={`${slice.meta.label}: ${Math.round(slice.pct)}%`}
+                    className={`relative h-full rounded-xl px-2 flex items-center justify-between gap-1 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-opacity duration-150 overflow-hidden ${
                       dimmed ? 'opacity-30' : 'opacity-100'
-                    }`}
-                  />
+                    } ${isSelected ? 'ring-2 ring-white/90 dark:ring-white/80' : ''}`}
+                  >
+                    {showInlineLabel && (
+                      <>
+                        <span className="truncate text-[10.5px] font-bold tracking-tight drop-shadow-xs">
+                          {slice.meta.shortLabel}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-bold tabular-nums opacity-90">
+                          {Math.round(slice.pct)}%
+                        </span>
+                      </>
+                    )}
+                  </button>
                 );
               })}
             </div>
@@ -956,45 +981,77 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="text-right tabular-nums shrink-0">
-                          <p className="text-sm sm:text-base font-medium whitespace-nowrap text-[#1E1D26] dark:text-[#F2F1FA]">
-                            <MoneyText value={fmt(item.marketValueBase)} />
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
-                            {isForeign && !privacyMode && (
-                              <span className="hidden sm:inline text-[11px] whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
-                                <MoneyText
-                                  value={formatCurrency(item.marketValueNative, item.nativeCurrency)}
-                                  muteCents={false}
-                                />
-                              </span>
-                            )}
-                            {item.pnlPct !== null ? (
-                              <span
-                                className={`text-xs font-semibold whitespace-nowrap ${
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {/* Mini Brokerage Sparkline */}
+                          {!privacyMode && item.pnlPct !== null && (
+                            <svg
+                              viewBox="0 0 44 20"
+                              aria-hidden="true"
+                              className={`block h-5 w-10 sm:w-11 shrink-0 ${
+                                Math.abs(item.pnlBase) < 0.005
+                                  ? 'text-[#94A3B8]'
+                                  : isPositive
+                                    ? 'text-[var(--cf-pos)]'
+                                    : 'text-[var(--cf-neg)]'
+                              }`}
+                            >
+                              {(() => {
+                                const seed = h.id
+                                  .split('')
+                                  .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+                                const w1 = ((seed % 5) - 2) * 1.1;
+                                const w2 = (((seed >> 2) % 5) - 2) * 1.2;
+                                const pts =
                                   Math.abs(item.pnlBase) < 0.005
-                                    ? 'text-[#738291] dark:text-[#9A9AA3]'
+                                    ? `2,10 12,${10 + w1} 22,${10 - w2} 32,${10 + w1 * 0.6} 42,10`
                                     : isPositive
-                                      ? 'text-cf-pos'
-                                      : 'text-cf-neg'
-                                }`}
-                              >
-                                <span className="hidden sm:inline">
+                                      ? `2,16 11,${14 + w1} 21,${11 - w2} 31,${8 + w1 * 0.6} 42,3`
+                                      : `2,4 11,${7 + w1} 21,${10 - w2} 31,${13 + w1 * 0.6} 42,17`;
+                                return (
+                                  <polyline
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={pts}
+                                  />
+                                );
+                              })()}
+                            </svg>
+                          )}
+
+                          <div className="text-right tabular-nums shrink-0">
+                            <p className="text-sm sm:text-base font-semibold whitespace-nowrap text-[#1E1D26] dark:text-[#F2F1FA]">
+                              <MoneyText value={fmt(item.marketValueBase)} />
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
+                              {isForeign && !privacyMode && (
+                                <span className="hidden sm:inline text-[11px] whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
                                   <MoneyText
-                                    value={fmt(item.pnlBase, {
-                                      signed: Math.abs(item.pnlBase) >= 0.005,
-                                    })}
+                                    value={formatCurrency(item.marketValueNative, item.nativeCurrency)}
                                     muteCents={false}
-                                  />{' '}
-                                  ·{' '}
+                                  />
                                 </span>
-                                {formatPercent(item.pnlPct, Math.abs(item.pnlPct) >= 0.05)}
-                              </span>
-                            ) : (
-                              <span className="text-xs whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
-                                Cost <MoneyText value={fmt(item.costBasisBase)} muteCents={false} />
-                              </span>
-                            )}
+                              )}
+                              {item.pnlPct !== null ? (
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                    Math.abs(item.pnlBase) < 0.005
+                                      ? 'bg-[#F1F0F6] dark:bg-white/[0.08] text-[#738291] dark:text-[#9A9AA3]'
+                                      : isPositive
+                                        ? 'bg-cf-pos-soft text-cf-pos'
+                                        : 'bg-cf-neg-soft text-cf-neg'
+                                  }`}
+                                >
+                                  {formatPercent(item.pnlPct, Math.abs(item.pnlPct) >= 0.05)}
+                                </span>
+                              ) : (
+                                <span className="text-xs whitespace-nowrap text-[#738291] dark:text-[#9A9AA3]">
+                                  Cost <MoneyText value={fmt(item.costBasisBase)} muteCents={false} />
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </button>
