@@ -723,7 +723,7 @@ export const CategoriesView: React.FC = () => {
                           setCatModalOpen(true);
                         }}
                         aria-label={`Add category to ${group.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -737,7 +737,7 @@ export const CategoriesView: React.FC = () => {
                           setGroupModalOpen(true);
                         }}
                         aria-label={`Edit ${group.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#9AA8B6] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] transition"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>

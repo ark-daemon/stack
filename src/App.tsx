@@ -22,6 +22,7 @@ import {
   Wallet,
 } from './components/icons';
 import {StakdMark} from './components/StakdMark';
+import {LiveStakdMark} from './components/LiveStakdMark';
 import {DesktopSidebar} from './components/DesktopSidebar';
 import {NotificationsSheet} from './components/NotificationsSheet';
 import {ReceiptLightbox, type ReceiptLightboxTarget} from './components/ReceiptLightbox';
@@ -1534,7 +1535,7 @@ const StakdShell: React.FC = () => {
                   aria-label="Go to Overview"
                   className="flex items-center gap-1.5 shrink-0 active:opacity-80"
                 >
-                  <StakdMark className="h-7 w-7 shrink-0" />
+                  <LiveStakdMark className="h-7 w-7 shrink-0" />
                   <span className="font-display text-[17px] font-semibold tracking-[-0.025em] text-[#111820] dark:text-[#F2F2F3] leading-none">
                     Stakd
                   </span>

@@ -670,7 +670,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               setActionAccount(acc);
                             }}
                             aria-label={`Wallet options for ${acc.name}`}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
+                            className="flex h-9 w-9 -mr-1.5 -mt-1 shrink-0 items-center justify-center rounded-full text-[#738291] hover:bg-[#F1F0F6] dark:hover:bg-[#2A2B2E] hover:text-brand-ink transition"
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </button>

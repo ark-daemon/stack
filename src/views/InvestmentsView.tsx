@@ -471,136 +471,37 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-8" data-portfolio-view>
-      {/* Header + Inline Space Switcher & Primary CTA (zero overflow at 360px, never stacked) */}
-      <div className="space-y-2.5 sm:space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3]">
-              Portfolio
-            </h1>
-          </div>
-          <div
-            data-portfolio-header-actions
-            className="flex items-center justify-between sm:justify-end gap-2 shrink-0"
-          >
-            <SpaceDropdown
-              mode="filter"
-              value={spaceFilter}
-              onChange={setSpaceFilter}
-              ariaLabel="Filter portfolio by space"
-              className="min-h-[42px] rounded-full text-xs sm:text-[13px]"
-            />
-            <button
-              type="button"
-              data-add-position-btn
-              onClick={() => onOpenAddPosition(defaultAddClassForDomain)}
-              className="btn-primary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap shrink-0 shadow-sm"
-            >
-              <Plus className="h-4 w-4" weight="bold" />
-              <span>Add Position</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Dedicated Asset Domain Tabs: All | Stocks & Funds | Crypto | Other Assets */}
+      {/* Header + Inline Space Switcher & Primary CTA */}
+      <div className="flex items-center justify-between gap-2.5">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+          Portfolio
+        </h1>
         <div
-          role="tablist"
-          aria-label="Portfolio asset domains"
-          data-portfolio-domain-tabs
-          className="inline-flex h-11 items-stretch max-w-full overflow-x-auto no-scrollbar rounded-full surface-recessed filter-track-compact p-1 gap-1"
+          data-portfolio-header-actions
+          className="flex items-center gap-2 shrink-0"
         >
-          {DOMAIN_TABS.map((tab) => {
-            const active = domainFilter === tab.key;
-            const count = domainCounts[tab.key];
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                data-portfolio-domain={tab.key}
-                aria-selected={active}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setDomainFilter(tab.key);
-                  setClassFilter('all');
-                }}
-                className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'seg-pill-active'
-                    : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
-                }`}
-              >
-                <span className="sm:hidden">{tab.shortLabel}</span>
-                <span className="hidden sm:inline">{tab.label}</span>
-                {count > 0 && (
-                  <span
-                    className={`tabular-nums text-[10px] rounded-full px-1.5 py-0.5 leading-none ${
-                      active
-                        ? 'bg-black/[0.08] dark:bg-white/[0.12]'
-                        : 'bg-black/[0.05] dark:bg-white/[0.07] text-[#6E6C7A] dark:text-[#8E8E9A]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Standardized left-aligned compact controls directly under domain tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Portfolio grouping"
-            className="inline-flex rounded-2xl surface-recessed filter-track-compact p-1 gap-0.5"
+          <SpaceDropdown
+            mode="filter"
+            value={spaceFilter}
+            onChange={setSpaceFilter}
+            ariaLabel="Filter portfolio by space"
+            className="hidden sm:inline-flex min-h-[42px] rounded-full text-xs sm:text-[13px]"
+          />
+          <button
+            type="button"
+            data-add-position-btn
+            onClick={() => onOpenAddPosition(defaultAddClassForDomain)}
+            className="btn-primary inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap shrink-0 shadow-sm"
           >
-            {(
-              [
-                {key: 'asset_class', label: 'By Asset Class'},
-                {key: 'platform', label: 'By Platform'},
-                {key: 'all', label: 'All Holdings'},
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                role="tab"
-                aria-selected={groupMode === opt.key}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setGroupMode(opt.key);
-                }}
-                className={`min-h-[32px] rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition whitespace-nowrap ${
-                  groupMode === opt.key
-                    ? 'seg-pill-active'
-                    : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full lg:w-64 lg:flex-initial">
-            <Search className="pointer-events-none absolute left-3 lg:left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
-            <input
-              type="text"
-              enterKeyHint="search"
-              autoCorrect="off"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter by ticker, name, or broker…"
-              aria-label="Filter holdings by ticker, name, or broker"
-              className="filter-input-compact w-full min-h-[38px] rounded-2xl border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] pl-9 lg:pl-8 pr-3 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
-            />
-          </div>
+            <Plus className="h-4 w-4" weight="bold" />
+            <span>Add Position</span>
+          </button>
         </div>
       </div>
 
-      {/* Soft Consumer Portfolio Hero Card */}
-      <section className="surface-hero rounded-2xl sm:rounded-[28px] p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      {/* Hero-First Portfolio Summary Card (immediately visible above the fold on mobile) */}
+      <section className="surface-hero rounded-[26px] sm:rounded-[28px] p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5 sm:gap-4">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#544A86] dark:text-[#A8A4BA]">
               {domainFilter === 'stocks_funds'
@@ -616,7 +517,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
             <p
               data-portfolio-total-value
               data-total-raw={summary.totalValue.toFixed(2)}
-              className="mt-1 money-hero text-[clamp(1.65rem,7vw,2.65rem)] sm:text-4xl leading-[1.12] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
+              className="mt-1 money-hero text-[clamp(1.75rem,7.4vw,2.65rem)] sm:text-4xl leading-[1.12] font-semibold tracking-[-0.025em] tabular-nums text-[#1E1D26] dark:text-[#F2F1FA]"
             >
               <AnimatedCurrency value={summary.totalValue} currency={currency} masked={privacyMode} />
             </p>
@@ -671,7 +572,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
 
         {/* Segmented Horizontal Allocation Bar */}
         {summary.slices.length > 0 && (
-          <div className="space-y-2.5 pt-2 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
+          <div className="space-y-2.5 pt-2.5 border-t border-[#15102A]/[0.06] dark:border-white/[0.06]">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium text-[#4E5D6C] dark:text-[#9AA8B6]">
                 Asset Allocation
@@ -684,7 +585,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 </span>
               ) : (
                 <span className="text-[11px] text-[#738291] dark:text-[#6E7E8F]">
-                  Tap a slice to filter
+                  Tap a pill to filter
                 </span>
               )}
             </div>
@@ -699,27 +600,14 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 const isSelected = classFilter === slice.assetClass;
                 const dimmed = classFilter !== 'all' && !isSelected;
                 return (
-                  <button
+                  <span
                     key={slice.assetClass}
-                    type="button"
-                    aria-label={`${slice.meta.label}: ${formatPercent(slice.pct)}`}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType === 'mouse') setHoveredSlice(slice.assetClass);
-                    }}
-                    onFocus={() => setHoveredSlice(slice.assetClass)}
-                    onBlur={() => setHoveredSlice(null)}
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setClassFilter((prev) =>
-                        prev === slice.assetClass ? 'all' : slice.assetClass
-                      );
-                    }}
                     style={{
                       width: `${Math.max(slice.pct, 2)}%`,
                       backgroundColor: slice.meta.chartColor,
                     }}
-                    className={`no-press h-full transition-opacity duration-150 first:rounded-l-full last:rounded-r-full ${
-                      dimmed ? 'opacity-30' : 'opacity-100 hover:opacity-90'
+                    className={`h-full transition-opacity duration-150 first:rounded-l-full last:rounded-r-full ${
+                      dimmed ? 'opacity-30' : 'opacity-100'
                     }`}
                   />
                 );
@@ -745,10 +633,10 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         prev === slice.assetClass ? 'all' : slice.assetClass
                       );
                     }}
-                    className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition ${
                       active
                         ? 'border-brand-ink bg-accent text-brand-ink'
-                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/80 dark:bg-[var(--surface-card)]/80 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
+                        : 'border-[#15102A]/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[var(--surface-card)]/85 text-[#4E5D6C] dark:text-[#B4ACC9] hover:border-brand-ink/35'
                     }`}
                   >
                     <span
@@ -766,7 +654,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setClassFilter('all')}
-                  className="inline-flex min-h-[28px] items-center rounded-full px-2 text-[11px] font-semibold text-brand-ink hover:underline"
+                  className="inline-flex min-h-[36px] items-center rounded-full px-3 text-xs font-semibold text-brand-ink hover:underline"
                 >
                   Clear filter
                 </button>
@@ -775,6 +663,114 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Asset Domain Tabs + Compact Grouping & Search Bar below Hero */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Portfolio asset domains"
+            data-portfolio-domain-tabs
+            className="inline-flex h-11 items-stretch max-w-full overflow-x-auto no-scrollbar rounded-full surface-recessed p-1 gap-0.5"
+          >
+            {DOMAIN_TABS.map((tab) => {
+              const active = domainFilter === tab.key;
+              const count = domainCounts[tab.key];
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  data-portfolio-domain={tab.key}
+                  aria-selected={active}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setDomainFilter(tab.key);
+                    setClassFilter('all');
+                  }}
+                  className={`no-press inline-flex h-full items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'seg-pill-active'
+                      : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
+                  }`}
+                >
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  {count > 0 && (
+                    <span
+                      className={`tabular-nums text-[10px] rounded-full px-1.5 py-0.5 leading-none ${
+                        active
+                          ? 'bg-black/[0.08] dark:bg-white/[0.12]'
+                          : 'bg-black/[0.05] dark:bg-white/[0.07] text-[#6E6C7A] dark:text-[#8E8E9A]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="sm:hidden">
+            <SpaceDropdown
+              mode="filter"
+              value={spaceFilter}
+              onChange={setSpaceFilter}
+              ariaLabel="Filter portfolio by space"
+              className="min-h-[42px] rounded-full text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Portfolio grouping"
+            className="inline-flex h-10 items-stretch rounded-full surface-recessed p-1 gap-0.5"
+          >
+            {(
+              [
+                {key: 'asset_class', label: 'Asset Class'},
+                {key: 'platform', label: 'Platform'},
+                {key: 'all', label: 'All'},
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="tab"
+                aria-selected={groupMode === opt.key}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setGroupMode(opt.key);
+                }}
+                className={`no-press h-full rounded-full px-3 text-xs font-semibold transition whitespace-nowrap ${
+                  groupMode === opt.key
+                    ? 'seg-pill-active'
+                    : 'text-[#514E66] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 min-w-[160px] lg:max-w-xs">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738291]" />
+            <input
+              type="text"
+              enterKeyHint="search"
+              autoCorrect="off"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search holdings…"
+              aria-label="Filter holdings by ticker, name, or broker"
+              className="w-full h-10 rounded-full border border-[#E2E0EC] dark:border-white/[0.08] bg-white dark:bg-[var(--surface-card)] pl-9 pr-3.5 text-xs sm:text-sm text-[#111820] dark:text-[#F1F5F9] placeholder:text-[#738291] focus:border-brand-ink focus:ring-2 focus:ring-brand-ink/20 focus:outline-none transition"
+            />
+          </div>
+        </div>
+      </div>
 
       {/* Holdings Groups or Empty State */}
       {filteredHoldings.length === 0 ? (

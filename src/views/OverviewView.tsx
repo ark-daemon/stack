@@ -1297,7 +1297,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('portfolio')}
-                    className={`inline-flex items-center gap-1 rounded-full bg-white/82 px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-full bg-white/82 px-3 text-[11px] font-semibold tabular-nums transition-colors ${
                       netWorthDelta.diff === 0
                         ? 'text-[#514E66] dark:bg-[rgba(213,207,255,0.10)] dark:text-[#C4BCE4]'
                         : netWorthDelta.diff > 0
@@ -1325,12 +1325,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     ? `Across ${liquidWallets.length} ${liquidWallets.length === 1 ? 'wallet' : 'wallets'}`
                     : 'Cash + investments minus liabilities'}
                 </p>
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {showPaydayNudge && onOpenPaydaySplit && (
                     <button
                       type="button"
                       onClick={onOpenPaydaySplit}
-                      className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:opacity-90 transition"
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-white/80 dark:bg-white/[0.08] px-3 text-[11px] font-semibold text-brand-ink hover:opacity-90 transition"
                     >
                       Split Payday
                     </button>
@@ -1339,7 +1339,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     type="button"
                     data-overview-view-wallets
                     onClick={() => onNavigate('accounts')}
-                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-brand-ink hover:underline"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-full px-2 -mr-2 text-[11px] sm:text-xs font-semibold text-brand-ink hover:underline"
                   >
                     <span>View wallets</span>
                     <ArrowRight className="h-3 w-3" />
@@ -1349,7 +1349,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <HeroLiveMoney amount={heroMode === 'cash' ? readyCashTotal : netWorth} currency={currency} />
             </div>
 
-            {/* Solid Net Worth mini chart when switched to Net Worth mode */}
+            {/* Blended Net Worth mini chart when switched to Net Worth mode */}
             {heroMode === 'networth' && (
               <div className="mt-3 rounded-2xl bg-white/78 dark:bg-[rgba(213,207,255,0.08)] border border-brand-ink/[0.1] dark:border-transparent p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
@@ -1359,7 +1359,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('portfolio')}
-                    className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
+                    className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-brand-ink hover:underline"
                   >
                     <span>Full breakdown</span>
                     <ArrowRight className="h-3 w-3" />
@@ -1378,97 +1378,121 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             )}
 
-            {/* Inner Safe to Spend Strip (Positive, Shortfall/Negative, or cleanly omitted when OFF) */}
-            {showSafeToSpend && (
-              <div
-                className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
-                  isShortfall
-                    ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.14)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.32)] text-[#9B2233] dark:text-[#FCA5A5]'
-                    : 'safe-to-spend-lilac bg-white/82 dark:bg-[rgba(213,207,255,0.08)] border-brand-ink/[0.12] dark:border-[rgba(213,207,255,0.14)]'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <Sparkles
-                      className={`h-3.5 w-3.5 shrink-0 ${
+            {/* Inner Safe to Spend Payday Horizon Runway Strip */}
+            {showSafeToSpend && (() => {
+              const daysLeft = Math.max(1, safeToSpend.daysUntilPayday);
+              const cycleSpan = Math.max(daysLeft, 15);
+              const elapsedPct = Math.max(8, Math.min(94, ((cycleSpan - daysLeft) / cycleSpan) * 100));
+              const dailyAllowance = safeToSpend.safeToSpend > 0 ? safeToSpend.safeToSpend / daysLeft : 0;
+              const overDailyPace = !isShortfall && dailyAllowance > 0 && last7DaysSpend.todayAmount > dailyAllowance;
+
+              return (
+                <div
+                  className={`mt-3.5 rounded-2xl border px-3.5 py-2.5 text-xs transition ${
+                    isShortfall
+                      ? 'bg-[#FFF0F2] dark:bg-[rgba(242,109,99,0.14)] border-[#E04F5F]/30 dark:border-[rgba(242,109,99,0.32)] text-[#9B2233] dark:text-[#FCA5A5]'
+                      : 'safe-to-spend-lilac bg-white/82 dark:bg-[rgba(213,207,255,0.08)] border-brand-ink/[0.12] dark:border-[rgba(213,207,255,0.14)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Sparkles
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isShortfall || overDailyPace ? 'text-cf-neg' : 'text-brand-ink dark:text-[#D5CFFF]'
+                        }`}
+                      />
+                      <span
+                        className={`font-medium ${
+                          isShortfall
+                            ? 'text-[#9B2233] dark:text-[#FCA5A5]'
+                            : 'text-[#3B3654] dark:text-[#C4BCE4]'
+                        }`}
+                      >
+                        {isShortfall ? 'Shortfall' : 'Safe to Spend'}
+                      </span>
+                      <strong
+                        className={`tabular-nums font-semibold ${
+                          isShortfall
+                            ? 'text-[#9B2233] dark:text-[#FECACA]'
+                            : 'text-[#1E1D26] dark:text-[#F4F3FA]'
+                        }`}
+                      >
+                        <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
+                      </strong>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setSafeMathOpen((v) => !v);
+                      }}
+                      className={`inline-flex min-h-[30px] items-center gap-1 rounded-full px-1.5 -mr-1.5 text-[11px] font-semibold hover:underline shrink-0 ${
                         isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#D5CFFF]'
                       }`}
-                    />
-                    <span
-                      className={`font-medium ${
-                        isShortfall
-                          ? 'text-[#9B2233] dark:text-[#FCA5A5]'
-                          : 'text-[#3B3654] dark:text-[#C4BCE4]'
-                      }`}
                     >
-                      {isShortfall ? 'Shortfall' : 'Safe to Spend'}
-                    </span>
-                    <strong
-                      className={`tabular-nums font-semibold ${
-                        isShortfall
-                          ? 'text-[#9B2233] dark:text-[#FECACA]'
-                          : 'text-[#1E1D26] dark:text-[#F4F3FA]'
-                      }`}
-                    >
-                      <LiveMoney amount={safeToSpend.safeToSpend} currency={currency} asMoneyText />
-                    </strong>
-                  </span>
+                      <span>{safeToSpend.daysUntilPayday}d left</span>
+                      <ChevronDown
+                        className={`h-3 w-3 transition-transform ${safeMathOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('selection');
-                      setSafeMathOpen((v) => !v);
-                    }}
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline shrink-0 ${
-                      isShortfall ? 'text-cf-neg' : 'text-brand-ink dark:text-[#D5CFFF]'
-                    }`}
-                  >
-                    <span>
-                      until {formatShortDate(safeToSpend.nextPaydayISO)} · {safeToSpend.daysUntilPayday}d left
-                    </span>
-                    <ChevronDown
-                      className={`h-3 w-3 transition-transform ${safeMathOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                </div>
-
-                {isShortfall && (
-                  <div className="mt-2 space-y-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F8D4DA] dark:bg-[rgba(242,109,99,0.22)]">
+                  {/* Payday Horizon Runway Bar */}
+                  <div className="mt-2 space-y-1.5">
+                    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#E8E4FA] dark:bg-white/[0.08]">
                       <div
-                        className="h-full rounded-full bg-cf-neg"
-                        style={{width: `${shortfallProgressPct}%`}}
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isShortfall
+                            ? 'bg-cf-neg'
+                            : overDailyPace
+                              ? 'bg-[#E88A38] dark:bg-[#F5A75C]'
+                              : 'bg-brand-track'
+                        }`}
+                        style={{
+                          width: `${isShortfall ? shortfallProgressPct : elapsedPct}%`,
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] opacity-90 text-pretty">
-                      Upcoming bills before payday are{' '}
-                      <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} />{' '}
-                      more than your cash.
-                    </p>
+                    <div className="flex items-center justify-between gap-2 text-[10.5px] tabular-nums text-[#6B6780] dark:text-[#A39EBE]">
+                      <span>
+                        {isShortfall ? (
+                          <>
+                            Bills exceed cash by{' '}
+                            <LiveMoney amount={Math.abs(safeToSpend.safeToSpend)} currency={currency} whole />
+                          </>
+                        ) : (
+                          <>
+                            <LiveMoney amount={dailyAllowance} currency={currency} whole />
+                            /day safe pace
+                          </>
+                        )}
+                      </span>
+                      <span>Payday {formatShortDate(safeToSpend.nextPaydayISO)}</span>
+                    </div>
                   </div>
-                )}
 
-                {safeMathOpen && (
-                  <div
-                    className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
-                      isShortfall
-                        ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
-                        : 'border-black/[0.06] dark:border-[rgba(213,207,255,0.14)] text-[#514E66] dark:text-[#BDB5DC]'
-                    }`}
-                  >
-                    <span>
-                      Cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
-                    </span>
-                    <span>
-                      − {safeToSpend.upcomingBills.length}{' '}
-                      {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
-                      <LiveMoney amount={safeToSpend.billsTotal} currency={currency} />)
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+                  {safeMathOpen && (
+                    <div
+                      className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
+                        isShortfall
+                          ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
+                          : 'border-black/[0.06] dark:border-[rgba(213,207,255,0.14)] text-[#514E66] dark:text-[#BDB5DC]'
+                      }`}
+                    >
+                      <span>
+                        Cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
+                      </span>
+                      <span>
+                        − {safeToSpend.upcomingBills.length}{' '}
+                        {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
+                        <LiveMoney amount={safeToSpend.billsTotal} currency={currency} />)
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -1481,7 +1505,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => (onOpenManageRoutines ? onOpenManageRoutines() : onNavigate('recurring'))}
-            className="text-xs font-semibold text-brand-ink"
+            className="inline-flex min-h-[34px] items-center rounded-full px-2 -mr-2 text-xs font-semibold text-brand-ink"
           >
             {routines.length > 0 ? 'Manage' : 'Set up'}
           </button>
@@ -1553,7 +1577,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 disabled={payingBillId === mobileNextUp.bill.id}
                 onClick={() => void handleMarkBillPaid(mobileNextUp.bill)}
                 aria-label={`Mark ${mobileNextUp.bill.title} paid`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#15102A]/12 dark:border-white/14 bg-white dark:bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#141224] dark:text-[#F2F2F3] hover:border-brand-ink/40 shrink-0"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#15102A]/12 dark:border-white/14 bg-white dark:bg-[var(--surface-elevated)] px-3 text-xs font-semibold tabular-nums text-[#141224] dark:text-[#F2F2F3] hover:border-brand-ink/40 shrink-0"
               >
                 {payingBillId === mobileNextUp.bill.id ? (
                   '...'
@@ -1564,7 +1588,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       currency={mobileNextUp.bill.currency}
                       whole
                     />
-                    <Check className="h-3 w-3 text-brand-ink" weight="bold" />
+                    <Check className="h-3.5 w-3.5 text-brand-ink" weight="bold" />
                   </>
                 )}
               </button>

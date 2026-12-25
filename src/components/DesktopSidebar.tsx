@@ -26,7 +26,7 @@ import {
   Wallet,
   type AppIcon,
 } from './icons';
-import {StakdMark} from './StakdMark';
+import {LiveStakdMark} from './LiveStakdMark';
 import {FloatingPopover} from './FloatingPopover';
 import {Tooltip} from './Tooltip';
 import {useFinanceAuth, useFinanceLedger} from '../context/FinanceContext';
@@ -276,7 +276,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(({
             onClick={() => onNavigate('overview')}
             className="flex items-center gap-2.5 shrink-0 text-left rounded-xl focus-visible:outline-none"
           >
-            <StakdMark className="h-7 w-7 shrink-0" />
+            <LiveStakdMark className="h-7 w-7 shrink-0" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-[17px] font-medium tracking-[-0.02em] text-[#1E1D26] dark:text-[#F4F4F6]">
                 stakd

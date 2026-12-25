@@ -4,6 +4,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   Plus,
   RotateCcw,
@@ -275,24 +276,19 @@ export const ReceivablesView: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2.5">
-          <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
-            To Collect
-          </h1>
+      <div className="flex items-center justify-between gap-2.5">
+        <h1 className="font-display text-[22px] sm:text-3xl font-bold tracking-tight text-[#111820] dark:text-[#F2F2F3] min-w-0 truncate">
+          To Collect
+        </h1>
 
-          <button
-            type="button"
-            onClick={openAddForm}
-            className="btn-primary inline-flex min-h-[38px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl px-3 sm:px-4 text-xs sm:text-sm font-medium transition"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            Add Entry
-          </button>
-        </div>
-        <p className="text-xs sm:text-sm text-[#4E5D6C] dark:text-[#9A9AA3]">
-          Split bills and money you lent
-        </p>
+        <button
+          type="button"
+          onClick={openAddForm}
+          className="btn-primary inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition"
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          Add Entry
+        </button>
       </div>
 
       {/* Compact Summary Strip */}
@@ -355,7 +351,7 @@ export const ReceivablesView: React.FC = () => {
       </div>
 
       {/* Segmented Status Tabs */}
-      <div className="inline-flex rounded-2xl p-1 surface-recessed filter-track-compact">
+      <div className="inline-flex h-11 items-stretch rounded-full p-1 surface-recessed">
         {(
           [
             {key: 'open' as ReceivableStatus, label: `Unpaid (${openItems.length})`},
@@ -371,7 +367,7 @@ export const ReceivablesView: React.FC = () => {
                 triggerHaptic('selection');
                 setStatusTab(opt.key);
               }}
-              className={`min-h-[36px] rounded-xl px-4 text-xs sm:text-sm font-medium transition ${
+              className={`no-press h-full rounded-full px-4 text-xs sm:text-sm font-semibold transition ${
                 active
                   ? 'seg-pill-active'
                   : 'text-[#5A6978] dark:text-[#9AA8B6] hover:text-[#111820] dark:hover:text-[#F1F5F9]'
@@ -519,11 +515,30 @@ export const ReceivablesView: React.FC = () => {
 
                 {/* Row Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#15102A]/[0.05] dark:border-white/[0.06]">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
+                    {item.status === 'open' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('selection');
+                          const amt = formatCurrency(item.amount, item.currency);
+                          const reason = item.description ? ` for ${item.description}` : '';
+                          const msg = `Hey ${displayName}! Friendly reminder on ${amt}${reason} 🙂`;
+                          void navigator.clipboard?.writeText(msg).then(
+                            () => toast.success(`Copied reminder for ${displayName}`),
+                            () => toast(msg)
+                          );
+                        }}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-brand-ink hover:bg-accent/70 transition"
+                      >
+                        <Copy className="h-3.5 w-3.5 shrink-0" />
+                        Nudge
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEditForm(item)}
-                      className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F2F0FA] dark:hover:bg-[#1E1A33] transition"
+                      className="inline-flex min-h-[38px] items-center gap-1 whitespace-nowrap rounded-full px-3 text-xs font-medium text-[#5A6978] dark:text-[#9AA8B6] hover:bg-[#F2F0FA] dark:hover:bg-[#1E1A33] transition"
                     >
                       <Edit3 className="h-3.5 w-3.5 shrink-0" />
                       Edit
@@ -532,7 +547,7 @@ export const ReceivablesView: React.FC = () => {
                       type="button"
                       onClick={() => void handleDelete(item)}
                       aria-label={`Delete entry for ${displayName}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
+                      className="inline-flex min-h-[38px] items-center gap-1 whitespace-nowrap rounded-full px-3 text-xs font-medium text-[#C84050] dark:text-[#F87D8A] hover:bg-[#FCEEEF] dark:hover:bg-[#3A1E24]/50 transition"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       Delete
@@ -543,7 +558,7 @@ export const ReceivablesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openSettleModal(item)}
-                      className="btn-card-action inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-3.5 text-xs font-semibold transition"
+                      className="btn-card-action inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full px-4 text-xs font-semibold transition"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       Mark Settled
@@ -552,7 +567,7 @@ export const ReceivablesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleReopen(item)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#DFDCEA] dark:border-[#2C2745] px-3 text-xs font-medium text-[#4E5D6C] dark:text-[#B9B3CC] hover:bg-[#F5F3FC] dark:hover:bg-[#1E1A33] transition"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-[#DFDCEA] dark:border-[#2C2745] px-3.5 text-xs font-medium text-[#4E5D6C] dark:text-[#B9B3CC] hover:bg-[#F5F3FC] dark:hover:bg-[#1E1A33] transition"
                     >
                       <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                       Reopen
