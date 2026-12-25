@@ -1787,3 +1787,112 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
     animation: stakd-cal-flip-fade 160ms var(--ease-out) both;
   }
 }
+
+/* ─── Base UI Mobile Filter Drawer ─── */
+.stakd-drawer-backdrop {
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity calc(500ms * var(--drawer-swipe-strength, 1)) cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.stakd-drawer-backdrop[data-starting-style],
+.stakd-drawer-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.stakd-drawer-backdrop[data-swiping] {
+  transition-duration: 0ms;
+  will-change: opacity;
+}
+
+.stakd-drawer-popup {
+  transform: translate3d(0, var(--drawer-swipe-movement-y, 0px), 0);
+  transition: transform calc(500ms * var(--drawer-swipe-strength, 1)) cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.stakd-drawer-popup[data-starting-style],
+.stakd-drawer-popup[data-ending-style] {
+  transform: translate3d(0, 100%, 0);
+}
+
+.stakd-drawer-popup[data-swiping] {
+  transition: none;
+  will-change: transform;
+}
+
+.stakd-drawer-drag-zone {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stakd-drawer-content {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  contain: layout style;
+}
+
+.stakd-drawer-close,
+.stakd-drawer-footer button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  .stakd-drawer-popup input,
+  .stakd-drawer-popup textarea,
+  .stakd-drawer-popup select {
+    font-size: 16px;
+  }
+}
+
+/* Floating desktop dialog variant uses shorter 200ms timing */
+@media (min-width: 640px) {
+  .stakd-drawer-backdrop {
+    transition: opacity 200ms cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+
+  .stakd-drawer-popup {
+    transition: transform 200ms cubic-bezier(0.165, 0.84, 0.44, 1),
+      opacity 200ms cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+
+  .stakd-drawer-popup[data-starting-style],
+  .stakd-drawer-popup[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+}
+
+/* Gate hover effects to fine pointer devices only (prevents sticky hover on touch) */
+@media (hover: hover) and (pointer: fine) {
+  .stakd-drawer-close:hover {
+    color: #111820;
+    background-color: #E6E3F2;
+  }
+
+  .dark .stakd-drawer-close:hover {
+    color: #FFFFFF;
+    background-color: #2A2B32;
+  }
+}
+
+/* Reduced motion: preserve 1:1 direct tracking while swiping, shorten open/close to gentle fade */
+@media (prefers-reduced-motion: reduce) {
+  .stakd-drawer-backdrop,
+  .stakd-drawer-popup {
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  .stakd-drawer-popup[data-starting-style],
+  .stakd-drawer-popup[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .stakd-drawer-popup[data-swiping] {
+    transition: none;
+  }
+}

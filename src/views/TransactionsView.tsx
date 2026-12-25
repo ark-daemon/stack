@@ -24,6 +24,7 @@ import {
 } from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {FloatingPopover} from '../components/FloatingPopover';
+import {MobileFilterDrawer} from '../components/MobileFilterDrawer';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -2216,10 +2217,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </FloatingPopover>
 
-      {/* Mobile Filters Bottom Sheet */}
-      <SheetModal
+      {/* Mobile Filters Bottom Drawer (Base UI Drawer) */}
+      <MobileFilterDrawer
         open={mobileFiltersOpen}
-        onClose={() => setMobileFiltersOpen(false)}
+        onOpenChange={setMobileFiltersOpen}
         title="Filter Activity"
         subtitle="Narrow by category, wallet, #tags, space, or sort order"
         footer={
@@ -2312,7 +2313,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   key={chip.id}
                   type="button"
                   onClick={() => setTypeFilter(chip.id)}
-                  className={`min-h-[36px] rounded-xl text-xs font-semibold transition ${
+                  className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors duration-150 ${
                     typeFilter === chip.id
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -2339,7 +2340,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => handleSetDensity(opt.id)}
-                  className={`min-h-[36px] rounded-xl text-xs font-semibold transition ${
+                  className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors duration-150 ${
                     density === opt.id
                       ? 'seg-pill-active'
                       : 'text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -2392,7 +2393,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       key={tag}
                       type="button"
                       onClick={() => toggleTagFilter(tag)}
-                      className={`min-h-[32px] rounded-xl border px-2.5 text-xs font-medium transition ${
+                      className={`min-h-[36px] rounded-xl border px-3 text-xs font-medium transition-colors duration-150 ${
                         active
                           ? 'border-brand-ink bg-accent text-brand-ink font-semibold'
                           : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -2450,7 +2451,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setSortBy(opt.id)}
-                  className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition ${
+                  className={`min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition-colors duration-150 ${
                     sortBy === opt.id
                       ? 'border-brand-ink bg-accent text-brand-ink'
                       : 'border-[#E2E0EC] dark:border-white/[0.08] bg-[#F8F7FC] dark:bg-[var(--surface-input)] text-[#4E5D6C] dark:text-[#9AA8B6]'
@@ -2477,7 +2478,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           )}
         </div>
         )}
-      </SheetModal>
+      </MobileFilterDrawer>
 
       {/* Portaled Row 3-Dot Action Popover (never clipped by sibling rows; auto-flips near bottom) */}
       <FloatingPopover
