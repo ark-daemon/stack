@@ -1,7 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, ChevronDown, Search, X} from './icons';
 import {CurrencyFlag} from './CurrencyFlag';
-import {CurrencySkylineBanner} from './CurrencySkyline';
 import {FloatingPopover} from './FloatingPopover';
 import {
   buildQuickPickCurrencies,
@@ -33,14 +32,12 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
   showDollarDisambiguation = false,
 }) => {
   const [query, setQuery] = useState('');
-  const [hoveredCode, setHoveredCode] = useState<CurrencyCode | null>(null);
   const [recentCodes, setRecentCodes] = useState<CurrencyCode[]>(() => getRecentCurrencies());
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    setHoveredCode(null);
     setRecentCodes(getRecentCurrencies());
     const t = window.setTimeout(() => {
       // Auto-focus search on desktop/fine pointer without forcing mobile keyboard jump
@@ -57,8 +54,6 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
   );
 
   const filteredItems = useMemo(() => searchCurrencies(query), [query]);
-  const previewCode: CurrencyCode = hoveredCode ?? filteredItems[0]?.code ?? value;
-  const activeBannerCode: CurrencyCode = hoveredCode ?? value;
 
   const handleSelect = (code: CurrencyCode) => {
     triggerHaptic('selection');
@@ -105,12 +100,7 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
         )}
       </div>
 
-      <div
-        className="flex flex-col gap-2 min-h-0 flex-1"
-        onMouseLeave={() => setHoveredCode(null)}
-      >
-        {/* Destination Passport Skyline Header */}
-        <CurrencySkylineBanner code={query.trim() ? previewCode : activeBannerCode} />
+      <div className="flex flex-col gap-2 min-h-0 flex-1">
         {/* Ambiguous $ dollar currency banner when user typed bare $ */}
         {showDollarDisambiguation && !query.trim() && (
           <div className="space-y-1">
@@ -154,8 +144,6 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                   <button
                     key={`qp_${code}`}
                     type="button"
-                    onMouseEnter={() => setHoveredCode(code)}
-                    onFocus={() => setHoveredCode(code)}
                     onClick={() => handleSelect(code)}
                     title={`${item.code} · ${item.name}`}
                     className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
@@ -192,8 +180,6 @@ export const CurrencyPickerPopover: React.FC<CurrencyPickerPopoverProps> = ({
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onMouseEnter={() => setHoveredCode(item.code)}
-                  onFocus={() => setHoveredCode(item.code)}
                   onClick={() => handleSelect(item.code)}
                   className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
                     active
