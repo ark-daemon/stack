@@ -809,7 +809,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
         </div>
       ) : viewMode === 'list' ? (
         <div className="space-y-4">
-          {sections.dueThisCutoff.length > 0 && (
+          {sections.dueThisCutoff.length > 0 ? (
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2 px-1">
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#C84050] dark:text-[#F87D8A]">
@@ -829,7 +829,26 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                 {sections.dueThisCutoff.map(renderRow)}
               </div>
             </section>
-          )}
+          ) : sections.paidThisMonth.length > 0 ? (
+            <div
+              data-cutoff-cleared-banner
+              className="animate-milestone-enter flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[#1F7A5A]/30 dark:border-[#4ADEA8]/25 bg-[#1F7A5A]/[0.06] dark:bg-[#4ADEA8]/[0.07] px-4 py-3"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1F7A5A]/12 dark:bg-[#4ADEA8]/15 text-[#1F7A5A] dark:text-[#4ADEA8]">
+                  <CheckCircle2 className="h-4 w-4" weight="fill" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                    All bills paid for this cutoff
+                  </p>
+                  <p className="text-[11px] text-[#514E66] dark:text-[#9A9AA3]">
+                    Clear through {formatShortDate(nextPaydayISO)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           {sections.later.length > 0 && (
             <section className="space-y-2">
@@ -860,11 +879,17 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   }`}
                 />
               </button>
-              {paidSectionOpen && (
-                <div className="surface-card rounded-2xl overflow-hidden list-inset">
-                  {sections.paidThisMonth.map(renderRow)}
+              <div
+                className="stakd-collapse"
+                data-open={paidSectionOpen ? 'true' : 'false'}
+                aria-hidden={!paidSectionOpen}
+              >
+                <div className="stakd-collapse-inner">
+                  <div className="surface-card rounded-2xl overflow-hidden list-inset">
+                    {sections.paidThisMonth.map(renderRow)}
+                  </div>
                 </div>
-              )}
+              </div>
             </section>
           )}
 

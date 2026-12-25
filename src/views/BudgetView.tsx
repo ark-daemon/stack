@@ -872,72 +872,78 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       </button>
 
                       {/* Expandable Subcategory Rows */}
-                      {isExpanded && (
-                        <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/80 dark:bg-[var(--surface-card)]/80 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
-                          {visibleSubs.map((cat) => {
-                            const catTone =
-                              CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
-                            const catOver = cat.monthlyLimit > 0 && cat.spent > cat.monthlyLimit;
-                            return (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => onEditCategory(cat)}
-                                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
-                              >
-                                <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <span
-                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${catTone.bg} ${catTone.text}`}
-                                  >
-                                    <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    <p
-                                      title={cat.name}
-                                      className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                      <div
+                        className="stakd-collapse"
+                        data-open={isExpanded ? 'true' : 'false'}
+                        aria-hidden={!isExpanded}
+                      >
+                        <div className="stakd-collapse-inner">
+                          <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] bg-white/80 dark:bg-[var(--surface-card)]/80 divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.05]">
+                            {visibleSubs.map((cat) => {
+                              const catTone =
+                                CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.sage;
+                              const catOver = cat.monthlyLimit > 0 && cat.spent > cat.monthlyLimit;
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => onEditCategory(cat)}
+                                  className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E] transition"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <span
+                                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${catTone.bg} ${catTone.text}`}
                                     >
-                                      {cat.name}
-                                    </p>
-                                    <p
-                                      className={`text-[11px] tabular-nums whitespace-nowrap truncate ${
-                                        catOver
-                                          ? 'text-[#C84050] dark:text-[#F87D8A]'
-                                          : 'text-[#738291] dark:text-[#8A99A8]'
-                                      }`}
-                                    >
-                                      {cat.monthlyLimit > 0 ? (
-                                        catOver ? (
-                                          <>
-                                            Over by <MoneyText value={fmt(Math.abs(cat.remaining))} muteCents={false} />
-                                          </>
+                                      <CategoryIcon icon={cat.icon} className="h-3.5 w-3.5" />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p
+                                        title={cat.name}
+                                        className="truncate text-xs font-semibold text-[#111820] dark:text-[#F1F5F9]"
+                                      >
+                                        {cat.name}
+                                      </p>
+                                      <p
+                                        className={`text-[11px] tabular-nums whitespace-nowrap truncate ${
+                                          catOver
+                                            ? 'text-[#C84050] dark:text-[#F87D8A]'
+                                            : 'text-[#738291] dark:text-[#8A99A8]'
+                                        }`}
+                                      >
+                                        {cat.monthlyLimit > 0 ? (
+                                          catOver ? (
+                                            <>
+                                              Over by <MoneyText value={fmt(Math.abs(cat.remaining))} muteCents={false} />
+                                            </>
+                                          ) : (
+                                            <>
+                                              <MoneyText value={fmt(Math.max(0, cat.remaining))} muteCents={false} /> left
+                                            </>
+                                          )
                                         ) : (
-                                          <>
-                                            <MoneyText value={fmt(Math.max(0, cat.remaining))} muteCents={false} /> left
-                                          </>
-                                        )
-                                      ) : (
-                                        'Tap to set limit'
-                                      )}
-                                    </p>
+                                          'Tap to set limit'
+                                        )}
+                                      </p>
+                                    </div>
                                   </div>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <span className="text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                                    <MoneyText value={fmt(cat.spent)} />
-                                    {cat.monthlyLimit > 0 && (
-                                      <span className="font-normal text-[#738291] dark:text-[#9A9AA3]">
-                                        {' '}
-                                        / <MoneyText value={fmt(cat.monthlyLimit)} muteCents={false} />
-                                      </span>
-                                    )}
-                                  </span>
-                                  <Pencil className="h-3 w-3 text-[#738291]" />
-                                </div>
-                              </button>
-                            );
-                          })}
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <span className="text-xs font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
+                                      <MoneyText value={fmt(cat.spent)} />
+                                      {cat.monthlyLimit > 0 && (
+                                        <span className="font-normal text-[#738291] dark:text-[#9A9AA3]">
+                                          {' '}
+                                          / <MoneyText value={fmt(cat.monthlyLimit)} muteCents={false} />
+                                        </span>
+                                      )}
+                                    </span>
+                                    <Pencil className="h-3 w-3 text-[#738291]" />
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

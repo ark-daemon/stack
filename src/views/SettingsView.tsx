@@ -3845,36 +3845,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       }`}
                     />
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] px-4 py-3.5 sm:px-5 sm:py-4">
-                      <ul className="space-y-2.5">
-                        {guide.bullets.map((line) => {
-                          const colonIdx = line.indexOf(':');
-                          const hasLeadIn = colonIdx > 0 && colonIdx <= 42;
-                          return (
-                            <li
-                              key={line}
-                              className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed"
-                            >
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-track" />
-                              <span>
-                                {hasLeadIn ? (
-                                  <>
-                                    <strong className="font-semibold text-[#1E1D26] dark:text-[#F4F3FA]">
-                                      {line.slice(0, colonIdx + 1)}
-                                    </strong>
-                                    {line.slice(colonIdx + 1)}
-                                  </>
-                                ) : (
-                                  line
-                                )}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                  <div
+                    className="stakd-collapse"
+                    data-open={isOpen ? 'true' : 'false'}
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="stakd-collapse-inner">
+                      <div className="border-t border-[#15102A]/[0.06] dark:border-white/[0.06] px-4 py-3.5 sm:px-5 sm:py-4">
+                        <ul className="space-y-2.5">
+                          {guide.bullets.map((line) => {
+                            const colonIdx = line.indexOf(':');
+                            const hasLeadIn = colonIdx > 0 && colonIdx <= 42;
+                            return (
+                              <li
+                                key={line}
+                                className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4E5D6C] dark:text-[#B4ACC9] leading-relaxed"
+                              >
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-track" />
+                                <span>
+                                  {hasLeadIn ? (
+                                    <>
+                                      <strong className="font-semibold text-[#1E1D26] dark:text-[#F4F3FA]">
+                                        {line.slice(0, colonIdx + 1)}
+                                      </strong>
+                                      {line.slice(colonIdx + 1)}
+                                    </>
+                                  ) : (
+                                    line
+                                  )}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </section>
               );
             })}

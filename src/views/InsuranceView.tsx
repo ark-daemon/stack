@@ -3,6 +3,7 @@ import {Check, Edit3, Plus, Search, ShieldCheck, Trash2, X} from '../components/
 import {AccountLogo} from '../components/AccountLogo';
 import {DatePicker} from '../components/DatePicker';
 import {FloatingPopover} from '../components/FloatingPopover';
+import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
 import {InlineFormError} from '../components/InlineFormError';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -494,19 +495,20 @@ export const InsuranceView: React.FC = () => {
             {editing && (
               confirmDelete ? (
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
+                  <HoldToConfirmButton
+                    busy={saving}
+                    holdMs={1500}
+                    label="Hold to Delete"
+                    holdingLabel="Keep holding…"
+                    busyLabel="Deleting…"
+                    onConfirm={async () => {
                       setSaving(true);
                       await deleteInsurancePolicy(editing.id);
                       setSaving(false);
                       setModalOpen(false);
                     }}
-                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
-                  >
-                    Confirm Delete
-                  </button>
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition-colors duration-150 whitespace-nowrap"
+                  />
                   <button
                     type="button"
                     disabled={saving}

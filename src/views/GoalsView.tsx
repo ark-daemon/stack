@@ -406,7 +406,11 @@ export const GoalsView: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {pct >= 100 ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#432EA8]/40 dark:border-[#C4B5FD]/40 bg-[#EFEBFD] dark:bg-[#241E44] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#432EA8] dark:text-[#D5CFFF]">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border border-dashed border-[#432EA8]/40 dark:border-[#C4B5FD]/40 bg-[#EFEBFD] dark:bg-[#241E44] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#432EA8] dark:text-[#D5CFFF] ${
+                            justCompletedId === goal.id ? 'animate-stamp-settle' : ''
+                          }`}
+                        >
                           <CheckCircle2 className="h-3.5 w-3.5" weight="fill" />
                           <span>Reached</span>
                         </span>

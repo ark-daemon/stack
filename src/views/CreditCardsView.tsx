@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {CreditCard as CreditCardIcon, Edit3, Plus, Trash2} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
+import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
 import {SheetModal} from '../components/SheetModal';
@@ -554,19 +555,20 @@ export const CreditCardsView: React.FC = () => {
             {editing && (
               confirmDelete ? (
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
+                  <HoldToConfirmButton
+                    busy={saving}
+                    holdMs={1500}
+                    label="Hold to Delete"
+                    holdingLabel="Keep holding…"
+                    busyLabel="Deleting…"
+                    onConfirm={async () => {
                       setSaving(true);
                       await deleteCreditCard(editing.id);
                       setSaving(false);
                       setModalOpen(false);
                     }}
-                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
-                  >
-                    Confirm Delete
-                  </button>
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition-colors duration-150 whitespace-nowrap"
+                  />
                   <button
                     type="button"
                     disabled={saving}

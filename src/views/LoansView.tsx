@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, Edit3, Landmark, Plus, Search, Trash2, X} from '../components/icons';
 import {AccountLogo} from '../components/AccountLogo';
 import {FloatingPopover} from '../components/FloatingPopover';
+import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
 import {InlineFormError} from '../components/InlineFormError';
 import {MoneyText} from '../components/MoneyText';
 import {SelectDropdown} from '../components/SelectDropdown';
@@ -695,19 +696,20 @@ export const LoansView: React.FC = () => {
             {editing && (
               confirmDelete ? (
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={async () => {
+                  <HoldToConfirmButton
+                    busy={saving}
+                    holdMs={1500}
+                    label="Hold to Delete"
+                    holdingLabel="Keep holding…"
+                    busyLabel="Deleting…"
+                    onConfirm={async () => {
                       setSaving(true);
                       await deleteLoan(editing.id);
                       setSaving(false);
                       setModalOpen(false);
                     }}
-                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition whitespace-nowrap"
-                  >
-                    Confirm Delete
-                  </button>
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#C84050] px-4 text-sm font-medium text-white hover:bg-[#B23645] transition-colors duration-150 whitespace-nowrap"
+                  />
                   <button
                     type="button"
                     disabled={saving}

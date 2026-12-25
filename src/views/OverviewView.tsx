@@ -1472,24 +1472,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                   </div>
 
-                  {safeMathOpen && (
-                    <div
-                      className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
-                        isShortfall
-                          ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
-                          : 'border-black/[0.06] dark:border-[rgba(213,207,255,0.14)] text-[#514E66] dark:text-[#BDB5DC]'
-                      }`}
-                    >
-                      <span>
-                        Cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
-                      </span>
-                      <span>
-                        − {safeToSpend.upcomingBills.length}{' '}
-                        {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
-                        <LiveMoney amount={safeToSpend.billsTotal} currency={currency} />)
-                      </span>
+                  <div
+                    className="stakd-collapse"
+                    data-open={safeMathOpen ? 'true' : 'false'}
+                    aria-hidden={!safeMathOpen}
+                  >
+                    <div className="stakd-collapse-inner">
+                      <div
+                        className={`mt-2.5 pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
+                          isShortfall
+                            ? 'border-[#E04F5F]/20 dark:border-[rgba(242,109,99,0.22)] text-[#9B2233] dark:text-[#FCA5A5]'
+                            : 'border-black/[0.06] dark:border-[rgba(213,207,255,0.14)] text-[#514E66] dark:text-[#BDB5DC]'
+                        }`}
+                      >
+                        <span>
+                          Cash <LiveMoney amount={safeToSpend.liquidTotal} currency={currency} />
+                        </span>
+                        <span>
+                          − {safeToSpend.upcomingBills.length}{' '}
+                          {safeToSpend.upcomingBills.length === 1 ? 'bill' : 'bills'} (
+                          <LiveMoney amount={safeToSpend.billsTotal} currency={currency} />)
+                        </span>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })()}
