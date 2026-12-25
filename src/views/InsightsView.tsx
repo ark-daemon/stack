@@ -7,7 +7,8 @@ import {
 } from '@/components/evilcharts/charts/echarts-area-chart';
 import {EChartsBarChart} from '@/components/evilcharts/charts/echarts-bar-chart';
 import {EChartsComposedChart} from '@/components/evilcharts/charts/echarts-composed-chart';
-import {EChartsPieChart} from '@/components/evilcharts/charts/echarts-pie-chart';
+import {MiniAreaChart} from '../components/charts/MiniAreaChart';
+import {SpinSnapDonut} from '../components/charts/SpinSnapDonut';
 import {Gift, Hash, Target, TrendingUp, X} from '../components/icons';
 import {CategoryIcon} from '../components/CategoryIcon';
 import {MoneyText} from '../components/MoneyText';
@@ -1001,41 +1002,24 @@ export const InsightsView: React.FC = () => {
                 )}
               </div>
             ) : (
-              <EChartsAreaChart
-                data={cumulativeSpendingData}
-                config={spendingConfig}
-                xDataKey="date"
-                curveType="monotone"
-                animation={shouldAnimateChart()}
-                className="h-full w-full"
-                chartOptions={spendingChartOptions}
-              >
-                <EChartsAreaChart.Grid />
-                <EChartsAreaChart.XAxis dataKey="date" hideDots />
-                <EChartsAreaChart.YAxis
-                  hideDots
-                  tickFormatter={(v) =>
-                    formatCurrency(Number(v ?? 0), currency, {
-                      compact: true,
-                      masked: privacyMode,
-                    })
-                  }
-                />
-                <EChartsAreaChart.Tooltip variant="frosted-glass" roundness="xl" />
-                <EChartsAreaChart.Area
-                  dataKey="total"
-                  variant="gradient"
-                  strokeVariant="solid"
-                  strokeWidth={2.5}
-                >
-                  <EChartsAreaChart.ActiveDot variant="border" />
-                </EChartsAreaChart.Area>
-              </EChartsAreaChart>
+              <MiniAreaChart
+                data={cumulativeSpendingData.map((pt) => ({
+                  label: pt.date,
+                  fullLabel: pt.date,
+                  value: pt.total,
+                }))}
+                strokeColor={isDark ? '#F87D8A' : '#C84050'}
+                strokeWidth={2.5}
+                showXAxisLabels
+                showScrubTooltip
+                formatValue={(v) => formatCurrency(v, currency, {masked: privacyMode})}
+                className="h-full w-full pt-2"
+              />
             )}
           </div>
         </section>
 
-        {/* 2. Category Breakdown Donut (interactive click-to-filter) */}
+        {/* 2. Interactive Spin & Snap Category Breakdown Donut */}
         <section
           data-insight-card="category-breakdown"
           className="surface-card rounded-[24px] p-4 sm:p-5 flex flex-col"
@@ -1046,15 +1030,15 @@ export const InsightsView: React.FC = () => {
                 Category Breakdown
               </h2>
               <p className="text-xs text-[#738291] dark:text-[#8A99A8]">
-                <span className="sm:hidden">Tap a slice to filter</span>
-                <span className="hidden sm:inline">Click a slice to filter</span> · {periodLabel}
+                <span className="sm:hidden">Spin ring or tap a slice</span>
+                <span className="hidden sm:inline">Drag ring or click a slice</span> · {periodLabel}
               </p>
             </div>
             {selectedCategory && (
               <button
                 type="button"
                 onClick={() => setSelectedCategory(null)}
-                className="min-h-[28px] rounded-xl bg-accent px-2.5 text-[11px] font-semibold text-brand-ink"
+                className="min-h-[34px] rounded-full bg-accent px-3 text-xs font-semibold text-brand-ink"
               >
                 Reset
               </button>
@@ -1071,58 +1055,26 @@ export const InsightsView: React.FC = () => {
                 ? categoryBreakdown.rows.find((r) => r.name === selectedCategory) ?? null
                 : null;
               return (
-                <div className="grid grid-cols-1 sm:grid-cols-[minmax(128px,0.86fr)_1.14fr] gap-3 items-center">
-                  <div className="relative h-48 w-full">
-                    <EChartsPieChart
-                      data={categoryBreakdown.rows}
-                      config={categoryConfig}
-                      dataKey="value"
-                      nameKey="key"
-                      animation={shouldAnimateChart()}
-                      selectedSector={activeSlice?.key ?? null}
-                      onSelectionChange={(sel) => {
-                        if (!sel) {
-                          setSelectedCategory(null);
-                          return;
-                        }
-                        const matched = categoryBreakdown.rows.find((r) => r.key === sel.dataKey);
-                        setSelectedCategory(matched ? matched.name : null);
-                      }}
-                      className="h-full w-full"
-                      chartOptions={categoryPieOptions}
-                    >
-                      <EChartsPieChart.Pie
-                        innerRadius="60%"
-                        outerRadius="88%"
-                        cornerRadius={6}
-                        paddingAngle={3}
-                        isClickable
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(180px,0.92fr)_1.08fr] gap-4 items-center">
+                  <SpinSnapDonut
+                    slices={categoryBreakdown.rows}
+                    selectedName={selectedCategory}
+                    onSelectName={setSelectedCategory}
+                    centerLabel={activeSlice ? activeSlice.name : 'Total'}
+                    centerAmount={
+                      <MoneyText
+                        value={formatCurrency(
+                          activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
+                          currency,
+                          {compact: true, masked: privacyMode}
+                        )}
+                        muteCents={false}
                       />
-                      <EChartsPieChart.Tooltip variant="frosted-glass" roundness="xl" />
-                    </EChartsPieChart>
-                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-5">
-                      <span className="max-w-[90px] truncate text-[11px] font-medium text-[#738291] dark:text-[#9A9AA3]">
-                        {activeSlice ? activeSlice.name : 'Total'}
-                      </span>
-                      <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F1F5F9]">
-                        <MoneyText
-                          value={formatCurrency(
-                            activeSlice ? activeSlice.value : categoryBreakdown.totalSpend,
-                            currency,
-                            {compact: true, masked: privacyMode}
-                          )}
-                          muteCents={false}
-                        />
-                      </span>
-                      {activeSlice && (
-                        <span className="text-[10px] font-semibold tabular-nums text-brand-ink">
-                          {activeSlice.pct.toFixed(0)}%
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    }
+                    centerSublabel={activeSlice ? `${activeSlice.pct.toFixed(0)}% of spend` : null}
+                  />
 
-                  <div className="space-y-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
+                  <div className="space-y-1 max-h-56 overflow-y-auto overscroll-contain pr-0.5">
                     {categoryBreakdown.rows.map((row) => {
                       const isSelected = activeSlice?.name === row.name;
                       return (
@@ -1134,30 +1086,30 @@ export const InsightsView: React.FC = () => {
                             setSelectedCategory((prev) => (prev === row.name ? null : row.name))
                           }
                           aria-pressed={isSelected}
-                          className={`no-press flex w-full min-h-[32px] items-center justify-between gap-2 rounded-xl px-2 text-left text-xs transition ${
+                          className={`no-press flex w-full min-h-[42px] items-center justify-between gap-2.5 rounded-2xl px-3 text-left text-xs transition ${
                             isSelected
                               ? 'bg-accent text-brand-ink font-semibold'
                               : 'hover:bg-[#F8F7FC] dark:hover:bg-[#2A2B2E]'
                           }`}
                         >
-                          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
                             <span
-                              className="h-2 w-2 shrink-0 rounded-full"
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
                               style={{backgroundColor: row.color}}
                             />
                             <span
                               dir="auto"
                               title={row.name}
-                              className={`block min-w-0 flex-1 truncate leading-tight ${
+                              className={`block min-w-0 flex-1 truncate leading-tight font-medium ${
                                 isSelected
-                                  ? 'text-brand-ink'
-                                  : 'text-[#4E5D6C] dark:text-[#CBD5E1]'
+                                  ? 'text-brand-ink font-semibold'
+                                  : 'text-[#1E1D26] dark:text-[#E5E5EA]'
                               }`}
                             >
                               {row.name}
                             </span>
                           </div>
-                          <span className="shrink-0 tabular-nums text-[#4E5D6C] dark:text-[#9AA8B6]">
+                          <span className="shrink-0 tabular-nums font-semibold text-[#4E5D6C] dark:text-[#9AA8B6]">
                             {row.pct.toFixed(0)}%
                           </span>
                         </button>

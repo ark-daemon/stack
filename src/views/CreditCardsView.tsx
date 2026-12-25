@@ -311,10 +311,44 @@ export const CreditCardsView: React.FC = () => {
                 key={card.id}
                 className="surface-card min-w-0 rounded-[28px] p-3.5 sm:p-4 space-y-3.5"
               >
-                {/* Visual credit card face */}
+                {/* Tactile Tilt-to-Shimmer Visual Credit Card Face */}
                 <div
-                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} p-4 sm:p-5 text-white shadow-md`}
+                  data-cc-visual-face={card.id}
+                  onPointerMove={(e) => {
+                    const el = e.currentTarget;
+                    const r = el.getBoundingClientRect();
+                    if (r.width <= 0 || r.height <= 0) return;
+                    const px = ((e.clientX - r.left) / r.width) * 100;
+                    const py = ((e.clientY - r.top) / r.height) * 100;
+                    const rx = ((py - 50) / 50) * -4;
+                    const ry = ((px - 50) / 50) * 5;
+                    el.style.setProperty('--mx', `${px.toFixed(1)}%`);
+                    el.style.setProperty('--my', `${py.toFixed(1)}%`);
+                    el.style.setProperty('--sheen-op', '1');
+                    el.style.transform = `perspective(800px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+                  }}
+                  onPointerLeave={(e) => {
+                    const el = e.currentTarget;
+                    el.style.setProperty('--sheen-op', '0');
+                    el.style.transform = '';
+                  }}
+                  onPointerUp={(e) => {
+                    const el = e.currentTarget;
+                    el.style.setProperty('--sheen-op', '0');
+                    el.style.transform = '';
+                  }}
+                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} p-4 sm:p-5 text-white shadow-md transition-transform duration-200 ease-out will-change-transform motion-reduce:transform-none`}
                 >
+                  {/* Specular light sheen gliding with finger/pointer */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      opacity: 'var(--sheen-op, 0)',
+                      background:
+                        'radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.22), transparent 65%)',
+                    }}
+                    className="pointer-events-none absolute inset-0 transition-opacity duration-200"
+                  />
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/[0.08]"
@@ -349,7 +383,7 @@ export const CreditCardsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openModal(card)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 transition"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/24 transition"
                       aria-label={`Edit ${card.name}`}
                     >
                       <Edit3 className="h-3.5 w-3.5" />
@@ -358,12 +392,16 @@ export const CreditCardsView: React.FC = () => {
 
                   <div className="relative mt-5 flex items-end justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      {/* Metallic EMV chip */}
+                      {/* Metallic EMV chip with fine contact lines */}
                       <span
                         aria-hidden="true"
-                        className="h-6 w-8 rounded-md bg-gradient-to-br from-[#F3DF9F] via-[#D8B968] to-[#9E7E36] border border-white/25 shadow-inner opacity-90"
-                      />
-                      <span className="text-[11px] font-medium tabular-nums text-white/75">
+                        className="relative h-6 w-8 overflow-hidden rounded-md bg-gradient-to-br from-[#F7E6AE] via-[#D8B968] to-[#9E7E36] border border-white/30 shadow-inner"
+                      >
+                        <span className="absolute inset-y-0 left-1/3 w-px bg-black/15" />
+                        <span className="absolute inset-y-0 right-1/3 w-px bg-black/15" />
+                        <span className="absolute inset-x-0 top-1/2 h-px bg-black/15" />
+                      </span>
+                      <span className="text-[11px] font-medium tabular-nums text-white/80">
                         Stmt {card.statementDay} · Due {card.dueDay}
                       </span>
                     </div>
