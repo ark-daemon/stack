@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useEffect, useMemo, useState} from 'react';
+import React, {Suspense, useEffect, useMemo, useState} from 'react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {ChevronDown, Search, X} from './icons';
 import {
@@ -10,13 +10,14 @@ import {
 } from './CategoryIcon';
 import {MOTION_EASINGS} from '../lib/fluidPhysics';
 import {triggerHaptic} from '../lib/haptics';
+import {lazyWithRetry} from '../lib/lazyRetry';
 import {
   CATEGORY_COLOR_META,
   type CategoryColor,
   type CategoryIconKey,
 } from '../types/finance';
 
-const LazyNativeEmojiPicker = lazy(() => import('./NativeEmojiPicker'));
+const LazyNativeEmojiPicker = lazyWithRetry(() => import('./NativeEmojiPicker'));
 
 function useDocumentDarkMode(): boolean {
   const [isDark, setIsDark] = useState<boolean>(() =>

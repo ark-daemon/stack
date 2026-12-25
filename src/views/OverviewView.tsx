@@ -1,4 +1,4 @@
-import React, {Suspense, lazy, useCallback, useMemo, useState} from 'react';
+import React, {Suspense, useCallback, useMemo, useState} from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -19,6 +19,7 @@ import {MoneyText} from '../components/MoneyText';
 import {Tooltip} from '../components/Tooltip';
 import {TransactionDetailSheet} from '../components/TransactionDetailSheet';
 import {TransactionRow} from '../components/TransactionRow';
+import {lazyWithRetry} from '../lib/lazyRetry';
 import {isSupabaseConfigured} from '../lib/supabase';
 import {
   useFinanceActions,
@@ -31,7 +32,7 @@ import {toast} from 'sonner';
 
 const loadOverviewNetWorthChart = () =>
   import('../components/OverviewNetWorthChart').then((m) => ({default: m.OverviewNetWorthChart}));
-const LazyOverviewNetWorthChart = lazy(loadOverviewNetWorthChart);
+const LazyOverviewNetWorthChart = lazyWithRetry(loadOverviewNetWorthChart);
 
 const HeroLiveMoney: React.FC<{
   amount: number;

@@ -100,7 +100,7 @@ export default defineConfig(() => {
           skipWaiting: true,
           ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/__\//],
+          navigateFallbackDenylist: [/^\/__\//, /^\/assets\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
           globIgnores: [
             '**/NativeEmojiPicker*',
@@ -111,9 +111,10 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: /\/assets\/(NativeEmojiPicker|chartHelpers|InsightsView|CsvImportModal).*\.js$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'lazy-feature-chunks',
+                networkTimeoutSeconds: 3,
                 expiration: {
                   maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 30,

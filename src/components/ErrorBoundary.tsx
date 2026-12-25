@@ -1,9 +1,12 @@
 import React from 'react';
 import {AlertCircle, RefreshCw} from './icons';
+import {isChunkLoadError, recoverFromStaleBuild} from '../lib/lazyRetry';
 
 interface State {
   hasError: boolean;
   message: string;
+  isChunkError: boolean;
+  reloading: boolean;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -12,10 +15,23 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: {children: React.ReactNode}) {
     super(props);
-    this.state = {hasError: false, message: ''};
+    this.state = {hasError: false, message: '', isChunkError: false, reloading: false};
   }
 
   static getDerivedStateFromError(error: Error): State {
+    const chunkError = isChunkLoadError(error);
+    if (chunkError) {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      return {
+        hasError: true,
+        isChunkError: true,
+        reloading: false,
+        message: offline
+          ? "You're offline and this screen wasn't cached yet. Reconnect and tap Reload."
+          : 'A newer version of stakd was just published. Tap Reload to update.',
+      };
+    }
+
     let friendly = 'Something unexpected happened while syncing your workspace.';
     try {
       const parsed = JSON.parse(error.message);
@@ -29,8 +45,19 @@ export class ErrorBoundary extends React.Component<
         friendly = error.message;
       }
     }
-    return {hasError: true, message: friendly};
+    return {hasError: true, message: friendly, isChunkError: false, reloading: false};
   }
+
+  componentDidCatch(error: Error) {
+    if (isChunkLoadError(error)) {
+      void recoverFromStaleBuild(false);
+    }
+  }
+
+  private handleReload = () => {
+    this.setState({reloading: true});
+    void recoverFromStaleBuild(true);
+  };
 
   render() {
     if (this.state.hasError) {
@@ -41,18 +68,19 @@ export class ErrorBoundary extends React.Component<
               <AlertCircle className="h-6 w-6" />
             </div>
             <h2 className="text-lg font-semibold text-[#111820] dark:text-[#F1F5F9]">
-              Unable to load workspace
+              {this.state.isChunkError ? 'Update available' : 'Unable to load workspace'}
             </h2>
             <p className="mt-2 text-sm text-[#4E5D6C] dark:text-[#9AA8B6] leading-relaxed">
               {this.state.message}
             </p>
             <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="btn-primary mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-medium transition-colors"
+              disabled={this.state.reloading}
+              onClick={this.handleReload}
+              className="btn-primary mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-medium transition-colors disabled:opacity-70"
             >
-              <RefreshCw className="h-4 w-4" />
-              Reload stakd
+              <RefreshCw className={`h-4 w-4 ${this.state.reloading ? 'animate-spin' : ''}`} />
+              {this.state.reloading ? 'Updating…' : 'Reload stakd'}
             </button>
           </div>
         </div>

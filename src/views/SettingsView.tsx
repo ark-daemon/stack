@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import React, {Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -53,9 +53,10 @@ import {LIVE_TOUR_STEPS} from '../lib/tourSteps';
 import {CurrencyPicker} from '../components/CurrencyPicker';
 import {DatePicker} from '../components/DatePicker';
 import {HoldToConfirmButton} from '../components/HoldToConfirmButton';
+import {lazyWithRetry} from '../lib/lazyRetry';
 import type {LegalDocTab} from '../components/LegalCenterModal';
 
-const LegalCenterModal = lazy(() =>
+const LegalCenterModal = lazyWithRetry(() =>
   import('../components/LegalCenterModal').then((m) => ({default: m.LegalCenterModal}))
 );
 import {PWAInstallButton} from '../components/PWAInstallButton';

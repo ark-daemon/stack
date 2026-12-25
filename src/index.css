@@ -1760,6 +1760,21 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
   animation: stakd-milestone-enter 220ms var(--ease-out) both;
 }
 
+@keyframes stakd-cal-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-cal-popover {
+  animation: stakd-cal-popover-in 180ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stakd-collapse,
   .stakd-collapse[data-open="true"] {
@@ -1767,7 +1782,8 @@ button:not(:disabled):not(.no-press):not([role="switch"]):active,
   }
 
   .animate-stamp-settle,
-  .animate-milestone-enter {
+  .animate-milestone-enter,
+  .animate-cal-popover {
     animation: stakd-cal-flip-fade 160ms var(--ease-out) both;
   }
 }

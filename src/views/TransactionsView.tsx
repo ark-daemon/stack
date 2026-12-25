@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import React, {Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -31,6 +31,7 @@ import {SpaceDropdown} from '../components/SpaceDropdown';
 import {Tooltip} from '../components/Tooltip';
 import {TransactionDetailSheet} from '../components/TransactionDetailSheet';
 import {TransactionRow} from '../components/TransactionRow';
+import {lazyWithRetry} from '../lib/lazyRetry';
 import {isSupabaseConfigured} from '../lib/supabase';
 import {
   useFinanceActions,
@@ -41,7 +42,7 @@ import {
 } from '../context/FinanceContext';
 import {toast} from 'sonner';
 
-const QuickEntryModal = lazy(() =>
+const QuickEntryModal = lazyWithRetry(() =>
   import('../components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
 );
 import {isExcludedFromCashflow} from '../lib/financeMetrics';

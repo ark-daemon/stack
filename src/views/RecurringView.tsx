@@ -1,6 +1,7 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -78,6 +79,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey());
   const [calFlipDir, setCalFlipDir] = useState<'next' | 'prev' | null>(null);
   const calSwipeStartXRef = useRef<number | null>(null);
+  const calContainerRef = useRef<HTMLElement | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringItem | null>(null);
@@ -103,6 +105,28 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
   const [draggingRoutineId, setDraggingRoutineId] = useState<string | null>(null);
   const [dragOverRoutineId, setDragOverRoutineId] = useState<string | null>(null);
   const routines = profile?.routines ?? [];
+
+  useEffect(() => {
+    if (selectedDay === null || viewMode !== 'calendar') return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+      if (calContainerRef.current?.contains(target)) return;
+      if (target.closest('[data-cal-upcoming-row]')) return;
+      setSelectedDay(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedDay(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedDay, viewMode]);
 
   const stepCalendarMonth = (delta: -1 | 1) => {
     triggerHaptic('selection');
@@ -921,16 +945,147 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
               remainingThisMonth += convertToBase(item.amount, item.currency);
             }
             const [yPart, mPart] = monthKey.split('-');
-            const monthNameOnly = new Date(Number(yPart), Number(mPart) - 1, 1).toLocaleDateString(
-              'en-US',
-              {month: 'long'}
-            );
+            const yearNum = Number(yPart);
+            const monthIdx = Number(mPart) - 1;
+            const monthNameOnly = new Date(yearNum, monthIdx, 1).toLocaleDateString('en-US', {
+              month: 'long',
+            });
             const flipClass =
               calFlipDir === 'next'
                 ? 'animate-cal-flip-next'
                 : calFlipDir === 'prev'
                   ? 'animate-cal-flip-prev'
                   : '';
+
+            // Group flat cells into 7-column week rows so the anchored popover can sit directly above/below the selected row
+            const weeks: (null | {day: number; items: RecurringItem[]})[][] = [];
+            for (let i = 0; i < calendarCells.length; i += 7) {
+              const row = calendarCells.slice(i, i + 7);
+              while (row.length < 7) row.push(null);
+              weeks.push(row);
+            }
+
+            let selectedRowIdx = -1;
+            let selectedColIdx = -1;
+            let selectedCell: {day: number; items: RecurringItem[]} | null = null;
+            if (selectedDay !== null) {
+              for (let r = 0; r < weeks.length; r++) {
+                for (let c = 0; c < 7; c++) {
+                  const cell = weeks[r][c];
+                  if (cell && cell.day === selectedDay) {
+                    selectedRowIdx = r;
+                    selectedColIdx = c;
+                    selectedCell = cell;
+                    break;
+                  }
+                }
+                if (selectedCell) break;
+              }
+            }
+
+            const renderMiniBadge = (item: RecurringItem, sizeClass = 'h-9 w-9', iconClass = 'h-4 w-4') => {
+              const cat = categoryMap.get(item.categoryId);
+              const tone = cat ? CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.slate : null;
+              return (
+                <span
+                  className={`flex ${sizeClass} items-center justify-center rounded-xl shadow-xs ring-[1.5px] ring-white dark:ring-[#18181A] ${
+                    item.type === 'income'
+                      ? 'bg-[#E2F4EC] text-[#17684B] dark:bg-[#132C23] dark:text-[#4ADEA8]'
+                      : tone
+                        ? `${tone.bg} ${tone.text}`
+                        : 'bg-[#EFEBFD] dark:bg-[#262344] text-brand-ink'
+                  }`}
+                >
+                  {cat ? (
+                    <CategoryIcon icon={cat.icon} className={iconClass} />
+                  ) : (
+                    <Repeat className={iconClass} />
+                  )}
+                </span>
+              );
+            };
+
+            const renderDayPopover = (cell: {day: number; items: RecurringItem[]}, colIdx: number, openBelow: boolean) => {
+              const dayTotal = cell.items.reduce(
+                (sum, it) => sum + convertToBase(it.amount, it.currency),
+                0
+              );
+              const notchPct = Math.min(92, Math.max(8, ((colIdx + 0.5) / 7) * 100));
+              const popoverDateLabel = `${monthNameOnly} ${cell.day}`;
+
+              return (
+                <div
+                  data-cal-day-popover
+                  style={{
+                    transformOrigin: `${notchPct.toFixed(1)}% ${openBelow ? 'top' : 'bottom'}`,
+                  }}
+                  className={`animate-cal-popover absolute inset-x-0 z-30 ${
+                    openBelow ? 'top-full mt-2.5' : 'bottom-full mb-2.5'
+                  }`}
+                >
+                  <div className="relative rounded-[22px] border border-[#15102A]/[0.09] dark:border-white/[0.11] bg-white dark:bg-[#202024] shadow-[0_18px_42px_-12px_rgba(21,16,42,0.22)] dark:shadow-[0_20px_46px_-12px_rgba(0,0,0,0.72)] overflow-visible">
+                    {/* Diamond pointer notch pointing straight at the selected day circle */}
+                    <span
+                      aria-hidden="true"
+                      style={{left: `${notchPct.toFixed(2)}%`}}
+                      className={`pointer-events-none absolute -translate-x-1/2 h-3 w-3 rotate-45 bg-white dark:bg-[#202024] border-[#15102A]/[0.09] dark:border-white/[0.11] ${
+                        openBelow
+                          ? '-top-1.5 border-l border-t'
+                          : '-bottom-1.5 border-r border-b'
+                      }`}
+                    />
+                    <div className="relative z-10 flex items-center justify-between gap-3 px-4 py-3 border-b border-[#15102A]/[0.06] dark:border-white/[0.07]">
+                      <span className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6] truncate">
+                        {popoverDateLabel}
+                      </span>
+                      <span className="text-sm font-bold tabular-nums text-[#111820] dark:text-[#F4F4F6] shrink-0">
+                        <MoneyText
+                          value={formatCurrency(dayTotal, currency, {masked: privacyMode})}
+                          muteCents={false}
+                        />
+                      </span>
+                    </div>
+                    <div className="relative z-10 max-h-[220px] overflow-y-auto divide-y divide-[#15102A]/[0.05] dark:divide-white/[0.06]">
+                      {cell.items.map((item) => {
+                        const isPaid = isRecurringPaidForCycle(item, todayISO);
+                        return (
+                          <button
+                            key={`${item.scope ?? 'mine'}_${item.id}`}
+                            type="button"
+                            onClick={() => {
+                              setEditing(item);
+                              setModalOpen(true);
+                            }}
+                            className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#F8F7FC] dark:hover:bg-white/[0.04] transition-colors duration-150"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="shrink-0">
+                                {renderMiniBadge(item, 'h-8 w-8', 'h-4 w-4')}
+                              </span>
+                              <span className="text-sm font-medium text-[#111820] dark:text-[#F4F4F6] truncate">
+                                {item.title}
+                              </span>
+                              {isPaid && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]"
+                                  weight="bold"
+                                />
+                              )}
+                            </div>
+                            <span className="text-sm font-semibold tabular-nums text-[#514E66] dark:text-[#B3B3B8] shrink-0">
+                              <MoneyText
+                                value={formatCurrency(item.amount, item.currency, {masked: privacyMode})}
+                                muteCents={false}
+                              />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            };
 
             return (
               <div className="space-y-3">
@@ -961,6 +1116,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                   </div>
 
                   <section
+                    ref={calContainerRef}
                     key={monthKey}
                     onTouchStart={(e) => {
                       calSwipeStartXRef.current = e.touches[0]?.clientX ?? null;
@@ -1010,155 +1166,180 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                      {calendarCells.map((cell, idx) => {
-                        if (!cell) {
-                          return <div key={`e_${idx}`} className="min-h-[52px] sm:min-h-[82px]" />;
-                        }
-                        const cellISO = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
-                        const isToday = cellISO === todayISO;
-                        const isSelected = selectedDay === cell.day;
-                        const primaryItem = cell.items[0] ?? null;
-                        const primaryCat = primaryItem ? categoryMap.get(primaryItem.categoryId) : null;
-                        const primaryTone = primaryCat
-                          ? CATEGORY_COLOR_META[primaryCat.color] ?? CATEGORY_COLOR_META.slate
-                          : null;
-                        const hasOverdue = cell.items.some(
-                          (it) =>
-                            !isRecurringPaidForCycle(it, todayISO) &&
-                            it.status === 'active' &&
-                            it.nextDueDate < todayISO
-                        );
-                        const allPaid =
-                          cell.items.length > 0 &&
-                          cell.items.every((it) => isRecurringPaidForCycle(it, todayISO));
+                    <div className="space-y-1 sm:space-y-1.5">
+                      {weeks.map((week, rowIdx) => {
+                        const showPopoverHere =
+                          selectedCell !== null &&
+                          selectedCell.items.length > 0 &&
+                          rowIdx === selectedRowIdx;
+                        const openBelow = rowIdx <= 1;
 
                         return (
-                          <div
-                            key={cell.day}
-                            className={`min-w-0 min-h-[52px] sm:min-h-[82px] rounded-2xl p-1 sm:p-1.5 flex flex-col items-center justify-center sm:items-stretch sm:justify-start gap-1 transition ${
-                              isSelected
-                                ? 'bg-[#E6E6FA]/85 dark:bg-[#242042] ring-1.5 ring-brand-ink'
-                                : 'sm:border sm:border-[#111820]/[0.05] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC]/75 sm:dark:bg-[var(--surface-input)]/70'
-                            }`}
-                          >
-                            {/* Mobile: clean icon-in-day tile (IMG_6446 / IMG_6449 inspired) */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic('selection');
-                                setSelectedDay((prev) => (prev === cell.day ? null : cell.day));
-                              }}
-                              aria-pressed={isSelected}
-                              aria-label={`${formatMonthLabel(monthKey, true)} ${cell.day}${
-                                cell.items.length > 0 ? `, ${cell.items.length} scheduled` : ''
-                              }`}
-                              className="sm:hidden flex flex-1 flex-col items-center justify-center w-full"
-                            >
-                              {primaryItem ? (
-                                <div className="relative flex h-9 w-9 items-center justify-center">
-                                  <span
-                                    className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-xs ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08] ${
-                                      primaryItem.type === 'income'
-                                        ? 'bg-cf-pos-soft text-cf-pos'
-                                        : primaryTone
-                                          ? `${primaryTone.bg} ${primaryTone.text}`
-                                          : 'bg-[#EFEBFD] dark:bg-[#262344] text-brand-ink'
+                          <div key={`w_${rowIdx}`} className="relative">
+                            {showPopoverHere &&
+                              selectedCell &&
+                              renderDayPopover(selectedCell, selectedColIdx, openBelow)}
+
+                            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                              {week.map((cell, colIdx) => {
+                                if (!cell) {
+                                  return <div key={`e_${rowIdx}_${colIdx}`} className="min-h-[52px] sm:min-h-[82px]" />;
+                                }
+                                const cellISO = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
+                                const isToday = cellISO === todayISO;
+                                const isSelected = selectedDay === cell.day;
+                                const primaryItem = cell.items[0] ?? null;
+                                const deckItems = cell.items.slice(0, 3);
+                                const hasOverdue = cell.items.some(
+                                  (it) =>
+                                    !isRecurringPaidForCycle(it, todayISO) &&
+                                    it.status === 'active' &&
+                                    it.nextDueDate < todayISO
+                                );
+                                const allPaid =
+                                  cell.items.length > 0 &&
+                                  cell.items.every((it) => isRecurringPaidForCycle(it, todayISO));
+
+                                return (
+                                  <div
+                                    key={cell.day}
+                                    className={`min-w-0 min-h-[52px] sm:min-h-[82px] rounded-2xl p-1 sm:p-1.5 flex flex-col items-center justify-center sm:items-stretch sm:justify-start gap-1 transition-colors duration-150 ${
+                                      isSelected
+                                        ? 'sm:bg-[#F3F1FC] sm:dark:bg-[#232038] sm:ring-1.5 sm:ring-brand-ink/40'
+                                        : 'sm:border sm:border-[#111820]/[0.05] sm:dark:border-white/[0.06] sm:bg-[#F8F7FC]/75 sm:dark:bg-[var(--surface-input)]/70'
                                     }`}
                                   >
-                                    {primaryCat ? (
-                                      <CategoryIcon icon={primaryCat.icon} className="h-4 w-4" />
-                                    ) : (
-                                      <Repeat className="h-4 w-4" />
-                                    )}
-                                  </span>
-                                  {/* Tiny corner day/status badge */}
-                                  <span
-                                    className={`absolute -bottom-1 -right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums leading-none shadow-xs ring-1 ring-white dark:ring-[#18191D] ${
-                                      hasOverdue
-                                        ? 'bg-[#DC3E4E] text-white'
-                                        : allPaid
-                                          ? 'bg-[#1F7A5A] text-white'
-                                          : 'bg-white dark:bg-[#27282D] text-[#1E1D26] dark:text-[#F2F1FA]'
-                                    }`}
-                                  >
-                                    {hasOverdue ? `!${cell.day}` : allPaid ? `✓${cell.day}` : cell.day}
-                                  </span>
-                                  {cell.items.length > 1 && (
-                                    <span className="absolute -top-1 -left-1 inline-flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#1E1D26] dark:bg-[#F2F1FA] px-0.5 text-[8px] font-bold tabular-nums text-white dark:text-[#141417]">
-                                      +{cell.items.length - 1}
-                                    </span>
-                                  )}
-                                </div>
-                              ) : (
-                                <span
-                                  className={`inline-flex h-7 w-7 items-center justify-center rounded-full tabular-nums text-xs font-medium ${
-                                    isToday
-                                      ? 'bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-semibold'
-                                      : isSelected
-                                        ? 'text-brand-ink font-semibold'
-                                        : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
-                                  }`}
-                                >
-                                  {cell.day}
-                                </span>
-                              )}
-                            </button>
+                                    {/* Mobile: peeking stacked icon deck (IMG_6621) or solid dark circle when selected (IMG_6620) */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        triggerHaptic('selection');
+                                        setSelectedDay((prev) => (prev === cell.day ? null : cell.day));
+                                      }}
+                                      aria-pressed={isSelected}
+                                      aria-label={`${formatMonthLabel(monthKey, true)} ${cell.day}${
+                                        cell.items.length > 0 ? `, ${cell.items.length} scheduled` : ''
+                                      }`}
+                                      className="sm:hidden flex flex-1 flex-col items-center justify-center w-full"
+                                    >
+                                      {isSelected ? (
+                                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-bold tabular-nums text-xs shadow-sm">
+                                          {cell.day}
+                                        </span>
+                                      ) : primaryItem ? (
+                                        <div
+                                          className={`relative flex h-9 items-center justify-center ${
+                                            deckItems.length > 2
+                                              ? 'w-[48px]'
+                                              : deckItems.length > 1
+                                                ? 'w-[43px]'
+                                                : 'w-9'
+                                          }`}
+                                        >
+                                          {deckItems.map((it, dIdx) => {
+                                            const stackCls =
+                                              dIdx === 0
+                                                ? 'z-30 translate-x-0 scale-100'
+                                                : dIdx === 1
+                                                  ? 'z-20 translate-x-[6px] scale-[0.91]'
+                                                  : 'z-10 translate-x-[12px] scale-[0.82] opacity-95';
+                                            return (
+                                              <span
+                                                key={`${it.scope ?? 'mine'}_${it.id}`}
+                                                className={`absolute left-0 top-0 ${stackCls}`}
+                                              >
+                                                {renderMiniBadge(it, 'h-9 w-9', 'h-4 w-4')}
+                                              </span>
+                                            );
+                                          })}
+                                          {/* Tiny corner day/status badge */}
+                                          <span
+                                            className={`absolute -bottom-1 -right-0.5 z-40 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums leading-none shadow-xs ring-1 ring-white dark:ring-[#18191D] ${
+                                              hasOverdue
+                                                ? 'bg-[#DC3E4E] text-white'
+                                                : allPaid
+                                                  ? 'bg-[#1F7A5A] text-white'
+                                                  : 'bg-white dark:bg-[#27282D] text-[#1E1D26] dark:text-[#F2F1FA]'
+                                            }`}
+                                          >
+                                            {hasOverdue ? `!${cell.day}` : allPaid ? `✓${cell.day}` : cell.day}
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <span
+                                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full tabular-nums text-xs font-medium ${
+                                            isToday
+                                              ? 'bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-semibold'
+                                              : 'text-[#4E5D6C] dark:text-[#9A9AA3]'
+                                          }`}
+                                        >
+                                          {cell.day}
+                                        </span>
+                                      )}
+                                    </button>
 
-                            {/* Desktop day number + inline bill buttons */}
-                            <button
-                              type="button"
-                              onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
-                              aria-label={`View items for ${formatMonthLabel(monthKey, true)} ${cell.day}`}
-                              className={`hidden sm:inline-flex self-start items-center justify-center tabular-nums text-[11px] font-medium ${
-                                isToday
-                                  ? 'h-5 w-5 rounded-full bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-semibold'
-                                  : isSelected
-                                    ? 'px-0.5 text-brand-ink font-semibold'
-                                    : 'px-0.5 text-[#5A586E] dark:text-[#B4B4BE] hover:underline'
-                              }`}
-                            >
-                              {cell.day}
-                            </button>
+                                    {/* Desktop day number + inline bill buttons */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        triggerHaptic('selection');
+                                        setSelectedDay((prev) => (prev === cell.day ? null : cell.day));
+                                      }}
+                                      aria-label={`View items for ${formatMonthLabel(monthKey, true)} ${cell.day}`}
+                                      className={`hidden sm:inline-flex self-start items-center justify-center tabular-nums text-[11px] font-medium ${
+                                        isSelected || isToday
+                                          ? 'h-5 w-5 rounded-full bg-[#1E1D26] text-white dark:bg-[#F2F1FA] dark:text-[#141417] font-semibold'
+                                          : 'px-0.5 text-[#5A586E] dark:text-[#B4B4BE] hover:underline'
+                                      }`}
+                                    >
+                                      {cell.day}
+                                    </button>
 
-                            <div className="hidden sm:flex flex-col gap-1">
-                              {cell.items.slice(0, 2).map((item) => (
-                                <button
-                                  key={`${item.scope ?? 'mine'}_${item.id}`}
-                                  type="button"
-                                  title={`${item.title} · ${formatCurrency(item.amount, item.currency, {masked: privacyMode})}`}
-                                  onClick={() => {
-                                    setEditing(item);
-                                    setModalOpen(true);
-                                  }}
-                                  className={`flex items-center justify-between gap-1 rounded-lg px-1.5 py-0.5 text-left text-[10px] font-medium ${
-                                    item.type === 'income'
-                                      ? 'bg-[#E2F4EC] dark:bg-[#132C23] text-[#17684B] dark:text-[#4ADEA8]'
-                                      : 'bg-[#E7E2FF] dark:bg-[#D5CFFF]/[0.14] text-[#2B2166] dark:text-[#E2DCFF] border border-[#D4CBFF]/70 dark:border-[#D5CFFF]/20'
-                                  }`}
-                                >
-                                  <span className="truncate">{item.title}</span>
-                                  <span className="shrink-0 tabular-nums opacity-85">
-                                    <MoneyText
-                                      value={formatCurrency(item.amount, item.currency, {
-                                        compact: item.amount >= 1000,
-                                        whole: item.amount < 1000,
-                                        masked: privacyMode,
-                                      })}
-                                      muteCents={false}
-                                    />
-                                  </span>
-                                </button>
-                              ))}
-                              {cell.items.length > 2 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedDay((prev) => (prev === cell.day ? null : cell.day))}
-                                  className="text-left text-[10px] font-medium tabular-nums text-brand-ink hover:underline pl-1"
-                                >
-                                  +{cell.items.length - 2} more
-                                </button>
-                              )}
+                                    <div className="hidden sm:flex flex-col gap-1">
+                                      {cell.items.slice(0, 2).map((item) => (
+                                        <button
+                                          key={`${item.scope ?? 'mine'}_${item.id}`}
+                                          type="button"
+                                          title={`${item.title} · ${formatCurrency(item.amount, item.currency, {masked: privacyMode})}`}
+                                          onClick={() => {
+                                            setEditing(item);
+                                            setModalOpen(true);
+                                          }}
+                                          className={`flex items-center justify-between gap-1 rounded-lg px-1.5 py-0.5 text-left text-[10px] font-medium ${
+                                            item.type === 'income'
+                                              ? 'bg-[#E2F4EC] dark:bg-[#132C23] text-[#17684B] dark:text-[#4ADEA8]'
+                                              : 'bg-[#E7E2FF] dark:bg-[#D5CFFF]/[0.14] text-[#2B2166] dark:text-[#E2DCFF] border border-[#D4CBFF]/70 dark:border-[#D5CFFF]/20'
+                                          }`}
+                                        >
+                                          <span className="truncate">{item.title}</span>
+                                          <span className="shrink-0 tabular-nums opacity-85">
+                                            <MoneyText
+                                              value={formatCurrency(item.amount, item.currency, {
+                                                compact: item.amount >= 1000,
+                                                whole: item.amount < 1000,
+                                                masked: privacyMode,
+                                              })}
+                                              muteCents={false}
+                                            />
+                                          </span>
+                                        </button>
+                                      ))}
+                                      {cell.items.length > 2 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            triggerHaptic('selection');
+                                            setSelectedDay((prev) => (prev === cell.day ? null : cell.day));
+                                          }}
+                                          className="text-left text-[10px] font-semibold tabular-nums text-brand-ink hover:underline pl-1"
+                                        >
+                                          +{cell.items.length - 2} more
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </div>
                         );
@@ -1170,54 +1351,178 @@ export const RecurringView: React.FC<RecurringViewProps> = ({onOpenManageRoutine
             );
           })()}
 
-          {/* Selected Day (mobile + desktop) / All Month Scheduled List (mobile) */}
-          <section
-            className={`${selectedDay !== null ? 'block' : 'sm:hidden'} space-y-2`}
-          >
+          {/* Grouped Upcoming List Below Calendar (IMG_6621 style) */}
+          <section data-cal-upcoming-list className="space-y-2.5">
             {(() => {
-              const selectedCell =
-                selectedDay !== null
-                  ? calendarCells.find((c) => c && c.day === selectedDay)
-                  : null;
-              const dedupedMonthMap = new Map<string, RecurringItem>();
+              const [yStr, mStr] = monthKey.split('-');
+              const yearNum = Number(yStr);
+              const monthIdx = Number(mStr) - 1;
+              const dateGroups: Array<{day: number; iso: string; items: RecurringItem[]}> = [];
+
               for (const cell of calendarCells) {
-                if (!cell) continue;
-                for (const item of cell.items) {
-                  const key = `${item.scope ?? 'mine'}_${item.id}`;
-                  if (!dedupedMonthMap.has(key)) dedupedMonthMap.set(key, item);
-                }
+                if (!cell || cell.items.length === 0) continue;
+                const iso = `${monthKey}-${String(cell.day).padStart(2, '0')}`;
+                dateGroups.push({day: cell.day, iso, items: cell.items});
               }
-              const itemsToShow = selectedCell
-                ? selectedCell.items
-                : Array.from(dedupedMonthMap.values());
+
+              // On the current month, prioritize today & upcoming dates first, then past dates
+              if (monthKey === getCurrentMonthKey()) {
+                const upcoming = dateGroups.filter((g) => g.iso >= todayISO);
+                const past = dateGroups.filter((g) => g.iso < todayISO);
+                dateGroups.length = 0;
+                dateGroups.push(...upcoming, ...past);
+              }
+
+              const formatGroupDateSub = (iso: string, day: number): string => {
+                const targetMs = new Date(yearNum, monthIdx, day).getTime();
+                const [ty, tm, td] = todayISO.split('-').map(Number);
+                const todayMs = new Date(ty, tm - 1, td).getTime();
+                const diffDays = Math.round((targetMs - todayMs) / 86_400_000);
+                const shortMonDay = new Date(yearNum, monthIdx, day).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                });
+                if (diffDays === 0) return `Today, ${shortMonDay}`;
+                if (diffDays === 1) return `Tomorrow, ${shortMonDay}`;
+                const weekday = new Date(yearNum, monthIdx, day).toLocaleDateString('en-US', {
+                  weekday: 'long',
+                });
+                return `${weekday}, ${shortMonDay}`;
+              };
+
+              const renderUpcomingMini = (item: RecurringItem, sizeClass = 'h-10 w-10') => {
+                const cat = categoryMap.get(item.categoryId);
+                const tone = cat ? CATEGORY_COLOR_META[cat.color] ?? CATEGORY_COLOR_META.slate : null;
+                return (
+                  <span
+                    className={`flex ${sizeClass} items-center justify-center rounded-xl shadow-xs ring-[1.5px] ring-white dark:ring-[#18181A] ${
+                      item.type === 'income'
+                        ? 'bg-[#E2F4EC] text-[#17684B] dark:bg-[#132C23] dark:text-[#4ADEA8]'
+                        : tone
+                          ? `${tone.bg} ${tone.text}`
+                          : 'bg-[#EFEBFD] dark:bg-[#262344] text-brand-ink'
+                    }`}
+                  >
+                    {cat ? (
+                      <CategoryIcon icon={cat.icon} className="h-4.5 w-4.5" />
+                    ) : (
+                      <Repeat className="h-4.5 w-4.5" />
+                    )}
+                  </span>
+                );
+              };
+
               return (
                 <>
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#4E5D6C] dark:text-[#9AA8B6]">
-                      {selectedDay !== null
-                        ? `${formatAppDate(`${monthKey}-${String(selectedDay).padStart(2, '0')}`, {style: 'full'})} (${itemsToShow.length})`
-                        : `All Scheduled in ${formatMonthLabel(monthKey, true)} (${itemsToShow.length})`}
+                    <h3 className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6]">
+                      {monthKey === getCurrentMonthKey() ? 'Upcoming' : `Scheduled in ${formatMonthLabel(monthKey, true)}`}
                     </h3>
-                    {selectedDay !== null && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDay(null)}
-                        className="text-xs font-medium text-brand-ink"
-                      >
-                        Close
-                      </button>
-                    )}
+                    <span className="inline-flex items-center rounded-full bg-[#F1F0F6] dark:bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[#514E66] dark:text-[#B3B3B8]">
+                      By date
+                    </span>
                   </div>
+
                   <div className="surface-card rounded-2xl overflow-hidden">
-                    {itemsToShow.length === 0 ? (
+                    {dateGroups.length === 0 ? (
                       <div className="px-4 py-6 text-center text-xs text-[#738291] dark:text-[#6E7E8F]">
-                        {selectedDay !== null
-                          ? 'No recurring bills or paychecks scheduled on this date.'
-                          : 'No active recurring items scheduled this month.'}
+                        No active recurring items scheduled this month.
                       </div>
                     ) : (
-                      <div className="list-inset">
-                        {itemsToShow.map(renderRow)}
+                      <div className="divide-y divide-[#15102A]/[0.06] dark:divide-white/[0.06]">
+                        {dateGroups.map((group) => {
+                          const isMulti = group.items.length > 1;
+                          const groupTotal = group.items.reduce(
+                            (sum, it) => sum + convertToBase(it.amount, it.currency),
+                            0
+                          );
+                          const allBills = group.items.every((it) => it.type === 'expense');
+                          const allIncome = group.items.every((it) => it.type === 'income');
+                          const groupTitle = isMulti
+                            ? `${group.items.length} ${allBills ? 'bills' : allIncome ? 'deposits' : 'items'}`
+                            : group.items[0].title;
+                          const subLabel = formatGroupDateSub(group.iso, group.day);
+                          const groupPaid = group.items.every((it) =>
+                            isRecurringPaidForCycle(it, todayISO)
+                          );
+
+                          return (
+                            <button
+                              key={group.iso}
+                              data-cal-upcoming-row={group.day}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('selection');
+                                if (isMulti) {
+                                  setSelectedDay((prev) => (prev === group.day ? null : group.day));
+                                  calContainerRef.current?.scrollIntoView({
+                                    behavior: 'smooth',
+                                    block: 'nearest',
+                                  });
+                                } else {
+                                  setEditing(group.items[0]);
+                                  setModalOpen(true);
+                                }
+                              }}
+                              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors duration-150"
+                            >
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                {isMulti ? (
+                                  <div className="relative h-10 w-10 shrink-0 mt-1">
+                                    {group.items
+                                      .slice(0, 3)
+                                      .reverse()
+                                      .map((it, revIdx, arr) => {
+                                        const depth = arr.length - 1 - revIdx;
+                                        const layerCls =
+                                          depth === 0
+                                            ? 'z-30 translate-y-0 scale-100'
+                                            : depth === 1
+                                              ? 'z-20 -translate-y-1.5 scale-[0.9] opacity-95'
+                                              : 'z-10 -translate-y-3 scale-[0.8] opacity-85';
+                                        return (
+                                          <span
+                                            key={`${it.scope ?? 'mine'}_${it.id}`}
+                                            className={`absolute inset-0 ${layerCls}`}
+                                          >
+                                            {renderUpcomingMini(it, 'h-10 w-10')}
+                                          </span>
+                                        );
+                                      })}
+                                  </div>
+                                ) : (
+                                  <span className="shrink-0">{renderUpcomingMini(group.items[0])}</span>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="text-sm font-semibold text-[#111820] dark:text-[#F4F4F6] truncate">
+                                      {groupTitle}
+                                    </p>
+                                    {groupPaid && (
+                                      <Check
+                                        className="h-3.5 w-3.5 shrink-0 text-[#1F7A5A] dark:text-[#4ADEA8]"
+                                        weight="bold"
+                                      />
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-[#6E6C7A] dark:text-[#9A9AA3] truncate">
+                                    {subLabel}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-sm font-semibold tabular-nums text-[#111820] dark:text-[#F4F4F6] shrink-0">
+                                <MoneyText
+                                  value={formatCurrency(
+                                    isMulti ? groupTotal : group.items[0].amount,
+                                    isMulti ? currency : group.items[0].currency,
+                                    {masked: privacyMode}
+                                  )}
+                                  muteCents={false}
+                                />
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

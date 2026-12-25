@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -50,6 +50,7 @@ import {isSupabaseConfigured} from './lib/supabase';
 import {useNotificationAlertCount} from './lib/notificationAlerts';
 import {sendLocalSystemNotification} from './lib/pushNotifications';
 import {preloadBrandLogos} from './lib/logoPreload';
+import {lazyWithRetry} from './lib/lazyRetry';
 import {ALL_BRAND_LOGO_URLS} from './components/AccountLogo';
 import {
   getInteractiveTourStorageKey,
@@ -67,38 +68,38 @@ import {
   type TransactionType,
 } from './types/finance';
 
-const SignInView = lazy(() =>
+const SignInView = lazyWithRetry(() =>
   import('./views/SignInView').then((m) => ({default: m.SignInView}))
 );
 
-const AccountModal = lazy(() =>
+const AccountModal = lazyWithRetry(() =>
   import('./components/AccountModal').then((m) => ({default: m.AccountModal}))
 );
-const CategoryModal = lazy(() =>
+const CategoryModal = lazyWithRetry(() =>
   import('./components/CategoryModal').then((m) => ({default: m.CategoryModal}))
 );
-const CsvImportModal = lazy(() =>
+const CsvImportModal = lazyWithRetry(() =>
   import('./components/CsvImportModal').then((m) => ({default: m.CsvImportModal}))
 );
-const GuidedTourOverlay = lazy(() =>
+const GuidedTourOverlay = lazyWithRetry(() =>
   import('./components/GuidedTourOverlay').then((m) => ({default: m.GuidedTourOverlay}))
 );
-const HoldingModal = lazy(() =>
+const HoldingModal = lazyWithRetry(() =>
   import('./components/HoldingModal').then((m) => ({default: m.HoldingModal}))
 );
-const QuickEntryModal = lazy(() =>
+const QuickEntryModal = lazyWithRetry(() =>
   import('./components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
 );
-const RoutineModal = lazy(() =>
+const RoutineModal = lazyWithRetry(() =>
   import('./components/RoutineModal').then((m) => ({default: m.RoutineModal}))
 );
-const PaydaySplitModal = lazy(() =>
+const PaydaySplitModal = lazyWithRetry(() =>
   import('./components/PaydaySplitModal').then((m) => ({default: m.PaydaySplitModal}))
 );
-const TrackMoreModal = lazy(() =>
+const TrackMoreModal = lazyWithRetry(() =>
   import('./components/TrackMoreModal').then((m) => ({default: m.TrackMoreModal}))
 );
-const WelcomeNameModal = lazy(() =>
+const WelcomeNameModal = lazyWithRetry(() =>
   import('./components/WelcomeNameModal').then((m) => ({default: m.WelcomeNameModal}))
 );
 
@@ -118,49 +119,49 @@ const loadRecurringView = () => import('./views/RecurringView');
 const loadSettingsView = () => import('./views/SettingsView');
 const loadTransactionsView = () => import('./views/TransactionsView');
 
-const WalletsHubView = lazy(() =>
+const WalletsHubView = lazyWithRetry(() =>
   loadWalletsHubView().then((m) => ({default: m.WalletsHubView}))
 );
-const BudgetView = lazy(() =>
+const BudgetView = lazyWithRetry(() =>
   loadBudgetView().then((m) => ({default: m.BudgetView}))
 );
-const CategoriesView = lazy(() =>
+const CategoriesView = lazyWithRetry(() =>
   loadCategoriesView().then((m) => ({default: m.CategoriesView}))
 );
-const CreditCardsView = lazy(() =>
+const CreditCardsView = lazyWithRetry(() =>
   loadCreditCardsView().then((m) => ({default: m.CreditCardsView}))
 );
-const GoalsView = lazy(() =>
+const GoalsView = lazyWithRetry(() =>
   loadGoalsView().then((m) => ({default: m.GoalsView}))
 );
-const InsightsView = lazy(() =>
+const InsightsView = lazyWithRetry(() =>
   loadInsightsView().then((m) => ({default: m.InsightsView}))
 );
-const InsuranceView = lazy(() =>
+const InsuranceView = lazyWithRetry(() =>
   loadInsuranceView().then((m) => ({default: m.InsuranceView}))
 );
-const InvestmentsView = lazy(() =>
+const InvestmentsView = lazyWithRetry(() =>
   loadInvestmentsView().then((m) => ({default: m.InvestmentsView}))
 );
-const LoansView = lazy(() =>
+const LoansView = lazyWithRetry(() =>
   loadLoansView().then((m) => ({default: m.LoansView}))
 );
-const MoreHubView = lazy(() =>
+const MoreHubView = lazyWithRetry(() =>
   loadMoreHubView().then((m) => ({default: m.MoreHubView}))
 );
-const OverviewView = lazy(() =>
+const OverviewView = lazyWithRetry(() =>
   loadOverviewView().then((m) => ({default: m.OverviewView}))
 );
-const ReceivablesView = lazy(() =>
+const ReceivablesView = lazyWithRetry(() =>
   loadReceivablesView().then((m) => ({default: m.ReceivablesView}))
 );
-const RecurringView = lazy(() =>
+const RecurringView = lazyWithRetry(() =>
   loadRecurringView().then((m) => ({default: m.RecurringView}))
 );
-const SettingsView = lazy(() =>
+const SettingsView = lazyWithRetry(() =>
   loadSettingsView().then((m) => ({default: m.SettingsView}))
 );
-const TransactionsView = lazy(() =>
+const TransactionsView = lazyWithRetry(() =>
   loadTransactionsView().then((m) => ({default: m.TransactionsView}))
 );
 

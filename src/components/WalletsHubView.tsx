@@ -1,6 +1,7 @@
-import React, {Suspense, lazy, useEffect} from 'react';
+import React, {Suspense, useEffect} from 'react';
 import {PieChart, Wallet} from './icons';
 import {triggerHaptic} from '../lib/haptics';
+import {lazyWithRetry} from '../lib/lazyRetry';
 import {WalletDetailView} from '../views/WalletDetailView';
 import type {AssetClass, CurrencyCode, Holding, NavTab, Transaction} from '../types/finance';
 
@@ -9,8 +10,8 @@ const loadAccountsView = () =>
 const loadPortfolioView = () =>
   import('../views/PortfolioView').then((m) => ({default: m.PortfolioView}));
 
-const AccountsView = lazy(loadAccountsView);
-const PortfolioView = lazy(loadPortfolioView);
+const AccountsView = lazyWithRetry(loadAccountsView);
+const PortfolioView = lazyWithRetry(loadPortfolioView);
 
 interface WalletsHubViewProps {
   subTab: 'accounts' | 'portfolio';

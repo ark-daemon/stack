@@ -5,8 +5,16 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 import {initCashflowPalette} from './lib/cashflowPalette';
+import {recoverFromStaleBuild} from './lib/lazyRetry';
 
 initCashflowPalette();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    void recoverFromStaleBuild(false);
+  });
+}
 
 // Keep PC and mobile on the exact same live release by checking for updates
 // on window focus, tab visibility, reconnect, and periodic polling, then cleanly

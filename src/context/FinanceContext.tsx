@@ -1,7 +1,6 @@
 import React, {
   Suspense,
   createContext,
-  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -9,10 +8,11 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import {lazyWithRetry} from '../lib/lazyRetry';
 
 const ALLOW_DEMO_FIXTURE = import.meta.env.DEV;
 const LazyBreakUiToggle = import.meta.env.DEV
-  ? lazy(() => import('../components/BreakUiToggle').then((m) => ({default: m.BreakUiToggle})))
+  ? lazyWithRetry(() => import('../components/BreakUiToggle').then((m) => ({default: m.BreakUiToggle})))
   : null;
 import {
   buildBreakUiFixture,
