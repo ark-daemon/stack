@@ -423,15 +423,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           timezone: tz,
         };
         setDailyReminder(nextPref);
-        await saveDailyReminderPref(user?.uid, nextPref);
+        const enableWrites: Promise<unknown>[] = [
+          saveDailyReminderPref(user?.uid, nextPref),
+        ];
         if (!notifPrefs.pushEnabled) {
-          await updatePreferences({
-            notificationPrefs: {
-              ...profile?.notificationPrefs,
-              pushEnabled: true,
-            },
-          });
+          enableWrites.push(
+            updatePreferences({
+              notificationPrefs: {
+                ...profile?.notificationPrefs,
+                pushEnabled: true,
+              },
+            })
+          );
         }
+        await Promise.all(enableWrites);
         triggerHaptic('success');
         toast.success(
           `Daily log reminder on for ${formatReminderTime(nextPref.reminderHour, nextPref.reminderMinute)}`
@@ -443,16 +448,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           timezone: tz,
         };
         setDailyReminder(nextPref);
-        await saveDailyReminderPref(user?.uid, nextPref);
-        await disableDevicePushNotifications(user?.uid);
+        const disableTasks: Promise<unknown>[] = [
+          saveDailyReminderPref(user?.uid, nextPref),
+          disableDevicePushNotifications(user?.uid),
+        ];
         if (notifPrefs.pushEnabled) {
-          await updatePreferences({
-            notificationPrefs: {
-              ...profile?.notificationPrefs,
-              pushEnabled: false,
-            },
-          });
+          disableTasks.push(
+            updatePreferences({
+              notificationPrefs: {
+                ...profile?.notificationPrefs,
+                pushEnabled: false,
+              },
+            })
+          );
         }
+        await Promise.all(disableTasks);
         const nextStatus = await getPushStatus();
         setPushStatus(nextStatus);
         toast('Daily log reminder paused.');
@@ -609,13 +619,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleDisableDevicePush = async () => {
     setPushBusy(true);
     try {
-      await disableDevicePushNotifications(user?.uid);
-      await updatePreferences({
-        notificationPrefs: {
-          ...profile?.notificationPrefs,
-          pushEnabled: false,
-        },
-      });
+      await Promise.all([
+        disableDevicePushNotifications(user?.uid),
+        updatePreferences({
+          notificationPrefs: {
+            ...profile?.notificationPrefs,
+            pushEnabled: false,
+          },
+        }),
+      ]);
       const nextStatus = await getPushStatus();
       setPushStatus(nextStatus);
       toast('Device push alerts paused.');
