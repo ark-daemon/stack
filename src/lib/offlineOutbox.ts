@@ -17,6 +17,29 @@ export interface OutboxMutation {
   createdAt: number;
   attempts: number;
   lastError?: string;
+  /** True when a retryable mutation exceeded MAX_ATTEMPTS and is paused from auto-flushes. */
+  paused?: boolean;
+  /** Epoch ms timestamp before which automatic flushes will skip this mutation. */
+  nextRetryAt?: number;
+}
+
+export interface OutboxMutationInput {
+  path: string;
+  op: OutboxOpKind;
+  data?: Record<string, unknown>;
+  merged?: Record<string, unknown>;
+  updatedAt?: string;
+}
+
+export interface FlushOutboxOptions {
+  /** Also retry mutations paused after exceeding MAX_ATTEMPTS (ignores nextRetryAt). */
+  includePaused?: boolean;
+  /** Ignore nextRetryAt backoff timestamps for non-paused mutations. */
+  forceRetry?: boolean;
+  /** Optional bulk executor. If it throws, flush falls back to per-item `executor`. */
+  executeBatch?: (mutations: OutboxMutation[]) => Promise<void>;
+  /** Optional epoch ms clock override for deterministic tests. */
+  now?: number;
 }
 
 export interface OutboxStatus {
@@ -32,11 +55,21 @@ const STORE_NAME = 'mutations';
 const FALLBACK_LS_KEY = 'stakd_offline_outbox_fallback_v1';
 const MAX_ATTEMPTS = 8;
 
+export const OUTBOX_MAX_ATTEMPTS = MAX_ATTEMPTS;
+
+/**
+ * Exponential backoff delay (capped at 60s) before retrying a failed mutation.
+ */
+export function getOutboxRetryBackoffMs(attemptsBeforeFailure: number): number {
+  return Math.min(60_000, 1_000 * 2 ** Math.max(0, attemptsBeforeFailure));
+}
+
 type StatusListener = (status: OutboxStatus) => void;
 
 let memoryQueue: OutboxMutation[] = [];
 let hydrated = false;
 let flushingPromise: Promise<{flushed: number; remaining: number}> | null = null;
+let dbPromise: Promise<IDBDatabase | null> | null = null;
 let statusState: OutboxStatus = {
   pendingCount: 0,
   syncing: false,
@@ -110,12 +143,24 @@ export function coalesceOutboxQueue(
   }
 
   if (incoming.op === 'delete') {
-    next[idx] = {...incoming, attempts: 0, lastError: undefined};
+    next[idx] = {
+      ...incoming,
+      attempts: 0,
+      lastError: undefined,
+      paused: undefined,
+      nextRetryAt: undefined,
+    };
     return next;
   }
 
   if (incoming.op === 'set') {
-    next[idx] = {...incoming, attempts: 0, lastError: undefined};
+    next[idx] = {
+      ...incoming,
+      attempts: 0,
+      lastError: undefined,
+      paused: undefined,
+      nextRetryAt: undefined,
+    };
     return next;
   }
 
@@ -129,6 +174,8 @@ export function coalesceOutboxQueue(
       updatedAt: incoming.updatedAt,
       attempts: 0,
       lastError: undefined,
+      paused: undefined,
+      nextRetryAt: undefined,
     };
     return next;
   }
@@ -142,6 +189,8 @@ export function coalesceOutboxQueue(
       updatedAt: incoming.updatedAt,
       attempts: 0,
       lastError: undefined,
+      paused: undefined,
+      nextRetryAt: undefined,
     };
     return next;
   }
@@ -153,6 +202,8 @@ export function coalesceOutboxQueue(
     data: incoming.merged ?? incoming.data,
     attempts: 0,
     lastError: undefined,
+    paused: undefined,
+    nextRetryAt: undefined,
   };
   return next;
 }
@@ -211,9 +262,28 @@ export function isRetryableNetworkError(error: unknown): boolean {
   );
 }
 
+function clearCachedDb(target?: Promise<IDBDatabase | null>): void {
+  if (!target || dbPromise === target) {
+    dbPromise = null;
+  }
+}
+
+function isInvalidStateError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as {name?: unknown}).name === 'InvalidStateError'
+  );
+}
+
 function openOutboxDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (dbPromise) return dbPromise;
+
+  let failedSync = false;
+  let current: Promise<IDBDatabase | null>;
+  current = new Promise<IDBDatabase | null>((resolve) => {
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -222,13 +292,41 @@ function openOutboxDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME, {keyPath: 'path'});
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => clearCachedDb(current);
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            // ignore close errors
+          }
+          clearCachedDb(current);
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        failedSync = true;
+        clearCachedDb(current);
+        resolve(null);
+      };
+      req.onblocked = () => {
+        failedSync = true;
+        clearCachedDb(current);
+        resolve(null);
+      };
     } catch {
+      failedSync = true;
       resolve(null);
     }
   });
+
+  if (!failedSync) {
+    dbPromise = current;
+  } else {
+    dbPromise = null;
+  }
+  return current;
 }
 
 function readFallbackLocalStorage(): OutboxMutation[] {
@@ -258,7 +356,8 @@ function writeFallbackLocalStorage(queue: readonly OutboxMutation[]): void {
 
 async function persistQueueToStorage(queue: readonly OutboxMutation[]): Promise<void> {
   writeFallbackLocalStorage(queue);
-  const db = await openOutboxDb();
+  const openPromise = dbPromise ?? openOutboxDb();
+  const db = await openPromise;
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
@@ -268,16 +367,22 @@ async function persistQueueToStorage(queue: readonly OutboxMutation[]): Promise<
       for (const item of queue) {
         store.put(item);
       }
-      tx.oncomplete = () => {
-        db.close();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => {
+        if (isInvalidStateError(tx.error)) clearCachedDb(openPromise);
         resolve();
       };
-      tx.onerror = () => {
-        db.close();
+      tx.onabort = () => {
+        if (isInvalidStateError(tx.error)) clearCachedDb(openPromise);
         resolve();
       };
     } catch {
-      db.close();
+      clearCachedDb(openPromise);
+      try {
+        db.close();
+      } catch {
+        // ignore close errors
+      }
       resolve();
     }
   });
@@ -289,7 +394,8 @@ export async function hydrateOfflineOutbox(): Promise<OutboxMutation[]> {
 
   const existingMemory = [...memoryQueue];
   const fallbackItems = readFallbackLocalStorage();
-  const db = await openOutboxDb();
+  const openPromise = dbPromise ?? openOutboxDb();
+  const db = await openPromise;
   if (!db) {
     let combined: OutboxMutation[] = [];
     for (const item of [...fallbackItems, ...existingMemory]) {
@@ -307,15 +413,19 @@ export async function hydrateOfflineOutbox(): Promise<OutboxMutation[]> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = () => {
-        db.close();
         resolve(Array.isArray(req.result) ? (req.result as OutboxMutation[]) : []);
       };
       req.onerror = () => {
-        db.close();
+        if (isInvalidStateError(req.error)) clearCachedDb(openPromise);
         resolve([]);
       };
     } catch {
-      db.close();
+      clearCachedDb(openPromise);
+      try {
+        db.close();
+      } catch {
+        // ignore close errors
+      }
       resolve([]);
     }
   });
@@ -336,32 +446,70 @@ export function isDeviceOnline(): boolean {
   return navigator.onLine !== false;
 }
 
-export function enqueueOutboxMutation(input: {
-  path: string;
-  op: OutboxOpKind;
-  data?: Record<string, unknown>;
-  merged?: Record<string, unknown>;
-  updatedAt?: string;
-}): OutboxMutation {
+/**
+ * Coalesces a batch of mutations in memory and persists once to storage
+ * (O(1) IndexedDB transaction and O(1) localStorage write).
+ */
+export function enqueueOutboxMutationsBatch(
+  items: readonly OutboxMutationInput[]
+): OutboxMutation[] {
+  if (items.length === 0) return [];
   const now = Date.now();
-  const entry: OutboxMutation = {
-    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
-    path: input.path,
-    op: input.op,
-    data: input.data,
-    merged: input.merged,
-    updatedAt: input.updatedAt ?? new Date(now).toISOString(),
-    createdAt: now,
-    attempts: 0,
-  };
-  memoryQueue = coalesceOutboxQueue(memoryQueue, entry);
+  const nowIso = new Date(now).toISOString();
+  const entries: OutboxMutation[] = [];
+  let nextQueue = memoryQueue;
+
+  for (let i = 0; i < items.length; i += 1) {
+    const input = items[i];
+    const entry: OutboxMutation = {
+      id: `${now}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+      path: input.path,
+      op: input.op,
+      data: input.data,
+      merged: input.merged,
+      updatedAt: input.updatedAt ?? nowIso,
+      createdAt: now,
+      attempts: 0,
+    };
+    entries.push(entry);
+    nextQueue = coalesceOutboxQueue(nextQueue, entry);
+  }
+
+  memoryQueue = nextQueue;
   emitStatus();
   void persistQueueToStorage(memoryQueue);
-  return entry;
+  return entries;
+}
+
+export function enqueueOutboxMutation(input: OutboxMutationInput): OutboxMutation {
+  return enqueueOutboxMutationsBatch([input])[0];
+}
+
+/**
+ * Clears paused/quarantined state and resets retry counters so mutations become
+ * eligible for automatic flushes again. Returns the number of mutations resumed.
+ */
+export function retryPausedOutboxMutations(): number {
+  let resumed = 0;
+  const nextQueue = memoryQueue.map((item) => {
+    if (!item.paused) return item;
+    resumed += 1;
+    const {paused: _paused, nextRetryAt: _nextRetryAt, ...rest} = item;
+    return {
+      ...rest,
+      attempts: 0,
+    };
+  });
+  if (resumed === 0) return 0;
+  memoryQueue = nextQueue;
+  emitStatus();
+  void persistQueueToStorage(memoryQueue);
+  return resumed;
 }
 
 export async function flushOfflineOutbox(
-  executor: (mutation: OutboxMutation) => Promise<void>
+  executor: (mutation: OutboxMutation) => Promise<void>,
+  options?: FlushOutboxOptions
 ): Promise<{flushed: number; remaining: number}> {
   if (flushingPromise) return flushingPromise;
   if (!isDeviceOnline()) {
@@ -374,15 +522,49 @@ export async function flushOfflineOutbox(
       return {flushed: 0, remaining: 0};
     }
 
+    const now = options?.now ?? Date.now();
+    const includePaused = Boolean(options?.includePaused);
+    const forceRetry = Boolean(options?.forceRetry);
+
+    const snapshot = [...memoryQueue];
+    const eligible: OutboxMutation[] = [];
+    const stillPending: OutboxMutation[] = [];
+
+    for (const item of snapshot) {
+      if (item.paused && !includePaused) {
+        stillPending.push(item);
+        continue;
+      }
+      if (!forceRetry && !includePaused && item.nextRetryAt && item.nextRetryAt > now) {
+        stillPending.push(item);
+        continue;
+      }
+      eligible.push(item);
+    }
+
+    if (eligible.length === 0) {
+      return {flushed: 0, remaining: memoryQueue.length};
+    }
+
     statusState = {...statusState, syncing: true, lastError: null};
     emitStatus();
 
-    const snapshot = [...memoryQueue];
     let flushed = 0;
-    const stillPending: OutboxMutation[] = [];
     let latestError: string | null = null;
+    let remainingToProcess = eligible;
 
-    for (const item of snapshot) {
+    if (options?.executeBatch && isDeviceOnline()) {
+      try {
+        await options.executeBatch(eligible);
+        flushed += eligible.length;
+        remainingToProcess = [];
+      } catch {
+        // Fall back to per-item execution so valid mutations succeed and bad items isolate
+        remainingToProcess = eligible;
+      }
+    }
+
+    for (const item of remainingToProcess) {
       if (!isDeviceOnline()) {
         stillPending.push(item);
         continue;
@@ -394,20 +576,40 @@ export async function flushOfflineOutbox(
         const msg =
           error instanceof Error ? error.message : String(error ?? 'Sync failed');
         latestError = msg;
-        if (isRetryableNetworkError(error) && item.attempts + 1 < MAX_ATTEMPTS) {
-          stillPending.push({...item, attempts: item.attempts + 1, lastError: msg});
-        } else if (!isRetryableNetworkError(error)) {
+        const retryable = isRetryableNetworkError(error);
+        const nextAttempts = item.attempts + 1;
+        if (!retryable) {
           // Drop permanent failures so they don't block the queue forever
           console.error('[offlineOutbox] Dropping non-retryable mutation:', item.path, msg);
+        } else if (nextAttempts < MAX_ATTEMPTS) {
+          stillPending.push({
+            ...item,
+            attempts: nextAttempts,
+            lastError: msg,
+            paused: false,
+            nextRetryAt: now + getOutboxRetryBackoffMs(item.attempts),
+          });
         } else {
-          stillPending.push({...item, attempts: item.attempts + 1, lastError: msg});
+          // Never silently drop financial mutations; pause them from auto-flushes instead
+          console.warn(
+            '[offlineOutbox] Pausing retryable mutation after max attempts:',
+            item.path,
+            msg
+          );
+          stillPending.push({
+            ...item,
+            attempts: nextAttempts,
+            lastError: msg,
+            paused: true,
+            nextRetryAt: undefined,
+          });
         }
       }
     }
 
     // Preserve any brand-new mutations enqueued while flushing was in progress
-    const processedPaths = new Set(snapshot.map((m) => m.id));
-    const newlyAdded = memoryQueue.filter((m) => !processedPaths.has(m.id));
+    const processedIds = new Set(snapshot.map((m) => m.id));
+    const newlyAdded = memoryQueue.filter((m) => !processedIds.has(m.id));
     let mergedQueue = [...stillPending];
     for (const extra of newlyAdded) {
       mergedQueue = coalesceOutboxQueue(mergedQueue, extra);
@@ -419,8 +621,11 @@ export async function flushOfflineOutbox(
     statusState = {
       pendingCount: memoryQueue.length,
       syncing: false,
-      lastSyncedAt: flushed > 0 ? Date.now() : statusState.lastSyncedAt,
-      lastError: memoryQueue.length > 0 ? latestError : null,
+      lastSyncedAt: flushed > 0 ? now : statusState.lastSyncedAt,
+      lastError:
+        memoryQueue.length > 0
+          ? (latestError ?? stillPending.find((m) => m.lastError)?.lastError ?? null)
+          : null,
     };
     emitStatus();
 
@@ -436,6 +641,7 @@ export function resetOutboxForTesting(): void {
   memoryQueue = [];
   hydrated = false;
   flushingPromise = null;
+  dbPromise = null;
   statusState = {
     pendingCount: 0,
     syncing: false,
