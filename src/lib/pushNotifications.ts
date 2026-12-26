@@ -299,33 +299,85 @@ function writeLocalDailyReminderPref(pref: ReminderPreference) {
   }
 }
 
+const REMINDER_PREF_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface CachedReminderPrefEntry {
+  pref: ReminderPreference | null;
+  cachedAt: number;
+}
+
+const reminderPrefCache = new Map<string, CachedReminderPrefEntry>();
+const reminderPrefInFlight = new Map<string, Promise<ReminderPreference>>();
+
+export function clearDailyReminderPrefCache(userId?: string): void {
+  if (userId === undefined) {
+    reminderPrefCache.clear();
+    reminderPrefInFlight.clear();
+    return;
+  }
+  const key = userId.trim();
+  if (!key) return;
+  reminderPrefCache.delete(key);
+  reminderPrefInFlight.delete(key);
+}
+
 export async function loadDailyReminderPref(userId?: string): Promise<ReminderPreference> {
   const local = readLocalDailyReminderPref();
   if (!isRealSupabaseUserId(userId) || !isSupabaseConfigured || !supabase) {
     return local;
   }
-  try {
-    const {data, error} = await supabase
-      .from('reminder_preferences')
-      .select('enabled, reminder_hour, reminder_minute, timezone, last_reminded_local_date')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (error || !data) return local;
-    const resolved: ReminderPreference = {
-      enabled: Boolean(data.enabled),
-      reminderHour: normalizeReminderHour(data.reminder_hour),
-      reminderMinute: normalizeReminderMinute(data.reminder_minute),
-      timezone:
-        typeof data.timezone === 'string' && data.timezone.trim()
-          ? data.timezone.trim()
-          : detectBrowserTimezone(),
-      lastRemindedLocalDate: data.last_reminded_local_date ?? null,
-    };
-    writeLocalDailyReminderPref(resolved);
-    return resolved;
-  } catch {
-    return local;
+
+  const cached = reminderPrefCache.get(userId);
+  if (cached && Date.now() - cached.cachedAt < REMINDER_PREF_CACHE_TTL_MS) {
+    return cached.pref ? {...cached.pref} : local;
   }
+
+  const inFlight = reminderPrefInFlight.get(userId);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  let request: Promise<ReminderPreference> | undefined;
+  request = (async (): Promise<ReminderPreference> => {
+    try {
+      const {data, error} = await supabase
+        .from('reminder_preferences')
+        .select('enabled, reminder_hour, reminder_minute, timezone, last_reminded_local_date')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) return local;
+      if (!data) {
+        if (reminderPrefInFlight.get(userId) === request) {
+          reminderPrefCache.set(userId, {pref: null, cachedAt: Date.now()});
+        }
+        return local;
+      }
+      const resolved: ReminderPreference = {
+        enabled: Boolean(data.enabled),
+        reminderHour: normalizeReminderHour(data.reminder_hour),
+        reminderMinute: normalizeReminderMinute(data.reminder_minute),
+        timezone:
+          typeof data.timezone === 'string' && data.timezone.trim()
+            ? data.timezone.trim()
+            : detectBrowserTimezone(),
+        lastRemindedLocalDate: data.last_reminded_local_date ?? null,
+      };
+      writeLocalDailyReminderPref(resolved);
+      if (reminderPrefInFlight.get(userId) === request) {
+        reminderPrefCache.set(userId, {pref: resolved, cachedAt: Date.now()});
+      }
+      return resolved;
+    } catch {
+      return local;
+    } finally {
+      if (reminderPrefInFlight.get(userId) === request) {
+        reminderPrefInFlight.delete(userId);
+      }
+    }
+  })();
+
+  reminderPrefInFlight.set(userId, request);
+  return request;
 }
 
 export async function saveDailyReminderPref(
@@ -356,9 +408,23 @@ export async function saveDailyReminderPref(
       },
       {onConflict: 'user_id'}
     );
-    if (error) return {syncedToServer: false, error: error.message};
+    if (error) {
+      clearDailyReminderPrefCache(userId);
+      return {syncedToServer: false, error: error.message};
+    }
+    const existingLastReminded =
+      pref.lastRemindedLocalDate !== undefined
+        ? pref.lastRemindedLocalDate
+        : reminderPrefCache.get(userId)?.pref?.lastRemindedLocalDate;
+    const cachedPref: ReminderPreference =
+      existingLastReminded !== undefined
+        ? {...normalized, lastRemindedLocalDate: existingLastReminded}
+        : normalized;
+    reminderPrefInFlight.delete(userId);
+    reminderPrefCache.set(userId, {pref: cachedPref, cachedAt: Date.now()});
     return {syncedToServer: true};
   } catch {
+    clearDailyReminderPrefCache(userId);
     return {syncedToServer: false};
   }
 }
