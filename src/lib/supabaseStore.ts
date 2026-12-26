@@ -435,7 +435,96 @@ interface ActiveListener {
 let nextListenerId = 1;
 const activeListeners = new Map<number, ActiveListener>();
 let realtimeChannel: RealtimeChannel | null = null;
+let realtimeChannelKey: string | null = null;
+let realtimeChannelSeq = 0;
 let currentRealtimeUserId: string | null = null;
+
+export interface RealtimePostgresPayload {
+  eventType?: 'INSERT' | 'UPDATE' | 'DELETE' | string;
+  new?: Record<string, unknown> | null;
+  old?: Record<string, unknown> | null;
+}
+
+export interface RealtimeSubscriptionConfig {
+  event: '*';
+  schema: 'public';
+  table: 'user_profiles' | 'user_records' | 'spaces' | 'space_records';
+  filter?: string;
+}
+
+export type RealtimeEventResult = 'suppressed' | 'patched' | 'refresh' | 'ignored';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Extracts the relevant row from a Supabase Realtime `postgres_changes` payload.
+ * On DELETE, `@supabase/supabase-js` v2 sets `payload.new = {}` (truthy!), so
+ * we explicitly read `payload.old` for DELETE and fall back only when the
+ * primary key field is missing.
+ */
+export function extractRealtimeRow(
+  payload: RealtimePostgresPayload,
+  primaryKey: 'uid' | 'owner_id' | 'space_id'
+): Record<string, unknown> | null {
+  const primary = payload.eventType === 'DELETE' ? payload.old : payload.new;
+  const secondary = payload.eventType === 'DELETE' ? payload.new : payload.old;
+  const hasPk = (obj: unknown): obj is Record<string, unknown> =>
+    isPlainObject(obj) && typeof obj[primaryKey] === 'string' && obj[primaryKey].length > 0;
+  if (hasPk(primary)) return primary;
+  if (hasPk(secondary)) return secondary;
+  return null;
+}
+
+export function buildRealtimeSubscriptionConfigs(
+  uid: string | null,
+  spaceIds: Iterable<string>
+): RealtimeSubscriptionConfig[] {
+  const configs: RealtimeSubscriptionConfig[] = [];
+  if (uid) {
+    configs.push({
+      event: '*',
+      schema: 'public',
+      table: 'user_profiles',
+      filter: `uid=eq.${uid}`,
+    });
+    configs.push({
+      event: '*',
+      schema: 'public',
+      table: 'user_records',
+      filter: `owner_id=eq.${uid}`,
+    });
+  }
+  configs.push({
+    event: '*',
+    schema: 'public',
+    table: 'spaces',
+  });
+  const uniqueSpaceIds = Array.from(new Set(spaceIds)).filter(Boolean).sort();
+  for (const spaceId of uniqueSpaceIds) {
+    // Filter shared space records by space_id (never owner_id), otherwise
+    // partner edits and deletes would be missed.
+    configs.push({
+      event: '*',
+      schema: 'public',
+      table: 'space_records',
+      filter: `space_id=eq.${spaceId}`,
+    });
+  }
+  return configs;
+}
+
+function buildRecordFromRealtimeRow(
+  row: Record<string, unknown>,
+  data: Record<string, unknown>
+): Record<string, unknown> {
+  return {
+    ...data,
+    ...(typeof row.created_at === 'string' ? {createdAt: row.created_at} : {}),
+    ...(typeof row.updated_at === 'string' ? {updatedAt: row.updated_at} : {}),
+  };
+}
 
 function markLocalWrite(scopes: Iterable<string>): void {
   const until = Date.now() + ECHO_SUPPRESSION_MS;
@@ -489,63 +578,190 @@ function scheduleRemoteRefresh(scopes: Iterable<string>): void {
   });
 }
 
+export function handleRealtimeUserProfileEvent(
+  payload: RealtimePostgresPayload
+): RealtimeEventResult {
+  const row = extractRealtimeRow(payload, 'uid');
+  const uid = typeof row?.uid === 'string' && row.uid ? row.uid : null;
+  if (!uid) return 'ignored';
+
+  const scopeKey = `user_profiles:${uid}`;
+  if (isEchoSuppressed(scopeKey)) return 'suppressed';
+
+  if (payload.eventType === 'DELETE') {
+    storeCache.docs.delete(`users/${uid}`);
+    scheduleRemoteRefresh([scopeKey]);
+    return 'refresh';
+  }
+
+  if (row && isPlainObject(row.data)) {
+    const merged: Record<string, unknown> = {
+      ...buildRecordFromRealtimeRow(row, row.data),
+      uid,
+    };
+    storeCache.docs.set(`users/${uid}`, merged);
+    emitScopesImmediately([scopeKey]);
+    if (currentRealtimeUserId === uid) scheduleLocalCacheSave(uid);
+    return 'patched';
+  }
+
+  scheduleRemoteRefresh([scopeKey]);
+  return 'refresh';
+}
+
+export function handleRealtimeUserRecordEvent(
+  payload: RealtimePostgresPayload
+): RealtimeEventResult {
+  const row = extractRealtimeRow(payload, 'owner_id');
+  const ownerId = typeof row?.owner_id === 'string' && row.owner_id ? row.owner_id : null;
+  const col = typeof row?.collection === 'string' && row.collection ? row.collection : null;
+  const id = typeof row?.id === 'string' && row.id ? row.id : null;
+
+  if (!ownerId || !col) {
+    scheduleRemoteRefresh(['user_records:*']);
+    return 'refresh';
+  }
+
+  const scopeKey = `user_records:${ownerId}:${col}`;
+  if (isEchoSuppressed(scopeKey)) return 'suppressed';
+
+  if (payload.eventType === 'DELETE') {
+    if (id && storeCache.collections.has(scopeKey)) {
+      applyCacheDelete(storeCache, doc(db, 'users', ownerId, col, id));
+      emitScopesImmediately([scopeKey]);
+      if (currentRealtimeUserId === ownerId) scheduleLocalCacheSave(ownerId);
+      return 'patched';
+    }
+    scheduleRemoteRefresh([scopeKey]);
+    return 'refresh';
+  }
+
+  if (id && row && isPlainObject(row.data) && storeCache.collections.has(scopeKey)) {
+    const record = buildRecordFromRealtimeRow(row, row.data);
+    applyCacheSet(storeCache, doc(db, 'users', ownerId, col, id), record);
+    emitScopesImmediately([scopeKey]);
+    if (currentRealtimeUserId === ownerId) scheduleLocalCacheSave(ownerId);
+    return 'patched';
+  }
+
+  scheduleRemoteRefresh([scopeKey]);
+  return 'refresh';
+}
+
+export function handleRealtimeSpaceRecordEvent(
+  payload: RealtimePostgresPayload
+): RealtimeEventResult {
+  const row = extractRealtimeRow(payload, 'space_id');
+  const spaceId = typeof row?.space_id === 'string' && row.space_id ? row.space_id : null;
+  const col = typeof row?.collection === 'string' && row.collection ? row.collection : null;
+  const id = typeof row?.id === 'string' && row.id ? row.id : null;
+
+  if (!spaceId || !col) {
+    scheduleRemoteRefresh(['space_records:*']);
+    return 'refresh';
+  }
+
+  const scopeKey = `space_records:${spaceId}:${col}`;
+  if (isEchoSuppressed(scopeKey)) return 'suppressed';
+
+  if (payload.eventType === 'DELETE') {
+    if (id && storeCache.collections.has(scopeKey)) {
+      applyCacheDelete(storeCache, doc(db, 'spaces', spaceId, col, id));
+      emitScopesImmediately([scopeKey]);
+      return 'patched';
+    }
+    scheduleRemoteRefresh([scopeKey]);
+    return 'refresh';
+  }
+
+  if (id && row && isPlainObject(row.data) && storeCache.collections.has(scopeKey)) {
+    const record = buildRecordFromRealtimeRow(row, row.data);
+    applyCacheSet(storeCache, doc(db, 'spaces', spaceId, col, id), record);
+    emitScopesImmediately([scopeKey]);
+    return 'patched';
+  }
+
+  scheduleRemoteRefresh([scopeKey]);
+  return 'refresh';
+}
+
+function deriveRealtimeSubscriptionTarget(): {uid: string | null; spaceIds: string[]} {
+  let uid: string | null = currentRealtimeUserId;
+  const spaceIdSet = new Set<string>();
+
+  activeListeners.forEach((listener) => {
+    const parsed =
+      listener.target.kind === 'query'
+        ? listener.target.collectionRef.target
+        : listener.target.target;
+    if (
+      !uid &&
+      (parsed.kind === 'user_profile' ||
+        parsed.kind === 'user_collection' ||
+        parsed.kind === 'user_doc')
+    ) {
+      uid = parsed.uid;
+    } else if (
+      parsed.kind === 'space_collection' ||
+      parsed.kind === 'space_doc_record'
+    ) {
+      spaceIdSet.add(parsed.spaceId);
+    }
+  });
+
+  return {
+    uid,
+    spaceIds: Array.from(spaceIdSet).sort(),
+  };
+}
+
 function ensureRealtimeSubscription(): void {
   if (!supabase || typeof window === 'undefined') return;
   if (activeListeners.size === 0) {
     if (realtimeChannel) {
       void supabase.removeChannel(realtimeChannel);
       realtimeChannel = null;
+      realtimeChannelKey = null;
       currentRealtimeUserId = null;
     }
     return;
   }
 
-  if (realtimeChannel) return;
+  const {uid, spaceIds} = deriveRealtimeSubscriptionTarget();
+  const nextKey = JSON.stringify({uid, spaceIds});
+  if (realtimeChannel && realtimeChannelKey === nextKey) return;
 
-  realtimeChannel = supabase
-    .channel('stakd-live-sync')
-    .on(
-      'postgres_changes',
-      {event: '*', schema: 'public', table: 'user_profiles'},
-      (payload) => {
-        const uid =
-          (payload.new as {uid?: string} | null)?.uid ??
-          (payload.old as {uid?: string} | null)?.uid;
-        if (uid) scheduleRemoteRefresh([`user_profiles:${uid}`]);
-      }
-    )
-    .on(
-      'postgres_changes',
-      {event: '*', schema: 'public', table: 'user_records'},
-      (payload) => {
-        const row = (payload.new || payload.old) as
-          | {owner_id?: string; collection?: string}
-          | null;
-        if (row?.owner_id && row?.collection) {
-          scheduleRemoteRefresh([`user_records:${row.owner_id}:${row.collection}`]);
-        } else {
-          scheduleRemoteRefresh(['user_records:*']);
-        }
-      }
-    )
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'spaces'}, () => {
-      scheduleRemoteRefresh(['spaces']);
-    })
-    .on(
-      'postgres_changes',
-      {event: '*', schema: 'public', table: 'space_records'},
-      (payload) => {
-        const row = (payload.new || payload.old) as
-          | {space_id?: string; collection?: string}
-          | null;
-        if (row?.space_id && row?.collection) {
-          scheduleRemoteRefresh([`space_records:${row.space_id}:${row.collection}`]);
-        } else {
-          scheduleRemoteRefresh(['space_records:*']);
-        }
-      }
-    )
-    .subscribe();
+  if (realtimeChannel) {
+    void supabase.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+    realtimeChannelKey = null;
+  }
+
+  const configs = buildRealtimeSubscriptionConfigs(uid, spaceIds);
+  // Use a unique topic per rebuild because `removeChannel` unsubscribes asynchronously.
+  const channel = supabase.channel(`stakd-live-sync-${++realtimeChannelSeq}`);
+  for (const config of configs) {
+    if (config.table === 'user_profiles') {
+      channel.on('postgres_changes', config, (payload) => {
+        handleRealtimeUserProfileEvent(payload);
+      });
+    } else if (config.table === 'user_records') {
+      channel.on('postgres_changes', config, (payload) => {
+        handleRealtimeUserRecordEvent(payload);
+      });
+    } else if (config.table === 'spaces') {
+      channel.on('postgres_changes', config, () => {
+        scheduleRemoteRefresh(['spaces']);
+      });
+    } else if (config.table === 'space_records') {
+      channel.on('postgres_changes', config, (payload) => {
+        handleRealtimeSpaceRecordEvent(payload);
+      });
+    }
+  }
+
+  realtimeChannelKey = nextKey;
+  realtimeChannel = channel.subscribe();
 }
 
 export function clearLocalWorkspaceCache(storage?: Storage): void {
@@ -585,6 +801,7 @@ export function resetStoreCache(options?: {clearLocalStorage?: boolean}): void {
     void supabase.removeChannel(realtimeChannel);
   }
   realtimeChannel = null;
+  realtimeChannelKey = null;
   currentRealtimeUserId = null;
 }
 
@@ -1126,8 +1343,9 @@ async function persistDeleteDoc(docRef: DocRef): Promise<void> {
   throw new Error(`deleteDoc requires a document reference, got ${docRef.path}`);
 }
 
-async function executeOutboxMutation(mutation: OutboxMutation): Promise<void> {
+export async function executeOutboxMutation(mutation: OutboxMutation): Promise<void> {
   const ref = doc(db, mutation.path);
+  markLocalWrite([scopeKeyForTarget(ref.target)]);
   if (mutation.op === 'set') {
     await persistSetDoc(ref, mutation.data ?? {}, mutation.updatedAt);
   } else if (mutation.op === 'update') {
@@ -1583,7 +1801,11 @@ export function onSnapshot(
     target.kind === 'query' ? target.collectionRef.target : target.target;
   const scopeKey = scopeKeyForTarget(parsedTarget);
 
-  if (parsedTarget.kind === 'user_profile' || parsedTarget.kind === 'user_collection') {
+  if (
+    parsedTarget.kind === 'user_profile' ||
+    parsedTarget.kind === 'user_collection' ||
+    parsedTarget.kind === 'user_doc'
+  ) {
     currentRealtimeUserId = parsedTarget.uid;
   }
 
