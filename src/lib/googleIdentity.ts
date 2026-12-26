@@ -75,22 +75,35 @@ export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
 
   gisLoadPromise = new Promise<GoogleIdentityApi>((resolve, reject) => {
     let settled = false;
+    let activeScript: HTMLScriptElement | null = null;
+    let detachListeners = () => {};
+
+    const cleanup = (removeScript: boolean) => {
+      window.clearTimeout(timeoutId);
+      detachListeners();
+      if (removeScript && !window.google?.accounts?.id) {
+        activeScript?.remove();
+      }
+    };
+
     const timeoutId = window.setTimeout(() => {
       if (settled) return;
       settled = true;
       gisLoadPromise = null;
+      cleanup(true);
       reject(new Error('Google Sign-In timed out.'));
     }, GIS_LOAD_TIMEOUT_MS);
 
     const finish = () => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timeoutId);
       const api = window.google?.accounts?.id;
       if (api) {
+        cleanup(false);
         resolve(api);
       } else {
         gisLoadPromise = null;
+        cleanup(true);
         reject(new Error('Google Sign-In did not initialize.'));
       }
     };
@@ -98,8 +111,8 @@ export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
     const fail = () => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timeoutId);
       gisLoadPromise = null;
+      cleanup(true);
       reject(new Error('Could not load Google Sign-In script.'));
     };
 
@@ -107,21 +120,31 @@ export function loadGoogleIdentityScript(): Promise<GoogleIdentityApi> {
       `script[src="${GIS_SCRIPT_SRC}"]`
     );
     if (scriptEl) {
+      activeScript = scriptEl;
       if (window.google?.accounts?.id) {
         finish();
         return;
       }
       scriptEl.addEventListener('load', finish, {once: true});
       scriptEl.addEventListener('error', fail, {once: true});
+      detachListeners = () => {
+        scriptEl.removeEventListener('load', finish);
+        scriptEl.removeEventListener('error', fail);
+      };
       return;
     }
 
     const script = document.createElement('script');
+    activeScript = script;
     script.src = GIS_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
     script.onload = finish;
     script.onerror = fail;
+    detachListeners = () => {
+      script.onload = null;
+      script.onerror = null;
+    };
     document.head.appendChild(script);
   });
 
