@@ -5,11 +5,17 @@ import {mapSupabaseUser} from './supabase';
 import {
   applyCacheDelete,
   applyCacheSet,
+  buildRealtimeSubscriptionConfigs,
   buildSpacePatchRow,
   collection,
   createOptimisticCache,
   db,
   doc,
+  executeOutboxMutation,
+  extractRealtimeRow,
+  handleRealtimeSpaceRecordEvent,
+  handleRealtimeUserProfileEvent,
+  handleRealtimeUserRecordEvent,
   hydrateStoreFromLocalCache,
   onSnapshot,
   parseStorePath,
@@ -391,3 +397,636 @@ test('scheduleLocalCacheSave reads user_records:${uid}:${col} keys populated by 
     env.restore();
   }
 });
+
+test('extractRealtimeRow handles DELETE with empty truthy payload.new object', () => {
+  const deleted = extractRealtimeRow(
+    {
+      eventType: 'DELETE',
+      new: {},
+      old: {owner_id: 'u1', collection: 'transactions', id: 'tx_1'},
+    },
+    'owner_id'
+  );
+  assert.deepEqual(deleted, {owner_id: 'u1', collection: 'transactions', id: 'tx_1'});
+
+  const inserted = extractRealtimeRow(
+    {
+      eventType: 'INSERT',
+      new: {owner_id: 'u1', collection: 'accounts', id: 'acc_1', data: {name: 'BPI'}},
+      old: {},
+    },
+    'owner_id'
+  );
+  assert.equal(inserted?.collection, 'accounts');
+  assert.equal(inserted?.id, 'acc_1');
+
+  const empty = extractRealtimeRow({eventType: 'DELETE', new: {}, old: {}}, 'owner_id');
+  assert.equal(empty, null);
+});
+
+test('buildRealtimeSubscriptionConfigs applies row-level filters and filters space_records by space_id (never owner_id)', () => {
+  const personalOnly = buildRealtimeSubscriptionConfigs('u_123', []);
+  assert.deepEqual(personalOnly, [
+    {event: '*', schema: 'public', table: 'user_profiles', filter: 'uid=eq.u_123'},
+    {event: '*', schema: 'public', table: 'user_records', filter: 'owner_id=eq.u_123'},
+    {event: '*', schema: 'public', table: 'spaces'},
+  ]);
+
+  const withSpaces = buildRealtimeSubscriptionConfigs('u_123', ['spc_b', 'spc_a', 'spc_b']);
+  assert.deepEqual(withSpaces, [
+    {event: '*', schema: 'public', table: 'user_profiles', filter: 'uid=eq.u_123'},
+    {event: '*', schema: 'public', table: 'user_records', filter: 'owner_id=eq.u_123'},
+    {event: '*', schema: 'public', table: 'spaces'},
+    {event: '*', schema: 'public', table: 'space_records', filter: 'space_id=eq.spc_a'},
+    {event: '*', schema: 'public', table: 'space_records', filter: 'space_id=eq.spc_b'},
+  ]);
+
+  for (const cfg of withSpaces) {
+    if (cfg.table === 'space_records') {
+      assert.match(cfg.filter ?? '', /^space_id=eq\./);
+      assert.equal(cfg.filter?.includes('owner_id'), false);
+    }
+    if (cfg.table === 'spaces') {
+      assert.equal(cfg.filter, undefined);
+    }
+  }
+});
+
+test('DELETE with payload.new={} incrementally deletes only target doc (0 refreshes) and unhydrated DELETE refreshes only that collection', async () => {
+  const uid = 'u_rt_delete';
+  const v1Payload = {
+    v: 1,
+    savedAt: Date.now(),
+    profile: {uid, displayName: 'Alex'},
+    collections: {
+      accounts: {acc_1: {ownerId: uid, name: 'BPI', balance: 5000}},
+      transactions: {
+        tx_1: {ownerId: uid, merchant: 'Coffee', amount: 180},
+        tx_2: {ownerId: uid, merchant: 'Lunch', amount: 350},
+      },
+    },
+  };
+  const env = withMockBrowserEnv(
+    {[`stakd_ws_cache_v1:${uid}`]: JSON.stringify(v1Payload)},
+    {online: true}
+  );
+  const unsubs: Array<() => void> = [];
+  try {
+    resetStoreCache();
+    assert.equal(hydrateStoreFromLocalCache(uid), true);
+
+    let txIds: string[] = [];
+    let txRefreshes = 0;
+    let accRefreshes = 0;
+    let accEmits = 0;
+    let goalsRefreshes = 0;
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/transactions`),
+        (snap) => {
+          txIds = snap.docs.map((d) => d.id).sort();
+        },
+        () => {
+          txRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/accounts`),
+        () => {
+          accEmits += 1;
+        },
+        () => {
+          accRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/goals`),
+        () => {},
+        () => {
+          goalsRefreshes += 1;
+        }
+      )
+    );
+
+    // Let initial unhydrated-workspace mount refreshes settle
+    await new Promise((r) => setTimeout(r, 15));
+    txRefreshes = 0;
+    accRefreshes = 0;
+    accEmits = 0;
+    goalsRefreshes = 0;
+
+    // 1. Hydrated DELETE with payload.new = {} -> 0 SELECTs, only transactions emits
+    const deleteRes = handleRealtimeUserRecordEvent({
+      eventType: 'DELETE',
+      new: {},
+      old: {owner_id: uid, collection: 'transactions', id: 'tx_1'},
+    });
+    assert.equal(deleteRes, 'patched');
+    assert.deepEqual(txIds, ['tx_2']);
+    assert.equal(accEmits, 0);
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(txRefreshes, 0);
+    assert.equal(accRefreshes, 0);
+    assert.equal(goalsRefreshes, 0);
+
+    // 2. Unhydrated DELETE with payload.new = {} -> refreshes ONLY goals (1 SELECT), 0 others
+    const unhydratedRes = handleRealtimeUserRecordEvent({
+      eventType: 'DELETE',
+      new: {},
+      old: {owner_id: uid, collection: 'goals', id: 'g_1'},
+    });
+    assert.equal(unhydratedRes, 'refresh');
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(goalsRefreshes, 1);
+    assert.equal(txRefreshes, 0);
+    assert.equal(accRefreshes, 0);
+  } finally {
+    unsubs.forEach((u) => u());
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('INSERT/UPDATE with complete data patch cache with 0 refreshes; missing TOASTed data falls back to single-scope refresh', async () => {
+  const uid = 'u_rt_patch';
+  const spaceId = 'spc_rt_1';
+  const v1Payload = {
+    v: 1,
+    savedAt: Date.now(),
+    profile: {uid, displayName: 'Alex'},
+    collections: {
+      transactions: {
+        tx_1: {ownerId: uid, merchant: 'Coffee', amount: 180},
+      },
+      accounts: {
+        acc_1: {ownerId: uid, name: 'BPI', balance: 5000},
+      },
+    },
+  };
+  const env = withMockBrowserEnv(
+    {[`stakd_ws_cache_v1:${uid}`]: JSON.stringify(v1Payload)},
+    {online: true}
+  );
+  const unsubs: Array<() => void> = [];
+  try {
+    resetStoreCache();
+    assert.equal(hydrateStoreFromLocalCache(uid), true);
+
+    let profileName = '';
+    let profileRefreshes = 0;
+    let txDocs: Array<{id: string; merchant: string; amount: number}> = [];
+    let txRefreshes = 0;
+    let accRefreshes = 0;
+    let spaceTxDocs: Array<{id: string; merchant: string}> = [];
+    let spaceTxRefreshes = 0;
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'users', uid),
+        (snap) => {
+          if (snap.exists()) profileName = String(snap.data()?.displayName ?? '');
+        },
+        () => {
+          profileRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/transactions`),
+        (snap) => {
+          txDocs = snap.docs
+            .map((d) => ({
+              id: d.id,
+              merchant: String(d.data().merchant),
+              amount: Number(d.data().amount),
+            }))
+            .sort((a, b) => a.id.localeCompare(b.id));
+        },
+        () => {
+          txRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/accounts`),
+        () => {},
+        () => {
+          accRefreshes += 1;
+        }
+      )
+    );
+
+    // Unhydrated space_records INSERT falls back to refresh
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'INSERT',
+        new: {space_id: spaceId, collection: 'transactions', id: 'stx_0', data: {merchant: 'Init'}},
+        old: {},
+      }),
+      'refresh'
+    );
+    await new Promise((r) => setTimeout(r, 40));
+
+    profileRefreshes = 0;
+    txRefreshes = 0;
+    accRefreshes = 0;
+
+    // 1. user_profiles UPDATE with object data -> patched, 0 refreshes
+    assert.equal(
+      handleRealtimeUserProfileEvent({
+        eventType: 'UPDATE',
+        new: {
+          uid,
+          data: {displayName: 'Alex Updated'},
+          updated_at: '2026-12-26T00:00:00.000Z',
+        },
+        old: {uid},
+      }),
+      'patched'
+    );
+    assert.equal(profileName, 'Alex Updated');
+
+    // 2. user_records INSERT with object data -> patched, 0 refreshes
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'INSERT',
+        new: {
+          owner_id: uid,
+          collection: 'transactions',
+          id: 'tx_2',
+          data: {ownerId: uid, merchant: 'Matcha', amount: 220},
+        },
+        old: {},
+      }),
+      'patched'
+    );
+    assert.deepEqual(txDocs, [
+      {id: 'tx_1', merchant: 'Coffee', amount: 180},
+      {id: 'tx_2', merchant: 'Matcha', amount: 220},
+    ]);
+
+    // 3. user_records UPDATE with object data -> patched, 0 refreshes
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'UPDATE',
+        new: {
+          owner_id: uid,
+          collection: 'transactions',
+          id: 'tx_1',
+          data: {ownerId: uid, merchant: 'Espresso', amount: 150},
+        },
+        old: {owner_id: uid, collection: 'transactions', id: 'tx_1'},
+      }),
+      'patched'
+    );
+    assert.equal(txDocs[0].merchant, 'Espresso');
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(profileRefreshes, 0);
+    assert.equal(txRefreshes, 0);
+    assert.equal(accRefreshes, 0);
+
+    // 4. UPDATE missing TOASTed data -> preserves cached value, refreshes ONLY transactions
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'UPDATE',
+        new: {
+          owner_id: uid,
+          collection: 'transactions',
+          id: 'tx_1',
+        },
+        old: {owner_id: uid, collection: 'transactions', id: 'tx_1'},
+      }),
+      'refresh'
+    );
+    assert.equal(txDocs[0].merchant, 'Espresso');
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(txRefreshes, 1);
+    assert.equal(accRefreshes, 0);
+    assert.equal(profileRefreshes, 0);
+
+    // 5. Space listener fallback refresh on missing TOASTed data
+    unsubs.push(
+      onSnapshot(
+        collection(db, `spaces/${spaceId}/transactions`),
+        (snap) => {
+          spaceTxDocs = snap.docs.map((d) => ({
+            id: d.id,
+            merchant: String(d.data().merchant),
+          }));
+        },
+        () => {
+          spaceTxRefreshes += 1;
+        }
+      )
+    );
+    await new Promise((r) => setTimeout(r, 15));
+    spaceTxRefreshes = 0;
+
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'UPDATE',
+        new: {space_id: spaceId, collection: 'transactions', id: 'stx_1'},
+        old: {space_id: spaceId, collection: 'transactions', id: 'stx_1'},
+      }),
+      'refresh'
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(spaceTxRefreshes, 1);
+    assert.deepEqual(spaceTxDocs, []);
+  } finally {
+    unsubs.forEach((u) => u());
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('executeOutboxMutation suppresses Realtime echo for target scope via markLocalWrite', async () => {
+  const uid = 'u_rt_echo';
+  const v1Payload = {
+    v: 1,
+    savedAt: Date.now(),
+    profile: {uid, displayName: 'Alex'},
+    collections: {
+      transactions: {tx_1: {ownerId: uid, merchant: 'Coffee', amount: 180}},
+      accounts: {acc_1: {ownerId: uid, name: 'BPI', balance: 5000}},
+    },
+  };
+  const env = withMockBrowserEnv(
+    {[`stakd_ws_cache_v1:${uid}`]: JSON.stringify(v1Payload)},
+    {online: true}
+  );
+  const unsubs: Array<() => void> = [];
+  try {
+    resetStoreCache();
+    assert.equal(hydrateStoreFromLocalCache(uid), true);
+
+    let txEmits = 0;
+    let txRefreshes = 0;
+    unsubs.push(
+      onSnapshot(
+        collection(db, `users/${uid}/transactions`),
+        () => {
+          txEmits += 1;
+        },
+        () => {
+          txRefreshes += 1;
+        }
+      )
+    );
+
+    await new Promise((r) => setTimeout(r, 15));
+    txEmits = 0;
+    txRefreshes = 0;
+
+    // executeOutboxMutation marks local write BEFORE persistSetDoc calls requireClient()
+    await assert.rejects(
+      executeOutboxMutation({
+        id: 'mut_1',
+        path: `users/${uid}/transactions/tx_1`,
+        op: 'update',
+        data: {merchant: 'Tea'},
+        merged: {ownerId: uid, merchant: 'Tea', amount: 180},
+        updatedAt: '2026-12-26T00:00:00.000Z',
+        attempts: 0,
+        createdAt: Date.now(),
+      }),
+      /Supabase is not configured/
+    );
+
+    // Incoming echo for the flushed transactions scope is suppressed (0 emits, 0 refreshes)
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'UPDATE',
+        new: {
+          owner_id: uid,
+          collection: 'transactions',
+          id: 'tx_1',
+          data: {ownerId: uid, merchant: 'Tea', amount: 180},
+        },
+        old: {owner_id: uid, collection: 'transactions', id: 'tx_1'},
+      }),
+      'suppressed'
+    );
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'DELETE',
+        new: {},
+        old: {owner_id: uid, collection: 'transactions', id: 'tx_1'},
+      }),
+      'suppressed'
+    );
+
+    // Unrelated collection is NOT suppressed
+    assert.equal(
+      handleRealtimeUserRecordEvent({
+        eventType: 'UPDATE',
+        new: {
+          owner_id: uid,
+          collection: 'accounts',
+          id: 'acc_1',
+          data: {ownerId: uid, name: 'Maya', balance: 6000},
+        },
+        old: {owner_id: uid, collection: 'accounts', id: 'acc_1'},
+      }),
+      'patched'
+    );
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(txEmits, 0);
+    assert.equal(txRefreshes, 0);
+
+    // Also verify space_records echo suppression
+    await assert.rejects(
+      executeOutboxMutation({
+        id: 'mut_2',
+        path: 'spaces/spc_echo/goals/g_1',
+        op: 'delete',
+        updatedAt: '2026-12-26T00:00:00.000Z',
+        attempts: 0,
+        createdAt: Date.now(),
+      }),
+      /Supabase is not configured/
+    );
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'DELETE',
+        new: {},
+        old: {space_id: 'spc_echo', collection: 'goals', id: 'g_1'},
+      }),
+      'suppressed'
+    );
+  } finally {
+    unsubs.forEach((u) => u());
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('hydrated space_records INSERT/UPDATE/DELETE patch cache with 0 refreshes and never fan out to other space collections', async () => {
+  const spaceId = 'spc_rt_hydrated';
+  const env = withMockBrowserEnv({}, {online: false});
+  const realDateNow = Date.now;
+  const unsubs: Array<() => void> = [];
+  try {
+    resetStoreCache();
+
+    // Seed space_records cache offline (sets echo suppression for 2.5s)
+    await setDoc(doc(db, 'spaces', spaceId, 'transactions', 'stx_1'), {
+      ownerId: 'u_partner',
+      merchant: 'Groceries',
+      amount: 900,
+    });
+    await setDoc(doc(db, 'spaces', spaceId, 'accounts', 'sacc_1'), {
+      ownerId: 'u_me',
+      name: 'Joint',
+      balance: 20000,
+    });
+
+    // Advance past the 2.5s local echo suppression window
+    Date.now = () => realDateNow() + 3000;
+
+    let txDocs: Array<{id: string; merchant: string}> = [];
+    let txRefreshes = 0;
+    let accEmits = 0;
+    let accRefreshes = 0;
+    let recRefreshes = 0;
+    let goalRefreshes = 0;
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, `spaces/${spaceId}/transactions`),
+        (snap) => {
+          txDocs = snap.docs
+            .map((d) => ({id: d.id, merchant: String(d.data().merchant)}))
+            .sort((a, b) => a.id.localeCompare(b.id));
+        },
+        () => {
+          txRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `spaces/${spaceId}/accounts`),
+        () => {
+          accEmits += 1;
+        },
+        () => {
+          accRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `spaces/${spaceId}/recurringItems`),
+        () => {},
+        () => {
+          recRefreshes += 1;
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, `spaces/${spaceId}/goals`),
+        () => {},
+        () => {
+          goalRefreshes += 1;
+        }
+      )
+    );
+
+    await new Promise((r) => setTimeout(r, 15));
+    txRefreshes = 0;
+    accEmits = 0;
+    accRefreshes = 0;
+    recRefreshes = 0;
+    goalRefreshes = 0;
+
+    // Partner INSERT -> patched incrementally, 0 refreshes, 0 emits on other space collections
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'INSERT',
+        new: {
+          space_id: spaceId,
+          collection: 'transactions',
+          id: 'stx_2',
+          owner_id: 'u_partner',
+          data: {ownerId: 'u_partner', merchant: 'Utilities', amount: 1200},
+        },
+        old: {},
+      }),
+      'patched'
+    );
+    assert.deepEqual(txDocs, [
+      {id: 'stx_1', merchant: 'Groceries'},
+      {id: 'stx_2', merchant: 'Utilities'},
+    ]);
+
+    // Partner UPDATE -> patched incrementally, 0 refreshes
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'UPDATE',
+        new: {
+          space_id: spaceId,
+          collection: 'transactions',
+          id: 'stx_1',
+          owner_id: 'u_partner',
+          data: {ownerId: 'u_partner', merchant: 'Market', amount: 950},
+        },
+        old: {space_id: spaceId, collection: 'transactions', id: 'stx_1'},
+      }),
+      'patched'
+    );
+    assert.equal(txDocs[0].merchant, 'Market');
+
+    // Partner DELETE with payload.new = {} -> patched incrementally, 0 refreshes
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'DELETE',
+        new: {},
+        old: {space_id: spaceId, collection: 'transactions', id: 'stx_2'},
+      }),
+      'patched'
+    );
+    assert.deepEqual(txDocs, [{id: 'stx_1', merchant: 'Market'}]);
+    assert.equal(accEmits, 0);
+
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(txRefreshes, 0);
+    assert.equal(accRefreshes, 0);
+    assert.equal(recRefreshes, 0);
+    assert.equal(goalRefreshes, 0);
+
+    // Unhydrated space collection DELETE with payload.new = {} -> refreshes ONLY goals (1, not 4)
+    assert.equal(
+      handleRealtimeSpaceRecordEvent({
+        eventType: 'DELETE',
+        new: {},
+        old: {space_id: spaceId, collection: 'goals', id: 'sg_1'},
+      }),
+      'refresh'
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(goalRefreshes, 1);
+    assert.equal(txRefreshes, 0);
+    assert.equal(accRefreshes, 0);
+    assert.equal(recRefreshes, 0);
+  } finally {
+    Date.now = realDateNow;
+    unsubs.forEach((u) => u());
+    resetStoreCache();
+    env.restore();
+  }
+});
+
