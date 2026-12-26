@@ -2,33 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {User} from '@supabase/supabase-js';
 import {mapSupabaseUser} from './supabase';
+import {resetOutboxForTesting} from './offlineOutbox';
 import {
   applyCacheDelete,
   applyCacheSet,
   buildRealtimeSubscriptionConfigs,
   buildSpacePatchRow,
+  chunkArray,
   collection,
   createOptimisticCache,
   db,
+  DELETE_IN_CHUNK_SIZE,
   doc,
   executeOutboxMutation,
   extractRealtimeRow,
+  fetchAllRowsPaged,
+  getDocs,
   handleRealtimeSpaceRecordEvent,
   handleRealtimeUserProfileEvent,
   handleRealtimeUserRecordEvent,
   hydrateStoreFromLocalCache,
+  hydrateUserWorkspace,
+  manageSpaceInviteRpc,
   onSnapshot,
   parseStorePath,
+  POSTGREST_PAGE_SIZE,
   query,
   resetStoreCache,
   rollbackCacheMutation,
   scopeKeyForTarget,
   serverTimestamp,
   setDoc,
+  setSupabaseClientForTesting,
   spaceDocToRow,
   spaceRowToDoc,
   stripServerTimestamps,
   where,
+  writeBatch,
 } from './supabaseStore';
 
 test('parseStorePath maps personal profiles, personal collections, spaces, and shared collections', () => {
@@ -1029,4 +1039,437 @@ test('hydrated space_records INSERT/UPDATE/DELETE patch cache with 0 refreshes a
     env.restore();
   }
 });
+
+test('fetchAllRowsPaged, hydrateUserWorkspace, and getDocs paginate past 1,000 rows with deterministic ordering', async () => {
+  const uid = 'u_paged';
+  const spaceId = 'spc_paged';
+  const totalRows = 1250;
+
+  assert.equal(POSTGREST_PAGE_SIZE, 1000);
+  assert.equal(DELETE_IN_CHUNK_SIZE, 100);
+  assert.deepEqual(chunkArray([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunkArray([], 100), []);
+
+  const allUserRows = Array.from({length: totalRows}, (_, i) => ({
+    collection: 'transactions',
+    id: `tx_${String(i).padStart(4, '0')}`,
+    data: {ownerId: uid, amount: i + 1},
+    created_at: '2026-12-26T00:00:00.000Z',
+    updated_at: '2026-12-26T00:00:00.000Z',
+  }));
+  const smallSpaceRows = Array.from({length: 50}, (_, i) => ({
+    collection: 'transactions',
+    id: `stx_${String(i).padStart(4, '0')}`,
+    data: {ownerId: uid, amount: i + 1},
+    created_at: '2026-12-26T00:00:00.000Z',
+    updated_at: '2026-12-26T00:00:00.000Z',
+  }));
+
+  const calls: Array<{
+    table: string;
+    orders: Array<[string, boolean]>;
+    range: [number, number] | null;
+  }> = [];
+
+  const mockClient = {
+    from(table: string) {
+      const record = {
+        table,
+        orders: [] as Array<[string, boolean]>,
+        range: null as [number, number] | null,
+      };
+      calls.push(record);
+      const builder = {
+        select() {
+          return builder;
+        },
+        eq() {
+          return builder;
+        },
+        contains() {
+          return builder;
+        },
+        order(col: string, opts?: {ascending?: boolean}) {
+          record.orders.push([col, opts?.ascending !== false]);
+          return builder;
+        },
+        maybeSingle: async () => ({
+          data: table === 'user_profiles' ? {uid, data: {displayName: 'Power User'}} : null,
+          error: null,
+        }),
+        range: async (from: number, to: number) => {
+          record.range = [from, to];
+          if (table === 'user_records') {
+            return {data: allUserRows.slice(from, to + 1), error: null};
+          }
+          if (table === 'space_records') {
+            return {data: smallSpaceRows.slice(from, to + 1), error: null};
+          }
+          return {data: [], error: null};
+        },
+        then(onFulfilled: (v: {data: unknown[]; error: null}) => unknown) {
+          return Promise.resolve({data: [], error: null}).then(onFulfilled);
+        },
+      };
+      return builder;
+    },
+  };
+
+  const env = withMockBrowserEnv({}, {online: true});
+  try {
+    resetStoreCache();
+    setSupabaseClientForTesting(mockClient as never);
+
+    // 1. hydrateUserWorkspace loads all 1,250 user_records across 2 pages & 50 space_records in 1 page
+    await hydrateUserWorkspace(uid, spaceId);
+
+    const userHydrateCalls = calls.filter((c) => c.table === 'user_records');
+    assert.equal(userHydrateCalls.length, 2);
+    assert.deepEqual(userHydrateCalls[0].orders, [
+      ['collection', true],
+      ['id', true],
+    ]);
+    assert.deepEqual(userHydrateCalls[0].range, [0, 999]);
+    assert.deepEqual(userHydrateCalls[1].range, [1000, 1999]);
+
+    const spaceHydrateCalls = calls.filter((c) => c.table === 'space_records');
+    assert.equal(spaceHydrateCalls.length, 1);
+    assert.deepEqual(spaceHydrateCalls[0].orders, [
+      ['collection', true],
+      ['id', true],
+    ]);
+
+    let hydratedCount = 0;
+    const unsub = onSnapshot(collection(db, `users/${uid}/transactions`), (snap) => {
+      hydratedCount = snap.docs.length;
+    });
+    unsub();
+    assert.equal(hydratedCount, totalRows);
+
+    // 2. getDocs paginates user_collection across 2 pages with deterministic .order('id', asc)
+    calls.length = 0;
+    const userSnap = await getDocs(collection(db, `users/${uid}/transactions`));
+    assert.equal(userSnap.docs.length, totalRows);
+    const getDocsUserCalls = calls.filter((c) => c.table === 'user_records');
+    assert.equal(getDocsUserCalls.length, 2);
+    assert.deepEqual(getDocsUserCalls[0].orders, [['id', true]]);
+    assert.deepEqual(getDocsUserCalls[0].range, [0, 999]);
+    assert.deepEqual(getDocsUserCalls[1].range, [1000, 1999]);
+
+    // 2b. getDocs on <1,000-row space_collection takes 1 request with deterministic .order('id', asc)
+    calls.length = 0;
+    const spaceSnap = await getDocs(collection(db, `spaces/${spaceId}/transactions`));
+    assert.equal(spaceSnap.docs.length, 50);
+    const getDocsSpaceCalls = calls.filter((c) => c.table === 'space_records');
+    assert.equal(getDocsSpaceCalls.length, 1);
+    assert.deepEqual(getDocsSpaceCalls[0].orders, [['id', true]]);
+    assert.deepEqual(getDocsSpaceCalls[0].range, [0, 999]);
+
+    // 3. fetchAllRowsPaged aborts cleanly without returning partial rows on error
+    const errRes = await fetchAllRowsPaged(async (from) => {
+      if (from === 0) return {data: [{id: '1'}, {id: '2'}], error: null};
+      return {data: null, error: {message: 'network failure'}};
+    }, 2);
+    assert.equal(errRes.data.length, 0);
+    assert.deepEqual(errRes.error, {message: 'network failure'});
+  } finally {
+    setSupabaseClientForTesting(null);
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('writeBatch.commit batches space_doc_record deletes, chunks >100 IDs, deduplicates same-PK upserts, and runs profileRemaining concurrently', async () => {
+  const uid = 'u_batch';
+  const spaceId = 'spc_batch';
+
+  const userUpserts: Array<Array<Record<string, unknown>>> = [];
+  const spaceUpserts: Array<Array<Record<string, unknown>>> = [];
+  const userDeletes: Array<{eqs: Record<string, unknown>; ids: string[]}> = [];
+  const spaceDeletes: Array<{eqs: Record<string, unknown>; ids: string[]}> = [];
+
+  let releaseUserUpsert!: () => void;
+  const userUpsertGate = new Promise<void>((resolve) => {
+    releaseUserUpsert = resolve;
+  });
+  let profileStartedBeforeUserResolved = false;
+  let userResolved = false;
+
+  const mockClient = {
+    auth: {
+      getSession: async () => ({data: {session: {user: {id: uid}}}}),
+    },
+    from(table: string) {
+      return {
+        select() {
+          const selBuilder = {
+            eq() {
+              return selBuilder;
+            },
+            maybeSingle: async () => ({data: null, error: null}),
+          };
+          return selBuilder;
+        },
+        upsert: async (rows: unknown) => {
+          if (table === 'user_records') {
+            userUpserts.push(rows as Array<Record<string, unknown>>);
+            await userUpsertGate;
+            userResolved = true;
+          } else if (table === 'space_records') {
+            spaceUpserts.push(rows as Array<Record<string, unknown>>);
+          } else if (table === 'user_profiles') {
+            if (!userResolved) {
+              profileStartedBeforeUserResolved = true;
+            }
+            // Unblock user_records once profile write has started concurrently!
+            releaseUserUpsert();
+          }
+          return {error: null};
+        },
+        delete() {
+          const eqs: Record<string, unknown> = {};
+          const delBuilder = {
+            eq(col: string, val: unknown) {
+              eqs[col] = val;
+              return delBuilder;
+            },
+            in: async (_col: string, ids: string[]) => {
+              if (table === 'user_records') {
+                userDeletes.push({eqs, ids});
+              } else if (table === 'space_records') {
+                spaceDeletes.push({eqs, ids});
+              }
+              return {error: null};
+            },
+          };
+          return delBuilder;
+        },
+      };
+    },
+  };
+
+  const env = withMockBrowserEnv({}, {online: true});
+  try {
+    resetStoreCache();
+    setSupabaseClientForTesting(mockClient as never);
+
+    const batch = writeBatch(db);
+
+    // Duplicate PK upserts: set + update on tx_same -> single row with final merged payload
+    batch.set(doc(db, `users/${uid}/transactions/tx_same`), {amount: 100, note: 'init'});
+    batch.update(doc(db, `users/${uid}/transactions/tx_same`), {amount: 250});
+
+    // Upsert then delete same PK -> only delete runs (no upsert+delete race)
+    batch.set(doc(db, `users/${uid}/transactions/tx_gone`), {amount: 50});
+    batch.delete(doc(db, `users/${uid}/transactions/tx_gone`));
+
+    // Delete then set same PK -> only upsert runs
+    batch.delete(doc(db, `users/${uid}/transactions/tx_reborn`));
+    batch.set(doc(db, `users/${uid}/transactions/tx_reborn`), {amount: 75});
+
+    // 5 shared space_doc_record deletes in same (spaceId, col) -> 1 batched .in() query
+    for (let i = 0; i < 5; i += 1) {
+      batch.delete(doc(db, `spaces/${spaceId}/transactions/stx_${i}`));
+    }
+
+    // 250 user_doc deletes -> 3 chunked .in() queries (100, 100, 50)
+    for (let i = 0; i < 250; i += 1) {
+      batch.delete(doc(db, `users/${uid}/pockets/pk_${i}`));
+    }
+
+    // Mixed user_profile op -> runs concurrently with user_records upsert
+    batch.set(doc(db, `users/${uid}`), {displayName: 'Alex'});
+
+    await batch.commit();
+
+    assert.equal(profileStartedBeforeUserResolved, true);
+
+    assert.equal(userUpserts.length, 1);
+    const upsertedById = new Map(userUpserts[0].map((r) => [String(r.id), r]));
+    assert.deepEqual(Array.from(upsertedById.keys()).sort(), ['tx_reborn', 'tx_same']);
+    assert.equal((upsertedById.get('tx_same')?.data as {amount: number; note: string}).amount, 250);
+    assert.equal((upsertedById.get('tx_same')?.data as {amount: number; note: string}).note, 'init');
+
+    assert.equal(spaceUpserts.length, 0);
+    assert.equal(spaceDeletes.length, 1);
+    assert.deepEqual(spaceDeletes[0].eqs, {space_id: spaceId, collection: 'transactions'});
+    assert.deepEqual(spaceDeletes[0].ids, ['stx_0', 'stx_1', 'stx_2', 'stx_3', 'stx_4']);
+
+    const pocketChunks = userDeletes
+      .filter((d) => d.eqs.collection === 'pockets')
+      .map((d) => d.ids.length)
+      .sort((a, b) => b - a);
+    assert.deepEqual(pocketChunks, [100, 100, 50]);
+
+    const txDeletes = userDeletes.filter((d) => d.eqs.collection === 'transactions');
+    assert.equal(txDeletes.length, 1);
+    assert.deepEqual(txDeletes[0].ids, ['tx_gone']);
+  } finally {
+    setSupabaseClientForTesting(null);
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('manageSpaceInviteRpc patches cached space with 0 SELECT refetches and falls back to 1 refresh when uncached', async () => {
+  const spaceId = 'spc_invite_patch';
+  let selectCalls = 0;
+
+  const mockClient = {
+    rpc: async (name: string) => {
+      assert.equal(name, 'manage_space_invite');
+      return {
+        data: {
+          ok: true,
+          inviteCode: 'NEW999',
+          inviteExpiresAt: '2027-01-01T00:00:00.000Z',
+          inviteRevoked: false,
+        },
+        error: null,
+      };
+    },
+    from(table: string) {
+      return {
+        select() {
+          selectCalls += 1;
+          const builder = {
+            contains() {
+              return builder;
+            },
+            then(onFulfilled: (v: {data: unknown[]; error: null}) => unknown) {
+              return Promise.resolve({
+                data:
+                  table === 'spaces'
+                    ? [
+                        {
+                          id: spaceId,
+                          name: 'Home',
+                          created_by: 'u1',
+                          member_ids: ['u1'],
+                          invite_code: 'OLD111',
+                          status: 'active',
+                        },
+                      ]
+                    : [],
+                error: null,
+              }).then(onFulfilled);
+            },
+          };
+          return builder;
+        },
+      };
+    },
+  };
+
+  const env = withMockBrowserEnv({}, {online: true});
+  const unsubs: Array<() => void> = [];
+  try {
+    resetStoreCache();
+    setSupabaseClientForTesting(mockClient as never);
+
+    // 1. Cached path: populate spaces cache via hydrateUserWorkspace, then call manageSpaceInviteRpc
+    const wsPayload = {
+      v: 1,
+      savedAt: Date.now(),
+      profile: {uid: 'u1', displayName: 'Alex'},
+      collections: {},
+      spaces: {
+        [spaceId]: {
+          name: 'Home',
+          createdBy: 'u1',
+          memberIds: ['u1'],
+          inviteCode: 'OLD111',
+          inviteRevoked: true,
+          status: 'active',
+        },
+      },
+    };
+    window.localStorage.setItem('stakd_ws_cache_v1:u1', JSON.stringify(wsPayload));
+    assert.equal(hydrateStoreFromLocalCache('u1'), true);
+
+    let latestInviteCode = '';
+    let latestRevoked: boolean | undefined;
+    unsubs.push(
+      onSnapshot(collection(db, 'spaces'), (snap) => {
+        const hit = snap.docs.find((d) => d.id === spaceId);
+        if (hit) {
+          latestInviteCode = String(hit.data().inviteCode);
+          latestRevoked = Boolean(hit.data().inviteRevoked);
+        }
+      })
+    );
+
+    await new Promise((r) => setTimeout(r, 15));
+    selectCalls = 0;
+
+    const res = await manageSpaceInviteRpc({
+      spaceId,
+      action: 'regenerate',
+      newCode: 'NEW999',
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    });
+    assert.equal(res.ok, true);
+    assert.equal(latestInviteCode, 'NEW999');
+    assert.equal(latestRevoked, false);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(selectCalls, 0);
+
+    // 2. Uncached path: clear cache and verify exactly 1 fallback SELECT refresh
+    unsubs.splice(0).forEach((u) => u());
+    resetStoreCache();
+    unsubs.push(onSnapshot(collection(db, 'spaces'), () => {}));
+    await new Promise((r) => setTimeout(r, 15));
+    resetStoreCache();
+    selectCalls = 0;
+
+    const uncachedRes = await manageSpaceInviteRpc({
+      spaceId: 'spc_missing',
+      action: 'regenerate',
+      newCode: 'NEW999',
+    });
+    assert.equal(uncachedRes.ok, true);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(selectCalls, 1);
+  } finally {
+    unsubs.forEach((u) => u());
+    setSupabaseClientForTesting(null);
+    resetStoreCache();
+    env.restore();
+  }
+});
+
+test('offline writeBatch.commit calls enqueueOutboxMutationsBatch once (1 localStorage write for 20 ops)', async () => {
+  const uid = 'u_offline_batch';
+  let fallbackWrites = 0;
+  const env = withMockBrowserEnv({}, {online: false});
+  const origSetItem = window.localStorage.setItem.bind(window.localStorage);
+  window.localStorage.setItem = (key: string, value: string) => {
+    if (key === 'stakd_offline_outbox_fallback_v1') {
+      fallbackWrites += 1;
+    }
+    origSetItem(key, value);
+  };
+
+  try {
+    resetStoreCache();
+    resetOutboxForTesting();
+
+    const batch = writeBatch(db);
+    for (let i = 0; i < 20; i += 1) {
+      batch.set(doc(db, `users/${uid}/transactions/tx_${i}`), {amount: i + 1});
+    }
+    await batch.commit();
+
+    assert.equal(fallbackWrites, 1);
+    const saved = JSON.parse(
+      window.localStorage.getItem('stakd_offline_outbox_fallback_v1') ?? '[]'
+    ) as Array<{path: string}>;
+    assert.equal(saved.length, 20);
+  } finally {
+    resetOutboxForTesting();
+    resetStoreCache();
+    env.restore();
+  }
+});
+
 

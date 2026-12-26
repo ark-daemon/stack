@@ -2,6 +2,7 @@ import type {RealtimeChannel} from '@supabase/supabase-js';
 import {createDebouncedStorageWriter} from './debouncedStorage';
 import {
   enqueueOutboxMutation,
+  enqueueOutboxMutationsBatch,
   flushOfflineOutbox,
   hydrateOfflineOutbox,
   isDeviceOnline,
@@ -246,11 +247,63 @@ function matchesFilters(
   return true;
 }
 
+let supabaseClientOverride: typeof supabase = null;
+
+function getClient() {
+  return supabaseClientOverride ?? supabase;
+}
+
+export function setSupabaseClientForTesting(client: typeof supabase): void {
+  supabaseClientOverride = client;
+}
+
 function requireClient() {
-  if (!supabase) {
+  const client = getClient();
+  if (!client) {
     throw new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
   }
-  return supabase;
+  return client;
+}
+
+export const POSTGREST_PAGE_SIZE = 1000;
+export const DELETE_IN_CHUNK_SIZE = 100;
+
+export function chunkArray<T>(items: readonly T[], size: number = DELETE_IN_CHUNK_SIZE): T[][] {
+  if (items.length === 0) return [];
+  const step = Math.max(1, size);
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += step) {
+    chunks.push(items.slice(i, i + step));
+  }
+  return chunks;
+}
+
+export async function fetchAllRowsPaged<TRow>(
+  buildQuery: (
+    from: number,
+    to: number
+  ) => PromiseLike<{
+    data: TRow[] | null;
+    error: unknown;
+  }>,
+  pageSize: number = POSTGREST_PAGE_SIZE
+): Promise<{data: TRow[]; error: unknown}> {
+  const rows: TRow[] = [];
+  let from = 0;
+
+  while (true) {
+    const to = from + pageSize - 1;
+    const res = await buildQuery(from, to);
+    if (res.error) {
+      return {data: [], error: res.error};
+    }
+    const page = Array.isArray(res.data) ? res.data : [];
+    rows.push(...page);
+    if (page.length < pageSize) {
+      return {data: rows, error: null};
+    }
+    from += pageSize;
+  }
 }
 
 export function scopeKeyForTarget(target: ParsedStoreTarget): string {
@@ -882,8 +935,8 @@ export async function hydrateUserWorkspace(
   uid: string,
   cachedSpaceId?: string
 ): Promise<Record<string, unknown> | null> {
-  if (!supabase || !uid) return null;
-  const client = supabase;
+  const client = getClient();
+  if (!client || !uid) return null;
   const spaceToPrefetch = cachedSpaceId && cachedSpaceId !== 'mine' ? cachedSpaceId : '';
 
   hydratingWorkspaceUids.add(uid);
@@ -894,19 +947,31 @@ export async function hydrateUserWorkspace(
         .select('uid, data, created_at, updated_at')
         .eq('uid', uid)
         .maybeSingle(),
-      client
-        .from('user_records')
-        .select('collection, id, data')
-        .eq('owner_id', uid),
+      fetchAllRowsPaged<{collection: string; id: string; data: Record<string, unknown>}>(
+        (from, to) =>
+          client
+            .from('user_records')
+            .select('collection, id, data')
+            .eq('owner_id', uid)
+            .order('collection', {ascending: true})
+            .order('id', {ascending: true})
+            .range(from, to)
+      ),
       client
         .from('spaces')
         .select('*')
         .contains('member_ids', [uid]),
       spaceToPrefetch
-        ? client
-            .from('space_records')
-            .select('collection, id, data')
-            .eq('space_id', spaceToPrefetch)
+        ? fetchAllRowsPaged<{collection: string; id: string; data: Record<string, unknown>}>(
+            (from, to) =>
+              client
+                .from('space_records')
+                .select('collection, id, data')
+                .eq('space_id', spaceToPrefetch)
+                .order('collection', {ascending: true})
+                .order('id', {ascending: true})
+                .range(from, to)
+          )
         : Promise.resolve({data: null, error: null}),
     ]);
 
@@ -1090,16 +1155,25 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
   const scopeKey = scopeKeyForTarget(target);
 
   if (target.kind === 'user_collection') {
-    const {data, error} = await client
-      .from('user_records')
-      .select('id, data, created_at, updated_at')
-      .eq('owner_id', target.uid)
-      .eq('collection', target.col);
+    const {data, error} = await fetchAllRowsPaged<{
+      id: string;
+      data: Record<string, unknown> | null;
+      created_at?: string;
+      updated_at?: string;
+    }>((from, to) =>
+      client
+        .from('user_records')
+        .select('id, data, created_at, updated_at')
+        .eq('owner_id', target.uid)
+        .eq('collection', target.col)
+        .order('id', {ascending: true})
+        .range(from, to)
+    );
     if (error) throw error;
 
     const colMap = new Map<string, Record<string, unknown>>();
     const docs: QueryDocSnapshot[] = [];
-    for (const row of data ?? []) {
+    for (const row of data) {
       const record = {
         ...((row.data as Record<string, unknown>) ?? {}),
         createdAt: row.created_at,
@@ -1143,16 +1217,25 @@ export async function getDocs(targetOrQuery: CollectionRef | QueryRef): Promise<
   }
 
   if (target.kind === 'space_collection') {
-    const {data, error} = await client
-      .from('space_records')
-      .select('id, data, created_at, updated_at')
-      .eq('space_id', target.spaceId)
-      .eq('collection', target.col);
+    const {data, error} = await fetchAllRowsPaged<{
+      id: string;
+      data: Record<string, unknown> | null;
+      created_at?: string;
+      updated_at?: string;
+    }>((from, to) =>
+      client
+        .from('space_records')
+        .select('id, data, created_at, updated_at')
+        .eq('space_id', target.spaceId)
+        .eq('collection', target.col)
+        .order('id', {ascending: true})
+        .range(from, to)
+    );
     if (error) throw error;
 
     const colMap = new Map<string, Record<string, unknown>>();
     const docs: QueryDocSnapshot[] = [];
-    for (const row of data ?? []) {
+    for (const row of data) {
       const record = {
         ...((row.data as Record<string, unknown>) ?? {}),
         createdAt: row.created_at,
@@ -1363,7 +1446,7 @@ export async function flushPendingOfflineWrites(): Promise<{
   flushed: number;
   remaining: number;
 }> {
-  if (!supabase || !isDeviceOnline()) {
+  if (!getClient() || !isDeviceOnline()) {
     return {flushed: 0, remaining: 0};
   }
   return flushOfflineOutbox(executeOutboxMutation);
@@ -1603,30 +1686,30 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
       if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
 
       const enqueueBatch = () => {
-        for (const op of preparedOps) {
-          if (op.type === 'set') {
-            enqueueOutboxMutation({
-              path: op.ref.path,
-              op: 'set',
-              data: op.clean,
-              updatedAt: nowIso,
-            });
-          } else if (op.type === 'update') {
-            enqueueOutboxMutation({
-              path: op.ref.path,
-              op: 'update',
-              data: op.cleanPatch,
-              merged: op.merged,
-              updatedAt: nowIso,
-            });
-          } else {
-            enqueueOutboxMutation({
-              path: op.ref.path,
-              op: 'delete',
-              updatedAt: nowIso,
-            });
-          }
-        }
+        enqueueOutboxMutationsBatch(
+          preparedOps.map((op) =>
+            op.type === 'set'
+              ? {
+                  path: op.ref.path,
+                  op: 'set' as const,
+                  data: op.clean,
+                  updatedAt: nowIso,
+                }
+              : op.type === 'update'
+                ? {
+                    path: op.ref.path,
+                    op: 'update' as const,
+                    data: op.cleanPatch,
+                    merged: op.merged,
+                    updatedAt: nowIso,
+                  }
+                : {
+                    path: op.ref.path,
+                    op: 'delete' as const,
+                    updatedAt: nowIso,
+                  }
+          )
+        );
       };
 
       if (!isDeviceOnline()) {
@@ -1637,31 +1720,47 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
       const client = requireClient();
 
       try {
-        const bulkUserUpserts: Array<{
-          owner_id: string;
-          collection: string;
-          id: string;
-          data: Record<string, unknown>;
-          updated_at: string;
-        }> = [];
-        const bulkSpaceUpserts: Array<{
-          space_id: string;
-          collection: string;
-          id: string;
-          owner_id: string;
-          data: Record<string, unknown>;
-          updated_at: string;
-        }> = [];
-        const bulkUserDeletes = new Map<string, {uid: string; col: string; ids: string[]}>();
+        // Key by PK so repeated ops on the same row collapse (last op wins) and Postgres
+        // never throws 21000: ON CONFLICT DO UPDATE command cannot affect row a second time.
+        const bulkUserUpsertMap = new Map<
+          string,
+          {
+            owner_id: string;
+            collection: string;
+            id: string;
+            data: Record<string, unknown>;
+            updated_at: string;
+          }
+        >();
+        const bulkSpaceUpsertMap = new Map<
+          string,
+          {
+            space_id: string;
+            collection: string;
+            id: string;
+            owner_id: string;
+            data: Record<string, unknown>;
+            updated_at: string;
+          }
+        >();
+        const bulkUserDeletes = new Map<string, {uid: string; col: string; ids: Set<string>}>();
+        const bulkSpaceDeletes = new Map<
+          string,
+          {spaceId: string; col: string; ids: Set<string>}
+        >();
         const remainingOps: typeof preparedOps = [];
         let fallbackSpaceOwnerId: string | null = null;
 
         for (const op of preparedOps) {
           if ((op.type === 'set' || op.type === 'update') && op.ref.target.kind === 'user_doc') {
-            bulkUserUpserts.push({
-              owner_id: op.ref.target.uid,
-              collection: op.ref.target.col,
-              id: op.ref.target.id,
+            const {uid, col, id} = op.ref.target;
+            const pk = `${uid}\0${col}\0${id}`;
+            const colKey = `${uid}\0${col}`;
+            bulkUserDeletes.get(colKey)?.ids.delete(id);
+            bulkUserUpsertMap.set(pk, {
+              owner_id: uid,
+              collection: col,
+              id,
               data: op.type === 'set' ? op.clean : op.merged,
               updated_at: nowIso,
             });
@@ -1669,6 +1768,7 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
             (op.type === 'set' || op.type === 'update') &&
             op.ref.target.kind === 'space_doc_record'
           ) {
+            const {spaceId, col, id} = op.ref.target;
             const payload = op.type === 'set' ? op.clean : op.merged;
             let ownerId =
               typeof payload.ownerId === 'string' && payload.ownerId
@@ -1680,29 +1780,49 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
               }
               ownerId = fallbackSpaceOwnerId;
             }
-            bulkSpaceUpserts.push({
-              space_id: op.ref.target.spaceId,
-              collection: op.ref.target.col,
-              id: op.ref.target.id,
+            const pk = `${spaceId}\0${col}\0${id}`;
+            const colKey = `${spaceId}\0${col}`;
+            bulkSpaceDeletes.get(colKey)?.ids.delete(id);
+            bulkSpaceUpsertMap.set(pk, {
+              space_id: spaceId,
+              collection: col,
+              id,
               owner_id: ownerId,
               data: payload,
               updated_at: nowIso,
             });
           } else if (op.type === 'delete' && op.ref.target.kind === 'user_doc') {
-            const key = `${op.ref.target.uid}:${op.ref.target.col}`;
-            const bucket = bulkUserDeletes.get(key) ?? {
-              uid: op.ref.target.uid,
-              col: op.ref.target.col,
-              ids: [],
+            const {uid, col, id} = op.ref.target;
+            const pk = `${uid}\0${col}\0${id}`;
+            const colKey = `${uid}\0${col}`;
+            bulkUserUpsertMap.delete(pk);
+            const bucket = bulkUserDeletes.get(colKey) ?? {
+              uid,
+              col,
+              ids: new Set<string>(),
             };
-            bucket.ids.push(op.ref.target.id);
-            bulkUserDeletes.set(key, bucket);
+            bucket.ids.add(id);
+            bulkUserDeletes.set(colKey, bucket);
+          } else if (op.type === 'delete' && op.ref.target.kind === 'space_doc_record') {
+            const {spaceId, col, id} = op.ref.target;
+            const pk = `${spaceId}\0${col}\0${id}`;
+            const colKey = `${spaceId}\0${col}`;
+            bulkSpaceUpsertMap.delete(pk);
+            const bucket = bulkSpaceDeletes.get(colKey) ?? {
+              spaceId,
+              col,
+              ids: new Set<string>(),
+            };
+            bucket.ids.add(id);
+            bulkSpaceDeletes.set(colKey, bucket);
           } else {
             remainingOps.push(op);
           }
         }
 
         const parallelTasks: Promise<void>[] = [];
+        const bulkUserUpserts = Array.from(bulkUserUpsertMap.values());
+        const bulkSpaceUpserts = Array.from(bulkSpaceUpsertMap.values());
 
         if (bulkUserUpserts.length > 0) {
           parallelTasks.push(
@@ -1727,17 +1847,37 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
         }
 
         for (const bucket of bulkUserDeletes.values()) {
-          parallelTasks.push(
-            (async () => {
-              const {error} = await client
-                .from('user_records')
-                .delete()
-                .eq('owner_id', bucket.uid)
-                .eq('collection', bucket.col)
-                .in('id', bucket.ids);
-              if (error) throw error;
-            })()
-          );
+          if (bucket.ids.size === 0) continue;
+          for (const idChunk of chunkArray(Array.from(bucket.ids), DELETE_IN_CHUNK_SIZE)) {
+            parallelTasks.push(
+              (async () => {
+                const {error} = await client
+                  .from('user_records')
+                  .delete()
+                  .eq('owner_id', bucket.uid)
+                  .eq('collection', bucket.col)
+                  .in('id', idChunk);
+                if (error) throw error;
+              })()
+            );
+          }
+        }
+
+        for (const bucket of bulkSpaceDeletes.values()) {
+          if (bucket.ids.size === 0) continue;
+          for (const idChunk of chunkArray(Array.from(bucket.ids), DELETE_IN_CHUNK_SIZE)) {
+            parallelTasks.push(
+              (async () => {
+                const {error} = await client
+                  .from('space_records')
+                  .delete()
+                  .eq('space_id', bucket.spaceId)
+                  .eq('collection', bucket.col)
+                  .in('id', idChunk);
+                if (error) throw error;
+              })()
+            );
+          }
         }
 
         const nonProfileRemaining = remainingOps.filter((o) => o.ref.target.kind !== 'user_profile');
@@ -1753,18 +1893,26 @@ export function writeBatch(_db: StoreDb): StoreWriteBatch {
           );
         }
 
-        if (parallelTasks.length > 0) {
-          await Promise.all(parallelTasks);
+        if (profileRemaining.length > 0) {
+          // Run profile ops concurrently with record/space ops (no FK dependency),
+          // preserving order if multiple ops target the same profile row.
+          parallelTasks.push(
+            (async () => {
+              for (const op of profileRemaining) {
+                if (op.type === 'set') {
+                  await persistSetDoc(op.ref, op.clean, nowIso);
+                } else if (op.type === 'update') {
+                  await persistUpdateDoc(op.ref, op.cleanPatch, op.merged, nowIso);
+                } else {
+                  await persistDeleteDoc(op.ref);
+                }
+              }
+            })()
+          );
         }
 
-        for (const op of profileRemaining) {
-          if (op.type === 'set') {
-            await persistSetDoc(op.ref, op.clean, nowIso);
-          } else if (op.type === 'update') {
-            await persistUpdateDoc(op.ref, op.cleanPatch, op.merged, nowIso);
-          } else {
-            await persistDeleteDoc(op.ref);
-          }
+        if (parallelTasks.length > 0) {
+          await Promise.all(parallelTasks);
         }
       } catch (error) {
         if (isRetryableNetworkError(error)) {
@@ -1975,12 +2123,32 @@ export async function manageSpaceInviteRpc(params: {
   };
 
   if (result.ok) {
-    localWriteUntil.delete('spaces');
-    activeListeners.forEach((listener) => {
-      if (listener.scopeKey === 'spaces') {
-        void listener.refresh();
-      }
-    });
+    const spacesMap = storeCache.collections.get('spaces');
+    const existingSpace = spacesMap?.get(params.spaceId);
+    if (existingSpace) {
+      const patched: Record<string, unknown> = {
+        ...existingSpace,
+        ...(result.inviteCode !== undefined ? {inviteCode: result.inviteCode} : {}),
+        ...(result.inviteExpiresAt !== undefined
+          ? {inviteExpiresAt: result.inviteExpiresAt}
+          : {}),
+        ...(result.inviteRevoked !== undefined
+          ? {inviteRevoked: Boolean(result.inviteRevoked)}
+          : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      applyCacheSet(storeCache, doc(db, 'spaces', params.spaceId), patched);
+      markLocalWrite(['spaces']);
+      emitScopesImmediately(['spaces']);
+      if (currentRealtimeUserId) scheduleLocalCacheSave(currentRealtimeUserId);
+    } else {
+      markLocalWrite(['spaces']);
+      activeListeners.forEach((listener) => {
+        if (listener.scopeKey === 'spaces') {
+          void listener.refresh();
+        }
+      });
+    }
   }
 
   return {
