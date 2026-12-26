@@ -24,8 +24,7 @@ import {
 import {StakdMark} from './components/StakdMark';
 import {LiveStakdMark} from './components/LiveStakdMark';
 import {DesktopSidebar} from './components/DesktopSidebar';
-import {NotificationsSheet} from './components/NotificationsSheet';
-import {ReceiptLightbox, type ReceiptLightboxTarget} from './components/ReceiptLightbox';
+import type {ReceiptLightboxTarget} from './components/ReceiptLightbox';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SheetModal} from './components/SheetModal';
@@ -49,9 +48,7 @@ import {readBreakUiModeFromUrl} from './lib/breakUiFixtures';
 import {isSupabaseConfigured} from './lib/supabase';
 import {useNotificationAlertCount} from './lib/notificationAlerts';
 import {sendLocalSystemNotification} from './lib/pushNotifications';
-import {preloadBrandLogos} from './lib/logoPreload';
 import {lazyWithRetry} from './lib/lazyRetry';
-import {ALL_BRAND_LOGO_URLS} from './components/AccountLogo';
 import {
   getInteractiveTourStorageKey,
   shouldAutoLaunchInteractiveTour,
@@ -87,8 +84,14 @@ const GuidedTourOverlay = lazyWithRetry(() =>
 const HoldingModal = lazyWithRetry(() =>
   import('./components/HoldingModal').then((m) => ({default: m.HoldingModal}))
 );
+const NotificationsSheet = lazyWithRetry(() =>
+  import('./components/NotificationsSheet').then((m) => ({default: m.NotificationsSheet}))
+);
 const QuickEntryModal = lazyWithRetry(() =>
   import('./components/QuickEntryModal').then((m) => ({default: m.QuickEntryModal}))
+);
+const ReceiptLightbox = lazyWithRetry(() =>
+  import('./components/ReceiptLightbox').then((m) => ({default: m.ReceiptLightbox}))
 );
 const RoutineModal = lazyWithRetry(() =>
   import('./components/RoutineModal').then((m) => ({default: m.RoutineModal}))
@@ -558,12 +561,27 @@ const DesktopPrivacyButton: React.FC = React.memo(() => {
   );
 });
 
+const NotificationAlertCountContext = React.createContext<number>(0);
+
+const NotificationAlertCountProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const alertCount = useNotificationAlertCount();
+  return (
+    <NotificationAlertCountContext.Provider value={alertCount}>
+      {children}
+    </NotificationAlertCountContext.Provider>
+  );
+};
+
+const NotificationAlertCountConsumer: React.FC<{
+  children: (alertCount: number) => React.ReactNode;
+}> = ({children}) => <>{children(React.useContext(NotificationAlertCountContext))}</>;
+
 const DesktopBellButton: React.FC<{
   buttonRef: React.RefObject<HTMLButtonElement | null>;
   open: boolean;
+  alertCount: number;
   onToggle: () => void;
-}> = React.memo(({buttonRef, open, onToggle}) => {
-  const notificationAlertCount = useNotificationAlertCount();
+}> = React.memo(({buttonRef, open, alertCount, onToggle}) => {
   return (
     <Tooltip label="Notifications" side="bottom" disabled={open}>
       <button
@@ -584,12 +602,12 @@ const DesktopBellButton: React.FC<{
         }`}
       >
         <Bell className="h-[18px] w-[18px]" />
-        {notificationAlertCount > 0 && (
+        {alertCount > 0 && (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-bold tabular-nums text-white ring-[1.5px] ring-[#F8F8FC] dark:ring-[#0E0E0F]"
           >
-            {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
+            {alertCount > 9 ? '9+' : alertCount}
           </span>
         )}
       </button>
@@ -622,32 +640,33 @@ const MobilePrivacyButton: React.FC = React.memo(() => {
   );
 });
 
-const MobileBellButton: React.FC<{onOpen: () => void}> = React.memo(({onOpen}) => {
-  const notificationAlertCount = useNotificationAlertCount();
-  return (
-    <button
-      type="button"
-      data-tour="mobile-notifications-bell"
-      onClick={() => {
-        triggerHaptic('selection');
-        onOpen();
-      }}
-      aria-label="Open notifications"
-      className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B3B3B8] active:bg-[#EFEBFD] dark:active:bg-white/10"
-    >
-      <Bell className="h-[18px] w-[18px]" />
-      {notificationAlertCount > 0 && (
-        <span
-          aria-hidden="true"
-          data-mobile-bell-badge
-          className="pointer-events-none absolute top-1 right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F7FC] dark:ring-[#0E0E0F]"
-        >
-          {notificationAlertCount > 9 ? '9+' : notificationAlertCount}
-        </span>
-      )}
-    </button>
-  );
-});
+const MobileBellButton: React.FC<{alertCount: number; onOpen: () => void}> = React.memo(
+  ({alertCount, onOpen}) => {
+    return (
+      <button
+        type="button"
+        data-tour="mobile-notifications-bell"
+        onClick={() => {
+          triggerHaptic('selection');
+          onOpen();
+        }}
+        aria-label="Open notifications"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4E5D6C] dark:text-[#B3B3B8] active:bg-[#EFEBFD] dark:active:bg-white/10"
+      >
+        <Bell className="h-[18px] w-[18px]" />
+        {alertCount > 0 && (
+          <span
+            aria-hidden="true"
+            data-mobile-bell-badge
+            className="pointer-events-none absolute top-1 right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C96A5B] dark:bg-[#D17869] px-[3.5px] text-[9px] leading-none font-semibold tabular-nums text-white ring-[1.5px] ring-[#F8F7FC] dark:ring-[#0E0E0F]"
+          >
+            {alertCount > 9 ? '9+' : alertCount}
+          </span>
+        )}
+      </button>
+    );
+  }
+);
 
 const MobileMoreDueDot: React.FC = React.memo(() => {
   const {recurringItems} = useFinanceLedger();
@@ -743,11 +762,13 @@ const StakdShell: React.FC = () => {
   const [receiptLightboxTarget, setReceiptLightboxTarget] = useState<ReceiptLightboxTarget | null>(null);
   const toastedAutoDeductIdsRef = useRef<Set<string>>(new Set());
 
-  // Warm only QuickEntryModal during idle time; other tabs prefetch on pointer intent
+  // Warm only QuickEntryModal during idle time (skipping Data Saver); other tabs prefetch on pointer intent
   useEffect(() => {
-    if (!user) return;
+    if (!user || dataLoading) return;
+    const nav = navigator as Navigator & {connection?: {saveData?: boolean}};
+    if (nav.connection?.saveData) return;
     const warm = () => {
-      void import('./components/QuickEntryModal');
+      prefetchQuickEntry();
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
@@ -759,7 +780,7 @@ const StakdShell: React.FC = () => {
     }
     const timer = window.setTimeout(warm, 800);
     return () => window.clearTimeout(timer);
-  }, [user]);
+  }, [user, dataLoading]);
 
   // Open Quick Entry automatically when launched from Daily Log Reminder (`/?quick-log=1`) or Android PWA shortcuts (`/?action=expense|voice|income|transfer`)
   useEffect(() => {
@@ -1147,26 +1168,6 @@ const StakdShell: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [togglePrivacyMode]);
 
-  // Preload Quick Entry, Details Drawer, Activity, and Wallets chunks during idle time for 0ms click feel
-  useEffect(() => {
-    if (!user || dataLoading) return;
-    const run = () => {
-      prefetchQuickEntry();
-      prefetchTabChunk('transactions');
-      prefetchTabChunk('accounts');
-    };
-    const w = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(run, {timeout: 1800});
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(run, 900);
-    return () => window.clearTimeout(timer);
-  }, [user, dataLoading]);
-
   const handleOpenSpaceSwitcher = useCallback(() => setSpaceSwitcherOpen(true), []);
   const handleOpenNotifications = useCallback(() => setNotificationsOpen((v) => !v), []);
   const handleOpenTrackMoreModal = useCallback(() => setTrackMoreOpen(true), []);
@@ -1310,36 +1311,6 @@ const StakdShell: React.FC = () => {
     setHoldingModalOpen(true);
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
-    preloadBrandLogos(ALL_BRAND_LOGO_URLS);
-    const prefetch = () => {
-      void loadWalletsHubView();
-      void loadTransactionsView();
-      void loadMoreHubView();
-      void loadSettingsView();
-      void loadBudgetView();
-      void loadGoalsView();
-      void loadRecurringView();
-      void loadCategoriesView();
-      void loadCreditCardsView();
-      void loadInsuranceView();
-      void loadInvestmentsView();
-      void loadLoansView();
-      void loadReceivablesView();
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: {timeout?: number}) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(prefetch, {timeout: 1200});
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(prefetch, 600);
-    return () => window.clearTimeout(timer);
-  }, [user]);
-
   if (authLoading) {
     return (
       <div className="min-h-[100svh] bg-[var(--surface-canvas)] flex items-center justify-center">
@@ -1420,7 +1391,8 @@ const StakdShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-[100svh] bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <NotificationAlertCountProvider>
+      <div className="min-h-[100svh] bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
@@ -1569,7 +1541,11 @@ const StakdShell: React.FC = () => {
 
           <div className="flex items-center -mr-1.5 shrink-0">
             <MobilePrivacyButton />
-            <MobileBellButton onOpen={handleOpenNotifications} />
+            <NotificationAlertCountConsumer>
+              {(alertCount) => (
+                <MobileBellButton alertCount={alertCount} onOpen={handleOpenNotifications} />
+              )}
+            </NotificationAlertCountConsumer>
           </div>
         </div>
       </header>
@@ -1591,11 +1567,16 @@ const StakdShell: React.FC = () => {
             }${activeTab === 'overview' ? '-mb-9 relative z-20' : 'mb-2'}`}
           >
             <DesktopPrivacyButton />
-            <DesktopBellButton
-              buttonRef={desktopBellRef}
-              open={notificationsOpen}
-              onToggle={handleOpenNotifications}
-            />
+            <NotificationAlertCountConsumer>
+              {(alertCount) => (
+                <DesktopBellButton
+                  buttonRef={desktopBellRef}
+                  open={notificationsOpen}
+                  alertCount={alertCount}
+                  onToggle={handleOpenNotifications}
+                />
+              )}
+            </NotificationAlertCountConsumer>
           </div>
 
           {/* Pending Shared Space Invite Banner */}
@@ -2111,23 +2092,28 @@ const StakdShell: React.FC = () => {
           />
         </LazyModalGate>
 
-        <NotificationsSheet
-          open={notificationsOpen}
-          desktopAnchorRef={desktopBellRef}
-          onClose={() => setNotificationsOpen(false)}
-          onNavigate={navigateTo}
-        />
+        <LazyModalGate open={notificationsOpen}>
+          <NotificationsSheet
+            open={notificationsOpen}
+            desktopAnchorRef={desktopBellRef}
+            onClose={() => setNotificationsOpen(false)}
+            onNavigate={navigateTo}
+          />
+        </LazyModalGate>
 
-        <ReceiptLightbox
-          target={receiptLightboxTarget}
-          useSupabase={Boolean(
-            isSupabaseConfigured && user && !isPublicDemo && !readBreakUiModeFromUrl()
-          )}
-          onClose={() => setReceiptLightboxTarget(null)}
-        />
+        <LazyModalGate open={receiptLightboxTarget !== null}>
+          <ReceiptLightbox
+            target={receiptLightboxTarget}
+            useSupabase={Boolean(
+              isSupabaseConfigured && user && !isPublicDemo && !readBreakUiModeFromUrl()
+            )}
+            onClose={() => setReceiptLightboxTarget(null)}
+          />
+        </LazyModalGate>
 
         <OfflineIndicator />
       </div>
+    </NotificationAlertCountProvider>
     );
 };
 
