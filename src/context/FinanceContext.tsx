@@ -1330,6 +1330,11 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     const hasCache = cachedUser ? hydrateStoreFromLocalCache(cachedUser.uid) : false;
     initialBootRef.current = {user: hasCache ? cachedUser : null, hasCache};
   }
+  const lastLocalHydratedUidRef = useRef<string | null>(
+    initialBootRef.current?.hasCache && initialBootRef.current.user
+      ? initialBootRef.current.user.uid
+      : null
+  );
   const [user, setUser] = useState<AppUser | null>(() => initialBootRef.current?.user ?? null);
   const [authLoading, setAuthLoading] = useState(() => !initialBootRef.current?.hasCache);
   const [dataLoading, setDataLoading] = useState(false);
@@ -1884,11 +1889,21 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
     const syncUserSession = async (nextUser: AppUser | null) => {
       if (!active) return;
-      setUser(nextUser);
+      setUser((prev) =>
+        prev &&
+        nextUser &&
+        prev.uid === nextUser.uid &&
+        prev.email === nextUser.email &&
+        prev.displayName === nextUser.displayName &&
+        prev.photoURL === nextUser.photoURL
+          ? prev
+          : nextUser
+      );
       setAuthLoading(false);
 
       if (!nextUser) {
         lastHandledUid = null;
+        lastLocalHydratedUidRef.current = null;
         resetStoreCache({clearLocalStorage: true});
         setProfile(null);
         setProfileReady(false);
@@ -1931,7 +1946,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setAuthError(null);
 
       // Local-first instant hydration: paint immediately from persistent SWR cache when available
-      const hadLocalCache = hydrateStoreFromLocalCache(nextUser.uid);
+      // (skip if initialBootRef already hydrated this exact uid on mount)
+      const alreadyHydratedFromBoot = lastLocalHydratedUidRef.current === nextUser.uid;
+      const hadLocalCache = alreadyHydratedFromBoot || hydrateStoreFromLocalCache(nextUser.uid);
+      lastLocalHydratedUidRef.current = hadLocalCache ? nextUser.uid : null;
       if (hadLocalCache) {
         setDataLoading(false);
         if (active) setProfileReady(true);
@@ -2062,9 +2080,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
 
   // Attach personal real-time Supabase listeners once authenticated
   useEffect(() => {
-    if (!user || !profileReady) return;
-
-    const uid = user.uid;
+    const uid = user?.uid;
+    if (!uid || !profileReady) return;
     let loadedFlags = {
       profile: false,
       accounts: false,
@@ -2387,11 +2404,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     return () => {
       unsubs.forEach((fn) => fn());
     };
-  }, [user, profileReady]);
+  }, [user?.uid, profileReady]);
 
   // Listen to active Shared Space subcollections when linked
   useEffect(() => {
-    if (!user || !profileReady || !activeSpaceId) {
+    const uid = user?.uid;
+    if (!uid || !profileReady || !activeSpaceId) {
       setSharedAccounts([]);
       setSharedTransactions([]);
       setSharedRecurringItems([]);
@@ -2399,7 +2417,6 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       return;
     }
 
-    const uid = user.uid;
     const sharedAccPath = `spaces/${activeSpaceId}/accounts`;
     const sharedTxPath = `spaces/${activeSpaceId}/transactions`;
     const sharedRecPath = `spaces/${activeSpaceId}/recurringItems`;
@@ -2475,7 +2492,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       unsubSharedRec();
       unsubSharedGoal();
     };
-  }, [user, profileReady, activeSpaceId]);
+  }, [user?.uid, profileReady, activeSpaceId]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -2621,6 +2638,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   // Device-local sign-out by default so desktop sign-out never silently logs out iOS/Android PWAs
   const signOutUser = useCallback(async () => {
     explicitSignOutRef.current = true;
+    lastLocalHydratedUidRef.current = null;
     resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
     await signOutWithScope(supabase.auth, 'local');
@@ -2629,6 +2647,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   // Explicit global sign-out revoking refresh tokens across every signed-in device
   const signOutAllDevices = useCallback(async () => {
     explicitSignOutRef.current = true;
+    lastLocalHydratedUidRef.current = null;
     resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
     await signOutWithScope(supabase.auth, 'global');
@@ -7436,6 +7455,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       }
 
       explicitSignOutRef.current = true;
+      lastLocalHydratedUidRef.current = null;
       await wipeLocalDeviceData({
         resetCache: () => resetStoreCache({clearLocalStorage: true}),
       });
