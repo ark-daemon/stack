@@ -882,6 +882,7 @@ function stripVolatileProfileFields(p: UserProfile | null): string {
 
 const LOCAL_THEME_KEY = 'stakd_theme_pref';
 const LOCAL_PRIVACY_KEY = 'stakd_privacy_pref';
+const PROFILE_TOGGLE_DEBOUNCE_MS = 500;
 const LOCAL_GROUP_ORDER_KEY = 'stakd_cat_group_order_v1';
 const LOCAL_CAT_ORDER_KEY = 'stakd_cat_item_order_v1';
 
@@ -1382,9 +1383,118 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const isDevFixtureActive = Boolean(ALLOW_DEMO_FIXTURE && breakUiMode);
   const isPublicDemo = Boolean(!user && publicDemoMode && !isDevFixtureActive);
   const isSandboxActive = Boolean(isDevFixtureActive || isPublicDemo);
+  const localPrivacyRef = useRef<boolean>(localPrivacy);
+  localPrivacyRef.current = localPrivacy;
   const activeUserRef = useRef<AppUser | null>(null);
   activeUserRef.current = user;
   const explicitSignOutRef = useRef(false);
+  const profilePatchTimerRef = useRef<number | null>(null);
+  const pendingProfilePatchRef = useRef<{
+    uid: string;
+    patch: Record<string, unknown>;
+  } | null>(null);
+
+  const cancelPendingProfilePatch = useCallback((keys?: string[]) => {
+    const pending = pendingProfilePatchRef.current;
+    if (!pending) {
+      if (profilePatchTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(profilePatchTimerRef.current);
+        profilePatchTimerRef.current = null;
+      }
+      return;
+    }
+    if (keys && keys.length > 0) {
+      for (const key of keys) {
+        delete pending.patch[key];
+      }
+      if (Object.keys(pending.patch).length > 0) {
+        return;
+      }
+    }
+    if (profilePatchTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(profilePatchTimerRef.current);
+      profilePatchTimerRef.current = null;
+    }
+    pendingProfilePatchRef.current = null;
+  }, []);
+
+  const flushPendingProfilePatch = useCallback(() => {
+    if (profilePatchTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(profilePatchTimerRef.current);
+      profilePatchTimerRef.current = null;
+    }
+    const pending = pendingProfilePatchRef.current;
+    pendingProfilePatchRef.current = null;
+    if (!pending || Object.keys(pending.patch).length === 0) return;
+    // Never flush a stale profile patch after sign-out or account switch
+    if (explicitSignOutRef.current || activeUserRef.current?.uid !== pending.uid) {
+      return;
+    }
+    void updateDoc(doc(db, 'users', pending.uid), {
+      ...pending.patch,
+      updatedAt: serverTimestamp(),
+    }).catch((error) => {
+      handleCloudError(error, OperationType.UPDATE, `users/${pending.uid}`);
+    });
+  }, []);
+
+  const queueProfilePatch = useCallback(
+    (uid: string, patch: Record<string, unknown>) => {
+      if (!uid || explicitSignOutRef.current || activeUserRef.current?.uid !== uid) {
+        return;
+      }
+      const existing = pendingProfilePatchRef.current;
+      if (existing && existing.uid !== uid) {
+        cancelPendingProfilePatch();
+      }
+      const current = pendingProfilePatchRef.current;
+      pendingProfilePatchRef.current = {
+        uid,
+        patch: current ? {...current.patch, ...patch} : {...patch},
+      };
+      if (typeof window === 'undefined') {
+        flushPendingProfilePatch();
+        return;
+      }
+      if (profilePatchTimerRef.current !== null) {
+        window.clearTimeout(profilePatchTimerRef.current);
+      }
+      profilePatchTimerRef.current = window.setTimeout(() => {
+        profilePatchTimerRef.current = null;
+        flushPendingProfilePatch();
+      }, PROFILE_TOGGLE_DEBOUNCE_MS);
+    },
+    [cancelPendingProfilePatch, flushPendingProfilePatch]
+  );
+
+  // Cancel any pending debounced profile patch when the signed-in uid changes
+  const prevProfilePatchUidRef = useRef<string | null>(user?.uid ?? null);
+  useEffect(() => {
+    const nextUid = user?.uid ?? null;
+    if (prevProfilePatchUidRef.current !== nextUid) {
+      prevProfilePatchUidRef.current = nextUid;
+      cancelPendingProfilePatch();
+    }
+  }, [user?.uid, cancelPendingProfilePatch]);
+
+  // Flush pending debounced profile writes immediately when hiding/leaving the page or unmounting
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingProfilePatch();
+      }
+    };
+    const handlePageHide = () => {
+      flushPendingProfilePatch();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      flushPendingProfilePatch();
+    };
+  }, [flushPendingProfilePatch]);
   const [devTheme, setDevTheme] = useState<ThemeMode>(() =>
     readPublicDemoFromUrl() ? 'light' : getInitialTheme()
   );
@@ -1549,7 +1659,9 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [resetSandboxOverrides]
   );
 
-  const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates();
+  const {rates: fxRates, usdToPhp, isLive: fxIsLive} = useLiveFxRates({
+    enabled: Boolean(user || isPublicDemo),
+  });
 
   const themePreference: ThemeMode = profile?.theme ?? localTheme;
   const effectiveThemePreference: ThemeMode = isSandboxActive ? devTheme : themePreference;
@@ -1905,6 +2017,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       setAuthLoading(false);
 
       if (!nextUser) {
+        cancelPendingProfilePatch();
         lastHandledUid = null;
         lastLocalHydratedUidRef.current = null;
         resetStoreCache({clearLocalStorage: true});
@@ -1944,6 +2057,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       if (lastHandledUid === nextUser.uid) {
         return;
       }
+      cancelPendingProfilePatch();
       lastHandledUid = nextUser.uid;
       syncedPrivacyFromProfileRef.current = false;
       setAuthError(null);
@@ -2641,20 +2755,22 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   // Device-local sign-out by default so desktop sign-out never silently logs out iOS/Android PWAs
   const signOutUser = useCallback(async () => {
     explicitSignOutRef.current = true;
+    cancelPendingProfilePatch();
     lastLocalHydratedUidRef.current = null;
     resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
     await signOutWithScope(supabase.auth, 'local');
-  }, []);
+  }, [cancelPendingProfilePatch]);
 
   // Explicit global sign-out revoking refresh tokens across every signed-in device
   const signOutAllDevices = useCallback(async () => {
     explicitSignOutRef.current = true;
+    cancelPendingProfilePatch();
     lastLocalHydratedUidRef.current = null;
     resetStoreCache({clearLocalStorage: true});
     if (!supabase) return;
     await signOutWithScope(supabase.auth, 'global');
-  }, []);
+  }, [cancelPendingProfilePatch]);
 
   const updatePreferences = useCallback(
     async (patch: {
@@ -2685,7 +2801,10 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         setActiveDateFormat(patch.dateFormat);
         setLocalDateFormat(patch.dateFormat);
       }
-      if (patch.privacyMode !== undefined) setLocalPrivacy(patch.privacyMode);
+      if (patch.privacyMode !== undefined) {
+        localPrivacyRef.current = patch.privacyMode;
+        setLocalPrivacy(patch.privacyMode);
+      }
       if (patch.showSafeToSpend !== undefined) setLocalShowSafeToSpend(patch.showSafeToSpend);
       if (patch.accentColor !== undefined) {
         setLocalAccentColor(normalizeHexColor(patch.accentColor));
@@ -2822,12 +2941,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
             ...patch.notificationPrefs,
           };
         }
+        if (patch.privacyMode !== undefined) {
+          cancelPendingProfilePatch(['privacyMode']);
+        }
         await updateDoc(doc(db, 'users', user.uid), payload);
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, path);
       }
     },
-    [user, profile?.notificationPrefs]
+    [user, profile?.notificationPrefs, cancelPendingProfilePatch]
   );
 
   const toggleTheme = useCallback(async () => {
@@ -2836,18 +2958,19 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   }, [theme, updatePreferences]);
 
   const togglePrivacyMode = useCallback(async () => {
-    const next = !localPrivacy;
+    const next = !localPrivacyRef.current;
+    localPrivacyRef.current = next;
     setLocalPrivacy(next);
-    if (!user) return;
-    try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        privacyMode: next,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
+    if (!isPublicDemo && !isDevFixtureActive) {
+      try {
+        window.localStorage.setItem(LOCAL_PRIVACY_KEY, String(next));
+      } catch {
+        // ignore storage quota errors
+      }
     }
-  }, [localPrivacy, user]);
+    if (!user) return;
+    queueProfilePatch(user.uid, {privacyMode: next});
+  }, [isPublicDemo, isDevFixtureActive, user, queueProfilePatch]);
 
   const toggleModule = useCallback(
     async (moduleKey: TrackModuleKey) => {
@@ -6393,15 +6516,12 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           : prev
       );
       if (!user) return;
-      void updateDoc(doc(db, 'users', user.uid), {
+      queueProfilePatch(user.uid, {
         activeSpaceId: nextSpaceId,
         ...(nextSpaceId !== 'mine' ? {togetherSpaceId: nextSpaceId} : {}),
-        updatedAt: serverTimestamp(),
-      }).catch((error) => {
-        handleCloudError(error, OperationType.UPDATE, `users/${user.uid}`);
       });
     },
-    [user]
+    [user, queueProfilePatch]
   );
 
   const createTogetherSpace = useCallback(
@@ -6450,6 +6570,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       });
 
       try {
+        cancelPendingProfilePatch(['activeSpaceId', 'togetherSpaceId']);
         await batch.commit();
         writeLocalInviteMeta(newSpaceId, {
           inviteCode,
@@ -6475,7 +6596,15 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
         return null;
       }
     },
-    [user, profile?.displayName, profile?.joinedSpaceIds, profile?.togetherSpaceId, spaces, currency]
+    [
+      user,
+      profile?.displayName,
+      profile?.joinedSpaceIds,
+      profile?.togetherSpaceId,
+      spaces,
+      currency,
+      cancelPendingProfilePatch,
+    ]
   );
 
   const regenerateSpaceInvite = useCallback(
@@ -6647,13 +6776,14 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
           togetherSpaceId: nextActive,
           updatedAt: serverTimestamp(),
         });
+        cancelPendingProfilePatch(['activeSpaceId', 'togetherSpaceId']);
         await batch.commit();
         setLocalActiveSpaceId(nextActive);
       } catch (error) {
         handleCloudError(error, OperationType.UPDATE, `spaces/${currentSpace.id}/leave`);
       }
     },
-    [user, spaces, togetherSpace]
+    [user, spaces, togetherSpace, cancelPendingProfilePatch]
   );
 
   // Seed Sample Data (PH PHP defaults)
@@ -7616,6 +7746,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       if (!rpcRes.ok && !rpcRes.usedFallback) {
         return {ok: false, error: rpcRes.error || 'Could not delete account right now.'};
       }
+      cancelPendingProfilePatch();
 
       if (rpcRes.usedFallback) {
         const receiptPaths = [
@@ -7664,7 +7795,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       handleCloudError(error, OperationType.DELETE, `users/${uid}/deleteAccount`);
       return {ok: false, error: 'Could not delete account right now. Please try again.'};
     }
-  }, [user, transactions, spaces, leaveTogetherSpace, clearAllData]);
+  }, [user, transactions, spaces, leaveTogetherSpace, clearAllData, cancelPendingProfilePatch]);
 
   const value = useMemo<FinanceContextValue>(
     () => ({
