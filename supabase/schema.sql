@@ -364,11 +364,38 @@ set search_path = public
 as $$
 declare
   v_uid uuid := auth.uid();
+  v_jwt_role text;
+  v_claims_raw text;
   v_is_owner boolean;
   v_expected_remaining uuid[];
 begin
   -- Bypass guard only for trusted SECURITY DEFINER RPC calls
   if current_setting('stakd.joining_space', true) = '1' then
+    new.updated_at := now();
+    return new;
+  end if;
+
+  -- Bypass guard for trusted Supabase service_role callers (e.g. delete-account Edge Function)
+  v_jwt_role := nullif(current_setting('request.jwt.claim.role', true), '');
+  if v_jwt_role is null then
+    v_claims_raw := nullif(current_setting('request.jwt.claims', true), '');
+    if v_claims_raw is not null then
+      begin
+        v_jwt_role := nullif(v_claims_raw::jsonb->>'role', '');
+      exception when others then
+        v_jwt_role := null;
+      end;
+    end if;
+  end if;
+  if v_jwt_role is null then
+    begin
+      v_jwt_role := nullif(auth.role(), '');
+    exception when others then
+      v_jwt_role := null;
+    end;
+  end if;
+
+  if v_jwt_role = 'service_role' then
     new.updated_at := now();
     return new;
   end if;
