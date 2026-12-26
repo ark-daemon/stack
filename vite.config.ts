@@ -2,14 +2,168 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+// Invariant: src/ only uses regular, bold, fill, and duotone Phosphor icon
+// weights. Do not introduce weight="thin" or weight="light" without removing
+// them from this set (otherwise icons would render blank in production builds).
+const UNUSED_PHOSPHOR_WEIGHTS = new Set(['thin', 'light']);
+const REQUIRED_PHOSPHOR_WEIGHTS = ['bold', 'duotone', 'fill', 'regular'] as const;
+const PHOSPHOR_DEF_RE = /\/@phosphor-icons\/react\/dist\/defs\/[^/]+\.js$/;
+
+function findMatchingCloseBracket(code: string, openIndex: number): number {
+  let depth = 0;
+  let i = openIndex;
+  while (i < code.length) {
+    const ch = code[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      i++;
+      while (i < code.length) {
+        if (code[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (code[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '/') {
+      i += 2;
+      while (i < code.length && code[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '*') {
+      i += 2;
+      while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === '[') {
+      depth++;
+    } else if (ch === ']') {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function stripUnusedPhosphorWeights(): Plugin {
+  return {
+    name: 'strip-unused-phosphor-weights',
+    apply: 'build',
+    transform(code, id) {
+      const normalizedId = id.replace(/\\/g, '/').split('?')[0];
+      if (!PHOSPHOR_DEF_RE.test(normalizedId)) return null;
+
+      const mapMatch = /new\s+Map\(\s*\[/.exec(code);
+      if (!mapMatch) {
+        this.warn(
+          `[strip-unused-phosphor-weights] Unexpected icon def format (missing "new Map([") in ${normalizedId}; leaving untouched.`
+        );
+        return null;
+      }
+
+      const outerOpen = mapMatch.index + mapMatch[0].length - 1;
+      const outerClose = findMatchingCloseBracket(code, outerOpen);
+      if (outerClose === -1) {
+        this.warn(
+          `[strip-unused-phosphor-weights] Unclosed weights array in ${normalizedId}; leaving untouched.`
+        );
+        return null;
+      }
+
+      const keptEntries: string[] = [];
+      const keptWeights = new Set<string>();
+      const removedWeights = new Set<string>();
+
+      let i = outerOpen + 1;
+      while (i < outerClose) {
+        const ch = code[i];
+        if (ch === '[') {
+          const entryClose = findMatchingCloseBracket(code, i);
+          if (entryClose === -1 || entryClose > outerClose) {
+            this.warn(
+              `[strip-unused-phosphor-weights] Unclosed weight entry in ${normalizedId}; leaving untouched.`
+            );
+            return null;
+          }
+          const entry = code.slice(i, entryClose + 1);
+          const keyMatch = /^\[\s*(['"])([a-z]+)\1\s*,/.exec(entry);
+          if (!keyMatch) {
+            this.warn(
+              `[strip-unused-phosphor-weights] Unrecognized weight entry key in ${normalizedId}; leaving untouched.`
+            );
+            return null;
+          }
+          const weight = keyMatch[2];
+          if (UNUSED_PHOSPHOR_WEIGHTS.has(weight)) {
+            removedWeights.add(weight);
+          } else {
+            keptWeights.add(weight);
+            keptEntries.push(entry);
+          }
+          i = entryClose + 1;
+          continue;
+        }
+        if (ch === '/' && code[i + 1] === '/') {
+          i += 2;
+          while (i < outerClose && code[i] !== '\n') i++;
+          continue;
+        }
+        if (ch === '/' && code[i + 1] === '*') {
+          i += 2;
+          while (i < outerClose && !(code[i] === '*' && code[i + 1] === '/')) i++;
+          i += 2;
+          continue;
+        }
+        if (ch === ',' || /\s/.test(ch)) {
+          i++;
+          continue;
+        }
+        this.warn(
+          `[strip-unused-phosphor-weights] Unexpected token "${ch}" in weights map of ${normalizedId}; leaving untouched.`
+        );
+        return null;
+      }
+
+      if (removedWeights.size === 0) {
+        return null;
+      }
+
+      const missingRequired = REQUIRED_PHOSPHOR_WEIGHTS.filter((w) => !keptWeights.has(w));
+      if (missingRequired.length > 0) {
+        this.warn(
+          `[strip-unused-phosphor-weights] Missing required weights (${missingRequired.join(', ')}) in ${normalizedId}; leaving untouched.`
+        );
+        return null;
+      }
+
+      const nextCode =
+        code.slice(0, outerOpen + 1) +
+        '\n  ' +
+        keptEntries.join(',\n  ') +
+        '\n' +
+        code.slice(outerClose);
+
+      return {code: nextCode, map: null};
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      stripUnusedPhosphorWeights(),
       VitePWA({
         registerType: 'autoUpdate',
         manifest: {
