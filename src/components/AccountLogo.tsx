@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Banknote, Coins, CreditCard, Landmark, Smartphone, TrendingUp, Wallet} from './icons';
 import {
   CATEGORY_COLOR_META,
@@ -361,7 +361,10 @@ const BRAND_LOGO_FILES: Partial<Record<AccountBrandId, string>> = {
   lazada: '/logos/lazada.webp',
 };
 
-export function resolveAccountBrand(input: {
+const MAX_BRAND_CACHE_SIZE = 500;
+const brandResolutionCache = new Map<string, AccountBrandId | null>();
+
+function computeAccountBrand(input: {
   name?: string;
   institution?: string;
   preset?: string;
@@ -393,6 +396,29 @@ export function resolveAccountBrand(input: {
   }
 
   return null;
+}
+
+export function resolveAccountBrand(input: {
+  name?: string;
+  institution?: string;
+  preset?: string;
+  accountType?: AccountType;
+}): AccountBrandId | null {
+  const cacheKey = `${input.name ?? ''}\0${input.institution ?? ''}\0${input.preset ?? ''}\0${input.accountType ?? ''}`;
+  const cached = brandResolutionCache.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const resolved = computeAccountBrand(input);
+  if (brandResolutionCache.size >= MAX_BRAND_CACHE_SIZE) {
+    const oldestKey = brandResolutionCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      brandResolutionCache.delete(oldestKey);
+    }
+  }
+  brandResolutionCache.set(cacheKey, resolved);
+  return resolved;
 }
 
 export function getBrandLabel(brandId: AccountBrandId | null): string | null {
@@ -580,6 +606,8 @@ export interface AccountLogoProps {
   size?: 'micro' | 'xs' | 'sm' | 'md' | 'lg';
   /** Optional explicit local logo path override (e.g. `/logos/bpi.png`); falls back cleanly on error. */
   logoSrc?: string;
+  /** Image loading strategy; defaults to `'lazy'` so below-the-fold rows avoid eager decoding. */
+  loading?: 'lazy' | 'eager';
   className?: string;
 }
 
@@ -611,7 +639,7 @@ export const ALL_BRAND_LOGO_URLS: readonly string[] = Array.from(
   new Set(Object.values(BRAND_LOGO_FILES).filter((v): v is string => Boolean(v)))
 );
 
-export const AccountLogo: React.FC<AccountLogoProps> = ({
+export const AccountLogo = React.memo(function AccountLogo({
   name,
   institution,
   preset,
@@ -620,13 +648,25 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
   color = 'teal',
   size = 'lg',
   logoSrc: explicitLogoSrc,
+  loading = 'lazy',
   className = '',
-}) => {
+}: AccountLogoProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const retryTimerRef = useRef<number | null>(null);
   const brand = resolveAccountBrand({name, institution, preset, accountType});
   const dims = SIZE_MAP[size];
   const colorMeta = CATEGORY_COLOR_META[color] ?? CATEGORY_COLOR_META.teal;
+  const resolvedLogoSrc = explicitLogoSrc || (brand ? BRAND_LOGO_FILES[brand] : undefined);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [brand, resolvedLogoSrc]);
 
   // Physical cash always uses a clean monochrome Banknote icon inside a softly tinted squircle
   if (brand === 'cash') {
@@ -640,7 +680,6 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
     );
   }
 
-  const resolvedLogoSrc = explicitLogoSrc || (brand ? BRAND_LOGO_FILES[brand] : undefined);
   const showOfficialImage = Boolean(resolvedLogoSrc && failedSrc !== resolvedLogoSrc);
 
   if (showOfficialImage && resolvedLogoSrc) {
@@ -660,12 +699,18 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
           width={dims.px}
           height={dims.px}
           aria-hidden="true"
-          loading="eager"
+          loading={loading}
           decoding="async"
           draggable={false}
           onError={() => {
             if (retryCount < 1) {
-              window.setTimeout(() => setRetryCount((c) => c + 1), 250);
+              if (retryTimerRef.current !== null) {
+                window.clearTimeout(retryTimerRef.current);
+              }
+              retryTimerRef.current = window.setTimeout(() => {
+                retryTimerRef.current = null;
+                setRetryCount((c) => c + 1);
+              }, 250);
             } else {
               setFailedSrc(resolvedLogoSrc);
             }
@@ -730,4 +775,4 @@ export const AccountLogo: React.FC<AccountLogoProps> = ({
       <FallbackIcon className={dims.icon} />
     </span>
   );
-};
+});
