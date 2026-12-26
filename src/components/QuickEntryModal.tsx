@@ -1,4 +1,4 @@
-import React, {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
   ArrowLeftRight,
@@ -179,12 +179,17 @@ const REPEAT_CADENCE_CHIPS: {id: RecurringCadence; label: string}[] = [
 type ActivePopover = 'space' | 'tags' | 'currency' | 'category' | 'account' | 'toAccount' | null;
 
 const QUICK_ENTRY_DRAFT_KEY = 'stakd_quick_entry_draft_v1';
+const QUICK_ENTRY_DRAFT_DEBOUNCE_MS = 300;
 
 interface QuickEntryDraft {
   rawInput?: string;
   noteInput?: string;
   typeOverride?: TransactionType | null;
   currencyOverride?: CurrencyCode | null;
+}
+
+function isQuickEntryDraftEmpty(draft: QuickEntryDraft | null): boolean {
+  return !draft || (!draft.rawInput?.trim() && !draft.noteInput?.trim());
 }
 
 function readQuickEntryDraft(): QuickEntryDraft | null {
@@ -200,7 +205,7 @@ function readQuickEntryDraft(): QuickEntryDraft | null {
 
 function writeQuickEntryDraft(draft: QuickEntryDraft | null) {
   try {
-    if (!draft || (!draft.rawInput?.trim() && !draft.noteInput?.trim())) {
+    if (isQuickEntryDraftEmpty(draft)) {
       window.sessionStorage.removeItem(QUICK_ENTRY_DRAFT_KEY);
     } else {
       window.sessionStorage.setItem(QUICK_ENTRY_DRAFT_KEY, JSON.stringify(draft));
@@ -583,11 +588,83 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     }
   }, [open, editing, defaultType, defaultAccountId, defaultAmount, defaultCurrency, currency, togetherSpace]);
 
-  // Persist lightweight in-progress draft so accidental dismissal never loses typed input (New Entry only)
+  const draftTimerRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<QuickEntryDraft | null>(null);
+
+  const flushQuickEntryDraft = useCallback(() => {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    const pending = pendingDraftRef.current;
+    if (pending) {
+      pendingDraftRef.current = null;
+      writeQuickEntryDraft(pending);
+    }
+  }, []);
+
+  const clearQuickEntryDraft = useCallback(() => {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    pendingDraftRef.current = null;
+    writeQuickEntryDraft(null);
+  }, []);
+
+  // Persist lightweight in-progress draft so accidental dismissal never loses typed input (New Entry only).
+  // Debounced during typing to avoid synchronous sessionStorage + JSON.stringify on every keystroke.
   useEffect(() => {
-    if (!open || editing) return;
-    writeQuickEntryDraft({rawInput, noteInput, typeOverride, currencyOverride});
-  }, [open, editing, rawInput, noteInput, typeOverride, currencyOverride]);
+    if (!open || editing) {
+      flushQuickEntryDraft();
+      return;
+    }
+    const draft: QuickEntryDraft = {rawInput, noteInput, typeOverride, currencyOverride};
+    if (isQuickEntryDraftEmpty(draft)) {
+      clearQuickEntryDraft();
+      return;
+    }
+    pendingDraftRef.current = draft;
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+    }
+    draftTimerRef.current = window.setTimeout(() => {
+      draftTimerRef.current = null;
+      const pending = pendingDraftRef.current;
+      pendingDraftRef.current = null;
+      if (pending) {
+        writeQuickEntryDraft(pending);
+      }
+    }, QUICK_ENTRY_DRAFT_DEBOUNCE_MS);
+  }, [
+    open,
+    editing,
+    rawInput,
+    noteInput,
+    typeOverride,
+    currencyOverride,
+    clearQuickEntryDraft,
+    flushQuickEntryDraft,
+  ]);
+
+  // Flush any pending debounced draft immediately when hiding/leaving the page or unmounting
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushQuickEntryDraft();
+      }
+    };
+    const handlePageHide = () => {
+      flushQuickEntryDraft();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      flushQuickEntryDraft();
+    };
+  }, [flushQuickEntryDraft]);
 
   // Focus smart input once on open only on fine-pointer hover devices (avoids popping mobile/tablet keyboards)
   useEffect(() => {
@@ -1415,7 +1492,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
     const fromAccSnapshot = effectiveFromAccount;
     const toAccSnapshot = effectiveToAccount;
 
-    writeQuickEntryDraft(null);
+    clearQuickEntryDraft();
     hapticSuccess();
 
     const savePromise = saveTransaction(
@@ -1843,7 +1920,7 @@ const QuickEntryModalInner: React.FC<QuickEntryModalInnerProps> = ({
                       type="button"
                       onClick={() => {
                         setRawInput('');
-                        if (!editing) writeQuickEntryDraft(null);
+                        if (!editing) clearQuickEntryDraft();
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear entry input"
