@@ -102,6 +102,7 @@ import {fromCents, roundMoney, toCents} from '../lib/moneyMath';
 import {
   computeNextRecurringState,
   getRecurringCycleKey,
+  isAutoLogEnabled,
   selectDueAutoLogItems,
 } from '../lib/recurring';
 import {
@@ -1410,6 +1411,8 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
   const [devReceivablesOverride, setDevReceivablesOverride] = useState<Receivable[] | null>(null);
   const [autoDeductedNotices, setAutoDeductedNotices] = useState<AutoDeductNotice[]>([]);
   const autoDeductProcessedRef = useRef<Set<string>>(new Set());
+  const autoDeductProcessedUidRef = useRef<string | null>(null);
+  const lastCheckedAutoLogDateRef = useRef<string | null>(null);
   const [deletedTransactions, setDeletedTransactions] = useState<Transaction[]>([]);
   const deletedTransactionsRef = useRef<Transaction[]>([]);
   deletedTransactionsRef.current = deletedTransactions;
@@ -3425,7 +3428,7 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
       });
 
       if (classification.effectiveMode === 'interest' && !existingInterestCat) {
-        const interestCatRef = doc(db, 'users', user.uid, 'categories', classification.categoryId);
+        const interestCatRef = doc(db, 'users', user.uid, 'budgetCategories', classification.categoryId);
         batch.set(interestCatRef, {
           ownerId: user.uid,
           name: classification.categoryName,
@@ -5069,87 +5072,273 @@ export const FinanceProvider: React.FC<{children: React.ReactNode}> = ({children
     [user, togetherSpace, deleteTransaction]
   );
 
-  // Idempotent opt-in recurring auto-log runner (fires on load and tab focus; logs each cycle at most once)
+  // Idempotent opt-in recurring auto-log runner (fires on load and date rollover; logs each cycle at most once)
   const [autoLogPulse, setAutoLogPulse] = useState(0);
+  const autoLogContextRef = useRef({
+    user,
+    recurringItems,
+    accounts,
+    creditCards,
+    togetherSpace,
+    displayName: profile?.displayName,
+    fxRates,
+  });
+  autoLogContextRef.current = {
+    user,
+    recurringItems,
+    accounts,
+    creditCards,
+    togetherSpace,
+    displayName: profile?.displayName,
+    fxRates,
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const bump = () => {
-      if (document.visibilityState === 'visible') {
+    const bumpIfDateChanged = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ctx = autoLogContextRef.current;
+      if (!ctx.user) return;
+      const hasActiveAutoLog = ctx.recurringItems.some(
+        (item) => item.status === 'active' && isAutoLogEnabled(item) && item.ownerId === ctx.user!.uid
+      );
+      if (!hasActiveAutoLog) return;
+      if (getTodayISO() !== lastCheckedAutoLogDateRef.current) {
         setAutoLogPulse((v) => v + 1);
       }
     };
-    window.addEventListener('focus', bump);
-    document.addEventListener('visibilitychange', bump);
+    window.addEventListener('focus', bumpIfDateChanged);
+    document.addEventListener('visibilitychange', bumpIfDateChanged);
     return () => {
-      window.removeEventListener('focus', bump);
-      document.removeEventListener('visibilitychange', bump);
+      window.removeEventListener('focus', bumpIfDateChanged);
+      document.removeEventListener('visibilitychange', bumpIfDateChanged);
     };
   }, []);
 
   useEffect(() => {
-    if (!user || dataLoading || (ALLOW_DEMO_FIXTURE && Boolean(breakUiMode))) return;
-    const cycleStorageKey = `stakd_autolog_cycles_v1:${user.uid}`;
-    const persistedKeys = new Set<string>(autoDeductProcessedRef.current);
-    try {
-      const raw = window.localStorage.getItem(cycleStorageKey);
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) {
-          for (const k of arr) {
-            if (typeof k === 'string') persistedKeys.add(k);
+    if (!user) {
+      autoDeductProcessedUidRef.current = null;
+      autoDeductProcessedRef.current.clear();
+      lastCheckedAutoLogDateRef.current = null;
+      return;
+    }
+    if (dataLoading || (ALLOW_DEMO_FIXTURE && Boolean(breakUiMode))) return;
+
+    const activeUid = user.uid;
+    const cycleStorageKey = `stakd_autolog_cycles_v1:${activeUid}`;
+    if (autoDeductProcessedUidRef.current !== activeUid) {
+      const hydrated = new Set<string>();
+      try {
+        const raw = window.localStorage.getItem(cycleStorageKey);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            for (const k of arr) {
+              if (typeof k === 'string') hydrated.add(k);
+            }
           }
         }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
+      autoDeductProcessedRef.current = hydrated;
+      autoDeductProcessedUidRef.current = activeUid;
+      lastCheckedAutoLogDateRef.current = null;
     }
 
     const today = getTodayISO();
+    lastCheckedAutoLogDateRef.current = today;
+
     const dueAutoItems = selectDueAutoLogItems({
       items: recurringItems,
-      ownerId: user.uid,
+      ownerId: activeUid,
       todayISO: today,
-      processedCycleKeys: persistedKeys,
+      processedCycleKeys: autoDeductProcessedRef.current,
     });
     if (dueAutoItems.length === 0) return;
 
-    let cancelled = false;
-    (async () => {
-      for (const item of dueAutoItems) {
-        if (cancelled) break;
-        const cycleKey = getRecurringCycleKey(item.id, item.nextDueDate);
-        autoDeductProcessedRef.current.add(cycleKey);
-        persistedKeys.add(cycleKey);
-        try {
-          window.localStorage.setItem(
-            cycleStorageKey,
-            JSON.stringify(Array.from(persistedKeys).slice(-200))
-          );
-        } catch {
-          // ignore storage errors
+    const {
+      accounts: currentAccounts,
+      creditCards: currentCreditCards,
+      togetherSpace: currentTogetherSpace,
+      displayName: currentDisplayName,
+      fxRates: currentFxRates,
+    } = autoLogContextRef.current;
+    const nowTime = getCurrentTimeHHMM();
+    const monthKey = today.slice(0, 7);
+    const loggedByName =
+      clampString(currentDisplayName || user.displayName || 'You', LIMITS.DISPLAY_NAME_MAX) ||
+      'You';
+
+    const accountsById = new Map<string, Account>();
+    for (const acc of currentAccounts) accountsById.set(acc.id, acc);
+    const cardsById = new Map<string, CreditCard>();
+    for (const card of currentCreditCards) cardsById.set(card.id, card);
+
+    const runningAccountBalances = new Map<string, {account: Account; balance: number}>();
+    const runningCardBalances = new Map<string, {card: CreditCard; statementBalance: number}>();
+    const pendingCycleKeys: string[] = [];
+    const pendingNotices: AutoDeductNotice[] = [];
+    const batch = writeBatch(db);
+
+    for (const item of dueAutoItems) {
+      const cycleKey = getRecurringCycleKey(item.id, item.nextDueDate);
+      autoDeductProcessedRef.current.add(cycleKey);
+      pendingCycleKeys.push(cycleKey);
+
+      const isShared = item.scope === 'together' && Boolean(currentTogetherSpace);
+      const nextState = computeNextRecurringState(item);
+      const txId = makeSafeDocId('tx');
+      const targetAccount = item.accountId ? accountsById.get(item.accountId) : undefined;
+      const targetCard =
+        !targetAccount && item.accountId ? cardsById.get(item.accountId) : undefined;
+
+      const recRef = isShared
+        ? doc(db, 'spaces', currentTogetherSpace!.id, 'recurringItems', item.id)
+        : doc(db, 'users', activeUid, 'recurringItems', item.id);
+      batch.update(recRef, {
+        nextDueDate: nextState.nextDueDate,
+        completedPayments: nextState.completedPayments,
+        completedTotalAmount: nextState.completedTotalAmount,
+        status: nextState.status,
+        lastPaidDate: today,
+        lastAutoLoggedDueDate: item.nextDueDate,
+        updatedAt: serverTimestamp(),
+      });
+
+      const txRef = isShared
+        ? doc(db, 'spaces', currentTogetherSpace!.id, 'transactions', txId)
+        : doc(db, 'users', activeUid, 'transactions', txId);
+      const txPayload: Record<string, unknown> = {
+        ownerId: activeUid,
+        type: item.type,
+        amount: item.amount,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        merchant: item.title,
+        note: item.note || `Recurring ${item.cadence}`,
+        date: today,
+        time: nowTime,
+        monthKey,
+        currency: item.currency,
+        tags: ['recurring'],
+        loggedByName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (targetAccount) {
+        txPayload.accountId = targetAccount.id;
+        txPayload.accountName = clampString(targetAccount.name, LIMITS.ACCOUNT_NAME_MAX);
+      } else if (targetCard) {
+        txPayload.accountId = targetCard.id;
+        txPayload.accountName = clampString(targetCard.name, LIMITS.ACCOUNT_NAME_MAX);
+      }
+      if (isShared && currentTogetherSpace) {
+        txPayload.memberIds = currentTogetherSpace.memberIds;
+      }
+      batch.set(txRef, txPayload);
+
+      if (targetAccount && targetAccount.ownerId === activeUid) {
+        const delta = convertAmount(item.amount, item.currency, targetAccount.currency, currentFxRates);
+        const signed = item.type === 'income' ? delta : -delta;
+        const currentBal =
+          runningAccountBalances.get(targetAccount.id)?.balance ?? targetAccount.balance;
+        const nextBal = clampNumber(
+          Math.round((currentBal + signed) * 100) / 100,
+          -LIMITS.QUANTITY_MAX,
+          LIMITS.QUANTITY_MAX
+        );
+        runningAccountBalances.set(targetAccount.id, {account: targetAccount, balance: nextBal});
+      } else if (targetCard && targetCard.ownerId === activeUid) {
+        const delta = convertAmount(item.amount, item.currency, targetCard.currency, currentFxRates);
+        const signedCard = item.type === 'income' ? -delta : delta;
+        const currentCardBal =
+          runningCardBalances.get(targetCard.id)?.statementBalance ?? targetCard.statementBalance;
+        const nextCardBal = clampNumber(
+          Math.round((currentCardBal + signedCard) * 100) / 100,
+          0,
+          LIMITS.UNIT_PRICE_MAX
+        );
+        runningCardBalances.set(targetCard.id, {card: targetCard, statementBalance: nextCardBal});
+      }
+
+      const loggedTx: Transaction = {
+        id: txId,
+        ownerId: activeUid,
+        type: item.type,
+        amount: item.amount,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        merchant: item.title,
+        note: item.note || `Recurring ${item.cadence}`,
+        date: today,
+        time: nowTime,
+        monthKey,
+        accountId: targetAccount?.id ?? targetCard?.id,
+        accountName: targetAccount?.name ?? targetCard?.name,
+        currency: item.currency,
+        tags: ['recurring'],
+        loggedByName,
+        scope: isShared ? 'together' : 'mine',
+        ...(isShared && currentTogetherSpace ? {spaceId: currentTogetherSpace.id} : {}),
+      };
+      pendingNotices.push({
+        id: `${item.id}_${loggedTx.id}`,
+        title: item.title,
+        amount: item.amount,
+        currency: item.currency,
+        type: item.type,
+        tx: loggedTx,
+      });
+    }
+
+    for (const {account, balance} of runningAccountBalances.values()) {
+      const accRef =
+        account.scope === 'together' && currentTogetherSpace
+          ? doc(db, 'spaces', currentTogetherSpace.id, 'accounts', account.id)
+          : doc(db, 'users', activeUid, 'accounts', account.id);
+      batch.update(accRef, {
+        balance,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const {card, statementBalance} of runningCardBalances.values()) {
+      batch.update(doc(db, 'users', activeUid, 'creditCards', card.id), {
+        statementBalance,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    void (async () => {
+      try {
+        await batch.commit();
+        if (autoDeductProcessedUidRef.current === activeUid) {
+          try {
+            window.localStorage.setItem(
+              cycleStorageKey,
+              JSON.stringify(Array.from(autoDeductProcessedRef.current).slice(-200))
+            );
+          } catch {
+            // ignore storage errors
+          }
+          if (pendingNotices.length > 0) {
+            const newestFirstNotices = [...pendingNotices].reverse();
+            setAutoDeductedNotices((prev) =>
+              [...newestFirstNotices, ...prev].slice(0, 10)
+            );
+          }
         }
-        const logged = await markRecurringPaid(item);
-        if (logged && !cancelled) {
-          setAutoDeductedNotices((prev) => [
-            {
-              id: `${item.id}_${logged.id}`,
-              title: item.title,
-              amount: item.amount,
-              currency: item.currency,
-              type: item.type,
-              tx: logged,
-            },
-            ...prev.slice(0, 9),
-          ]);
+      } catch (error) {
+        if (autoDeductProcessedUidRef.current === activeUid) {
+          for (const cycleKey of pendingCycleKeys) {
+            autoDeductProcessedRef.current.delete(cycleKey);
+          }
         }
+        handleCloudError(error, OperationType.WRITE, 'recurringItems/autoLogBatch');
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, dataLoading, breakUiMode, recurringItems, markRecurringPaid, autoLogPulse]);
+  }, [user, dataLoading, breakUiMode, recurringItems, autoLogPulse]);
 
   // Goals
   const saveGoal = useCallback(
