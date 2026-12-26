@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {CurrencyCode} from '../types/finance';
 
 export type FxRatesMap = Record<string, number>;
@@ -140,17 +140,31 @@ export function convertAmount(
   return amount * getPairRate(from, to, usdRates);
 }
 
-export function useLiveFxRates() {
-  const [rates, setRates] = useState<FxRatesMap>(() => {
-    const cached = readCachedFx();
-    return cached?.rates ? {...FALLBACK_USD_RATES, ...cached.rates} : FALLBACK_USD_RATES;
+export interface UseLiveFxRatesOptions {
+  enabled?: boolean;
+}
+
+interface FxState {
+  rates: FxRatesMap;
+  updatedAt: number | null;
+  isLive: boolean;
+}
+
+export function useLiveFxRates(options?: UseLiveFxRatesOptions) {
+  const enabled = options?.enabled ?? true;
+  const [fx, setFx] = useState<FxState>(() => {
+    const cached = typeof window === 'undefined' ? null : readCachedFx();
+    return {
+      rates: cached?.rates ? {...FALLBACK_USD_RATES, ...cached.rates} : FALLBACK_USD_RATES,
+      updatedAt: cached?.fetchedAt ?? null,
+      isLive: Boolean(cached),
+    };
   });
-  const [updatedAt, setUpdatedAt] = useState<number | null>(() => readCachedFx()?.fetchedAt ?? null);
-  const [isLive, setIsLive] = useState<boolean>(() => Boolean(readCachedFx()));
+  const updatedAtRef = useRef<number | null>(fx.updatedAt);
 
   useEffect(() => {
-    const cached = readCachedFx();
-    if (cached && Date.now() - cached.fetchedAt < FX_TTL_MS) {
+    if (!enabled || typeof window === 'undefined') return;
+    if (updatedAtRef.current !== null && Date.now() - updatedAtRef.current < FX_TTL_MS) {
       return;
     }
 
@@ -159,21 +173,24 @@ export function useLiveFxRates() {
     async function fetchRates() {
       const result = await fetchLatestFxDeduped();
       if (!result || cancelled) return;
-      setRates(result.rates);
-      setUpdatedAt(result.fetchedAt);
-      setIsLive(true);
+      updatedAtRef.current = result.fetchedAt;
+      setFx({
+        rates: result.rates,
+        updatedAt: result.fetchedAt,
+        isLive: true,
+      });
     }
 
     fetchRates();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
   return {
-    rates,
-    usdToPhp: getPairRate('USD', 'PHP', rates),
-    updatedAt,
-    isLive,
+    rates: fx.rates,
+    usdToPhp: getPairRate('USD', 'PHP', fx.rates),
+    updatedAt: fx.updatedAt,
+    isLive: fx.isLive,
   };
 }

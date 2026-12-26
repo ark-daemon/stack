@@ -33,10 +33,13 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     immediate: true,
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
+      const SW_UPDATE_COOLDOWN_MS = 5 * 60 * 1000;
+      const SW_UPDATE_INTERVAL_MS = 15 * 60 * 1000;
       let lastCheckedAt = 0;
       const checkUpdate = () => {
+        if (document.visibilityState === 'hidden') return;
         const now = Date.now();
-        if (now - lastCheckedAt < 15_000) return;
+        if (now - lastCheckedAt < SW_UPDATE_COOLDOWN_MS) return;
         lastCheckedAt = now;
         void registration.update().catch(() => {});
       };
@@ -47,7 +50,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
         }
       });
       window.addEventListener('online', checkUpdate);
-      window.setInterval(checkUpdate, 15 * 60 * 1000);
+      window.setInterval(checkUpdate, SW_UPDATE_INTERVAL_MS);
     },
   });
 }
