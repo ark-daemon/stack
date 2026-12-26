@@ -12,18 +12,6 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'icon.svg',
-          'favicon.ico',
-          'favicon-16x16.png',
-          'favicon-32x32.png',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-192x192.png',
-          'pwa-maskable-512x512.png',
-          'theme-init.js',
-        ],
         manifest: {
           id: '/',
           name: 'stakd — Personal & Together Finance',
@@ -99,24 +87,58 @@ export default defineConfig(() => {
           clientsClaim: true,
           skipWaiting: true,
           ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/__\//, /^\/assets\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
           globIgnores: [
+            '**/src/assets/**',
+            '**/logos/**',
             '**/NativeEmojiPicker*',
             '**/chartHelpers*',
             '**/InsightsView*',
             '**/CsvImportModal*',
+            '**/SignInView*',
+            '**/SettingsView*',
+            '**/CreditCardsView*',
+            '**/LoansView*',
+            '**/InsuranceView*',
+            '**/InvestmentsView*',
+            '**/GoalsView*',
+            '**/ReceivablesView*',
+            '**/BudgetView*',
+            '**/CategoriesView*',
+            '**/RecurringView*',
+            '**/PortfolioView*',
+            '**/WelcomeNameModal*',
+            '**/GuidedTourOverlay*',
+            '**/PaydaySplitModal*',
+            '**/HoldingModal*',
+            '**/RoutineModal*',
+            '**/LegalCenterModal*',
           ],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/(NativeEmojiPicker|chartHelpers|InsightsView|CsvImportModal).*\.js$/i,
-              handler: 'NetworkFirst',
+              urlPattern:
+                /\/assets\/(NativeEmojiPicker|chartHelpers|InsightsView|CsvImportModal|SignInView|SettingsView|CreditCardsView|LoansView|InsuranceView|InvestmentsView|GoalsView|ReceivablesView|BudgetView|CategoriesView|RecurringView|PortfolioView|WelcomeNameModal|GuidedTourOverlay|PaydaySplitModal|HoldingModal|RoutineModal|LegalCenterModal).*\.js$/i,
+              handler: 'CacheFirst',
               options: {
                 cacheName: 'lazy-feature-chunks',
-                networkTimeoutSeconds: 3,
                 expiration: {
-                  maxEntries: 12,
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^\/logos\/.*\.webp$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'brand-logos-cache',
+                expiration: {
+                  maxEntries: 60,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
@@ -132,34 +154,6 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 5,
                   maxAgeSeconds: 60 * 60 * 24,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
